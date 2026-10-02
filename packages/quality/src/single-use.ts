@@ -9,9 +9,8 @@ IMPORTS
 
 // API
 import ts from 'typescript';
-import { dirname, join, relative, sep } from 'node:path';
-import { qualityProgress } from './progress.js';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { relative, sep } from 'node:path';
 import { srcFiles } from './files.js';
 
 // TYPES
@@ -28,14 +27,12 @@ const C_M_JS_JSX_TS_TSX_REGEX = /\.(?:c|m)?(?:js|jsx|ts|tsx)$/;
 HELPERS
 //////////////////////////////////////////////////*/
 
-const reportProgress = (label: string, idx: number, total: number): void => {
-	if (idx === 0 || idx === total || idx % Math.max(1, Math.ceil(total / 20)) === 0) qualityProgress(label, idx, total);
-};
-/** A single-consumer source issue and the safety recommendation for handling it. */
-export type SingleUseFinding = { file: string; line: number; name: string; decision: 'INLINE' | 'REVIEW'; autofixable: boolean; reason: string; agentAction: string };
-/** A declaration eligible for consumer counting and possible inlining. */
+const C_M_JS_JSX_TS_TSX_REGEX = /\.(?:c|m)?(?:js|jsx|ts|tsx)$/;
+/** Findings describing whether a single-use declaration is safe to inline. */
+export type SingleUseFinding = { file: string; line: number; name: string; decision: 'INLINE' | 'KEEP' | 'REVIEW'; reason: string };
+/** Parsed declaration and binding details required to evaluate one inlining candidate. */
 type Candidate = { file: string; source: ts.SourceFile; statement: ts.Statement; name: ts.Identifier; symbol: ts.Symbol; kind: 'type' | 'interface' | 'variable' | 'function' };
-/** One resolved use of a candidate declaration. */
+/** One resolved reference to a declaration candidate. */
 type Reference = { file: string; source: ts.SourceFile; node: ts.Identifier };
 const rejectedInlineCandidates = new Map<string, string>();
 const astroConsumerCache = new WeakMap<QualityCfg, { signature: string; consumers: Set<string> }>();
@@ -467,12 +464,39 @@ function isRequiredLifecycleVal(candidate: Candidate, use: Reference): boolean {
 }
 
 /**
+ * Keeps exported bindings that are imported from Astro frontmatter outside the TypeScript program.
+ *
+ * @param candidate Declaration candidate whose consumers should be checked.
+ * @param cfg Quality configuration containing source paths and repository boundaries.
+ * @param program TypeScript program used to resolve references outside source files.
+ *
+ * @return `true` when Astro frontmatter can consume the candidate outside the program.
+ */
+function hasAstroConsumer(candidate: Candidate, cfg: QualityCfg, program: ts.Program): boolean {
+	if (!ts.canHaveModifiers(candidate.statement) || !ts.getModifiers(candidate.statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return false;
+	return srcFiles(cfg)
+		.filter((f) => f.endsWith('.astro'))
+		.some((f) => {
+			const match = readFileSync(f, 'utf8').match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
+			if (!match) return false;
+			const src = ts.createSourceFile(f, match[1]!, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+			return src.statements.some((s) => {
+				if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier)) return false;
+				const bindings = s.importClause?.namedBindings;
+				if (!bindings || !ts.isNamedImports(bindings) || !bindings.elements.some((e) => (e.propertyName ?? e.name).text === candidate.name.text)) return false;
+				const resolved = ts.resolveModuleName(s.moduleSpecifier.text, f, program.getCompilerOptions(), ts.sys).resolvedModule?.resolvedFileName;
+				return resolved === candidate.file;
+			});
+		});
+}
+
+/**
  * Keeps imported type names in scope when an inline would discard their annotation.
  *
- * @param candidate Variable candidate whose explicit annotation might be discarded.
- * @param checker TypeScript checker used to identify whether annotation names are imported.
+ * @param candidate Declaration candidate that may contain referenced imported types.
+ * @param checker Type checker used to resolve candidate type annotations.
  *
- * @return Whether inlining would remove a required imported type annotation.
+ * @return `true` when inlining would preserve imported type names in scope.
  */
 function hasImportedTypeAnnotation(candidate: Candidate, checker: ts.TypeChecker): boolean {
 	if (candidate.kind !== 'variable' || !ts.isVariableStatement(candidate.statement)) return false;
@@ -538,9 +562,9 @@ function containsExplicitAny(candidate: Candidate): boolean {
 /**
  * Rejects initializers whose await would be moved into an unrelated callback.
  *
- * @param candidate Candidate declaration whose initializer is inspected.
+ * @param candidate Declaration candidate whose initializer should be inspected.
  *
- * @return Whether the initializer contains an await expression.
+ * @return `true` when the initializer contains an `await` expression.
  */
 function containsAwait(candidate: Candidate): boolean {
 	if (!ts.isVariableStatement(candidate.statement)) return false;
@@ -639,6 +663,16 @@ function isStateRestorationReference(reference: Reference): boolean {
  */
 function isExportSpecifierReference(reference: Reference): boolean {
 	return ts.isExportSpecifier(reference.node.parent);
+}
+/** Checks whether a candidate callable has TSDoc that inlining must preserve.
+ * @param candidate Candidate declaration whose leading comments should be inspected.
+ *
+ * @return `true` when the callable has an attached documentation comment.
+ */
+function isDocumentedCallable(candidate: Candidate): boolean {
+	if (!ts.isVariableStatement(candidate.statement)) return ts.isFunctionDeclaration(candidate.statement) && ts.getJSDocCommentsAndTags(candidate.statement).length > 0;
+	const init = candidate.statement.declarationList.declarations[0]?.initializer;
+	return Boolean(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && ts.getJSDocCommentsAndTags(candidate.statement).length);
 }
 
 /**
@@ -739,7 +773,7 @@ function fnType(statement: ts.FunctionDeclaration): string {
  * @param ref Single JSX component reference.
  * @param replacement Inline function or component expression.
  * @param reactName Local import alias for React's createElement function.
- * @param componentType Optional type annotation applied to the generated component expression.
+ * @param componentType Component type text used to construct the JSX opening tag.
  *
  * @return JSX replacement edit, or `null` when the reference is not a JSX tag.
  */
@@ -764,7 +798,8 @@ function jsxInlineEdit(ref: Reference, replacement: string, reactName: string, c
 /**
  * Expands a property or namespace access when the declaration is its right-hand identifier.
  *
- * @param node Identifier reference whose surrounding access expression is expanded.
+ * @param node Identifier node whose property or namespace access should be expanded.
+ * @param n Identifier reference to expand.
  *
  * @return Largest qualified/property access expression containing the identifier.
  */
@@ -825,7 +860,7 @@ function fnExpr(statement: ts.FunctionDeclaration): string | null {
  *
  * @param c Candidate selected for inlining.
  * @param ref Single consumer location.
- * @param checker TypeScript checker used to preserve resolved declaration details.
+ * @param checker Type checker used to resolve symbols and preserve type correctness.
  *
  * @return Inline source text, or `null` when the declaration has no replacement.
  */
@@ -881,9 +916,10 @@ function reactImportPos(src: ts.SourceFile): number {
 	if (imports.length) return imports[imports.length - 1]!.end;
 	return src.statements[0]?.getStart(src) ?? 0;
 }
-/** Collects meaningful leading comments that belong to a candidate declaration.
- * @param c Candidate whose leading source comments are being preserved.
- * @returns Comment ranges and text that can move safely with an inline rewrite.
+/** Finds the source comments attached to a declaration candidate.
+ * @param c Candidate declaration whose comment ranges should be returned.
+ *
+ * @return Attached comments with their source offsets and original text.
  */
 function attachedComments(c: Candidate): { start: number; end: number; text: string }[] {
 	const start = c.statement.getFullStart();
@@ -897,9 +933,10 @@ function attachedComments(c: Candidate): { start: number; end: number; text: str
 		})
 		.map((r) => ({ start: r.pos, end: r.end, text: c.source.text.slice(r.pos, r.end) }));
 }
-/** Extracts comments between a variable declaration and its initializer.
- * @param c Candidate variable declaration being rewritten.
- * @returns Comments that would otherwise be lost when the declaration is removed.
+/** Finds comments that would be lost if a candidate declaration were removed.
+ * @param c Candidate declaration whose comments need to be preserved.
+ *
+ * @return Comment text that cannot safely be discarded during inlining.
  */
 function discardedDeclarationComments(c: Candidate): string[] {
 	if (!ts.isVariableStatement(c.statement)) return [];
@@ -998,7 +1035,7 @@ export function deadCodeEditsIntroduceTypeErrors(program: ts.Program, updates: M
  * Inlines every single-use declaration and validates each rewritten source file.
  *
  * @param cfg Quality configuration defining the source scope and files to rewrite.
- * @param changedFiles Set updated with files that receive a validated rewrite.
+ * @param changedFiles Changed source paths that constrain the inlining analysis.
  *
  * @return Number of files containing edits, including declaration and consumer files.
  */
@@ -1137,8 +1174,7 @@ function fixSingleUsePass(cfg: QualityCfg, changedFiles: Set<string>): number {
  * Repeats single-use inlining until nested edits have been applied in separate valid passes.
  *
  * @param cfg Quality configuration defining the source scope and files to rewrite.
- * @param changedFileNames Optional caller-owned set updated with files changed by this run.
- * @param onPass Optional callback invoked after each pass with its index and changed-file count.
+ * @param changedFileNames Changed filenames used to constrain the analysis and edits.
  *
  * @return Number of files changed across all passes.
  */

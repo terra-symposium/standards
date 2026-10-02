@@ -40,13 +40,6 @@ import type { DocumentationRequirements } from './documentation.js';
 REGEX
 //////////////////////////////////////////////////*/
 
-const R_N_REGEX = /\r?\n/;
-const SHARED_REGEX = /\/\*|\/\//;
-
-/*//////////////////////////////////////////////////
-REGEX
-//////////////////////////////////////////////////*/
-
 const CJS_JS_JSX_MJS_TS_TSX_REGEX = /\.(?:cjs|js|jsx|mjs|ts|tsx)$/;
 const G_REGEX = () => /-/g;
 const C_M_JS_TS_REGEX = /\.(?:c|m)?(?:js|ts)$/;
@@ -101,7 +94,7 @@ REGEX
 
 const C_M_JS_TS_X_REGEX = /\.(?:c|m)?(?:js|ts)x?$/;
 const C_M_JS_TS_X_CLASS_2 = /\.(?:(?:c|m)?(?:js|ts)x?)$/;
-/** Names accepted in the `enabledChecks` configuration map. */
+/** Regular expressions used to classify supported JavaScript and TypeScript source files. */
 export type QualityCheckName =
 	| 'document'
 	| 'format'
@@ -119,11 +112,10 @@ export type QualityCheckName =
 	| 'security'
 	| 'repeated-classes'
 	| 'regex-dedup'
-	| 'ui-patterns'
-	| 'github';
-/** Names accepted in the `autofix` configuration map. */
-export type QualityAutofixName = 'document' | 'format' | 'name' | 'lint' | 'knip' | 'dead-code' | 'alias' | 'forward' | 'repeatedClasses' | 'regexDedup';
-/** Normalized repository paths, source scope, policies, and tool settings. */
+	| 'ui-patterns';
+/** Check identifiers accepted by the shared quality runner. */
+export type QualityAutofixName = 'document' | 'format' | 'name' | 'lint' | 'knip' | 'alias' | 'forward' | 'repeatedClasses' | 'regexDedup';
+/** Autofix stages exposed by the shared quality runner. */
 export type QualityCfg = {
 	root: string;
 	sourceRoots: string[];
@@ -165,11 +157,13 @@ export type QualityCfg = {
 		operationBudgets?: Record<string, { warnMs?: number; failMs?: number }>;
 	};
 };
-/** Cached files, source text, syntax trees, and type information for one run. */
+/** Shared source files, text, parsed syntax trees, and type information for one run. */
 export type QualityAnalysis = { files: string[]; texts: Map<string, string>; sources: Map<string, ts.SourceFile>; program: ts.Program; checker: ts.TypeChecker };
-/** Parsed scope and write controls for one Terra Quality CLI invocation. */
+/**
+ * Options that control quality scope, autofixes, and optional check stages.
+ */
 export type QualityOptions = { fix: boolean; all: boolean; strict: boolean; skipCommands?: boolean; skipRecommendations?: boolean };
-/** Shared finding shapes rendered by the generic source-check reporter. */
+/** Finding shape accepted by the shared console reporting helpers. */
 type GenericFinding =
 	{ file?: string; message: string } | { value: string; count: number; locations: string[] } | { source: string; count: number; locations: string[] } | { file: string; pattern: string };
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, 'g');
@@ -374,7 +368,7 @@ function printChildOutput(val: string | Buffer | null | undefined): void {
  * @param cfg Quality configuration defining the subprocess working directory.
  * @param cmd Executable path or command name.
  * @param args Arguments passed to the executable.
- * @param opts Optional output policy; successful output can be suppressed for autofix passes.
+ * @param opts Execution settings controlling environment inheritance and output handling.
  *
  * @return Child-process exit status, or `1` when spawning fails without a status.
  */
@@ -396,7 +390,7 @@ function run(cfg: QualityCfg, cmd: string, args: string[], opts: { quietSuccess?
  * Captures source text so automatic tools can report changed-file counts without
  * replaying their successful per-file output.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg Normalized quality configuration used to identify repository paths.
  * @param files Files modified by the automatic tool.
  *
  * @return Text snapshots keyed by absolute filename.
@@ -408,7 +402,7 @@ function snapshotFiles(cfg: QualityCfg, files: string[]): Map<string, string> {
 /**
  * Counts files whose contents differ from a prior snapshot.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg Normalized quality configuration used to identify repository paths.
  * @param files Files to compare.
  * @param before Initial file contents.
  *
@@ -618,280 +612,44 @@ function fixUnusedDeclarations(cfg: QualityCfg, reports: EslintReport[], changed
 	}
 	return fixed;
 }
+/** Removes private function declarations that ESLint proves have no references. */
+type UnusedFnFinding = { file: string; line: number; name: string };
 
 /**
- * Accepts only initializers whose evaluation has no observable effects.
+ * Reports private function declarations that ESLint proves have no references.
  *
- * @param node Initializer expression to classify.
+ * @param cfg Quality configuration defining repository paths and source roots.
+ * @param all Whether to inspect all configured files instead of changed files.
  *
- * @return Whether evaluating the expression is limited to immutable literal data or a function value.
+ * @return Findings for private function declarations with no references.
  */
-function isPureUnusedInit(node: ts.Expression): boolean {
-	if (
-		ts.isStringLiteralLike(node) ||
-		ts.isNumericLiteral(node) ||
-		ts.isBigIntLiteral(node) ||
-		ts.isRegularExpressionLiteral(node) ||
-		node.kind === ts.SyntaxKind.TrueKeyword ||
-		node.kind === ts.SyntaxKind.FalseKeyword ||
-		node.kind === ts.SyntaxKind.NullKeyword ||
-		ts.isArrowFunction(node) ||
-		ts.isFunctionExpression(node)
-	)
-		return true;
-	if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node))
-		return isPureUnusedInit(node.expression);
-	if (ts.isArrayLiteralExpression(node)) return node.elements.every((element) => !ts.isSpreadElement(element) && isPureUnusedInit(element));
-	if (ts.isObjectLiteralExpression(node))
-		return node.properties.every((property) => ts.isPropertyAssignment(property) && !ts.isComputedPropertyName(property.name) && isPureUnusedInit(property.initializer));
-	return false;
-}
-/** One file's parsed ESLint messages used by the dead-code coordinator. */
-type EslintReport = { filePath: string; messages: Array<{ ruleId?: string; line: number; column: number; message?: string }> };
-/** A safe-to-fix or manual-review result from a dead-code detector. */
-type DeadCodeFinding = { rule: string; file: string; line: number; name: string; severity: 'error' | 'warning'; autofixable: boolean; reason: string; agentAction: string };
-/** One named item reported by Knip, with an optional source line. */
-type KnipItem = { name: string; line?: number };
-/** One source-file record in Knip's machine-readable issue inventory. */
-type KnipIssue = { file: string; [kind: string]: string | KnipItem[] };
-
-/**
- * Uses the repository's resolved unused-variable rule without evaluating its unrelated lint rules.
- *
- * @param cfg Quality configuration defining the repository and selected ESLint executable.
- * @param flatCfg Resolved flat ESLint config path.
- *
- * @return Whether the local ESLint API matches the configured executable.
- */
-function canUseFocusedEslint(cfg: QualityCfg, flatCfg: string | undefined): boolean {
-	if (!flatCfg) return false;
-	const cfgdTool = cfg.tools?.eslint;
-	const localExecutable = resolve(cfg.root, 'node_modules', '.bin', 'eslint');
-	if (cfgdTool && cfgdTool !== 'eslint' && resolve(cfg.root, cfgdTool) !== localExecutable) return false;
-	return existsSync(resolve(cfg.root, 'node_modules', 'eslint', 'package.json'));
-}
-
-/**
- * Builds a temporary flat config containing only each selected file's unused-variable rule.
- *
- * @param cfg Quality configuration defining the repository.
- * @param flatCfg Original flat ESLint config used to resolve parser, plugin, and rule settings.
- * @param files Source files passed to the focused detector.
- *
- * @return JavaScript module source for ESLint's temporary config loader.
- */
-function focusedEslintCfgSrc(cfg: QualityCfg, flatCfg: string, files: string[]): string {
-	const patterns = files.map((f) => eslintFilePattern(relative(cfg.root, f).split(sep).join('/')));
-	return `
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
-
-const root = ${JSON.stringify(cfg.root)};
-const configPath = ${JSON.stringify(flatCfg)};
-const sourceFiles = ${JSON.stringify(files)};
-const filePatterns = ${JSON.stringify(patterns)};
-
-try {
-	const requireFromRepo = createRequire(resolve(root, 'package.json'));
-	const { ESLint } = requireFromRepo('eslint');
-	const eslint = new ESLint({ cwd: root, overrideConfigFile: configPath, ignore: false });
-	const groups = new Map();
-	const objectIds = new WeakMap();
-	let nextObjectId = 0;
-	const objectId = (value) => {
-		if (!value || (typeof value !== 'object' && typeof value !== 'function')) return String(value);
-		if (!objectIds.has(value)) objectIds.set(value, ++nextObjectId);
-		return objectIds.get(value);
-	};
-	for (const [index, file] of sourceFiles.entries()) {
-		const effective = await eslint.calculateConfigForFile(file);
-		const languageOptions = effective?.languageOptions;
-		if (!languageOptions?.parser) throw new Error('ESLint did not resolve a parser for ' + file);
-		const parserOptions = { ...(languageOptions.parserOptions ?? {}) };
-		for (const key of ['project', 'projectService', 'program', 'tsconfigRootDir']) delete parserOptions[key];
-		const focusedLanguageOptions = { ...languageOptions, parserOptions };
-		const rule = effective.rules?.['unused-imports/no-unused-vars'];
-		const severity = Array.isArray(rule) ? rule[0] : rule;
-		const active = rule !== undefined && severity !== 0 && severity !== 'off';
-		const plugin = effective.plugins?.['unused-imports'];
-		if (active && !plugin) throw new Error('ESLint resolved the unused-variable rule without its plugin for ' + file);
-		const signature = JSON.stringify({
-			parser: objectId(languageOptions.parser),
-			plugin: objectId(plugin),
-			rule: active ? rule : null,
-			languageOptions: { ...focusedLanguageOptions, parser: undefined },
-			settings: effective.settings,
-		});
-		const group = groups.get(signature) ?? {
-			patterns: [],
-			languageOptions: focusedLanguageOptions,
-			plugins: plugin ? { 'unused-imports': plugin } : {},
-			rules: active ? { 'unused-imports/no-unused-vars': rule } : {},
-			settings: effective.settings,
-		};
-		group.patterns.push(filePatterns[index]);
-		groups.set(signature, group);
-	}
-	const focused = new ESLint({
-		cwd: root,
-		ignore: false,
-		overrideConfigFile: true,
-		overrideConfig: [...groups.values()].map((group) => ({
-			files: group.patterns,
-			languageOptions: group.languageOptions,
-			plugins: group.plugins,
-			rules: group.rules,
-			...(group.settings ? { settings: group.settings } : {}),
-		})),
-	});
-	const results = await focused.lintFiles(sourceFiles);
-	const reports = results.map(({ filePath, messages, fatalErrorCount }) => ({
-		filePath: resolve(filePath),
-		messages: messages.map(({ ruleId, line, column, message }) => ({ ruleId, line, column, message })),
-		fatalErrorCount,
-	}));
-	process.stdout.write(JSON.stringify(reports));
-} catch (error) {
-	console.error(${JSON.stringify(FOCUSED_ESLINT_FALLBACK)}, error instanceof Error ? error.stack ?? error.message : String(error));
-	process.exitCode = 2;
-}
-`;
-}
-
-/**
- * Runs the unused-variable detector under the extracted repository rule configuration.
- *
- * @param cfg Quality configuration defining the repository.
- * @param flatCfg Original flat ESLint config used to resolve the detector rule.
- * @param files Source files in this argument-safe batch.
- *
- * @return ESLint process result, or `undefined` when the extraction requires the full-config fallback.
- */
-function runFocusedEslint(cfg: QualityCfg, flatCfg: string, files: string[]): ReturnType<typeof spawnSync> | undefined {
-	const result = spawnSync(process.execPath, ['--input-type=module'], {
-		cwd: cfg.root,
-		encoding: 'utf8',
-		env: { ...process.env, ESLINT_USE_FLAT_CONFIG: 'true' },
-		input: focusedEslintCfgSrc(cfg, flatCfg, files),
-		maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
-	});
-	if (result.status === 2 && result.stderr?.toString().includes(FOCUSED_ESLINT_FALLBACK)) return undefined;
-	return result;
-}
-
-/**
- * Runs ESLint's machine-readable pass once for the selected source files.
- *
- * @param cfg Quality configuration defining source files and the ESLint executable.
- * @param all Whether to inspect every configured source file instead of changed files.
- * @param selectedFiles Optional exact file set to scan incrementally.
- *
- * @return Validated ESLint reports for the selected source files.
- */
-function collectEslintReports(cfg: QualityCfg, all: boolean, selectedFiles?: string[]): EslintReport[] {
-	const files = (selectedFiles ?? filesFor(cfg, all)).filter((f) => CJS_JS_JSX_MJS_TS_TSX_REGEX.test(f));
-	const reports: EslintReport[] = [];
-	const flatCfg = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts', 'eslint.config.cts']
-		.map((f) => resolve(cfg.root, f))
-		.find((f) => existsSync(f));
-	const eslintPath = toolPath(cfg, cfg.tools?.eslint, 'eslint');
-	const focusedEslint = canUseFocusedEslint(cfg, flatCfg);
-	let completed = 0;
-	qualityProgress('ESLint dead-code', completed, files.length);
-	for (const filesBatch of argumentBatches(files)) {
-		const focusedResult = focusedEslint && flatCfg ? runFocusedEslint(cfg, flatCfg, filesBatch) : undefined;
-		const result =
-			focusedResult ??
-			spawnSync(eslintPath, ['--format', 'json', '--no-ignore', ...(flatCfg ? ['--config', flatCfg] : []), ...filesBatch], {
-				cwd: cfg.root,
-				encoding: 'utf8',
-				env: flatCfg ? { ...process.env, ESLINT_USE_FLAT_CONFIG: 'true' } : process.env,
-				maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
-			});
-		reports.push(...parseEslintReports(result, filesBatch));
-		completed += filesBatch.length;
-		qualityProgress('ESLint dead-code', completed, files.length);
-	}
-	return reports;
-}
-
-/**
- * Parses ESLint JSON and fails closed when the detector cannot provide a trustworthy result.
- *
- * @param result ESLint process result containing JSON reports and an exit status.
- * @param files Absolute paths of every source file requested from ESLint.
- *
- * @return Validated reports covering the complete requested file set.
- */
-function parseEslintReports(result: ReturnType<typeof spawnSync>, files: string[]): EslintReport[] {
-	if (result.error) throw new Error(`ESLint dead-code detector failed: ${result.error.message}`);
-	if (result.status !== 0 && result.status !== 1)
-		throw new Error(
-			`ESLint dead-code detector exited ${result.status ?? 'without a status'} for ${files.length} source files (${files
-				.slice(0, 3)
-				.map((f) => relative(process.cwd(), f))
-				.join(', ')}${files.length > 3 ? ', …' : ''}): ${compactOutput(result.stderr?.toString() ?? '').join(' ')}`,
-		);
-	try {
-		const reports = JSON.parse(result.stdout?.toString() || '') as unknown;
-		if (!Array.isArray(reports)) throw new Error('expected a JSON array');
-		if (
-			reports.some(
-				(report) =>
-					!report ||
-					typeof report.filePath !== 'string' ||
-					!Array.isArray(report.messages) ||
-					(report.fatalErrorCount ?? 0) > 0 ||
-					report.messages.some(
-						(message: unknown) => !message || typeof message !== 'object' || !Number.isInteger((message as { line?: unknown }).line) || !Number.isInteger((message as { column?: unknown }).column),
-					),
-			)
-		)
-			throw new Error(`report entries must include filePath and well-formed messages: ${JSON.stringify(reports).slice(0, 4000)}`);
-		const actual = new Set(reports.map((report: { filePath: string }) => resolve(report.filePath)));
-		const missing = files.map((f) => resolve(f)).filter((f) => !actual.has(f));
-		if (missing.length) throw new Error(`missing reports for ${missing.join(', ')}`);
-		return reports as EslintReport[];
-	} catch (err) {
-		throw new Error(`ESLint dead-code detector returned invalid JSON for ${files.length} source files: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
-	}
-}
-
-/**
- * Reports unused private declarations, classifying only proven-safe removals as autofixable.
- *
- * @param cfg Quality configuration defining the repository and source roots.
- * @param reports Parsed ESLint messages used to identify unused private declarations.
- *
- * @return Findings with only unambiguous, side-effect-free function removals marked fixable.
- */
-function unusedDeclarationFindings(cfg: QualityCfg, reports: EslintReport[]): DeadCodeFinding[] {
-	const findings: DeadCodeFinding[] = [];
-	for (const report of reports) {
-		const src = readFileSync(report.filePath, 'utf8');
-		const lines = src.split(R_N_REGEX);
-		const ast = ts.createSourceFile(
-			report.filePath,
-			src,
-			ts.ScriptTarget.Latest,
-			true,
-			C_M_JS_TS_X_CLASS_2.test(report.filePath) && report.filePath.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-		);
-		if ((ast as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics.length)
-			throw new Error(`ESLint reported unused declarations in unparsable source: ${report.filePath}`);
-		for (const msg of report.messages.filter((e) => e.ruleId === 'unused-imports/no-unused-vars')) {
-			const text = lines[msg.line - 1]?.slice(Math.max(0, msg.column - 1)) ?? '';
-			const name = text.match(/^[A-Za-z_$][\w$]*/)?.[0] ?? msg.message?.match(/^'([^']+)'/)?.[1] ?? '<unknown>';
-			const pos = ast.getPositionOfLineAndCharacter(msg.line - 1, msg.column - 1);
-			let declaration: ts.Node | undefined;
-			const find = (node: ts.Node): void => {
-				if (
-					(node as ts.Node & { name?: ts.Node }).name &&
-					ts.isIdentifier((node as ts.Node & { name?: ts.Node }).name as ts.Node) &&
-					((node as ts.Node & { name?: ts.Node }).name as ts.Node).getStart(ast) === pos
-				)
-					declaration = node;
-				ts.forEachChild(node, find);
+function unusedFnFindings(cfg: QualityCfg, all: boolean): UnusedFnFinding[] {
+	const files = filesFor(cfg, all).filter((f) => CJS_JS_JSX_MJS_TS_TSX_REGEX.test(f));
+	const findings: UnusedFnFinding[] = [];
+	for (const filesBatch of batches(files)) {
+		const result = spawnSync(toolPath(cfg, cfg.tools?.eslint, 'eslint'), ['--format', 'json', '--no-warn-ignored', ...filesBatch], { cwd: cfg.root, encoding: 'utf8', env: process.env });
+		let reports: Array<{ filePath: string; messages: Array<{ ruleId?: string; line: number; column: number }> }> = [];
+		try {
+			reports = JSON.parse(result.stdout || '[]') as typeof reports;
+		} catch {
+			continue;
+		}
+		for (const report of reports) {
+			const src = readFileSync(report.filePath, 'utf8');
+			const ast = ts.createSourceFile(
+				report.filePath,
+				src,
+				ts.ScriptTarget.Latest,
+				true,
+				C_M_JS_TS_X_CLASS_2.test(report.filePath) && report.filePath.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+			);
+			const starts = new Set(report.messages.filter((m) => m.ruleId === 'unused-imports/no-unused-vars').map((m) => ast.getPositionOfLineAndCharacter(m.line - 1, m.column - 1)));
+			const visit = (node: ts.Node): void => {
+				if (ts.isFunctionDeclaration(node) && node.name && starts.has(node.name.getStart(ast)) && !node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+					const line = ast.getLineAndCharacterOfPosition(node.name.getStart(ast)).line + 1;
+					findings.push({ file: relative(cfg.root, report.filePath), line, name: node.name.text });
+				}
+				ts.forEachChild(node, visit);
 			};
 			find(ast);
 			let autofixable = false;

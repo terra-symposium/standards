@@ -20,10 +20,11 @@ import type { QualityAnalysis, QualityCfg } from './runner.js';
 TYPES
 //////////////////////////////////////////////////*/
 
-/** A call-site object that repeats values from a source object. */
+/** Identifies destructured objects that can be forwarded more directly. */
 export type ObjectForwardingFinding = { file: string; line: number; column: number; callee: string; source: string; properties: string[]; recommendation: string };
-
-/** Counts exact duplicate properties removed and conservative cases left untouched. */
+/**
+ * Counts successful automatic rewrites and cases that require manual review.
+ */
 export type ObjectForwardingFixResult = { fixed: number; skipped: number };
 
 /*//////////////////////////////////////////////////

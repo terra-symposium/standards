@@ -151,8 +151,7 @@ export type ReportingOptions = {
 	qualityConfigFile?: string;
 	loadTesting?: LoadTestingConfig;
 };
-
-/** Describes a Playwright attachment passed to the shared reporter. */
+/** Playwright attachment metadata consumed by the shared visual reporter. */
 type ReporterAttachment = { body?: Buffer; contentType?: string; name?: string; path?: string };
 
 /*//////////////////////////////////////////////////

@@ -21,7 +21,7 @@ REGEX
 //////////////////////////////////////////////////*/
 
 const ENV_REGEX = /(^|\/)\.env(?:\.|$)/;
-/** A source or repository-boundary issue found by a configured security policy. */
+/** A security audit result with an optional affected path. */
 export type SecurityFinding = { file?: string; message: string };
 
 /*//////////////////////////////////////////////////
