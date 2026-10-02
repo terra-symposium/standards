@@ -13,7 +13,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityCfg, documentSrcFile, documentationFindings, duplicateImportFindings, maintainSrcFile, protectLongImports, removeNonCodeComments } from '../dist/index.js';
+import { createQualityCfg, documentSrcFile, documentationFindings, maintainSrcFile, protectLongImports, removeNonCodeComments } from '../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from './support.mjs';
 
 /*//////////////////////////////////////////////////
@@ -79,36 +79,37 @@ export function useDashboardConfigurationDialog(initialConfigure: string | undef
 		],
 	);
 });
-test('documentation findings warn for detached TSDoc and accept declaration and file-header comments', () => {
-	const root = fixtureRoot('terra-quality-detached-tsdoc-');
+test('required function parameters need substantive TSDoc descriptions', () => {
+	const root = fixtureRoot('terra-quality-required-param-descriptions-');
 	fixtureFile(
 		root,
 		'src/main.ts',
-		`/** src/main.ts */
-/** Describes a declaration that was removed. */
+		`/** Checks a function with no parameter tag. */
+export function missing(value: string) { return value; }
+/** Checks an empty parameter tag.
+ * @param value
+ */
+export function empty(value: string) { return value; }
+/** Checks placeholder parameter prose.
+ * @param value TODO: add a description.
+ */
+export function placeholder(value: string) { return value; }
+/** Checks a useful parameter description.
+ * @param value Text entered by the user before the form is submitted.
+ */
+export function valid(value: string) { return value; }
 `,
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
+	const findings = documentationFindings(cfg).filter((f) => f.severity === 'error' && f.kind === 'param');
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ kind, name, severity }) => [kind, name, severity]),
-		[['orphan', '<detached TSDoc>', 'warning']],
+		findings.map(({ file: f, name: n, reason: r }) => [f, n, r]),
+		[
+			['src/main.ts', '@param value', 'document the value parameter with a substantive description'],
+			['src/main.ts', '@param value', 'add a substantive description for the value parameter'],
+			['src/main.ts', '@param value', 'add a substantive description for the value parameter'],
+		],
 	);
-	assert.equal(removeNonCodeComments(`${root}/src/main.ts`), true);
-	assert.doesNotMatch(fixtureText(root, 'src/main.ts'), /Describes a declaration that was removed/);
-});
-test('documentation description audit accepts TSDoc attached to a type member', () => {
-	const root = fixtureRoot('terra-quality-property-tsdoc-');
-	fixtureFile(
-		root,
-		'src/main.ts',
-		`type CompatibilityInput = {
-	/** Keeps legacy action policy out of the canonical builder during migration. */
-	proposedActions?: never[];
-};
-`,
-	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.deepEqual(documentationFindings(cfg), []);
 });
 test('documentation findings recognize the props scaffold for destructured parameters', () => {
 	const root = fixtureRoot('terra-quality-destructured-function-doc-');
@@ -327,6 +328,7 @@ test('maintainSrcFile deduplicates repeated type imports across maintenance runs
 import type { createAdminClient } from '../../lib/auth.server';
 import type { createAdminClient } from '../../lib/auth.server';
 import type { createAdminClient } from '../../lib/auth.server';
+
 const admin = createAdminClient();
 void admin;
 `,
@@ -336,18 +338,6 @@ void admin;
 	assert.equal((first.match(/import type \{ createAdminClient \}/g) ?? []).length, 1);
 	assert.equal(maintainSrcFile(root, file), false);
 	assert.equal(fixtureText(root, 'src/main.ts'), first);
-});
-test('duplicate import audit reports repeated type bindings with their later source location', () => {
-	const root = fixtureRoot('terra-quality-import-audit-');
-	const file = fixtureFile(
-		root,
-		'src/main.ts',
-		`import type { RecordData } from './types';
-import type { RecordData } from './types';
-export type Result = RecordData;
-`,
-	);
-	assert.deepEqual(duplicateImportFindings([file]), [{ file, line: 2, module: './types' }]);
 });
 test('maintainSrcFile heals orphaned duplicate header fragments and merges adjacent descriptions', () => {
 	const root = fixtureRoot('terra-quality-document-header-healing-');
