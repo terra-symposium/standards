@@ -15,6 +15,12 @@
     "externalPrefixes": { "type": "array", "items": { "type": "string" } },
     "skippedDirectories": { "type": "array", "items": { "type": "string" } },
     "skippedFiles": { "type": "array", "items": { "type": "string" } },
+    "singleUse": {
+      "type": "object",
+      "properties": { "skippedDirectories": { "type": "array", "items": { "type": "string" } } },
+      "additionalProperties": false
+    },
+    "renameExports": { "type": "boolean" },
     "protectedIdentifiers": { "type": "array", "items": { "type": "string" } },
     "enabledChecks": { "$ref": "#/$defs/toggles" },
     "autofix": { "$ref": "#/$defs/toggles" },
