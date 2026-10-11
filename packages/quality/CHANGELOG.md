@@ -1,19 +1,5 @@
 # @terra-symposium/quality
 
-## 0.5.0
-
-### Minor Changes
-
-- d8ad7c5: Add versioned quality and local Git history reports for CI hygiene artifacts.
-
-## 0.4.54
-
-### Patch Changes
-
-- Run ESLint in ten-file batches so long full-source checks update progress more frequently.
-- Report missing parameter and return documentation for documented functions whose signatures expose those contracts.
-- Inline all single-use declarations with syntax-checked, context-aware rewrites and support a rule-specific skipped-directory list.
-
 ## 0.4.53
 
 ### Patch Changes
