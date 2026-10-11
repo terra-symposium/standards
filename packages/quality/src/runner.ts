@@ -1429,6 +1429,7 @@ function acceptTypeSafeEdits(
 }
 /** Prints dead-code findings and sets a failing process status for autofixable issues.
  * @param findings Findings collected by the dead-code coordinator.
+ * @param typeSafetyVerified Whether the candidate autofixes passed TypeScript safety checks.
  */
 function printDeadCodeFindings(findings: DeadCodeFinding[], typeSafetyVerified = true): void {
 	if (!findings.length) {
@@ -1589,7 +1590,10 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 	return finalFindings;
 }
 
-/** Runs dead-code detectors once without modifying the source tree. */
+/** Runs dead-code detectors once without modifying the source tree.
+ * @param cfg Quality configuration defining source scope and tools.
+ * @param all Whether to inspect all configured source files.
+ */
 function runDeadCodeReadOnly(cfg: QualityCfg, all: boolean): void {
 	runDeadCode(cfg, false, all);
 }
