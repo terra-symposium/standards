@@ -27,7 +27,6 @@ import { qualityProgress } from './progress.js';
 import { securityFindings } from './security.js';
 import { spawnSync } from 'node:child_process';
 import { srcFiles, workingSrcFiles } from './files.js';
-import { writeHistoryReport } from './history-report.js';
 
 // DATA
 import { DOCUMENTATION_DESCRIPTION_NOTICE } from './documentation.js';
@@ -1437,13 +1436,6 @@ function acceptTypeSafeEdits(
  * @param typeSafetyVerified Whether the candidate autofixes passed TypeScript safety checks.
  */
 function printDeadCodeFindings(findings: DeadCodeFinding[], typeSafetyVerified = true): void {
-	if (reportStages) {
-		const stage = reportStages.get('dead-code');
-		if (stage) {
-			stage.findings = findings.length;
-			if (findings.length) stage.status = 'findings';
-		}
-	}
 	if (!findings.length) {
 		console.error('  ✓ dead-code checks passed; no autofixable findings or manual warnings remain');
 		return;
@@ -1453,7 +1445,11 @@ function printDeadCodeFindings(findings: DeadCodeFinding[], typeSafetyVerified =
 	for (const finding of findings) {
 		console.error(`  - [${finding.severity.toUpperCase()}] ${finding.rule}: ${finding.file}:${finding.line} ${finding.name}`);
 		console.error(`      Reason: ${finding.reason}`);
-		const autofix = !finding.autofixable ? 'not safe or not supported' : typeSafetyVerified ? 'available' : 'candidate; fix mode checks TypeScript before writing';
+		const autofix = !finding.autofixable
+			? 'not safe or not supported'
+			: typeSafetyVerified
+				? 'available'
+				: 'candidate; fix mode checks TypeScript before writing';
 		console.error(`      Autofix: ${autofix}`);
 		console.error(`      Agent action: ${finding.agentAction}`);
 	}
@@ -1598,10 +1594,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 	return finalFindings;
 }
 
-/** Runs dead-code detectors once without modifying the source tree.
- * @param cfg Quality configuration defining source scope and tools.
- * @param all Whether to inspect all configured source files.
- */
+/** Runs dead-code detectors once without modifying the source tree. */
 function runDeadCodeReadOnly(cfg: QualityCfg, all: boolean): void {
 	runDeadCode(cfg, false, all);
 }
