@@ -118,8 +118,7 @@ export type QualityCheckName =
 	| 'security'
 	| 'repeated-classes'
 	| 'regex-dedup'
-	| 'ui-patterns'
-	| 'github';
+	| 'ui-patterns';
 /** Names accepted in the `autofix` configuration map. */
 export type QualityAutofixName = 'document' | 'format' | 'name' | 'lint' | 'knip' | 'dead-code' | 'alias' | 'forward' | 'repeatedClasses' | 'regexDedup';
 /** Normalized repository paths, source scope, policies, and tool settings. */
@@ -541,7 +540,6 @@ function runLint(cfg: QualityCfg, opts: QualityOptions, exhaustive = false, dead
  * @param cfg Quality configuration defining the repository and ESLint executable.
  * @param reports ESLint reports containing unused private function declarations.
  * @param changedFiles Set updated with files modified by the fixer.
- * @param importedConsumers Export names referenced by configured source files.
  *
  * @return Number of unused function declarations removed.
  */
@@ -783,7 +781,6 @@ function runFocusedEslint(cfg: QualityCfg, flatCfg: string, files: string[]): Re
  *
  * @param cfg Quality configuration defining source files and the ESLint executable.
  * @param all Whether to inspect every configured source file instead of changed files.
- * @param selectedFiles Optional exact file set to scan incrementally.
  *
  * @return Validated ESLint reports for the selected source files.
  */
@@ -1160,7 +1157,6 @@ function assertKnipPath(cfg: QualityCfg, path: string, label: string): string {
 }
 /** Converts Knip's validated issue inventory into dead-code review findings.
  * @param cfg Quality configuration defining scope and explicit entry-point contracts.
- * @param importedConsumers Export names referenced by configured source files.
  * @returns Knip findings with safe export-modifier changes marked autofixable.
  */
 function collectKnipFindings(cfg: QualityCfg, importedConsumers = importedExportConsumers(cfg)): DeadCodeFinding[] {
@@ -1433,7 +1429,6 @@ function acceptTypeSafeEdits(
 }
 /** Prints dead-code findings and sets a failing process status for autofixable issues.
  * @param findings Findings collected by the dead-code coordinator.
- * @param typeSafetyVerified Whether the candidate autofixes passed TypeScript safety checks.
  */
 function printDeadCodeFindings(findings: DeadCodeFinding[], typeSafetyVerified = true): void {
 	if (!findings.length) {
