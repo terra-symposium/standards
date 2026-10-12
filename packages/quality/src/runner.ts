@@ -27,6 +27,7 @@ import { qualityProgress } from './progress.js';
 import { securityFindings } from './security.js';
 import { spawnSync } from 'node:child_process';
 import { srcFiles, workingSrcFiles } from './files.js';
+import { writeHistoryReport } from './history-report.js';
 
 // DATA
 import { DOCUMENTATION_DESCRIPTION_NOTICE } from './documentation.js';
@@ -74,7 +75,7 @@ const CLI_CMDS = new Set([
 	'knip',
 	'types',
 ]);
-const CLI_FLAGS = new Set(['--all', '--warn', '--strict', '--skip-commands', '--skip-recommendations', '--help', '-h', '--version', '-v', '--report-json', '--branch', '--base-sha', '--repository']);
+const CLI_FLAGS = new Set(['--all', '--warn', '--strict', '--skip-commands', '--skip-recommendations', '--help', '-h', '--version', '-v', '--report-json']);
 const TOOL_OUTPUT_MAX_BUFFER = 64 * 1024 * 1024;
 const ESLINT_BATCH_SIZE = 10;
 const ESLINT_ARGUMENT_BUDGET = 64 * 1024;
@@ -93,6 +94,17 @@ export type QualityJsonReport = {
 let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
 let reportStageName: string | undefined;
 let reportGitHubData: GitHubReport | undefined;
+
+/** Stable, artifact-safe summary of a single CLI invocation. */
+export type QualityJsonReport = {
+	schemaVersion: 1;
+	generatedAt: string;
+	command: string;
+	scope: 'all' | 'changed';
+	checks: { name: string; status: 'passed' | 'findings' | 'failed' | 'skipped'; findings: number }[];
+};
+let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
+let reportStageName: string | undefined;
 
 /*//////////////////////////////////////////////////
 REGEX
@@ -1432,6 +1444,13 @@ function acceptTypeSafeEdits(
  * @param typeSafetyVerified Whether the candidate autofixes passed TypeScript safety checks.
  */
 function printDeadCodeFindings(findings: DeadCodeFinding[], typeSafetyVerified = true): void {
+	if (reportStages) {
+		const stage = reportStages.get('dead-code');
+		if (stage) {
+			stage.findings = findings.length;
+			if (findings.length) stage.status = 'findings';
+		}
+	}
 	if (!findings.length) {
 		console.error('  ✓ dead-code checks passed; no autofixable findings or manual warnings remain');
 		return;
@@ -2092,54 +2111,36 @@ function runDocumentation(cfg: QualityCfg, opts: QualityOptions, args: string[],
  */
 export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): void {
 	validCliArgs(args);
-	const reportIdx = args.indexOf('--report-json');
-	const reportPath = reportIdx < 0 ? undefined : args[reportIdx + 1];
-	const cmdArgs = reportIdx < 0 ? args : args.filter((_, i) => i !== reportIdx && i !== reportIdx + 1);
+	const reportIndex = args.indexOf('--report-json');
+	const reportPath = reportIndex < 0 ? undefined : args[reportIndex + 1];
+	const commandArgs = reportIndex < 0 ? args : args.filter((_, i) => i !== reportIndex && i !== reportIndex + 1);
 	if (!reportPath) {
-		dispatchQualityCli(cfg, cmdArgs);
+		dispatchQualityCli(cfg, commandArgs);
 		return;
 	}
 	reportStages = new Map();
 	reportStageName = undefined;
-	reportGitHubData = undefined;
 	try {
-		dispatchQualityCli(cfg, cmdArgs);
+		dispatchQualityCli(cfg, commandArgs);
 	} finally {
-		const executed = [...reportStages.values()].filter((s) => {
-			if (s.name.includes('/') || s.name.startsWith('recommendation:')) return false;
+		const executed = [...reportStages.values()].filter((stage) => {
+			if (stage.name.includes('/') || stage.name.startsWith('recommendation:')) return false;
 			const names: Record<string, QualityCheckName> = { imports: 'import', naming: 'name', aliases: 'alias', forwarding: 'forward', documentation: 'document', typecheck: 'type' };
-			const check = names[s.name] ?? ((s.name.startsWith('command:') ? 'command' : s.name) as QualityCheckName);
+			const check = names[stage.name] ?? (stage.name.startsWith('command:') ? 'command' : stage.name) as QualityCheckName;
 			if (!qualityCheckEnabled(cfg, check)) return false;
-			if (s.name === 'security' && !cfg.security) return false;
-			if (s.name === 'repeated-classes' && !cfg.repeatedClasses) return false;
-			if (s.name === 'regex-dedup' && !cfg.regexDedup) return false;
-			if (s.name === 'ui-patterns' && !cfg.uiPatterns) return false;
+			if (stage.name === 'security' && !cfg.security) return false;
+			if (stage.name === 'repeated-classes' && !cfg.repeatedClasses) return false;
+			if (stage.name === 'regex-dedup' && !cfg.regexDedup) return false;
+			if (stage.name === 'ui-patterns' && !cfg.uiPatterns) return false;
 			return true;
 		});
-		const standard = [
-			'documentation',
-			'format',
-			'imports',
-			'naming',
-			'forwarding',
-			'lint',
-			'dead-code',
-			'typecheck',
-			'diff',
-			'aliases',
-			'security',
-			'repeated-classes',
-			'regex-dedup',
-			'ui-patterns',
-			'github',
-		];
+		const standard = ['documentation', 'format', 'imports', 'naming', 'forwarding', 'lint', 'dead-code', 'typecheck', 'diff', 'aliases', 'security', 'repeated-classes', 'regex-dedup', 'ui-patterns'];
 		const report: QualityJsonReport = {
 			schemaVersion: 1,
 			generatedAt: new Date().toISOString(),
-			command: cmdArgs.find((arg) => !arg.startsWith('-')) ?? 'quality',
-			scope: cmdArgs.includes('--all') || cmdArgs.includes('quality:all') ? 'all' : 'changed',
-			checks: [...executed, ...standard.filter((name) => !executed.some((s) => s.name === name)).map((name) => ({ name, status: 'skipped' as const, findings: 0 }))],
-			...(reportGitHubData ? { github: reportGitHubData } : {}),
+			command: commandArgs.find((arg) => !arg.startsWith('-')) ?? 'quality',
+			scope: commandArgs.includes('--all') || commandArgs.includes('quality:all') ? 'all' : 'changed',
+			checks: [...executed, ...standard.filter((name) => !executed.some((stage) => stage.name === name)).map((name) => ({ name, status: 'skipped' as const, findings: 0 }))],
 		};
 		writeFileSync(resolve(cfg.root, reportPath), `${JSON.stringify(report, null, 2)}\n`);
 		reportStages = undefined;
@@ -2162,10 +2163,8 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void {
 	}
 	if (args.includes('--help') || args.includes('-h')) {
 		console.info('Usage: terra-quality <command> [options]');
-		console.info('Commands include quality, history, github, document, format, lint, knip, types, single-use, dead-code, security, and domain.');
-		console.info(
-			'Options: --all, --warn, --strict, --skip-commands, --skip-recommendations, --report-json <path>, --repository owner/name; history also accepts --branch <name> and --base-sha <sha>.',
-		);
+		console.info('Commands include quality, history, document, format, lint, knip, types, single-use, dead-code, security, and domain.');
+		console.info('Options: --all, --warn, --strict, --skip-commands, --skip-recommendations, --report-json <path>.');
 		return;
 	}
 	const cmd = args.find((a) => !a.startsWith('-')) ?? 'quality';
@@ -2329,23 +2328,21 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
 		runQualityCli({} as QualityCfg, args);
 		return;
 	}
-	const reportIdx = args.indexOf('--report-json');
-	const cmd = args.find((arg, i) => i !== reportIdx + 1 && !arg.startsWith('-')) ?? 'quality';
-	if (cmd === 'history') {
-		const reportPath = reportIdx < 0 ? undefined : args[reportIdx + 1];
+	const reportIndex = args.indexOf('--report-json');
+	const command = args.find((arg, index) => index !== reportIndex + 1 && !arg.startsWith('-')) ?? 'quality';
+	if (command === 'history') {
+		const reportPath = reportIndex < 0 ? undefined : args[reportIndex + 1];
 		if (!reportPath) throw new Error('terra-quality history requires --report-json <path>.');
-		const branch = optVal(args, '--branch');
-		const baseSha = optVal(args, '--base-sha');
-		writeHistoryReport(process.cwd(), reportPath, { ...(branch ? { branch } : {}), ...(baseSha ? { baseSha } : {}) });
+		writeHistoryReport(process.cwd(), reportPath);
 		return;
 	}
 	const cfg = loadQualityCfg(file);
 	const lintCmds = new Set(['quality', 'quality:all', 'quality:baseline', 'document', 'maintain', 'dead-code', 'knip', 'lint', 'naming', 'single-use']);
-	if (lintCmds.has(cmd) && qualityCheckEnabled(cfg, 'lint')) {
+	if (lintCmds.has(command) && qualityCheckEnabled(cfg, 'lint')) {
 		const flatCfg = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts', 'eslint.config.cts']
 			.map((config) => resolve(cfg.root, config))
 			.find((config) => existsSync(config));
-		if (!flatCfg) throw new Error(`ESLint flat config is required for ${cmd}. Add eslint.config.js, eslint.config.mjs, or eslint.config.ts at ${cfg.root} before running Terra Quality.`);
+		if (!flatCfg) throw new Error(`ESLint flat config is required for ${command}. Add eslint.config.js, eslint.config.mjs, or eslint.config.ts at ${cfg.root} before running Terra Quality.`);
 	}
 	runQualityCli(cfg, args);
 }
@@ -2356,19 +2353,12 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
  * @param args CLI arguments to validate before configuration or source changes.
  */
 function validCliArgs(args: string[]): void {
-	const reportIdx = args.indexOf('--report-json');
-	if (reportIdx >= 0 && (!args[reportIdx + 1] || args[reportIdx + 1].startsWith('-') || args.lastIndexOf('--report-json') !== reportIdx)) throw new Error('--report-json requires one output path.');
-	for (const flag of ['--branch', '--base-sha', '--repository']) {
-		const idx = args.indexOf(flag);
-		if (flag === '--repository') {
-			for (const occurrence of args.flatMap((arg, i) => (arg === flag ? [i] : []))) {
-				if (!args[occurrence + 1] || args[occurrence + 1].startsWith('-')) throw new Error(`${flag} requires an owner/name value.`);
-			}
-		} else if (idx >= 0 && (!args[idx + 1] || args[idx + 1].startsWith('-') || args.lastIndexOf(flag) !== idx)) throw new Error(`${flag} requires one value.`);
-	}
-	const cmdArgs = args.filter((_, i) => i !== reportIdx + 1 || reportIdx < 0);
-	const cmd = cmdArgs.find((arg) => !arg.startsWith('-')) ?? 'quality';
-	const unknownFlags = cmdArgs.filter((arg) => arg.startsWith('-') && !CLI_FLAGS.has(arg));
+	const reportIndex = args.indexOf('--report-json');
+	if (reportIndex >= 0 && (!args[reportIndex + 1] || args[reportIndex + 1].startsWith('-') || args.lastIndexOf('--report-json') !== reportIndex))
+		throw new Error('--report-json requires one output path.');
+	const commandArgs = args.filter((_, i) => i !== reportIndex + 1 || reportIndex < 0);
+	const cmd = commandArgs.find((arg) => !arg.startsWith('-')) ?? 'quality';
+	const unknownFlags = commandArgs.filter((arg) => arg.startsWith('-') && !CLI_FLAGS.has(arg));
 	if (!CLI_CMDS.has(cmd) || unknownFlags.length) throw new Error(`Unknown quality CLI arguments: ${[...(!CLI_CMDS.has(cmd) ? [cmd] : []), ...unknownFlags].join(', ')}`);
 }
 

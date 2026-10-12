@@ -1,15 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-/*//////////////////////////////////////////////////
-REGEX
-//////////////////////////////////////////////////*/
-const S_REGEX = /\s+/;
-const GIT_I_REGEX = /\.git$/i;
-const A_F_D_40_I_REGEX = /^[a-f\d]{40}$/i;
 
 /** Per-commit history data that is safe to persist in the dashboard. */
-export type HistoryCommitReport = { sha: string; authorDate: string; additions: number; deletions: number; sourceLines: number };
+export type HistoryCommitReport = {
+	sha: string;
+	authorDate: string;
+	additions: number;
+	deletions: number;
+	sourceLines: number;
+};
 
 /** Versioned local Git history snapshot or push delta. */
 export type HistoryReport = {
@@ -23,11 +23,9 @@ export type HistoryReport = {
 	commits: HistoryCommitReport[];
 };
 
-const SRC_EXT = /\.(?:astro|c|cc|cpp|cs|css|go|html|java|js|jsx|jsonl|kt|less|m|mdx|php|py|rb|rs|scss|sh|sql|svelte|swift|ts|tsx|vue)$/i;
-const EXCLUDED_DIR =
-	/^(?:\.git|\.github|\.next|\.nuxt|\.output|\.turbo|\.vercel|\.netlify|\.astro|\.cache|build|coverage|dist|docs?|documentation|generated|vendor|node_modules|bower_components|target|out|public|static|storybook-static|test-results)$/i;
-const EXCLUDED_FILE =
-	/^(?:package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig(?:\.[^.]+)?\.json|(?:astro|eslint|prettier|vite|vitest|webpack|rollup|tailwind|postcss|jest|playwright|babel|next|netlify)\.config\.[^.]+|Dockerfile|Makefile)$/i;
+const SOURCE_EXT = /\.(?:astro|c|cc|cpp|cs|css|go|html|java|js|jsx|jsonl|kt|less|m|mdx|php|py|rb|rs|scss|sh|sql|svelte|swift|ts|tsx|vue)$/i;
+const EXCLUDED_DIR = /^(?:\.git|\.github|\.next|\.nuxt|\.output|\.turbo|\.vercel|\.netlify|\.astro|\.cache|build|coverage|dist|docs?|documentation|generated|vendor|node_modules|bower_components|target|out|public|static|storybook-static|test-results)$/i;
+const EXCLUDED_FILE = /^(?:package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig(?:\.[^.]+)?\.json|(?:astro|eslint|prettier|vite|vitest|webpack|rollup|tailwind|postcss|jest|playwright|babel|next|netlify)\.config\.[^.]+|Dockerfile|Makefile)$/i;
 const HISTORY_BATCH_SIZE = 50;
 const BLOB_BATCH_SIZE = 250;
 const GIT_OUTPUT_LIMIT = 128 * 1024 * 1024;
@@ -43,7 +41,7 @@ export function isHistorySourcePath(path: string): boolean {
 	if (!parts.length || parts.some((part) => part === '..' || part === '')) return false;
 	if (parts.slice(0, -1).some((part) => EXCLUDED_DIR.test(part))) return false;
 	const file = parts.at(-1) ?? '';
-	return SRC_EXT.test(file) && !EXCLUDED_FILE.test(file) && !/\.(?:config|generated|gen|min|map|snap|lock)\.[^.]+$/i.test(file) && !/^\./.test(file);
+	return SOURCE_EXT.test(file) && !EXCLUDED_FILE.test(file) && !/\.(?:config|generated|gen|min|map|snap|lock)\.[^.]+$/i.test(file) && !/^\./.test(file);
 }
 
 /**
@@ -76,13 +74,13 @@ function gitBuffer(root: string, args: string[], input: string): Buffer {
  * @param root Git checkout path.
  * @return The owner/repository name.
  */
-function repoName(root: string): string {
+function repositoryName(root: string): string {
 	const fromEnvironment = process.env.GITHUB_REPOSITORY;
-	if (fromEnvironment && /^[^/]+\/[^/]+$/.test(fromEnvironment)) return fromEnvironment.replace(GIT_I_REGEX, '');
+	if (fromEnvironment && /^[^/]+\/[^/]+$/.test(fromEnvironment)) return fromEnvironment.replace(/\.git$/i, '');
 	const remote = git(root, ['config', '--get', 'remote.origin.url']).trim();
 	const match = remote.match(/(?:github\.com[:/])([^/]+\/[^/]+?)(?:\.git)?$/i);
 	if (!match) throw new Error('Set GITHUB_REPOSITORY or use a GitHub origin remote to generate a history report.');
-	return match[1].replace(GIT_I_REGEX, '');
+	return match[1].replace(/\.git$/i, '');
 }
 
 /**
@@ -91,11 +89,11 @@ function repoName(root: string): string {
  * @return The push base SHA, or null when no usable base is present.
  */
 function pushBase(): string | null {
-	const ePath = process.env.GITHUB_EVENT_PATH;
-	if (!ePath) return null;
+	const eventPath = process.env.GITHUB_EVENT_PATH;
+	if (!eventPath) return null;
 	try {
-		const e = JSON.parse(readFileSync(ePath, 'utf8')) as { before?: unknown };
-		return typeof e.before === 'string' && A_F_D_40_I_REGEX.test(e.before) && !/^0{40}$/.test(e.before) ? e.before : null;
+		const event = JSON.parse(readFileSync(eventPath, 'utf8')) as { before?: unknown };
+		return typeof event.before === 'string' && /^[a-f\d]{40}$/i.test(event.before) && !/^0{40}$/.test(event.before) ? event.before : null;
 	} catch {
 		return null;
 	}
@@ -109,7 +107,7 @@ function pushBase(): string | null {
  * @param parents Commit parent SHAs.
  * @param stats Per-commit source line totals to update.
  */
-function srcChanges(root: string, head: string, parents: string[], stats: Map<string, { additions: number; deletions: number }>): void {
+function sourceChanges(root: string, head: string, parents: string[], stats: Map<string, { additions: number; deletions: number }>): void {
 	if (!parents.length) return;
 	const output = git(root, ['diff', '--numstat', '--no-renames', '--no-ext-diff', parents[0], head, '--']);
 	for (const line of output.split('\n')) {
@@ -121,10 +119,10 @@ function srcChanges(root: string, head: string, parents: string[], stats: Map<st
 		if (!isHistorySourcePath(path)) continue;
 		const additions = line.slice(0, firstTab) === '-' ? 0 : Number(line.slice(0, firstTab));
 		const deletions = line.slice(firstTab + 1, secondTab) === '-' ? 0 : Number(line.slice(firstTab + 1, secondTab));
-		const curr = stats.get(head) ?? { additions: 0, deletions: 0 };
-		curr.additions += additions;
-		curr.deletions += deletions;
-		stats.set(head, curr);
+		const current = stats.get(head) ?? { additions: 0, deletions: 0 };
+		current.additions += additions;
+		current.deletions += deletions;
+		stats.set(head, current);
 	}
 }
 
@@ -144,13 +142,13 @@ function readNumstatLog(root: string, range: string, stats: Map<string, { additi
 		const headerEnd = block.indexOf('\n');
 		const header = headerEnd < 0 ? block : block.slice(0, headerEnd);
 		const [sha, parents = ''] = header.replace(/^\n/, '').split('\x00');
-		if (!A_F_D_40_I_REGEX.test(sha)) continue;
-		const parentList = parents.trim().split(S_REGEX).filter(Boolean);
+		if (!/^[a-f\d]{40}$/i.test(sha)) continue;
+		const parentList = parents.trim().split(/\s+/).filter(Boolean);
 		if (parentList.length > 1) {
 			merges.add(sha);
 			continue;
 		}
-		const curr = { additions: 0, deletions: 0 };
+		const current = { additions: 0, deletions: 0 };
 		const body = headerEnd < 0 ? '' : block.slice(headerEnd + 1);
 		for (const entry of body.split('\x00')) {
 			const firstTab = entry.indexOf('\t');
@@ -158,10 +156,10 @@ function readNumstatLog(root: string, range: string, stats: Map<string, { additi
 			if (firstTab < 0 || secondTab < 0 || !isHistorySourcePath(entry.slice(secondTab + 1))) continue;
 			const added = entry.slice(0, firstTab);
 			const removed = entry.slice(firstTab + 1, secondTab);
-			curr.additions += added === '-' ? 0 : Number(added);
-			curr.deletions += removed === '-' ? 0 : Number(removed);
+			current.additions += added === '-' ? 0 : Number(added);
+			current.deletions += removed === '-' ? 0 : Number(removed);
 		}
-		stats.set(sha, curr);
+		stats.set(sha, current);
 	}
 	return merges;
 }
@@ -234,15 +232,11 @@ function blobLineCounts(root: string, blobs: string[], cache: Map<string, number
  * @return Commit SHAs, author dates, and parent SHAs.
  */
 function commitMetadata(root: string, range: string): { sha: string; authorDate: string; parents: string[] }[] {
-	return git(root, ['log', '--format=%H%x00%aI%x00%P', '--reverse', '--topo-order', range])
-		.trim()
-		.split('\n')
-		.filter(Boolean)
-		.map((line) => {
-			const [sha, authorDate, parents = ''] = line.split('\x00');
-			if (!A_F_D_40_I_REGEX.test(sha) || !Number.isFinite(Date.parse(authorDate))) throw new Error('Git returned invalid commit metadata.');
-			return { sha, authorDate, parents: parents.trim().split(S_REGEX).filter(Boolean) };
-		});
+	return git(root, ['log', '--format=%H%x00%aI%x00%P', '--reverse', '--topo-order', range]).trim().split('\n').filter(Boolean).map((line) => {
+		const [sha, authorDate, parents = ''] = line.split('\x00');
+		if (!/^[a-f\d]{40}$/i.test(sha) || !Number.isFinite(Date.parse(authorDate))) throw new Error('Git returned invalid commit metadata.');
+		return { sha, authorDate, parents: parents.trim().split(/\s+/).filter(Boolean) };
+	});
 }
 
 /**
@@ -266,52 +260,33 @@ function isAncestor(root: string, base: string, head: string): boolean {
  * Build a complete snapshot or push delta from the local Git object database.
  *
  * @param root Path to the full Git checkout.
- * @param opts Optional repository, branch, or push-base overrides.
+ * @param options Optional repository, branch, or push-base overrides.
  * @return A versioned history report with normalized commit counts.
  */
-export function createHistoryReport(root: string, opts: { repository?: string; branch?: string; baseSha?: string | null } = {}): HistoryReport {
+export function createHistoryReport(root: string, options: { repository?: string; branch?: string; baseSha?: string | null } = {}): HistoryReport {
 	const headSha = git(root, ['rev-parse', 'HEAD']).trim();
-	const branch = opts.branch ?? process.env.GITHUB_REF_NAME ?? git(root, ['branch', '--show-current']).trim();
+	const branch = options.branch ?? process.env.GITHUB_REF_NAME ?? git(root, ['branch', '--show-current']).trim();
 	if (!branch) throw new Error('Set GITHUB_REF_NAME or pass a checked-out branch to generate a history report.');
-	const base = opts.baseSha === undefined ? pushBase() : opts.baseSha;
+	const base = options.baseSha === undefined ? pushBase() : options.baseSha;
 	const delta = !!base && isAncestor(root, base, headSha);
 	const range = delta ? `${base}..${headSha}` : headSha;
 	const commits = commitMetadata(root, range);
 	const changes = new Map<string, { additions: number; deletions: number }>();
 	const merges = readNumstatLog(root, range, changes);
-	for (const commit of commits) if (merges.has(commit.sha)) srcChanges(root, commit.sha, commit.parents, changes);
+	for (const commit of commits) if (merges.has(commit.sha)) sourceChanges(root, commit.sha, commit.parents, changes);
 
 	const lineCounts = new Map<string, number>();
 	const reportCommits: HistoryCommitReport[] = [];
 	for (let start = 0; start < commits.length; start += HISTORY_BATCH_SIZE) {
 		const batch = commits.slice(start, start + HISTORY_BATCH_SIZE).map((commit) => ({ commit, blobs: parseTree(root, commit.sha) }));
-		blobLineCounts(
-			root,
-			batch.flatMap((i) => i.blobs),
-			lineCounts,
-		);
+		blobLineCounts(root, batch.flatMap((item) => item.blobs), lineCounts);
 		for (const { commit, blobs } of batch) {
 			const changed = changes.get(commit.sha) ?? { additions: 0, deletions: 0 };
-			reportCommits.push({
-				sha: commit.sha,
-				authorDate: commit.authorDate,
-				additions: changed.additions,
-				deletions: changed.deletions,
-				sourceLines: blobs.reduce((total, blob) => total + (lineCounts.get(blob) ?? 0), 0),
-			});
+			reportCommits.push({ sha: commit.sha, authorDate: commit.authorDate, additions: changed.additions, deletions: changed.deletions, sourceLines: blobs.reduce((total, blob) => total + (lineCounts.get(blob) ?? 0), 0) });
 		}
 	}
 
-	return {
-		schemaVersion: 1,
-		mode: delta ? 'delta' : 'snapshot',
-		repository: opts.repository ?? repoName(root),
-		branch,
-		headSha,
-		baseSha: delta ? base : null,
-		generatedAt: new Date().toISOString(),
-		commits: reportCommits,
-	};
+	return { schemaVersion: 1, mode: delta ? 'delta' : 'snapshot', repository: options.repository ?? repositoryName(root), branch, headSha, baseSha: delta ? base : null, generatedAt: new Date().toISOString(), commits: reportCommits };
 }
 
 /**
@@ -319,11 +294,11 @@ export function createHistoryReport(root: string, opts: { repository?: string; b
  *
  * @param root Path to the full Git checkout.
  * @param path Output path relative to the checkout.
- * @param opts Optional repository, branch, or push-base overrides.
+ * @param options Optional repository, branch, or push-base overrides.
  * @return The generated history report.
  */
-export function writeHistoryReport(root: string, path: string, opts?: { repository?: string; branch?: string; baseSha?: string | null }): HistoryReport {
-	const report = createHistoryReport(root, opts);
+export function writeHistoryReport(root: string, path: string, options?: { repository?: string; branch?: string; baseSha?: string | null }): HistoryReport {
+	const report = createHistoryReport(root, options);
 	writeFileSync(resolve(root, path), `${JSON.stringify(report, null, 2)}\n`);
 	return report;
 }

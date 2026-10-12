@@ -6,14 +6,13 @@
     "dev": "astro dev",
     "build": "astro build",
     "test": "tsx --test test/*.test.ts",
-    "db:migrate": "node --experimental-strip-types scripts/migrate.ts",
-    "history:import": "tsx scripts/import-local-history.ts",
-    "reports:import": "tsx scripts/import-local-build-report.ts"
+    "db:migrate": "node --experimental-strip-types scripts/migrate.ts"
   },
   "dependencies": {
-    "@astrojs/react": "^7.0.1",
+    "@astrojs/react": "^4.4.2",
     "@neondatabase/serverless": "^1.0.2",
-    "astro": "^7.3.8",
+    "astro": "^5.16.6",
+    "fflate": "^0.8.2",
     "fast-xml-parser": "^5.2.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
