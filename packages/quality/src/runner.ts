@@ -89,19 +89,6 @@ export type QualityJsonReport = {
 	command: string;
 	scope: 'all' | 'changed';
 	checks: { name: string; status: 'passed' | 'findings' | 'failed' | 'skipped'; findings: number }[];
-	github?: GitHubReport;
-};
-let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
-let reportStageName: string | undefined;
-let reportGitHubData: GitHubReport | undefined;
-
-/** Stable, artifact-safe summary of a single CLI invocation. */
-export type QualityJsonReport = {
-	schemaVersion: 1;
-	generatedAt: string;
-	command: string;
-	scope: 'all' | 'changed';
-	checks: { name: string; status: 'passed' | 'findings' | 'failed' | 'skipped'; findings: number }[];
 };
 let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
 let reportStageName: string | undefined;
@@ -552,6 +539,7 @@ function runLint(cfg: QualityCfg, opts: QualityOptions, exhaustive = false, dead
  * @param cfg Quality configuration defining the repository and ESLint executable.
  * @param reports ESLint reports containing unused private function declarations.
  * @param changedFiles Set updated with files modified by the fixer.
+ * @param importedConsumers Export names referenced by configured source files.
  *
  * @return Number of unused function declarations removed.
  */
@@ -793,6 +781,7 @@ function runFocusedEslint(cfg: QualityCfg, flatCfg: string, files: string[]): Re
  *
  * @param cfg Quality configuration defining source files and the ESLint executable.
  * @param all Whether to inspect every configured source file instead of changed files.
+ * @param selectedFiles Optional exact file set to scan incrementally.
  *
  * @return Validated ESLint reports for the selected source files.
  */
@@ -1169,6 +1158,7 @@ function assertKnipPath(cfg: QualityCfg, path: string, label: string): string {
 }
 /** Converts Knip's validated issue inventory into dead-code review findings.
  * @param cfg Quality configuration defining scope and explicit entry-point contracts.
+ * @param importedConsumers Export names referenced by configured source files.
  * @returns Knip findings with safe export-modifier changes marked autofixable.
  */
 function collectKnipFindings(cfg: QualityCfg, importedConsumers = importedExportConsumers(cfg)): DeadCodeFinding[] {
