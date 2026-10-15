@@ -16,16 +16,6 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import type { QualityCfg } from './runner.js';
 
 /*//////////////////////////////////////////////////
-CONFIG
-//////////////////////////////////////////////////*/
-
-// File discovery is shared by nearly every check. Cache by the effective
-// discovery inputs so a full run walks the repository once per scope instead
-// of once per check. The cache is process-local and naturally disappears
-// between CLI invocations; source edits do not change the file set.
-const fileCache = new Map<string, string[]>();
-
-/*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
 
@@ -37,22 +27,14 @@ HELPERS
  * @return Sorted absolute paths for files that belong to the configured source scope.
  */
 export function srcFiles(cfg: QualityCfg): string[] {
-	const cacheKey = JSON.stringify([cfg.root, cfg.sourceRoots, cfg.includeRoots ?? [], cfg.extensions, cfg.skippedDirectories ?? [], cfg.skippedFiles ?? [], cfg.excludeTests ?? false]);
-	const cached = fileCache.get(cacheKey);
-	// Quality stages can rename or generate source files. Do not reuse a stale
-	// inventory after a discovered path disappears (for example, naming moves a
-	// legacy page into its canonical route directory).
-	if (cached && cached.every((f) => existsSync(f))) return cached;
-	if (cached) fileCache.delete(cacheKey);
 	const roots = [...cfg.sourceRoots, ...(cfg.includeRoots ?? [])];
 	const exts = new Set(cfg.extensions);
 	const skipped = new Set(cfg.skippedDirectories ?? []);
-	const testFile = (file: string): boolean => cfg.excludeTests === true && /(?:^|\.)(?:test|spec)\.[^/]+$/u.test(file.replace(/\\/g, '/'));
 	const files: string[] = [];
 	const walk = (dir: string): void => {
 		if (!existsSync(dir)) return;
 		if (statSync(dir).isFile()) {
-			if (exts.has(dir.slice(dir.lastIndexOf('.'))) && !cfg.skippedFiles?.includes(dir) && !testFile(dir)) files.push(dir);
+			if (exts.has(dir.slice(dir.lastIndexOf('.'))) && !cfg.skippedFiles?.includes(dir)) files.push(dir);
 			return;
 		}
 		for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -60,14 +42,11 @@ export function srcFiles(cfg: QualityCfg): string[] {
 				if (!skipped.has(e.name)) walk(join(dir, e.name));
 				continue;
 			}
-			const file = join(dir, e.name);
-			if (exts.has(e.name.slice(e.name.lastIndexOf('.'))) && !cfg.skippedFiles?.includes(file) && !testFile(file)) files.push(file);
+			if (exts.has(e.name.slice(e.name.lastIndexOf('.'))) && !cfg.skippedFiles?.includes(join(dir, e.name))) files.push(join(dir, e.name));
 		}
 	};
 	for (const root of roots) walk(root);
-	const result = files.sort((a, b) => a.localeCompare(b));
-	fileCache.set(cacheKey, result);
-	return result;
+	return files.sort((a, b) => a.localeCompare(b));
 }
 
 /**

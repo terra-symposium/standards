@@ -14,11 +14,11 @@ import React, { Component } from 'react';
 CONFIG
 //////////////////////////////////////////////////*/
 
-/** Receives a render error and the component metadata needed for reporting. */
+/** Receives a render error and boundary metadata for application-owned logging. */
 export type ErrorReporter = (err: Error, report: { name: string; componentStack: string | null }) => void;
-/** Configurable inputs for the reusable React error boundary component. */
+/** Configuration and child content accepted by the reusable React error boundary. */
 export type ErrorBoundaryProps = { children?: React.ReactNode; fallback?: (err: Error) => React.ReactNode; name?: string; resetKey?: string; onError?: ErrorReporter };
-/** Props accepted by a component returned from `withErrorBoundary`. */
+/** Internal React state containing the current descendant render error, if any. */
 export type ErrorBoundaryState = { error: Error | null };
 
 /*//////////////////////////////////////////////////
@@ -32,9 +32,10 @@ HELPERS
  * @returns A component with the same props that renders through an error boundary.
  */
 export function withErrorBoundary<P extends object>(ComponentToWrap: React.ComponentType<P>, name: string, onErr?: ErrorReporter): React.ComponentType<P> {
-	/** Renders the wrapped component inside its configured error boundary.
-	 * @param props Props forwarded to the wrapped component.
-	 * @return The wrapped component rendered through the error boundary.
+	/**
+	 * Renders the wrapped component inside the configured boundary.
+	 * @param props Props forwarded unchanged to the wrapped component.
+	 * @returns The wrapped component as a React element under the error boundary.
 	 */
 	function BoundedComponent(props: P): React.JSX.Element {
 		return (

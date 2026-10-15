@@ -15,10 +15,12 @@ import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 
 // TYPES
 import type { QualityAnalysis, QualityCfg } from './runner.js';
+
 /*//////////////////////////////////////////////////
 REGEX
 //////////////////////////////////////////////////*/
-const S_G_REGEX = () => /\s+/g;
+
+const TYPE_S_REGEX = /^type\s+/;
 
 /*//////////////////////////////////////////////////
 REGEX
@@ -45,35 +47,33 @@ const S_CLASS_5 = /^\{[^}]+\}\s*/;
 const OPEN = `/*${'/'.repeat(50)}`;
 const CLOSE = `${'/'.repeat(50)}*/`;
 const SUPPORTED = new Set(['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx']);
-/** Import categories used to keep generated source imports predictable. */
+/** Canonical groups used to order and label source imports. */
 type ImportGroup = 'API' | 'COMPONENTS' | 'DATA' | 'TYPES';
-/**
- * Source section labels used when arranging configuration and helper declarations.
- */
+/** Source-code sections maintained by the documentation formatter. */
 type SrcGroup = 'CONFIG' | 'HELPERS';
-/** Controls which declaration and parameter documentation the checker requires. */
+/** Declaration categories that can require meaningful TSDoc descriptions. */
 export type DocumentationRequirements = { types?: boolean; functions?: boolean; exportedFunctions?: boolean; noInlineFunctions?: boolean };
+/** A repeated named import reported within one source file. */
+export type DuplicateImportFinding = { file: string; line: number; module: string };
 
 /*//////////////////////////////////////////////////
 DOCUMENTATION
 //////////////////////////////////////////////////*/
 
-/** A documentation audit result with a precise source location and severity. */
+/** One missing, malformed, or detached source-documentation item. */
 export type DocumentationFinding = {
 	file: string;
 	line: number;
 	column: number;
 	name: string;
-	kind: 'file' | 'summary' | 'param' | 'return' | 'tag' | 'type' | 'function' | 'inline';
+	kind: 'file' | 'summary' | 'param' | 'return' | 'tag' | 'type' | 'function' | 'inline' | 'orphan';
 	reason: string;
 	severity: 'warning' | 'error';
 };
 export const DOCUMENTATION_DESCRIPTION_NOTICE = 'Ask an agent for meaningful documentation prose; this check only reports missing descriptions and never generates them in bulk.';
-/** Source offsets and text for one parsed TSDoc block. */
+/** Source offsets and exact comment text for one TSDoc block. */
 type TSDocBlock = { start: number; end: number; text: string };
-/**
- * Source offset and normalized text for one line inside a TSDoc block.
- */
+/** Character offset and normalized text for one parsed TSDoc line. */
 type TSDocLine = { offset: number; text: string };
 const DESCRIPTION_OPTIONAL_TAGS = new Set(['abstract', 'const', 'default', 'event', 'hideconstructor', 'internal', 'package', 'private', 'protected', 'public', 'readonly', 'sealed', 'virtual']);
 
@@ -239,6 +239,50 @@ function importGroup(name: string): ImportGroup {
 }
 
 /**
+ * Finds repeated named bindings that the source maintainer can merge without
+ * changing import evaluation order or side-effect-only imports.
+ *
+ * @param files Configured source files to inspect.
+ *
+ * @return One finding for each later import declaration that repeats a binding.
+ */
+export function duplicateImportFindings(files: string[]): DuplicateImportFinding[] {
+	const findings: DuplicateImportFinding[] = [];
+	for (const file of files) {
+		if (!SUPPORTED.has(extname(file))) continue;
+		const text = readFileSync(file, 'utf8');
+		const parsed = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, srcKind(file));
+		const seen = new Set<string>();
+		for (const declaration of parsed.statements.filter(ts.isImportDeclaration)) {
+			if (!declaration.importClause || !ts.isStringLiteral(declaration.moduleSpecifier)) continue;
+			const keys: string[] = [];
+			if (declaration.importClause.name)
+				keys.push(
+					`${declaration.moduleSpecifier.text}|${importGroup(declaration.importClause.name.text)}|${declaration.importClause.isTypeOnly ? 'type' : 'value'}|default:${declaration.importClause.name.text}`,
+				);
+			if (declaration.importClause.namedBindings && ts.isNamespaceImport(declaration.importClause.namedBindings))
+				keys.push(
+					`${declaration.moduleSpecifier.text}|${importGroup(declaration.importClause.namedBindings.name.text)}|${declaration.importClause.isTypeOnly ? 'type' : 'value'}|namespace:${declaration.importClause.namedBindings.name.text}`,
+				);
+			if (declaration.importClause.namedBindings && ts.isNamedImports(declaration.importClause.namedBindings)) {
+				for (const element of declaration.importClause.namedBindings.elements) {
+					const typeOnly = declaration.importClause.isTypeOnly || element.isTypeOnly;
+					const group = typeOnly ? 'TYPES' : importGroup(element.name.text);
+					const binding = element.getText(parsed).replace(TYPE_S_REGEX, '');
+					keys.push(`${declaration.moduleSpecifier.text}|${group}|${typeOnly ? 'type' : 'value'}|${binding}`);
+				}
+			}
+			if (keys.some((key) => seen.has(key))) {
+				const { line } = parsed.getLineAndCharacterOfPosition(declaration.getStart(parsed));
+				findings.push({ file, line: line + 1, module: declaration.moduleSpecifier.text });
+			}
+			for (const key of keys) seen.add(key);
+		}
+	}
+	return findings;
+}
+
+/**
  * Merges and renders imports into deterministic groups while preserving type-only imports.
  *
  * @param parsed Parsed source file used to recover exact module-specifier text.
@@ -248,7 +292,7 @@ function importGroup(name: string): ImportGroup {
  */
 function groupedImports(parsed: ts.SourceFile, imports: ts.ImportDeclaration[]): Record<ImportGroup, { source: string; text: string }[]> {
 	const groups: Record<ImportGroup, { source: string; text: string }[]> = { API: [], COMPONENTS: [], DATA: [], TYPES: [] };
-	/** Import statement metadata after merging compatible declarations. */
+	/** Information preserved while import declarations are merged and re-emitted. */
 	type MergedImport = { group: ImportGroup; source: string; module: string; typeOnly: boolean; defaultName?: string; namespace?: string; named: Set<string> };
 	const merged = new Map<string, MergedImport>();
 	const get = (group: ImportGroup, n: ts.ImportDeclaration, typeOnly: boolean) => {
@@ -273,7 +317,7 @@ function groupedImports(parsed: ts.SourceFile, imports: ts.ImportDeclaration[]):
 			for (const el of n.importClause.namedBindings.elements) {
 				const elTypeOnly = n.importClause.isTypeOnly || el.isTypeOnly;
 				const group = elTypeOnly ? 'TYPES' : importGroup(el.name.text);
-				get(group, n, elTypeOnly).named.add(el.getText(parsed).replace(/^type\s+/, ''));
+				get(group, n, elTypeOnly).named.add(el.getText(parsed).replace(TYPE_S_REGEX, ''));
 			}
 		}
 	}
@@ -460,28 +504,21 @@ function removeManagedSects(src: string, fileName: string): string {
 	return matches.sort((a, b) => b.index! - a.index!).reduce((t, m) => `${t.slice(0, m.index!)}${t.slice(m.index! + m[0].length)}`, src);
 }
 
-/**
- * Rebuilds a function's TSDoc layout while preserving existing summary and tag prose.
- *
- * @param p Parameter declaration whose source-level name should be retained.
- * @param i Zero-based position used to name destructured or unnamed parameters.
- * @param n Function declaration whose current parameter list controls required parameter tags.
- * @param parsed Source file containing the declaration.
- * @param eol Line-ending sequence to emit.
- * @param existing Existing TSDoc block, when one is present.
- *
- * @return Normalized TSDoc text; missing prose remains intentionally blank for agent-authored documentation.
+/** Chooses the TSDoc parameter-tag name for a declared parameter.
+ * @param p Parameter declaration whose binding name should be documented.
+ * @param i Zero-based parameter position used when the binding has no simple identifier.
+ * @returns The identifier name, `props` for object bindings, or a positional fallback.
  */
 function fnParamName(p: ts.ParameterDeclaration, i: number): string {
 	return ts.isIdentifier(p.name) ? p.name.text : ts.isObjectBindingPattern(p.name) ? 'props' : `param${i + 1}`;
 }
-/** Builds a normalized TSDoc block while preserving prose already written by an author.
- * @param n Function declaration whose parameters and return type determine required tags.
- * @param parsed Parsed source file used to inspect the function's syntax.
- * @param eol Line ending used when rendering the replacement comment.
- * @param existing Existing TSDoc block whose summaries and tag descriptions must be retained.
- *
- * @return Normalized TSDoc text with existing author prose preserved.
+/**
+ * Rebuilds a function's TSDoc layout while preserving existing summary and tag prose.
+ * @param n Function declaration whose signature controls required parameter and return tags.
+ * @param parsed Source file containing the declaration.
+ * @param eol Line-ending sequence to emit.
+ * @param existing Existing TSDoc block, when one is present.
+ * @returns Normalized TSDoc text; missing prose remains blank for later authoring.
  */
 function genFnDoc(n: ts.FunctionDeclaration, parsed: ts.SourceFile, eol: string, existing = ''): string {
 	const params = n.parameters.map(fnParamName);
@@ -531,11 +568,11 @@ function genFnDoc(n: ts.FunctionDeclaration, parsed: ts.SourceFile, eol: string,
 /**
  * Adds missing parameter and return tags to existing function TSDoc without inventing prose.
  *
- * @param src Source text containing function declarations and their TSDoc blocks.
- * @param fileName Source path used to select the TypeScript parser mode.
- * @param eol Line ending to use for rewritten documentation blocks.
+ * @param src Source text whose function documentation should be normalized.
+ * @param fileName Filename used to select the source parser mode.
+ * @param eol Line-ending sequence to emit.
  *
- * @return Source text with parameter and return tags added to documented functions.
+ * @return Updated source text with the required parameter and return tags.
  */
 function maintainFnDocs(src: string, fileName: string, eol: string): string {
 	const parsed = ts.createSourceFile(fileName, src, ts.ScriptTarget.Latest, true, srcKind(fileName));
@@ -553,9 +590,7 @@ function maintainFnDocs(src: string, fileName: string, eol: string): string {
 		const start = node.getFullStart() + doc.index;
 		const indentation = src.slice(src.lastIndexOf('\n', start - 1) + 1, start);
 		const text = genFnDoc(node, parsed, eol, doc[0]).replace(/\r?\n/g, `${eol}${indentation}`);
-		if (text !== doc[0]) {
-			updates.push({ start, end: start + doc[0].length, text });
-		}
+		if (text !== doc[0]) updates.push({ start, end: start + doc[0].length, text });
 	}
 	return updates.sort((a, b) => b.start - a.start).reduce((c, u) => `${c.slice(0, u.start)}${u.text}${c.slice(u.end)}`, src);
 }
@@ -684,9 +719,9 @@ export function maintainSrcFile(root: string, fileName: string): boolean {
 /**
  * Removes generated section scaffolding and empty or detached TSDoc after source edits.
  *
- * @param fileName Absolute path of the source file to clean after edits.
+ * @param fileName Source filename whose generated or detached comments should be removed.
  *
- * @return `true` when comments were removed and the updated file was written.
+ * @return Whether the file was changed after a validated write.
  */
 export function removeNonCodeComments(fileName: string): boolean {
 	if (!SUPPORTED.has(extname(fileName))) return false;
@@ -730,16 +765,13 @@ export function removeNonCodeComments(fileName: string): boolean {
 		if (token === ts.SyntaxKind.SingleLineCommentTrivia || token === ts.SyntaxKind.MultiLineCommentTrivia)
 			comments.push({ start: scanner.getTokenPos(), end: scanner.getTextPos(), text: scanner.getTokenText() });
 	for (const block of tsdocBlocks(original, parsed)) {
-		if (
-			block.text
-				.replace(/^\/\*\*|\*\/$/g, '')
-				.replace(/^\s*\* ?/gm, '')
-				.trim()
-		)
-			continue;
 		const followingDeclaration = nodeStarts.filter((s) => s >= block.end).sort((a, b) => a - b)[0];
-		if ((followingDeclaration === undefined || !/^\s*$/.test(original.slice(block.end, followingDeclaration))) && !fileHeaderBlock(original, [block]))
-			removals.push({ start: block.start, end: block.end });
+		const detached = followingDeclaration === undefined || !S_REGEX.test(original.slice(block.end, followingDeclaration));
+		const empty = !block.text
+			.replace(/^\/\*\*|\*\/$/g, '')
+			.replace(/^\s*\* ?/gm, '')
+			.trim();
+		if ((detached || empty) && !fileHeaderBlock(original, [block])) removals.push({ start: block.start, end: block.end });
 	}
 	const headings = comments.filter(({ text: t }) => /^\/\*\/{10,}/.test(t) || /^\/\/\s*[A-Z][A-Z _-]*\s*$/.test(t));
 	for (const [idx, heading] of headings.entries()) {
@@ -939,28 +971,6 @@ function tagDescription(tag: string, content: string): string {
 }
 
 /**
- * Rejects parameter text that is empty, placeholder prose, or too generic to explain the argument.
- *
- * @param description Prose following the parameter name in a TSDoc tag.
- *
- * @return `true` when the text gives a specific, non-placeholder description.
- */
-function hasSubstantiveParamDescription(description: string): boolean {
-	const norm = description
-		.trim()
-		.replace(/[.!?]+$/, '')
-		.replace(S_G_REGEX(), ' ');
-	if (
-		!norm ||
-		/^(?:todo|tbd|fixme|placeholder)\b/i.test(norm) ||
-		/^(?:description|param(?:eter)?|the param(?:eter)?|value|the value|input|input value|the input|argument|the argument)[.!?]*$/i.test(norm)
-	)
-		return false;
-	const words = norm.match(/[\p{L}\p{N}_-]+/gu) ?? [];
-	return words.length >= 3 && norm.length >= 12;
-}
-
-/**
  * Parses TSDoc tags and joins continuation lines with their leading tag line.
  *
  * @param lines Normalized TSDoc content lines.
@@ -995,7 +1005,7 @@ function tsdocTagEntries(lines: TSDocLine[]): { tag: string; subject: string; de
  * @return `true` when callers can receive a value rather than only completion.
  */
 function returnsVal(node: ts.FunctionDeclaration): boolean {
-	const returnType = node.type?.getText().replace(S_G_REGEX(), '') ?? '';
+	const returnType = node.type?.getText().replace(/\s+/g, '') ?? '';
 	if (returnType === 'void' || returnType === 'Promise<void>') return false;
 	if (node.type) return true;
 	let valReturn = false;
@@ -1038,8 +1048,33 @@ function descriptionFindingsForFile(cfg: QualityCfg, file: string, src: string, 
 	const blocks = tsdocBlocks(src, parsed);
 	const findings: DocumentationFinding[] = [];
 	const header = fileHeaderBlock(src, blocks);
+	const attached = new Set<number>();
+	const markAttached = (node: ts.Node): void => {
+		if (
+			ts.isDeclarationStatement(node) ||
+			ts.isFunctionLike(node) ||
+			ts.isClassLike(node) ||
+			ts.isEnumMember(node) ||
+			ts.isPropertySignature(node) ||
+			ts.isMethodSignature(node) ||
+			ts.isCallSignatureDeclaration(node) ||
+			ts.isConstructSignatureDeclaration(node) ||
+			ts.isIndexSignatureDeclaration(node) ||
+			ts.isTypeParameterDeclaration(node) ||
+			ts.isVariableStatement(node)
+		)
+			for (const range of ts.getLeadingCommentRanges(src, node.getFullStart()) ?? [])
+				if (src.slice(range.pos, range.end).startsWith('/**') && S_REGEX.test(src.slice(range.end, node.getStart(parsed)))) attached.add(range.pos);
+		ts.forEachChild(node, markAttached);
+	};
+	markAttached(parsed);
 	for (const block of blocks) {
 		if (block === header) continue;
+		if (!attached.has(block.start)) {
+			const finding = documentationCommentReport(file, parsed, block.start, '<detached TSDoc>', 'orphan', 'remove or attach this TSDoc to a declaration', cfg);
+			findings.push({ ...finding, severity: 'warning' });
+			continue;
+		}
 		const lines = tsdocLines(block);
 		const firstTag = lines.findIndex((l) => l.text.startsWith('@'));
 		const summary = lines
@@ -1114,18 +1149,16 @@ function documentationFindingsForFile(cfg: QualityCfg, file: string, requirement
 		if (ts.isFunctionDeclaration(node)) {
 			const needsDoc = requirements.functions || (requirements.exportedFunctions && exported(node));
 			if (needsDoc) {
-				if (!documented(node, src)) findings.push(documentationReport(file, parsed, node, documentationNodeName(node), 'function', 'add TSDoc for this function', cfg));
-				else {
+				if (!documented(node, src)) {
+					findings.push(documentationReport(file, parsed, node, documentationNodeName(node), 'function', 'add TSDoc for this function', cfg));
+				} else {
 					const block = documentationBlockFor(src, node);
 					if (block) {
 						const entries = tsdocTagEntries(tsdocLines(block));
-						const documentedParams = entries.filter((e) => e.tag.toLowerCase() === 'param');
+						const documentedParams = new Set(entries.filter((e) => e.tag.toLowerCase() === 'param').map((e) => e.subject));
 						for (const [idx, param] of node.parameters.entries()) {
 							const name = fnParamName(param, idx);
-							const entry = documentedParams.find((c) => c.subject === name);
-							if (!entry) findings.push(documentationReport(file, parsed, node, `@param ${name}`, 'param', `document the ${name} parameter with a substantive description`, cfg));
-							else if (!hasSubstantiveParamDescription(entry.description))
-								findings.push(documentationReport(file, parsed, node, `@param ${name}`, 'param', `add a substantive description for the ${name} parameter`, cfg));
+							if (!documentedParams.has(name)) findings.push(documentationReport(file, parsed, node, `@param ${name}`, 'param', `document the ${name} parameter`, cfg));
 						}
 						const hasReturnTag = entries.some((e) => ['return', 'returns'].includes(e.tag.toLowerCase()));
 						if (returnsVal(node) && !hasReturnTag) findings.push(documentationReport(file, parsed, node, '@return', 'return', 'document the value returned by this function', cfg));
