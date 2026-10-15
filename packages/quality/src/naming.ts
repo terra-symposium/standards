@@ -153,7 +153,10 @@ export type AliasFinding = { file: string; line: number; kind: 'const' | 'type';
 const aliasTgt = (n: ts.Expression): ts.Identifier | ts.PropertyAccessExpression | ts.ElementAccessExpression | undefined =>
 	ts.isIdentifier(n) || ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n) ? n : undefined;
 
-/** Confirms that an identifier keeps the same local binding after its declaration. */
+/** Confirms that an identifier keeps the same local binding after its declaration.
+ * @param symbol Symbol resolved for the identifier.
+ * @return Whether the target remains a stable local binding.
+ */
 function isStableLocalBinding(symbol: ts.Symbol): boolean {
 	if (symbol.flags & ts.SymbolFlags.Alias) return false;
 	const declaration = symbol.valueDeclaration;
@@ -669,8 +672,8 @@ export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | 
 						: checker.getSymbolAtLocation(node);
 				const alias = symbols.get(symbol as ts.Symbol);
 				if (alias && node !== alias.name) {
-					const visibleTarget = checker.getSymbolsInScope(node, ts.SymbolFlags.Type | ts.SymbolFlags.Value).find((candidate) => candidate.name === alias.targetName);
-					if (alias.targetSymbol && visibleTarget !== alias.targetSymbol) {
+					const visibleTgt = checker.getSymbolsInScope(node, ts.SymbolFlags.Type | ts.SymbolFlags.Value).find((c) => c.name === alias.targetName);
+					if (alias.targetSymbol && visibleTgt !== alias.targetSymbol) {
 						shadowed.add(alias);
 						return;
 					}
@@ -685,12 +688,12 @@ export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | 
 			ts.forEachChild(node, visit);
 		};
 		visit(src);
-		const safeAliases = aliases.filter((alias) => !shadowed.has(alias));
-		if (!safeAliases.length) continue;
-		const safeAliasSet = new Set(safeAliases);
-		const safeEdits = edits.filter((edit) => safeAliasSet.has(edit.alias));
-		edits.splice(0, edits.length, ...safeEdits);
-		for (const alias of safeAliases) {
+		const sAliases = aliases.filter((alias) => !shadowed.has(alias));
+		if (!sAliases.length) continue;
+		const sAliasSet = new Set(sAliases);
+		const sEdits = edits.filter((edit) => sAliasSet.has(edit.alias));
+		edits.splice(0, edits.length, ...sEdits);
+		for (const alias of sAliases) {
 			findings.push({
 				file: displayPath(cfg, src.fileName),
 				line: src.getLineAndCharacterOfPosition(alias.name.getStart(src)).line + 1,
