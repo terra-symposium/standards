@@ -100,17 +100,14 @@ test('captures page navigation for tests that do not destructure the load fixtur
 	const reportFile = path.join(root, 'playwright-report.json');
 	await fs.writeFile(
 		specFile,
-		`import { loadTest as test } from ${JSON.stringify(new URL('../dist/lib/playwright.js', import.meta.url).href)};\ntest('navigates without using load', async ({ page }) => { await page.goto('data:text/html,<title>loaded</title>'); });\n`,
+		`import { loadTest as test } from ${JSON.stringify(new URL('../dist/playwright.js', import.meta.url).href)};\ntest('navigates without using load', async ({ page }) => { await page.goto('data:text/html,<title>loaded</title>'); });\n`,
 	);
 	await fs.writeFile(
 		cfgFile,
 		`export default { testDir: ${JSON.stringify(root)}, reporter: [['json', { outputFile: ${JSON.stringify(reportFile)} }]], projects: [{ name: 'chromium', use: { browserName: 'chromium' } }] };\n`,
 	);
 	try {
-		await execFileAsync('pnpm', ['--filter', '@terra-symposium/standards-reporting', 'exec', 'playwright', 'test', '--config', cfgFile], {
-			cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..'),
-			timeout: 60000,
-		});
+		await execFileAsync('pnpm', ['exec', 'playwright', 'test', '--config', cfgFile], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..'), timeout: 60000 });
 		const report = JSON.parse(await fs.readFile(reportFile, 'utf8'));
 		const results = report.suites.flatMap((suite) => suite.specs.flatMap((spec) => spec.tests.flatMap((e) => e.results)));
 		const attachment = results.flatMap((r) => r.attachments).find((e) => e.name === 'load-testing');

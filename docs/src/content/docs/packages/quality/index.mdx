@@ -19,7 +19,7 @@ Terra Quality does not install project tools or create their native configuratio
 
 The CLI reads `quality.json` from the current working directory unless a library caller supplies another path. It resolves configured paths from the config file's directory or its explicit `root`, selects changed and untracked files by default, and runs enabled checks in order. Pass `--all` to scan the full configured source scope.
 
-Fix mode is the default for the normal quality workflow. It applies enabled, syntax-aware transformations and tool fixes. Pass `--warn` for a read-only run. Configured quality commands run unless skipped; every reported quality finding fails the run.
+Fix mode is the default for the normal quality workflow. It applies enabled, syntax-aware transformations and tool fixes. Pass `--warn` for a read-only run. Configured quality commands run unless skipped; advisory recommendations do not fail the run.
 
 ## Compatibility
 
@@ -116,7 +116,7 @@ Resolve local imports using configured roots, extensions, and aliases.
 
 Resolves relative and aliased imports in the configured source scope, including supported extensionless paths, index modules, and module forms. It reports unresolved local targets; there is no autofix because choosing a replacement requires semantic judgment.
 
-Configure `sourceRoots`, `extensions`, `aliases`, and `externalPrefixes`. External prefixes mark intentionally external namespaces; aliases map import prefixes to repository paths. All matching files under configured roots are scanned.
+Configure `sourceRoots`, `extensions`, `aliases`, `externalPrefixes`, `skippedDirectories`, and `skippedFiles`. External prefixes mark intentionally external namespaces; aliases map import prefixes to repository paths. Keep exemptions narrow so they do not hide broken local imports.
 
 **Before** — the relative target does not exist:
 
@@ -138,7 +138,7 @@ Find naming drift and apply safe syntax-aware identifier renames.
 
 Finds naming drift and safely renames whole words or prefixes after checking syntax, scope, collisions, protected paths, exports, shorthand properties, and JSX. Ambiguous or conflicting edits remain findings.
 
-Use `protectedIdentifiers` for stable domain names, public vocabulary, and abbreviations. Export renaming is off by default; enable it with `renameExports`. `--warn` checks without renaming, and naming findings still fail the run. Review API-facing edits before accepting them.
+Use `protectedIdentifiers` for stable domain names, public vocabulary, and abbreviations. Export renaming is off by default; enable it with `renameExports`. `--strict` fails on naming errors; `--warn` reports without renaming. Review API-facing edits before accepting them.
 
 **Before** — `command` is a configured long-word replacement:
 
@@ -257,7 +257,7 @@ Identify repeated property forwarding and distinguish it from intentional projec
 
 **Toggle:** `enabledChecks.forward` · **Fix:** `autofix.forward`
 
-Finds object literals forwarding at least three properties from one source (for example, `userId: input.userId`). Safe fixes remove exact redundant properties after an existing spread. Whole-object replacement and projections are excluded because they can change object shape.
+Finds object literals forwarding at least three properties from one source (for example, `userId: input.userId`). Safe fixes remove exact redundant properties after an existing spread; whole-object replacement and projections remain advisory.
 
 “Forwarding” is syntactic repetition, not proof of equal object contracts; a “projection” intentionally selects a subset. Keep projections explicit at persistence, authorization, redaction, schema, versioning, and API boundaries. Common mutation names (`insert`, `update`, `upsert`, `set`, `assign`) are ignored.
 
@@ -304,7 +304,7 @@ Find declarations with one in-scope consumer and optionally inline them.
 
 Counts in-scope consumers of types, interfaces, functions, and variables. The fixing run can inline declarations with exactly one; rewrites are syntax-checked before writing, generated grouping comments/detached TSDoc are cleaned, and declaration docs/meaningful inline comments are preserved.
 
-Single-use analysis covers all matching files under configured roots. `--warn` checks without edits. One consumer does not prove conceptual privacy; review API and framework conventions.
+Set `singleUse.skippedDirectories` to exempt component or shared-code folders without disabling other checks. `--warn` checks without edits. One in-scope consumer does not prove conceptual privacy; review API and framework conventions.
 
 **Before** — a local value has exactly one consumer:
 
@@ -374,9 +374,9 @@ Detect and optionally extract repeated static class strings.
 
 **Toggle:** `enabledChecks.repeated-classes` plus `repeatedClasses` config · **Fix:** `autofix.repeatedClasses` · **Command:** `repeated-classes`
 
-Counts repeated static class strings in configured extensions. Safe fixes extract repeated file-local literals into `CONFIG` or `CLASSES` constants; dynamic class expressions and cross-file design decisions are excluded.
+Counts repeated static class strings in configured extensions. Safe fixes extract repeated file-local literals into `CONFIG` or `CLASSES` constants; dynamic class expressions and cross-file design decisions remain advisory.
 
-Configure `minimumCount` and `extensions`. Move repetition that indicates a shared UI primitive into the appropriate component or design-system abstraction.
+Configure `minimumCount`, `extensions`, and `ignoredDirectories`. Move repetition that indicates a shared UI primitive into the appropriate component or design-system abstraction.
 
 **Before** — the same static classes appear in several JSX nodes:
 
@@ -404,7 +404,7 @@ Detect duplicate regular-expression sources and consolidate supported literals.
 
 Detects duplicate regex literals and supported constructors. Safe fixes extract file-local, non-stateful duplicates into `CONFIG` or `REGEX` constants. Set `sharedModule` to a repository-relative `.mjs` path and provide a matching `.d.mts` declaration to enable cross-file ESM factories; otherwise fixes stay file-local.
 
-Configure `minimumCount`, `extensions`, and `ignoredFiles`. Stateful regex flags and incompatible CommonJS consumers are excluded because sharing may change behavior.
+Configure `minimumCount`, `extensions`, and `ignoredFiles`. Stateful regex flags and incompatible CommonJS consumers remain advisory because sharing may change behavior.
 
 **Before** — the same non-stateful expression is constructed twice:
 
@@ -431,7 +431,7 @@ Report configured UI patterns that should use shared primitives.
 
 Searches configured extensions for forbidden UI pattern strings and reports matches; it does not rewrite components because choosing the shared primitive requires design judgment.
 
-Configure `uiPatterns.forbidden` and `extensions`. Keep patterns specific enough to catch duplication.
+Configure `uiPatterns.forbidden`, `extensions`, and `ignoredFiles`. Keep patterns specific enough to catch duplication without flagging intentional exceptions.
 
 For example, configure a repeated bespoke button class as a forbidden pattern:
 
@@ -450,6 +450,34 @@ For example, configure a repeated bespoke button class as a forbidden pattern:
 ```tsx
 <PrimaryButton>Save</PrimaryButton>
 ```
+
+#### UI component recommendations
+
+Find native JSX controls that likely have a shared component equivalent. Run this report when reviewing a repository; it does not run in the normal test or quality workflow and never edits files:
+
+```sh
+pnpm exec terra-quality ui-recommendations --all
+```
+
+The default rules recommend `Button` for native buttons, `Input` for common text and file inputs, and `Button` for input-based submit/reset actions. They recommend `ButtonLink` for anchors with static button-like classes and styled text links, while leaving plain anchors alone. The scan parses `.astro`, `.jsx`, and `.tsx`, skips `components/ui` primitive implementations, and reports a source line, replacement name, import path, reason, and inferred link variant when available. Treat every result as a review suggestion because native controls can be intentional.
+
+The default names and imports follow the common shadcn layout. Configure `uiRecommendations.rules` to match a repository's designated components, input types, and exceptions:
+
+```json
+{
+	"uiRecommendations": {
+		"rules": [
+			{ "element": "button", "component": "Button", "import": "@/components/ui/button" },
+			{ "element": "input", "component": "Input", "import": "@/components/ui/input", "types": ["text", "search", "email"] },
+			{ "element": "a", "component": "ButtonLink", "import": "@/components/ui/button", "when": "button-like" },
+			{ "element": "a", "component": "ButtonLink", "import": "@/components/ui/button", "when": "text-link" }
+		],
+		"ignoredDirectories": ["src/components/ui"]
+	}
+}
+```
+
+Configured rules replace the defaults. Omit `types` to match every instance of an element, or set it to limit input rules to specific `type` values. `when: "button-like"` limits anchor recommendations to static classes with button-like padding, shape, and action styling. `when: "text-link"` matches static anchor classes with a recognized text color and underline treatment, then infers a corresponding color-and-link treatment variant such as `primary-link` or `primary-underline`. A rule's explicit `variant` takes precedence over inference.
 
 #### Tailwind canonical classes
 
@@ -471,7 +499,7 @@ terra-quality tailwind-canonical --warn
 terra-quality tailwind-canonical
 ```
 
-For example, `border-[var(--color-border)]` becomes `border-(--color-border)`. Disable the check with `enabledChecks["tailwind-canonical"]: false`, or keep diagnostics while disabling writes with `autofix.tailwindCanonical: false`.
+For example, `border-[var(--sl-color-gray-5)]` becomes `border-(--sl-color-gray-5)`. Disable the check with `enabledChecks["tailwind-canonical"]: false`, or keep diagnostics while disabling writes with `autofix.tailwindCanonical: false`.
 
 The package API is also available:
 
@@ -524,11 +552,11 @@ Run one configured command with `pnpm exec terra-quality domain test`.
 
 #### Recommend
 
-Run optional repository commands as part of quality validation.
+Run optional advisory repository commands without blocking delivery.
 
 **Toggle:** `enabledChecks.recommend` and `enabledRecommendations.<name>` · **Fix:** none
 
-Runs `recommendationCommands` after primary checks and shows output. A nonzero subprocess status fails the quality run.
+Runs `recommendationCommands` after primary checks and shows output. Its subprocess status never fails the quality run, making it suitable for migration hints and cleanup reports.
 
 Items use `name`, `command`, and optional `args`; changes they make follow the command's own contract. Use `--skip-recommendations` to skip once.
 
@@ -538,7 +566,7 @@ Items use `name`, `command`, and optional `args`; changes they make follow the c
 { "recommendationCommands": [] }
 ```
 
-**After** — add an optional validation command:
+**After** — add a non-blocking advisory command:
 
 ```json
 {
@@ -546,4 +574,4 @@ Items use `name`, `command`, and optional `args`; changes they make follow the c
 }
 ```
 
-The command output is shown and a nonzero status fails the quality run.
+The output is shown, but a nonzero recommendation status does not fail the quality run.

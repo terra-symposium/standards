@@ -54,31 +54,31 @@ test('naming maps are immutable and identifier tokenisation preserves separators
 	assert.deepEqual(identifierTokens('article_error-2_value'), ['article', 'error', '2', 'value']);
 	assert.deepEqual(identifierTokens(''), []);
 });
-test('callback aliases shorten only documented idioms and preserve domain-specific names', () => {
-	assert.equal(callbackAlias('customer'), 'customer');
+test('callback aliases shorten only configured idioms and choose deterministic fallbacks on collision', () => {
+	assert.equal(callbackAlias('customer'), 'c');
 	assert.equal(callbackAlias('unknownValue'), 'unknownValue');
 	assert.equal(callbackAlias('field'), 'field');
 	assert.equal(callbackAlias('label'), 'label');
-	assert.equal(callbackAlias('customer', ['c']), 'customer');
-	assert.equal(callbackAlias('customer', ['c', 'v', 'r', 'x', 'd', 'e', 'n', 's']), 'customer');
+	assert.equal(callbackAlias('customer', ['c']), 'v');
+	assert.equal(callbackAlias('customer', ['c', 'v', 'r', 'x', 'd', 'e', 'n', 's']), 'c');
 	assert.equal(renameId('index', { numericIndex: true }), 'i');
-	assert.equal(renameId('node', { callback: true }), 'node');
-	assert.equal(renameId('node', { callback: true, reserved: ['n'] }), 'node');
+	assert.equal(renameId('node', { callback: true }), 'n');
+	assert.equal(renameId('node', { callback: true, reserved: ['n'] }), 'v');
 	assert.equal(renameId('Request'), 'Request');
 	assert.equal(renameId('_'), '_');
 });
-test('renameId shortens established terms without abbreviating domain words or touching substrings', () => {
+test('renameId shortens category, intelligence, and other configured words without touching substrings', () => {
 	const cases = {
-		category: 'category',
-		customerCategory: 'customerCategory',
+		category: 'cat',
+		customerCategory: 'customerCat',
 		intelligence: 'intel',
 		customerIntelligence: 'customerIntel',
-		categories: 'categories',
+		categories: 'cats',
 		intelligences: 'intels',
 		commitment: 'commitment',
 		terror: 'terror',
 		isActive: 'isActive',
-		normalizedResponse: 'normResponse',
+		normalizedResponse: 'normRes',
 	};
 	for (const [name, expected] of Object.entries(cases)) assert.equal(renameId(name), expected, name);
 	assert.equal(hasPrefixReplacement('activeCard'), true);
@@ -123,7 +123,7 @@ class WithProperty { constructor(readonly destination: string) {} }
 	assert.equal(isRenamableDeclaration(dest), false);
 	assert.equal(declarationScope(param).kind, ts.SyntaxKind.FunctionDeclaration);
 	assert.equal(declarationScope(declaration('localValue')), file);
-	assert.equal(renameDeclaration(param), 'parameter');
+	assert.equal(renameDeclaration(param), 'param');
 });
 test('callback declaration APIs classify inline helper, collection, and event-handler callbacks', () => {
 	const src = `
@@ -144,11 +144,11 @@ void [mapped, rendered, ordinary, handle, view];
 	assert.equal(callbacks.length, 6);
 	const supported = callbacks.filter((n) => isCallbackDeclaration(n));
 	assert.equal(supported.length, 5);
-	assert.equal(renameDeclaration(supported[0]), 'customer');
+	assert.equal(renameDeclaration(supported[0]), 'c');
 	assert.equal(renameDeclaration(supported[1]), 'i');
 	assert.equal(renameDeclaration(supported[2]), 'block');
-	assert.equal(renameDeclaration(supported[3]), 'customer');
-	assert.equal(renameDeclaration(supported[4]), 'event');
+	assert.equal(renameDeclaration(supported[3]), 'c');
+	assert.equal(renameDeclaration(supported[4]), 'e');
 });
 test('alias analysis keeps only stable local identifier and type aliases', () => {
 	const root = fixtureRoot('terra-quality-alias-api-');
@@ -305,6 +305,9 @@ test('naming findings use shared analysis, report severity by replacement kind, 
 	const analysis = createQualityAnalysis(cfg);
 	assert.deepEqual(
 		namingFindings(cfg, analysis).map((f) => [f.name, f.suggestion, f.severity]),
-		[['activeValue', 'aValue', 'error']],
+		[
+			['category', 'cat', 'error'],
+			['activeValue', 'aVal', 'warning'],
+		],
 	);
 });
