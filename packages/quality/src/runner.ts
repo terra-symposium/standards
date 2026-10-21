@@ -18,17 +18,14 @@ import { checkImports } from './imports.js';
 import { collapseInlineIfs } from './inline-if.js';
 import { collapseTypesAndObjects } from './collapse.js';
 import { deadCodeEditsIntroduceTypeErrors, deadCodeTypeProgram, fixSingleUseDeclarations, singleUseFindings } from './single-use.js';
-import { documentSrcFile, documentationFindings, documentedCommandFindings, duplicateImportFindings, fixDocumentedCommands, maintainSrcFile, protectLongImports } from './documentation.js';
+import { documentSrcFile, documentationFindings, duplicateImportFindings, maintainSrcFile, protectLongImports } from './documentation.js';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fixObjectForwarding, objectForwardingFindings } from './object-forwarding.js';
-import { fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './patterns.js';
-import { qualityProgress } from './progress.js';
+import { fixRegexDedup, fixRepeatedClasses, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './patterns.js';
+import { qualityProgress, setQualityProgressSuppressed } from './progress.js';
 import { qualityNodeReporterOptions } from './node-reporter.js';
 import { securityFindings } from './security.js';
-import { accessibilityFindings, fixAccessibleNames } from './accessibility.js';
-import { displayNameFindings, fixDisplayNames } from './display-name.js';
-import { uiComponentRecommendations } from './ui-recommendations.js';
 import { spawnSync } from 'node:child_process';
 import { srcFiles, workingSrcFiles } from './files.js';
 import { writeHistoryReport } from './history-report.js';
@@ -40,7 +37,6 @@ import { PROTECTED_IDENTIFIERS } from './naming.js';
 // TYPES
 import type { DocumentationRequirements } from './documentation.js';
 import type { GitHubFeature, GitHubReport } from './github-report.js';
-import type { UiRecommendationSettings } from './ui-recommendations.js';
 import type { Dirent } from 'node:fs';
 
 /*//////////////////////////////////////////////////
@@ -82,7 +78,6 @@ const CLI_CMDS = new Set([
 	'tailwind-canonical',
 	'regex-dedup',
 	'ui-patterns',
-	'ui-recommendations',
 	'imports',
 	'aliases',
 	'forwarding',
@@ -94,7 +89,7 @@ const CLI_CMDS = new Set([
 ]);
 const CLI_FLAGS = new Set(['--all', '--warn', '--strict', '--skip-commands', '--skip-recommendations', '--help', '-h', '--version', '-v', '--report-json', '--branch', '--base-sha', '--repository']);
 const TOOL_OUTPUT_MAX_BUFFER = 64 * 1024 * 1024;
-const ESLINT_BATCH_SIZE = 10;
+
 const ESLINT_ARGUMENT_BUDGET = 64 * 1024;
 const FOCUSED_ESLINT_FALLBACK = 'TERRA_QUALITY_FOCUSED_ESLINT_UNAVAILABLE';
 const ESLINT_GLOB_SPECIALS = new Set(['*', '?', '[', ']', '{', '}', '(', ')', '!', '\\']);
@@ -112,6 +107,7 @@ let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
 let reportStageName: string | undefined;
 let reportGitHubData: GitHubReport | undefined;
 let outputPhase: string | undefined;
+let quietOutput = false;
 
 /*//////////////////////////////////////////////////
 REGEX
@@ -126,10 +122,6 @@ export type QualityCheckName =
 	| 'import'
 	| 'name'
 	| 'forward'
-	| 'accessibility'
-	| 'display-name'
-	| 'performance-patterns'
-	| 'documented-commands'
 	| 'lint'
 	| 'knip'
 	| 'dead-code'
@@ -143,10 +135,9 @@ export type QualityCheckName =
 	| 'tailwind-canonical'
 	| 'regex-dedup'
 	| 'ui-patterns'
-	| 'ui-recommendations'
 	| 'github';
 /** Names accepted in the `autofix` configuration map. */
-export type QualityAutofixName = 'document' | 'format' | 'name' | 'lint' | 'knip' | 'dead-code' | 'alias' | 'forward' | 'repeatedClasses' | 'tailwindCanonical' | 'regexDedup' | 'accessibility' | 'displayName' | 'documentedCommands';
+export type QualityAutofixName = 'document' | 'format' | 'name' | 'lint' | 'knip' | 'dead-code' | 'alias' | 'forward' | 'repeatedClasses' | 'tailwindCanonical' | 'regexDedup';
 /** Normalized repository paths, source scope, policies, and tool settings. */
 export type QualityCfg = {
 	root: string;
@@ -155,29 +146,23 @@ export type QualityCfg = {
 	extensions: string[];
 	aliases?: Record<string, string>;
 	externalPrefixes?: string[];
-	skippedDirectories?: string[];
-	skippedFiles?: string[];
 	protectedIdentifiers?: string[];
 	frameworkEntryExports?: Record<string, string[]>;
 	renameExports?: boolean;
 	qualityCommands?: { name: string; command: string; args?: string[] }[];
-	excludeTests?: boolean;
 	manualWarnings?: 'error' | 'warning';
 	enabledChecks?: Partial<Record<QualityCheckName, boolean>>;
 	autofix?: Partial<Record<QualityAutofixName, boolean>>;
-	documentation?: { required?: DocumentationRequirements; commandRoots?: string[] };
+	documentation?: { required?: DocumentationRequirements };
 	enabledCommands?: Record<string, boolean>;
 	recommendationCommands?: { name: string; command: string; args?: string[] }[];
 	enabledRecommendations?: Record<string, boolean>;
 	tailwindCanonical?: { stylesheet: string; sourceRoots?: string[] };
 	security?: { forbiddenTerms?: string[]; forbiddenImports?: string[]; clientRoots?: string[]; allowProcessEnvRoots?: string[] };
-	repeatedClasses?: { minimumCount?: number; extensions?: string[]; ignoredDirectories?: string[] };
-	regexDedup?: { extensions?: string[]; ignoredFiles?: string[]; minimumCount?: number; sharedModule?: string };
-	uiPatterns?: { forbidden?: string[]; ignoredFiles?: string[]; extensions?: string[] };
-	performancePatterns?: { ignoredFiles?: string[]; extensions?: string[] };
-	uiRecommendations?: UiRecommendationSettings;
-	github?: { repositories?: string[]; requiredFeatures?: GitHubFeature[]; featureExemptions?: Record<string, GitHubFeature[]> };
-	singleUse?: { skippedDirectories?: string[] };
+	repeatedClasses?: { minimumCount?: number; extensions?: string[] };
+	regexDedup?: { extensions?: string[]; minimumCount?: number; sharedModule?: string };
+	uiPatterns?: { forbidden?: string[]; extensions?: string[] };
+	github?: { repositories?: string[]; requiredFeatures?: GitHubFeature[] };
 	tsconfig?: string;
 	oneLineImports?: boolean;
 	prettierPrintWidth?: number;
@@ -214,14 +199,7 @@ export type QualityAnalysis = { files: string[]; texts: Map<string, string>; sou
 export type QualityOptions = { fix: boolean; all: boolean; strict: boolean; skipCommands?: boolean; skipRecommendations?: boolean };
 /** Shared finding shapes rendered by the generic source-check reporter. */
 type GenericFinding =
-	| { file?: string; message: string }
-	| { file: string; line: number; column: number; element: string; message: string; fixable: boolean }
-	| { file: string; line: number; column: number; component: string; recommendation: string }
-	| { file: string; line: number; column: number; method: string; receiver: string; recommendation: string }
-	| { file: string; line: number; command: string; recommendation: string }
-	| { value: string; count: number; locations: string[] }
-	| { source: string; count: number; locations: string[] }
-	| { file: string; pattern: string };
+	{ file?: string; message: string } | { value: string; count: number; locations: string[] } | { source: string; count: number; locations: string[] } | { file: string; pattern: string };
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, 'g');
 
 /*//////////////////////////////////////////////////
@@ -279,7 +257,6 @@ export function createQualityAnalysis(cfg: QualityCfg): QualityAnalysis {
  * @return `true` unless the check is explicitly disabled.
  */
 export function qualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): boolean {
-	if (check === 'accessibility' || check === 'display-name' || check === 'documented-commands') return cfg.enabledChecks?.[check] === true;
 	return cfg.enabledChecks?.[check] !== false;
 }
 
@@ -341,7 +318,6 @@ export function loadQualityCfg(file = resolve(process.cwd(), 'quality.json')): Q
  * @return Configuration ready for quality checks and subprocess execution.
  */
 export function createQualityCfg(cfg: QualityCfg): QualityCfg {
-	const defaultSkipped = ['.git', 'node_modules', 'dist', 'build', 'coverage', 'test-results', '.next', '.astro', '.sanity', '.netlify', '.cache', '.output', '.vercel', '.nuxt', '.husky'];
 	return {
 		...cfg,
 		manualWarnings: cfg.manualWarnings ?? 'error',
@@ -349,9 +325,6 @@ export function createQualityCfg(cfg: QualityCfg): QualityCfg {
 		root: resolve(cfg.root),
 		sourceRoots: cfg.sourceRoots.map((p) => resolve(cfg.root, p)),
 		includeRoots: (cfg.includeRoots ?? []).map((p) => resolve(cfg.root, p)),
-		skippedDirectories: [...new Set([...defaultSkipped, ...(cfg.skippedDirectories ?? [])])],
-		singleUse: { skippedDirectories: (cfg.singleUse?.skippedDirectories ?? []).map((p) => resolve(cfg.root, p)) },
-		skippedFiles: (cfg.skippedFiles ?? []).map((p) => resolve(cfg.root, p)),
 		aliases: cfg.aliases ?? {},
 		protectedIdentifiers: cfg.protectedIdentifiers ?? [],
 		lintRoots: (cfg.lintRoots ?? []).map((p) => resolve(cfg.root, p)),
@@ -390,6 +363,7 @@ function qualityHeader(name: string, detail: string): void {
 		reportStages.set(name, { name, status: 'passed', findings: 0 });
 	}
 	if (outputPhase) {
+		if (quietOutput) return;
 		const indent = name.startsWith('dead-code/') || (outputPhase === 'Tests' && name.startsWith('command:')) ? '    ' : '  ';
 		const labels: Record<string, string> = {
 			'dead-code/safe-fixes': 'Safe fixes',
@@ -406,6 +380,7 @@ function qualityHeader(name: string, detail: string): void {
 		if (detail) console.error(`${indent}  ${detail}`);
 		return;
 	}
+	if (quietOutput) return;
 	console.error(`\n=== ${name} ===`);
 	console.error(detail);
 }
@@ -419,7 +394,7 @@ function qualityHeader(name: string, detail: string): void {
  */
 function beginQualityPhase(phase: QualityPhase): void {
 	outputPhase = phase;
-	console.error(`\n${phase.toUpperCase()}`);
+	if (!quietOutput) console.error(`\n${phase.toUpperCase()}`);
 }
 
 /**
@@ -972,7 +947,7 @@ function runLint(cfg: QualityCfg, opts: QualityOptions, exhaustive = false, dead
 	const before = opts.fix ? snapshotFiles(cfg, files) : undefined;
 	let completed = 0;
 	qualityProgress('ESLint', completed, files.length);
-	for (const filesBatch of batches(files, ESLINT_BATCH_SIZE)) {
+	for (const filesBatch of batches(files, (10))) {
 		const status = run(cfg, toolPath(cfg, cfg.tools?.eslint, 'eslint'), [...flags, ...filesBatch], { quietSuccess: opts.fix });
 		completed += filesBatch.length;
 		qualityProgress('ESLint', completed, files.length);
@@ -1951,9 +1926,9 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 	const changedFiles = new Set<string>();
 	const srcSnapshot = fix ? new Map(filesFor(cfg, true).map((f) => [f, readFileSync(f, 'utf8')])) : new Map<string, string>();
 	const initialInventory = fix ? new Set(srcSnapshot.keys()) : new Set<string>();
-	if (fix && emit) console.error(`  Preparing TypeScript baseline for ${srcSnapshot.size} configured source files...`);
+	if (fix && emit && !quietOutput) console.error(`  Preparing TypeScript baseline for ${srcSnapshot.size} configured source files...`);
 	const typeProgram = fix ? deadCodeTypeProgram(cfg) : null;
-	if (fix && emit) console.error('  TypeScript baseline ready.');
+	if (fix && emit && !quietOutput) console.error('  TypeScript baseline ready.');
 	const typeRejectedFiles = new Set<string>();
 	const singleUseVerificationFindings: ReturnType<typeof singleUseFindings> = [];
 	const eslintReportsByPath = new Map<string, EslintReport>();
@@ -1984,7 +1959,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 			let reportsToFix = scanEslint();
 			for (let round = 0; round < 5; round++) {
 				if (!reportsToFix.some((report) => report.messages.some((message) => message.ruleId === 'unused-imports/no-unused-vars'))) break;
-				if (emit) console.error(`  ESLint unused-declaration pass ${round + 1}/5...`);
+				if (emit && !quietOutput) console.error(`  ESLint unused-declaration pass ${round + 1}/5...`);
 				const passChangedFiles = new Set<string>();
 				if (!fixUnusedDeclarations(cfg, reportsToFix, passChangedFiles, importedConsumersForRun)) break;
 				for (const file of passChangedFiles) changedFiles.add(file);
@@ -1997,15 +1972,14 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 			cfg,
 			singleUseChangedFiles,
 			(pass, filesChanged) => {
-				if (emit) console.error(`  Single-use rewrite pass ${pass} starting (${filesChanged} source files changed so far).`);
+				if (emit && !quietOutput) console.error(`  Single-use rewrite pass ${pass} starting (${filesChanged} source files changed so far).`);
 			},
 			singleUseVerificationFindings,
 		);
 		for (const file of singleUseChangedFiles) changedFiles.add(file);
 		const currInventory = new Set(filesFor(cfg, true));
-		const skippedInventory = new Set(cfg.skippedFiles ?? []);
-		const trackedInitialInventory = [...initialInventory].filter((f) => !skippedInventory.has(f));
-		const trackedCurrInventory = [...currInventory].filter((f) => !skippedInventory.has(f));
+		const trackedInitialInventory = [...initialInventory];
+		const trackedCurrInventory = [...currInventory];
 		if (trackedCurrInventory.length !== trackedInitialInventory.length || trackedInitialInventory.some((f) => !currInventory.has(f)))
 			throw new Error('Dead-code autofix changed the configured source inventory; file creation or deletion is not an automatic dead-code fix.');
 		const proposed = new Map<string, string>();
@@ -2018,9 +1992,9 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 		if (verify) beginVerification();
 		if (proposed.size) {
 			if (!typeProgram) throw new Error('Dead-code edit validation requires its baseline TypeScript program.');
-			if (emit) console.error(`  Validating ${proposed.size} changed files against TypeScript diagnostics...`);
+			if (emit && !quietOutput) console.error(`  Validating ${proposed.size} changed files against TypeScript diagnostics...`);
 			const { accepted, rejected } = acceptTypeSafeEdits(typeProgram, proposed, srcSnapshot, (checked, count) => {
-				if (emit) console.error(`  TypeScript safety check ${checked} (${count} candidate files).`);
+				if (emit && !quietOutput) console.error(`  TypeScript safety check ${checked} (${count} candidate files).`);
 			});
 			for (const file of rejected) {
 				const original = srcSnapshot.get(file);
@@ -2170,7 +2144,7 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 		return;
 	}
 	try {
-		reportGitHubData = buildGitHubReport(tgts, cfg.github?.requiredFeatures, undefined, cfg.github?.featureExemptions);
+		reportGitHubData = buildGitHubReport(tgts, cfg.github?.requiredFeatures);
 		const findings = reportGitHubData.repositories.flatMap((repo) => repo.findings);
 		const failed = reportGitHubData.state === 'partial';
 		updateGitHubStage(failed ? 'failed' : findings.length ? 'findings' : 'passed', findings.length);
@@ -2223,10 +2197,6 @@ function inferGitHubRepo(root: string): string | undefined {
  */
 function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
 	const checks = [
-		['accessibility', qualityCheckEnabled(cfg, 'accessibility') ? accessibilityFindings(cfg, analysis) : []],
-		['display-name', qualityCheckEnabled(cfg, 'display-name') ? displayNameFindings(cfg, analysis) : []],
-		['performance-patterns', cfg.performancePatterns && qualityCheckEnabled(cfg, 'performance-patterns') ? performancePatternFindings(cfg, analysis) : []],
-		['documented-commands', cfg.documentation?.commandRoots?.length && qualityCheckEnabled(cfg, 'documented-commands') ? documentedCommandFindings(cfg) : []],
 		['security', cfg.security ? securityFindings(cfg) : []],
 		['repeated-classes', cfg.repeatedClasses ? repeatedClassFindings(cfg, analysis) : []],
 		['regex-dedup', cfg.regexDedup ? regexFindings(cfg, analysis) : []],
@@ -2237,9 +2207,9 @@ function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
 		printFindings(
 			findings as readonly GenericFinding[],
 			(f) =>
-				`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? `${'line' in f ? `${f.line}:${f.column} ` : ''}${f.message}` : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'command' in f ? `${f.line}: ${f.recommendation} (${f.command})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+				`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
 		);
-		if (findings.length && (name === 'accessibility' || name === 'display-name' || name === 'documented-commands' || name === 'security' || name === 'ui-patterns')) process.exitCode = 1;
+		if (findings.length && (name === 'security' || name === 'ui-patterns')) process.exitCode = 1;
 	}
 }
 
@@ -2699,15 +2669,12 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 	const scoped = scopedCfg(cfg, opts.all);
 	if (opts.fix) {
 		outputPhase = 'PREPARING SAFE FIXES';
-		console.error('\nPREPARING SAFE FIXES');
+		if (!quietOutput) console.error('\nPREPARING SAFE FIXES');
 	}
 	if (opts.fix && qualityCheckEnabled(cfg, 'name') && fix('name')) {
 		const namingScope = scopedCfg(cfg, opts.all);
 		if (namingFindings(namingScope).length) fixNames(cfg, opts.all);
 	}
-	if (fix('accessibility') && qualityCheckEnabled(cfg, 'accessibility')) fixAccessibleNames(scoped);
-	if (fix('displayName') && qualityCheckEnabled(cfg, 'display-name')) fixDisplayNames(scoped);
-	if (fix('documentedCommands') && qualityCheckEnabled(cfg, 'documented-commands')) fixDocumentedCommands(cfg);
 	if (fix('forward') && qualityCheckEnabled(cfg, 'forward')) {
 		const result = fixObjectForwarding(scoped);
 		if (result.fixed || result.skipped) console.info(`Forwarding fixer: ${result.fixed} exact duplicates removed${result.skipped ? `; ${result.skipped} advisory cases retained` : ''}.`);
@@ -2787,7 +2754,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 	}
 	if (args.includes('--help') || args.includes('-h')) {
 		console.info('Usage: terra-quality <command> [options]');
-		console.info('Commands include quality, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, ui-recommendations, and domain.');
+		console.info('Commands include quality, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, and domain.');
 		console.info(
 			'Options: --all, --warn, --strict, --skip-commands, --skip-recommendations, --report-json <path>, --repository owner/name; history also accepts --branch <name> and --base-sha <sha>.',
 		);
@@ -2873,7 +2840,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 			printFindings(
 				findings as readonly GenericFinding[],
 				(f) =>
-					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'command' in f ? `${f.line}: ${f.recommendation} (${f.command})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
 			);
 			if (findings.length) process.exitCode = 1;
 			return;
@@ -2883,18 +2850,9 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		printFindings(
 			findings as readonly GenericFinding[],
 			(f) =>
-					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'command' in f ? `${f.line}: ${f.recommendation} (${f.command})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+				`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
 		);
 		if (findings.length) process.exitCode = 1;
-		return;
-	}
-	if (cmd === 'ui-recommendations') {
-		const findings = uiComponentRecommendations(cfg);
-		console.info(`UI component recommendations (${findings.length})`);
-		for (const finding of findings) {
-			const component = finding.variant ? `<${finding.component} variant="${finding.variant}">` : `<${finding.component}>`;
-			console.info(`  ${finding.file}:${finding.line}:${finding.column} <${finding.element}> → ${component} (import from '${finding.import}') — ${finding.reason}`);
-		}
 		return;
 	}
 	if (cfg.qualityCommands?.some((c) => c.name === cmd)) {
@@ -3043,7 +3001,7 @@ export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | strin
 	let completed = 0;
 	qualityProgress('Prettier', completed, tgts.length);
 	for (const tgtBatch of batches(tgts)) {
-		const status = run(cfg, toolPath(cfg, cfg.tools?.prettier, 'prettier'), [...flags, ...tgtBatch], { quietSuccess: opts.fix });
+		const status = run(cfg, toolPath(cfg, cfg.tools?.prettier, 'prettier'), [...flags, ...tgtBatch], { quietSuccess: true });
 		completed += tgtBatch.length;
 		qualityProgress('Prettier', completed, tgts.length);
 		if (status) {
@@ -3094,8 +3052,11 @@ export function runTypecheck(cfg: QualityCfg, args: string[] = []): void {
 	if (result.status) process.exitCode = result.status ?? 1;
 	console.error(`  ${result.status ? '✗ failed' : '✓ passed'}`);
 }
-if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url)))
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
+	quietOutput = true;
+	setQualityProgressSuppressed(true);
 	Promise.resolve(runQualityFromCfg()).catch((error: unknown) => {
 		console.error(error instanceof Error ? error.message : error);
 		process.exitCode = 1;
 	});
+}

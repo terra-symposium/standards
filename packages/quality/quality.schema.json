@@ -13,22 +13,13 @@
 		"aliases": { "type": "object", "additionalProperties": { "type": "string" } },
 		"frameworkEntryExports": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
 		"externalPrefixes": { "type": "array", "items": { "type": "string" } },
-		"skippedDirectories": { "type": "array", "items": { "type": "string" } },
-		"skippedFiles": { "type": "array", "items": { "type": "string" } },
-		"excludeTests": { "type": "boolean", "description": "Exclude files ending in .test.* and .spec.* from configured quality source scans." },
-		"singleUse": {
-			"type": "object",
-			"properties": { "skippedDirectories": { "type": "array", "items": { "type": "string" } } },
-			"additionalProperties": false
-		},
 		"renameExports": { "type": "boolean" },
 		"protectedIdentifiers": { "type": "array", "items": { "type": "string" } },
-		"enabledChecks": { "$ref": "#/$defs/checkToggles" },
-		"autofix": { "$ref": "#/$defs/autofixToggles" },
+		"enabledChecks": { "$ref": "#/$defs/toggles" },
+		"autofix": { "$ref": "#/$defs/toggles" },
 		"documentation": {
 			"type": "object",
 			"properties": {
-				"commandRoots": { "type": "array", "items": { "type": "string" }, "description": "Markdown roots where fenced pnpm commands are checked for deprecated directory flags." },
 				"required": {
 					"type": "object",
 					"properties": {
@@ -65,8 +56,7 @@
 			"type": "object",
 			"properties": {
 				"minimumCount": { "type": "number" },
-				"extensions": { "type": "array", "items": { "type": "string" } },
-				"ignoredDirectories": { "type": "array", "items": { "type": "string" } }
+				"extensions": { "type": "array", "items": { "type": "string" } }
 			},
 			"additionalProperties": false
 		},
@@ -75,7 +65,6 @@
 			"properties": {
 				"minimumCount": { "type": "number" },
 				"extensions": { "type": "array", "items": { "type": "string" } },
-				"ignoredFiles": { "type": "array", "items": { "type": "string" } },
 				"sharedModule": { "type": "string", "minLength": 1 }
 			},
 			"additionalProperties": false
@@ -84,43 +73,7 @@
 			"type": "object",
 			"properties": {
 				"forbidden": { "type": "array", "items": { "type": "string" } },
-				"ignoredFiles": { "type": "array", "items": { "type": "string" } },
 				"extensions": { "type": "array", "items": { "type": "string" } }
-			},
-			"additionalProperties": false
-		},
-		"performancePatterns": {
-			"type": "object",
-			"properties": {
-				"extensions": { "type": "array", "items": { "type": "string", "pattern": "^\\." } },
-				"ignoredFiles": { "type": "array", "items": { "type": "string" } }
-			},
-			"additionalProperties": false,
-			"description": "Opt-in advisory scan for repeated linear collection lookups inside collection callbacks."
-		},
-		"uiRecommendations": {
-			"type": "object",
-			"properties": {
-				"rules": {
-					"type": "array",
-					"items": {
-						"type": "object",
-						"required": ["element", "component", "import"],
-						"properties": {
-							"element": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-							"component": { "type": "string", "minLength": 1 },
-							"import": { "type": "string", "minLength": 1 },
-							"variant": { "type": "string", "minLength": 1 },
-							"types": { "type": "array", "items": { "type": "string" } },
-							"when": { "enum": ["always", "button-like", "text-link"] },
-							"reason": { "type": "string" }
-						},
-						"additionalProperties": false
-					}
-				},
-				"extensions": { "type": "array", "items": { "enum": [".astro", ".jsx", ".tsx"] } },
-				"ignoredFiles": { "type": "array", "items": { "type": "string" } },
-				"ignoredDirectories": { "type": "array", "items": { "type": "string" } }
 			},
 			"additionalProperties": false
 		},
@@ -131,16 +84,7 @@
 				"requiredFeatures": {
 					"type": "array",
 					"uniqueItems": true,
-					"items": { "enum": ["dependencyGraph", "dependabotAlerts", "malwareAlerts", "securityUpdates", "versionUpdates", "groupedUpdates", "secretScanning", "pushProtection", "codeScanning"] }
-				},
-				"featureExemptions": {
-					"type": "object",
-					"propertyNames": { "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
-					"additionalProperties": {
-						"type": "array",
-						"uniqueItems": true,
-						"items": { "enum": ["dependencyGraph", "dependabotAlerts", "malwareAlerts", "securityUpdates", "versionUpdates", "groupedUpdates", "secretScanning", "pushProtection", "codeScanning"] }
-					}
+				"items": { "enum": ["dependencyGraph", "dependabotAlerts", "malwareAlerts", "securityUpdates", "versionUpdates", "groupedUpdates", "secretScanning", "pushProtection", "codeScanning"] }
 				}
 			},
 			"additionalProperties": false
@@ -181,25 +125,7 @@
 		"tools": { "type": "object", "additionalProperties": { "type": "string" } }
 	},
 	"$defs": {
-		"checkToggles": {
-			"type": "object",
-			"properties": {
-				"accessibility": { "type": "boolean", "description": "Opt-in check for source-evident accessible names and decorative inline SVG exposure on native JSX controls and explicit interactive roles." },
-				"display-name": { "type": "boolean", "description": "Opt-in check for direct React forwardRef declarations without displayName." },
-				"performance-patterns": { "type": "boolean", "description": "Reports configured syntax patterns that may repeat work in collection callbacks; advisory only." },
-				"documented-commands": { "type": "boolean", "description": "Checks deprecated pnpm directory flags in configured Markdown shell fences." }
-			},
-			"additionalProperties": { "type": "boolean" }
-		},
-		"autofixToggles": {
-			"type": "object",
-			"properties": {
-				"accessibility": { "type": "boolean", "description": "Copies a literal title into aria-label or hides an unnamed inline SVG inside an already named control." },
-				"displayName": { "type": "boolean", "description": "Adds a conventional displayName to a direct named forwardRef declaration." },
-				"documentedCommands": { "type": "boolean", "description": "Rewrites pnpm -C and --prefix to the repository's canonical --dir flag in configured Markdown shell fences." }
-			},
-			"additionalProperties": { "type": "boolean" }
-		},
+		"toggles": { "type": "object", "additionalProperties": { "type": "boolean" } },
 		"loadBudget": {
 			"type": "object",
 			"properties": {

@@ -38,79 +38,24 @@ const S_G_REGEX = () => /\s+/g;
 REGEX
 //////////////////////////////////////////////////*/
 
-const TEST_TESTS_NODE_MODULES_DIST_BUILD_COVERAGE_REGEX = /(?:^|\/)(?:test|tests|node_modules|dist|build|coverage)(?:\/|$)/;
+
+
+
+
 
 /** One repeated static class value and its source locations. */
 export type RepeatedClassFinding = { value: string; count: number; locations: string[] };
 
 /** A configured UI pattern and the file that contains it. */
 export type UiPatternFinding = { file: string; pattern: string };
+
 /** Counts exact edits applied and conservative candidates left for review. */
 export type PatternFixResult = { fixed: number; skipped: number };
 
-/** One repeated regular expression source and its source locations. */
+/** One repeated regular-expression source and its source locations. */
 export type RegexFinding = { source: string; count: number; locations: string[] };
 
-/** A repeated collection lookup inside another collection callback. */
-export type PerformancePatternFinding = { file: string; line: number; column: number; method: string; receiver: string; recommendation: string };
 
-const COLLECTION_CALLBACKS = new Set(['filter', 'flatMap', 'forEach', 'map', 'reduce', 'some']);
-const REPEATED_LOOKUPS = new Set(['find', 'filter', 'includes', 'indexOf', 'some']);
-
-/** Returns a stable receiver expression suitable for a manual indexing recommendation. */
-function stableReceiver(node: ts.Expression): string | undefined {
-	if (ts.isIdentifier(node)) return node.text;
-	if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) return node.getText();
-	return undefined;
-}
-
-/** Finds the nearest enclosing function passed directly to a collection method. */
-function collectionCallback(node: ts.Node): ts.CallExpression | undefined {
-	for (let current: ts.Node | undefined = node.parent; current; current = current.parent) {
-		if (!ts.isFunctionLike(current)) continue;
-		const call = current.parent;
-		if (!ts.isCallExpression(call) || !call.arguments.includes(current as ts.Expression)) continue;
-		const callee = call.expression;
-		if (ts.isPropertyAccessExpression(callee) && COLLECTION_CALLBACKS.has(callee.name.text)) return call;
-	}
-	return undefined;
-}
-
-/** Reports repeated linear lookups nested in collection callbacks without changing source. */
-export function performancePatternFindings(cfg: QualityCfg, analysis?: QualityAnalysis): PerformancePatternFinding[] {
-	const settings = cfg.performancePatterns;
-	if (!settings) return [];
-	const extensions = new Set(settings.extensions ?? ['.js', '.jsx', '.ts', '.tsx']);
-	const ignoredFiles = new Set(settings.ignoredFiles ?? []);
-	const files = (analysis?.files ?? srcFiles({ ...cfg, extensions: [...extensions] })).filter((file) => extensions.has(file.slice(file.lastIndexOf('.'))));
-	const findings: PerformancePatternFinding[] = [];
-	for (const file of files) {
-		const display = displayPath(cfg, file);
-		if (ignoredFiles.has(display)) continue;
-		const text = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
-		const source = analysis?.sources.get(file) ?? ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, regexScriptKind(file));
-		if ((source as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length) continue;
-		const visit = (node: ts.Node): void => {
-			if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && REPEATED_LOOKUPS.has(node.expression.name.text) && collectionCallback(node)) {
-				const receiver = stableReceiver(node.expression.expression);
-				if (receiver) {
-					const position = source.getLineAndCharacterOfPosition(node.getStart(source));
-					findings.push({
-						file: display,
-						line: position.line + 1,
-						column: position.character + 1,
-						method: node.expression.name.text,
-						receiver,
-						recommendation: `Consider precomputing a Map or Set for ${receiver} before this collection callback; measure the representative path before changing it.`,
-					});
-				}
-			}
-			ts.forEachChild(node, visit);
-		};
-		visit(source);
-	}
-	return findings;
-}
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -128,10 +73,8 @@ export function repeatedClassFindings(cfg: QualityCfg, analysis?: QualityAnalysi
 	const settings = cfg.repeatedClasses ?? {};
 	const minimum = settings.minimumCount ?? 3;
 	const exts = new Set(settings.extensions ?? ['.astro', '.html', '.js', '.jsx', '.ts', '.tsx']);
-	const ignored = new Set(['test', 'tests', 'generated', 'node_modules', 'dist', 'build', 'coverage', ...(settings.ignoredDirectories ?? [])]);
 	const vals = new Map<string, string[]>();
 	for (const file of (analysis?.files ?? srcFiles({ ...cfg, extensions: [...exts] })).filter((f) => exts.has(f.slice(f.lastIndexOf('.'))))) {
-		if ([...ignored].some((d) => file.split('/').includes(d))) continue;
 		const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 		// Markup embedded in a template literal is generated data, not a live
 		// attribute. The text-only inventory cannot safely rewrite it.
@@ -263,7 +206,7 @@ export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis):
 	let fixed = 0;
 	let skipped = 0;
 	for (const file of analysis?.files ?? srcFiles({ ...cfg, extensions: [...exts] })) {
-		if (!exts.has(file.slice(file.lastIndexOf('.'))) || TEST_TESTS_NODE_MODULES_DIST_BUILD_COVERAGE_REGEX.test(file)) continue;
+		if (!exts.has(file.slice(file.lastIndexOf('.')))) continue;
 		if (file.endsWith('.html')) continue;
 		const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 		// A text matcher cannot safely distinguish live JSX/HTML attributes from
@@ -322,12 +265,10 @@ export function uiPatternFindings(cfg: QualityCfg, analysis?: QualityAnalysis): 
 	const settings = cfg.uiPatterns ?? {};
 	const patterns = (settings.forbidden ?? []).map((p) => [p, new RegExp(p, 'm')] as const);
 	const exts = settings.extensions ?? ['.astro', '.html', '.jsx', '.tsx'];
-	const ignored = new Set(settings.ignoredFiles ?? []);
 	return (analysis?.files ?? srcFiles({ ...cfg, extensions: exts }))
 		.filter((f) => exts.includes(f.slice(f.lastIndexOf('.'))))
 		.flatMap((f) => {
 			const name = displayPath(cfg, f);
-			if (ignored.has(name)) return [];
 			const src = analysis?.texts.get(f) ?? readFileSync(f, 'utf8');
 			return patterns.filter(([, p]) => p.test(src)).map(([p]) => ({ file: name, pattern: p }));
 		});
@@ -517,6 +458,8 @@ const REGEX_DECLARATION_MARKER = '// Generated by @terra-symposium/standards-qua
 type RegexCandidate = { file: string; source: string; expression: string; node: ts.Node; ast: ts.SourceFile; rewritable: boolean };
 /** State read from or written to the optional shared regex module and declaration file. */
 type RegexRegistry = { module: string; declaration: string; names: Set<string>; keys: Map<string, string>; owned: boolean };
+
+
 /**
  * Selects the TypeScript parser mode for the given source extension.
  * @param file Source filename used to identify JavaScript, JSX, or TypeScript syntax.
@@ -539,13 +482,10 @@ function regexScriptKind(file: string): ts.ScriptKind {
 function regexCandidates(cfg: QualityCfg, analysis?: QualityAnalysis): RegexCandidate[] {
 	const settings = cfg.regexDedup ?? {};
 	const exts = new Set(settings.extensions ?? ['.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts', '.cts']);
-	const ignored = new Set(settings.ignoredFiles ?? []);
 	const registryPath = settings.sharedModule ? resolve(cfg.root, settings.sharedModule) : '';
 	const candidates: RegexCandidate[] = [];
 	for (const file of analysis?.files ?? srcFiles({ ...cfg, extensions: [...exts] })) {
-		if (!exts.has(file.slice(file.lastIndexOf('.'))) || file.endsWith('.d.mts') || TEST_TESTS_NODE_MODULES_DIST_BUILD_COVERAGE_REGEX.test(file) || (registryPath && resolve(file) === registryPath))
-			continue;
-		if (ignored.has(displayPath(cfg, file))) continue;
+		if (!exts.has(file.slice(file.lastIndexOf('.'))) || file.endsWith('.d.mts') || (registryPath && resolve(file) === registryPath)) continue;
 		const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 		const ast = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, regexScriptKind(file));
 		const shadowedRegExp = hasRegExpBinding(ast);
@@ -618,7 +558,7 @@ function hasRegExpBinding(ast: ts.SourceFile): boolean {
 }
 /**
  * Groups parsed regex candidates by their exact source representation.
- * @param cfg Quality configuration defining files, extensions, and exclusions.
+ * @param cfg Quality configuration defining source roots and extensions.
  * @param analysis Optional shared analysis context for reusing parsed sources.
  * @returns Candidate groups keyed by regex source and flags.
  */
@@ -631,7 +571,7 @@ function regexGroups(cfg: QualityCfg, analysis?: QualityAnalysis): Map<string, R
 /**
  * Reports exact duplicate regular-expression sources across source files.
  *
- * @param cfg Quality configuration defining regex extensions, exclusions, and threshold.
+ * @param cfg Quality configuration defining regex extensions and threshold.
  * @param analysis Optional shared analysis context for reusing source text and ASTs.
  *
  * @return Duplicate regular-expression sources and their source locations.
