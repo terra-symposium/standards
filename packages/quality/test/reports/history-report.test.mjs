@@ -1,24 +1,11 @@
-/**
- * packages/quality/test/reports/history-report.test.mjs
- */
-
-/*//////////////////////////////////////////////////
-IMPORTS
-//////////////////////////////////////////////////*/
-
-// API
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { createHistoryReport, isHistorySourcePath } from '../../dist/lib/history-report.js';
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { runQualityFromCfg } from '../../dist/lib/runner.js';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-
-/*//////////////////////////////////////////////////
-HELPERS
-//////////////////////////////////////////////////*/
+import { join } from 'node:path';
+import test from 'node:test';
+import { createHistoryReport, isHistorySourcePath } from '../../dist/history-report.js';
+import { runQualityFromCfg } from '../../dist/runner.js';
 
 /**
  * Run a Git fixture command with a stable author and committer date.
@@ -34,19 +21,13 @@ function git(root, args, date) {
 /**
  * Create a temporary repository with source, tests, exclusions, renames, and dated commits.
  *
- * @return Temporary repository root and the first, second, and HEAD commit SHAs.
+ * @return A temporary Git repository and cleanup helper.
  */
 function historyFixture() {
 	const root = mkdtempSync(join(tmpdir(), 'terra-quality-history-'));
 	git(root, ['init', '-q']);
 	git(root, ['config', 'user.name', 'Terra Test']);
 	git(root, ['config', 'user.email', 'terra@example.test']);
-	/**
-	 * Writes fixture contents beneath the temporary repository root.
-	 *
-	 * @param path Repository-relative file path.
-	 * @param contents Text to write to the fixture file.
-	 */
 	const write = (path, contents) => {
 		const tgt = join(root, path);
 		mkdirSync(join(tgt, '..'), { recursive: true });
@@ -71,6 +52,7 @@ function historyFixture() {
 	const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 	return { root, firstSha, secondSha, headSha };
 }
+
 test('full snapshots include dates, source totals, and source-only changes across renames', () => {
 	const { root, firstSha, headSha } = historyFixture();
 	try {
@@ -94,12 +76,14 @@ test('full snapshots include dates, source totals, and source-only changes acros
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('history scope includes tests and excludes generated, vendor, documentation, dependency, build and configuration files', () => {
 	assert.equal(isHistorySourcePath('src/main.ts'), true);
 	assert.equal(isHistorySourcePath('test/main.test.ts'), true);
 	for (const path of ['node_modules/a.ts', 'vendor/a.py', 'dist/a.js', 'docs/example.ts', 'src/generated/a.ts', 'src/vite.config.ts', 'tsconfig.json'])
 		assert.equal(isHistorySourcePath(path), false, path);
 });
+
 test('push deltas contain commits after the supplied base and the CLI writes schema version 1', () => {
 	const { root, secondSha, headSha } = historyFixture();
 	const oldRepo = process.env.GITHUB_REPOSITORY;
@@ -134,18 +118,13 @@ test('push deltas contain commits after the supplied base and the CLI writes sch
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('merge commits count source changes against their first parent', () => {
 	const root = mkdtempSync(join(tmpdir(), 'terra-quality-merge-'));
 	try {
 		git(root, ['init', '-q', '--initial-branch=main']);
 		git(root, ['config', 'user.name', 'Terra Test']);
 		git(root, ['config', 'user.email', 'terra@example.test']);
-		/**
-		 * Writes fixture contents beneath the temporary repository root.
-		 *
-		 * @param path Repository-relative file path.
-		 * @param contents Text to write to the fixture file.
-		 */
 		const write = (path, contents) => {
 			const tgt = join(root, path);
 			mkdirSync(join(tgt, '..'), { recursive: true });

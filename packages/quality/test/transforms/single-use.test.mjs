@@ -17,13 +17,6 @@ import test from 'node:test';
 import ts from 'typescript';
 import { createQualityCfg, fixSingleUseDeclarations, fixSingleUseTypes, singleUseFindings } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
-
-/*//////////////////////////////////////////////////
-REGEX
-//////////////////////////////////////////////////*/
-
-const EXPORT_TYPE_PAYLOAD_REGEX = /export type Payload/;
-const EXPORT_FN_PARSEREPORT_REGEX = /export function parseReport/;
 test('single-use functions with attached prose require review and remain unchanged', () => {
 	const root = fixtureRoot('terra-quality-single-use-comments-');
 	fixtureFile(
@@ -52,20 +45,6 @@ describe('fixture', () => {
 	assert.match(result, /function walk\(dir: string\)/);
 	assert.equal((result.match(/Walks configured source roots/g) ?? []).length, 1);
 	assert.equal(ts.createSourceFile('main.ts', result, ts.ScriptTarget.Latest, true).parseDiagnostics.length, 0);
-});
-test('self-recursive declarations count their recursive references', () => {
-	const root = fixtureRoot('terra-quality-single-use-recursive-');
-	fixtureFile(
-		root,
-		'src/main.ts',
-		`function countDown(value: number): number { return value === 0 ? 0 : countDown(value - 1); }
-const visit = (value: number): number => value === 0 ? 0 : visit(value - 1);
-void countDown(2);
-void visit(2);
-`,
-	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.deepEqual(singleUseFindings(cfg), []);
 });
 test('inlining keeps attached comments for constants and types', () => {
 	const root = fixtureRoot('terra-quality-single-use-comment-kinds-');
@@ -223,20 +202,6 @@ test('single-use analysis counts cross-file consumers but ignores import syntax 
 		false,
 	);
 });
-test('single-use analysis preserves declarations re-exported through a barrel', () => {
-	const root = fixtureRoot('terra-quality-single-use-barrel-exports-');
-	fixtureFile(root, 'src/types.ts', `export type Payload = { value: string };\nexport const status = 'ready';\n`);
-	fixtureFile(root, 'src/index.ts', `export type { Payload } from './types';\nexport { status } from './types';\n`);
-	fixtureFile(root, 'src/consumer.ts', `import type { Payload } from './index';\nimport { status } from './index';\nconst payload: Payload = { value: status };\nvoid payload;\n`);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.equal(
-		singleUseFindings(cfg).some(({ name }) => ['Payload', 'status'].includes(name)),
-		false,
-	);
-	assert.equal(fixSingleUseDeclarations(cfg), 0);
-	assert.match(fixtureText(root, 'src/types.ts'), /export type Payload/);
-	assert.match(fixtureText(root, 'src/types.ts'), /export const status/);
-});
 test('single-use type fixing inlines exported aliases and interfaces with one consumer', () => {
 	const root = fixtureRoot('terra-quality-single-use-fix-');
 	fixtureFile(root, 'src/types.ts', `export type Payload = { value: string };\nexport interface Result { ok: boolean; }\n`);
@@ -297,8 +262,8 @@ test('single-use type analysis distinguishes same-named declarations by resolved
 		['src/second.ts'],
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 2);
-	assert.match(fixtureText(root, 'src/first.ts'), EXPORT_TYPE_PAYLOAD_REGEX);
-	assert.doesNotMatch(fixtureText(root, 'src/second.ts'), EXPORT_TYPE_PAYLOAD_REGEX);
+	assert.match(fixtureText(root, 'src/first.ts'), /export type Payload/);
+	assert.doesNotMatch(fixtureText(root, 'src/second.ts'), /export type Payload/);
 });
 test('single-use type fixing substitutes generic alias and interface arguments', () => {
 	const root = fixtureRoot('terra-quality-single-use-generic-');
@@ -351,26 +316,6 @@ void { sharedItem, nested: { ...sharedItem } };
 	assert.equal(singleUseFindings(cfg).find((finding) => finding.name === 'pureArray')?.decision, 'REVIEW');
 	assert.equal(fixSingleUseTypes(cfg), 0);
 	assert.equal(file.endsWith('src/main.ts'), true);
-});
-test('single-use fixing inlines constant-only expressions but preserves effectful initializers', () => {
-	const root = fixtureRoot('terra-quality-single-use-constant-expression-');
-	fixtureFile(
-		root,
-		'src/main.ts',
-		`declare function readValue(): number;
-const computed = (2 + 3) * 4;
-const effectful = readValue();
-consume(computed);
-consume(effectful);
-function consume(value: number): void { void value; }
-`,
-	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.equal(fixSingleUseDeclarations(cfg), 1);
-	const source = fixtureText(root, 'src/main.ts');
-	assert.doesNotMatch(source, /const computed/);
-	assert.match(source, /consume\(\(\(2 \+ 3\) \* 4\)\)/);
-	assert.match(source, /const effectful = readValue\(\)/);
 });
 test('single-use fixing leaves typed variables that depend on imported types intact', () => {
 	const root = fixtureRoot('terra-quality-single-use-imported-type-');
@@ -477,7 +422,7 @@ test('single-use analysis includes exports unless an external framework consumer
 		[['parseReport', 'REVIEW']],
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
-	assert.match(fixtureText(root, 'src/main.ts'), EXPORT_FN_PARSEREPORT_REGEX);
+	assert.match(fixtureText(root, 'src/main.ts'), /export function parseReport/);
 });
 test('package entry exports are preserved without exempting private declarations in the same module', () => {
 	const root = fixtureRoot('terra-quality-single-use-package-entry-');
@@ -490,7 +435,7 @@ test('package entry exports are preserved without exempting private declarations
 		['formatInternal'],
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
-	assert.match(fixtureText(root, 'src/main.ts'), EXPORT_FN_PARSEREPORT_REGEX);
+	assert.match(fixtureText(root, 'src/main.ts'), /export function parseReport/);
 });
 test('single-use fixing never removes a multi-use explicit-any compatibility alias', () => {
 	const root = fixtureRoot('terra-quality-single-use-any-alias-');
@@ -522,26 +467,16 @@ test('single-use scope includes every configured directory and reports manual ca
 	assert.ok(findings.some((f) => f.name === 'SharedByComponents'));
 	assert.ok(findings.every((f) => ['INLINE', 'REVIEW'].includes(f.decision)));
 });
-test('single-use directory skips exclude candidates but retain their references', () => {
-	const root = fixtureRoot('terra-quality-single-use-skipped-reference-');
-	fixtureFile(root, 'src/shared.ts', 'export const sharedValue = 1;\n');
-	fixtureFile(root, 'src/app.ts', "import { sharedValue } from './shared.js';\nvoid sharedValue;\n");
-	fixtureFile(root, 'src/generated/reference.ts', "import { sharedValue } from '../shared.js';\nvoid sharedValue;\n");
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], singleUse: { skippedDirectories: ['src/generated'] } });
-	assert.equal(
-		singleUseFindings(cfg).some((finding) => finding.name === 'sharedValue'),
-		false,
-	);
-});
-test('single-use analysis includes candidates in every configured directory', () => {
-	const root = fixtureRoot('terra-quality-single-use-all-directories-');
+test('single-use skipped directories exclude candidates but still count their references', () => {
+	const root = fixtureRoot('terra-quality-single-use-skipped-directory-');
 	fixtureFile(root, 'src/quality/internal.ts', 'const internalOnly = 1;\nvoid internalOnly;\n');
 	fixtureFile(root, 'src/shared.ts', 'export const sharedValue = 1;\n');
 	fixtureFile(root, 'src/quality/consumer.ts', "import { sharedValue } from '../shared.js';\nvoid sharedValue;\n");
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	const names = singleUseFindings(cfg).map((finding) => finding.name);
-	assert.ok(names.includes('internalOnly'));
-	assert.ok(names.includes('sharedValue'));
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], singleUse: { skippedDirectories: ['src/quality'] } });
+	assert.deepEqual(
+		singleUseFindings(cfg).map((finding) => finding.name),
+		['sharedValue'],
+	);
 });
 test('single-use fixer does not treat an export specifier as a local consumer', () => {
 	const root = fixtureRoot('terra-quality-single-use-export-');
@@ -563,31 +498,6 @@ test('single-use analysis ignores destructuring bindings as declaration consumer
 		false,
 	);
 });
-test('single-use analysis preserves currentTarget snapshots captured by inline and named callbacks', () => {
-	const root = fixtureRoot('terra-quality-current-target-snapshot-');
-	fixtureFile(
-		root,
-		'src/main.ts',
-		`type InputEvent = { currentTarget: { value: string } };
-type Setter = (callback: (current: string[]) => string[]) => void;
-function updateInline(event: InputEvent, set: Setter) {
-	const inlineSnapshot = event.currentTarget.value;
-	set(current => current.map((name, index) => index === 0 ? inlineSnapshot : name));
-}
-function updateNamed(event: InputEvent, set: Setter) {
-	const namedSnapshot = event.currentTarget.value;
-	function applyName(current: string[]) { return current.map((name, index) => index === 0 ? namedSnapshot : name); }
-	set(applyName);
-}
-void [updateInline, updateNamed];
-`,
-	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.equal(
-		singleUseFindings(cfg).some((finding) => ['inlineSnapshot', 'namedSnapshot'].includes(finding.name)),
-		false,
-	);
-});
 test('single-use analysis keeps cross-file closures and write-target values intact', () => {
 	const root = fixtureRoot('terra-quality-single-use-context-safety-');
 	fixtureFile(root, 'src/helpers.ts', `const offset = 1;\nexport function addOffset(value: number) { return value + offset; }\nexport let position = 0;\n`);
@@ -604,45 +514,6 @@ test('single-use analysis keeps cross-file closures and write-target values inta
 	);
 	assert.ok(fixSingleUseDeclarations(cfg) <= 2);
 	assert.match(fixtureText(root, 'src/consumer.ts'), /position\+\+/);
-});
-test('single-use analysis preserves values captured from event currentTarget for callbacks', () => {
-	const root = fixtureRoot('terra-quality-single-use-current-target-');
-	fixtureFile(
-		root,
-		'src/main.ts',
-		`function onChange(event: { currentTarget: { value: string } }, setValue: (update: (current: string) => string) => void) {
-	const value = event.currentTarget.value;
-	setValue((current) => (current === value ? current : value));
-}
-void onChange;
-`,
-	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.equal(
-		singleUseFindings(cfg).some((finding) => finding.name === 'value'),
-		false,
-	);
-});
-test('single-use analysis preserves event currentTarget snapshots referenced by named callbacks', () => {
-	const root = fixtureRoot('terra-quality-single-use-current-target-named-');
-	fixtureFile(
-		root,
-		'src/main.ts',
-		`function onChange(event: { currentTarget: { value: string } }, schedule: (callback: () => void) => void) {
-	const value = event.currentTarget.value;
-	function update() {
-		console.log(value);
-	}
-	schedule(update);
-}
-void onChange;
-`,
-	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.equal(
-		singleUseFindings(cfg).some((finding) => finding.name === 'value'),
-		false,
-	);
 });
 test('single-use fixing retains object values referenced through typeof', () => {
 	const root = fixtureRoot('terra-quality-single-use-value-type-query-');

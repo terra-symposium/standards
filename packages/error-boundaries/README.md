@@ -1,29 +1,33 @@
-# Error Boundaries
+# @terra-symposium/standards-error-boundaries
 
-Shared error-page copy and adapters for React, Next.js route boundaries, and Astro status responses.
+Reusable React error boundaries and small Astro and Next.js error helpers for Terra Symposium applications.
 
-## Getting started
+## Install
 
-### Commands
+```sh
+pnpm add @terra-symposium/standards-error-boundaries
+```
 
-From `standards/main/`, run `pnpm install`, then `pnpm --filter @terra-symposium/standards-error-boundaries build`. Validate adapter changes with `pnpm --filter @terra-symposium/standards-error-boundaries test`.
+React and React DOM `>=18` are peer dependencies.
 
-## Security and Limitations
+## Catch React render failures
 
-These helpers provide copy and adapter components; framework routing and error lifecycle behavior remain the host app’s responsibility.
+```tsx
+import { ErrorBoundary } from '@terra-symposium/standards-error-boundaries/react';
 
-## Structure
+<ErrorBoundary name="Account panel" fallback={() => <section role="alert">Account details are unavailable.</section>} onError={(error, context) => reportError(error, context)} resetKey={accountId}>
+	<AccountPanel accountId={accountId} />
+</ErrorBoundary>;
+```
 
-- See [src](src/), [package.json](package.json), and `test/`.
+The boundary also has a generic alert fallback when `fallback` is omitted. `withErrorBoundary(Component, name, onError?)` provides a wrapper for components.
 
-## References
+React boundaries catch errors in descendant constructors, lifecycle methods, and rendering. They do not handle event handlers, most asynchronous callbacks, server-rendering failures, or errors thrown by the boundary itself. Applications own recovery UI, retry policy, and error reporting. See [React's error-boundary reference](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) for details.
 
-See the [public exports](src/index.ts), [manifest](package.json), and [adapter tests](test/).
+## Other entry points
 
-## Contributing
+- `@terra-symposium/standards-error-boundaries/astro` exports status-copy helpers for 400, 401, 403, 404, 500, 502, and 503 responses.
+- `@terra-symposium/standards-error-boundaries/next` exports types and `errorDigest(error)` for framework-provided route-error digests.
+- The package root re-exports all entry-point APIs.
 
-Add regression coverage for each affected framework adapter under `test/`.
-
-## Credits and license
-
-No package license is declared in its manifest and no root license is present; ask maintainers before reuse.
+See the [package guide](https://standards-docs.netlify.app/packages/error-boundaries/) for prop behavior and usage details.
