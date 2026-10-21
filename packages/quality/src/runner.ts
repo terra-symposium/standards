@@ -22,7 +22,7 @@ import { documentSrcFile, documentationFindings, duplicateImportFindings, mainta
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fixObjectForwarding, objectForwardingFindings } from './object-forwarding.js';
-import { fixRegexDedup, fixRepeatedClasses, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './patterns.js';
+import { fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './patterns.js';
 import { qualityProgress, setQualityProgressSuppressed } from './progress.js';
 import { qualityNodeReporterOptions } from './node-reporter.js';
 import { securityFindings } from './security.js';
@@ -162,6 +162,8 @@ export type QualityCfg = {
 	repeatedClasses?: { minimumCount?: number; extensions?: string[] };
 	regexDedup?: { extensions?: string[]; minimumCount?: number; sharedModule?: string };
 	uiPatterns?: { forbidden?: string[]; extensions?: string[] };
+	performancePatterns?: { ignoredFiles?: string[]; extensions?: string[] };
+	uiRecommendations?: UiRecommendationSettings;
 	github?: { repositories?: string[]; requiredFeatures?: GitHubFeature[] };
 	tsconfig?: string;
 	oneLineImports?: boolean;

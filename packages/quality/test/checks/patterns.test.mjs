@@ -34,6 +34,25 @@ test('repeated-class detection normalizes whitespace and ignores dynamic and one
 		{ value: 'rounded border bg-card', count: 6, locations: ['src/generated/fixture.tsx:1', 'src/one.tsx:1', 'src/one.tsx:2', 'src/test/fixture.tsx:1', 'src/two.tsx:1', 'src/two.tsx:2'] },
 	]);
 });
+test('performance patterns are opt-in and report linear lookups nested in collection callbacks', () => {
+	const root = fixtureRoot('terra-quality-performance-patterns-');
+	fixtureFile(
+		root,
+		'src/view.ts',
+		`const result = items.map((item) => records.find((record) => record.id === item.id));\nconst filtered = items.map((item) => records.filter((record) => record.group === item.group));\nconst direct = items.find((item) => item.active);\nconst computed = items.map((item) => createRecords().find((record) => record.id === item.id));\n`,
+	);
+	const base = { root, sourceRoots: ['src'], extensions: ['.ts'] };
+	const cfg = createQualityCfg(base);
+	assert.deepEqual(performancePatternFindings(cfg), []);
+	const enabled = createQualityCfg({ ...base, performancePatterns: {} });
+	assert.deepEqual(
+		performancePatternFindings(enabled).map(({ method, receiver, line }) => ({ method, receiver, line })),
+		[
+			{ method: 'find', receiver: 'records', line: 1 },
+			{ method: 'filter', receiver: 'records', line: 2 },
+		],
+	);
+});
 test('UI pattern detection applies configured extensions to all matching files', () => {
 	const root = fixtureRoot('terra-quality-ui-patterns-');
 	fixtureFile(root, 'src/visible.tsx', '<div><button className="legacy">Save</button></div>\n');
