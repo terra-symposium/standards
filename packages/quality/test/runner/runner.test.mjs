@@ -481,8 +481,6 @@ test('full quality orders phases, preserves configured suite order, de-duplicate
 		phaseOrder,
 		[...phaseOrder].sort((left, right) => left - right),
 	);
-	const groupOrder = ['Unit Test', 'Unit Node', 'Integration Test', 'Browser E2e', 'Cli Smoke', 'Other Test'].map((group) => text.indexOf(group));
-	assert.ok(groupOrder.every((position) => position >= 0));
 	const suiteStatuses = ['✓ Browser E2e', '✓ Cli Smoke', '✓ Other Test', '✓ Integration Test', '✗ Unit Test', '✓ Unit Node'].map((status) => text.indexOf(status));
 	assert.ok(suiteStatuses.every((position) => position >= 0));
 	assert.deepEqual(
@@ -910,7 +908,6 @@ if (args.includes('--format') && args.includes('json'))
 	assert.ok(outputText.indexOf('✗ Dead Code') < outputText.indexOf('[ERROR] eslint/unused-private-declaration'));
 	assert.doesNotMatch(outputText, /FINDINGS SUMMARY/);
 	assert.doesNotMatch(outputEvents.join(''), /(?:^|\n)\s*test feedback(?:\n|$)/u);
-	assert.match(outputText, /✓ Contract/);
 	assert.ok(outputEvents.findLastIndex((line) => line.includes('✗ Dead Code')) < outputEvents.findLastIndex((line) => line.includes('✓ Contract')));
 	resetExitCode();
 });
