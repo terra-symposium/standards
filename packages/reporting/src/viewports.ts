@@ -197,13 +197,11 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 	});
 	const cfgdReporters = cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : [];
 	const reportingOpts = {
-		viewportCatalog: opts.viewportCatalog,
 		outputRoot: opts.outputRoot,
-		screenshotsDirectory: opts.screenshotsDirectory,
 		supplementalResultsFile: opts.supplementalResultsFile,
 		qualityConfigFile: opts.qualityConfigFile,
 		loadTesting,
-		screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
+		screenshotOnlySlideshow: opts.screenshotOnlySlideshow,
 	};
 	const reporters = [
 		...cfgdReporters.filter((r) => {

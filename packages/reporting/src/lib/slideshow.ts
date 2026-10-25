@@ -209,7 +209,7 @@ export type ScreenshotCapture = {
 	group: string;
 	/** Stable capture key shared across responsive projects. */
 	key: string;
-	/** Human-readable scenario label shown above its screenshot group. */
+	/** Optional human-readable label retained as metadata, never printed on a slide. */
 	title: string;
 	/** Responsive viewport name. */
 	viewport: string;
@@ -219,66 +219,10 @@ export type ScreenshotCapture = {
 	screenshot: string;
 	/** Retry number used to select the final capture for each viewport. */
 	retry?: number;
-	/** Run that produced this capture. Missing IDs identify legacy evidence. */
-	runId?: string;
-	/** Time this capture was persisted. */
-	capturedAt?: string;
-	/** True when the capture predates the latest run marker in its directory. */
-	historical?: boolean;
 };
 
 /** Presentation metadata for screenshot-only captures. */
-export type ScreenshotSlideshowOptions = { title?: string; author?: string; company?: string; subject?: string; currentRunId?: string };
-
-/** Reads persisted screenshot records and labels captures outside the latest run as historical. */
-export const readScreenshotCapturesFromDirectory = (directory: string, currentRunId?: string): ScreenshotCapture[] => {
-	if (!fs.existsSync(directory)) return [];
-	if (!currentRunId) {
-		try {
-			const run = JSON.parse(fs.readFileSync(path.join(directory, '.terra-playwright-run.json'), 'utf8')) as { runId?: unknown };
-			if (typeof run.runId === 'string') currentRunId = run.runId;
-		} catch {
-			// Legacy folders have no current-run marker; their captures are historical.
-		}
-	}
-	return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry): ScreenshotCapture[] => {
-		if (!entry.isFile() || !entry.name.endsWith('.json')) return [];
-		try {
-			const row: unknown = JSON.parse(fs.readFileSync(path.join(directory, entry.name), 'utf8'));
-			if (!row || typeof row !== 'object') return [];
-			const capture = row as Record<string, unknown>;
-			if (
-				typeof capture.group !== 'string' ||
-				typeof capture.key !== 'string' ||
-				typeof capture.title !== 'string' ||
-				typeof capture.viewport !== 'string' ||
-				typeof capture.viewportSize !== 'string' ||
-				typeof capture.screenshot !== 'string'
-			)
-				return [];
-			const screenshot = path.isAbsolute(capture.screenshot)
-				? capture.screenshot
-				: [path.resolve(directory, capture.screenshot), path.resolve(capture.screenshot)].find((candidate) => fs.existsSync(candidate));
-			if (!screenshot || !fs.existsSync(screenshot)) return [];
-			return [
-				{
-					group: capture.group,
-					key: capture.key,
-					title: capture.title,
-					viewport: capture.viewport,
-					viewportSize: capture.viewportSize,
-					screenshot,
-					retry: typeof capture.retry === 'number' ? capture.retry : 0,
-					runId: typeof capture.runId === 'string' ? capture.runId : undefined,
-					capturedAt: typeof capture.capturedAt === 'string' ? capture.capturedAt : undefined,
-					historical: !currentRunId || capture.runId !== currentRunId,
-				},
-			];
-		} catch {
-			return [];
-		}
-	});
-};
+export type ScreenshotSlideshowOptions = { title?: string; author?: string; company?: string; subject?: string };
 /** One test result paired with a graded timing measurement for the report. */
 type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['loadMeasurements']>[number] };
 /** Adds a run-level load summary slide and names the slowest measurements. */
@@ -386,15 +330,15 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 };
 
 /**
- * Writes keyed Playwright screenshots as responsive comparison slides with run provenance labels.
+ * Writes keyed Playwright screenshots as responsive comparison slides containing images only.
  *
  * @param file Output path for the slideshow artifact.
  * @param captures Screenshots collected across test projects and viewports.
  * @param opts Optional presentation metadata overrides.
- * @returns A promise that resolves after the screenshot-backed slideshow has been written.
+ * @returns A promise that resolves after the image-only slideshow has been written.
  */
 export const writeScreenshotSlideshow = async (file: string, captures: readonly ScreenshotCapture[], opts: ScreenshotSlideshowOptions = {}): Promise<void> => {
-	if (!captures.length) throw new Error('No keyed Playwright screenshots were captured for the screenshot slideshow.');
+	if (!captures.length) throw new Error('No keyed Playwright screenshots were captured for the screenshot-only slideshow.');
 	const presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (
 		createRequire(import.meta.url)('pptxgenjs') as new () => Presentation
 	)();
@@ -404,10 +348,7 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 	presentation.subject = opts.subject || 'Responsive Playwright screenshots';
 	presentation.title = opts.title || 'Playwright screenshots';
 	const groups = new Map<string, ScreenshotCapture[]>();
-	for (const capture of captures) {
-		const groupKey = `${capture.group}\0${capture.historical ? 'historical' : 'current'}`;
-		groups.set(groupKey, [...(groups.get(groupKey) || []), capture]);
-	}
+	for (const capture of captures) groups.set(capture.group, [...(groups.get(capture.group) || []), capture]);
 	const knownViewports = Object.keys(VISUAL_VIEWPORTS);
 	const viewportWidth = (capture: ScreenshotCapture): number => Number.parseInt(capture.viewportSize.split('×')[0] || '', 10) || Number.MAX_SAFE_INTEGER;
 	const orderedGroups = [...groups.entries()].sort(([first], [second]) => first.localeCompare(second));
@@ -421,13 +362,7 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 		const byViewport = new Map<string, ScreenshotCapture>();
 		for (const capture of group) {
 			const previous = byViewport.get(capture.viewport);
-			const sameRun = previous && capture.runId === previous.runId;
-			const capturedAt = Date.parse(capture.capturedAt || '') || 0;
-			const previousCapturedAt = Date.parse(previous?.capturedAt || '') || 0;
-			const isNewer = capturedAt >= previousCapturedAt;
-			if (!previous || (sameRun ? (capture.retry || 0) > (previous.retry || 0) || ((capture.retry || 0) === (previous.retry || 0) && isNewer) : isNewer)) {
-				byViewport.set(capture.viewport, capture);
-			}
+			if (!previous || (capture.retry || 0) >= (previous.retry || 0)) byViewport.set(capture.viewport, capture);
 		}
 		const ordered = [...byViewport.values()].sort((first, second) => {
 			const firstIndex = knownViewports.indexOf(first.viewport);
@@ -436,28 +371,15 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 			return viewportWidth(first) - viewportWidth(second);
 		});
 		const rows = Math.ceil(ordered.length / columns);
-		const cellHeight = (slideHeight - margin * 2 - 0.22 - gap * Math.max(0, rows - 1)) / rows;
+		const cellHeight = (slideHeight - margin * 2 - gap * Math.max(0, rows - 1)) / rows;
 		const slide = presentation.addSlide();
 		slide.background = { color: 'FFFFFF' };
-		const historical = group[0]?.historical === true;
-		slide.addText(`${historical ? 'HISTORICAL CAPTURE' : 'CURRENT RUN'} · ${group[0]?.title || 'Playwright capture'}`, {
-			bold: true,
-			color: historical ? '8A5A32' : '315B43',
-			fontFace: 'Aptos',
-			fontSize: 8,
-			fit: 'shrink',
-			margin: 0,
-			x: margin,
-			y: 0.025,
-			w: slideWidth - margin * 2,
-			h: 0.18,
-		});
 		for (const [index, capture] of ordered.entries()) {
 			if (!fs.existsSync(capture.screenshot)) throw new Error(`Screenshot is missing for ${capture.key} (${capture.viewport}): ${capture.screenshot}`);
 			const column = index % columns;
 			const row = Math.floor(index / columns);
 			const x = margin + column * (cellWidth + gap);
-			const y = margin + 0.22 + row * (cellHeight + gap);
+			const y = margin + row * (cellHeight + gap);
 			const { data, info } = await sharp(capture.screenshot)
 				.rotate()
 				.resize({ width: 720, height: 405, fit: 'inside', withoutEnlargement: true })
@@ -469,25 +391,4 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 	await fs.promises.mkdir(path.dirname(file), { recursive: true });
 	await presentation.writeFile({ fileName: file });
 	await neutralizeApplicationMetadata(file);
-};
-
-/** Rebuilds a screenshot-only slideshow from the reporter's durable capture directory. */
-export const writeScreenshotSlideshowFromDirectory = async (directory: string, file: string, opts: ScreenshotSlideshowOptions = {}): Promise<void> => {
-	const captures = readScreenshotCapturesFromDirectory(directory, opts.currentRunId);
-	if (captures.length) await writeScreenshotSlideshow(file, captures, opts);
-};
-
-/** Builds one screenshot-only deck from any completed or partial set of repository capture folders. */
-export const writeScreenshotSlideshowFromDirectories = async (file: string, sources: readonly ScreenshotDirectorySource[], opts: ScreenshotSlideshowOptions = {}): Promise<void> => {
-	const captures = sources.flatMap(({ label, directory, runId }) =>
-		readScreenshotCapturesFromDirectory(directory, runId)
-			.filter((capture) => !runId || capture.runId === runId)
-			.map((capture) => ({
-				...capture,
-				group: `${label}/${capture.group}`,
-				key: `${label}/${capture.key}`,
-				title: `${label} · ${capture.title}`,
-			})),
-	);
-	await writeScreenshotSlideshow(file, captures, opts);
 };

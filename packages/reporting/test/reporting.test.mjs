@@ -34,7 +34,7 @@ const {
 	timeLoadOperation: timeLoadOp,
 } = await import('@terra-symposium/standards-reporting/load-testing');
 const { writeSpreadsheet } = await import('@terra-symposium/standards-reporting/spreadsheet');
-const { readScreenshotCapturesFromDirectory, writeScreenshotSlideshow, writeScreenshotSlideshowFromDirectory, writeSlideshow } = await import('@terra-symposium/standards-reporting/slideshow');
+const { writeScreenshotSlideshow, writeSlideshow } = await import('@terra-symposium/standards-reporting/slideshow');
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -510,7 +510,7 @@ test('writes neutral spreadsheet and slideshow artifacts', async () => {
 	assert.match(emptyNotes, /No browser test results were collected/);
 });
 
-/* Ensures keyed viewport captures produce screenshot-backed PowerPoint slides. */
+/* Ensures keyed viewport captures produce image-only PowerPoint slides. */
 test('writes responsive screenshot-only slides', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-screenshot-slideshow-'));
 	try {
@@ -534,23 +534,21 @@ test('writes responsive screenshot-only slides', async () => {
 		);
 		const { stdout: slide } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide1.xml']);
 		assert.equal((slide.match(/<p:pic>/g) || []).length, 6);
-		assert.match(slide, /CURRENT RUN/);
-		assert.doesNotMatch(slide, /mobile|desktop|Load timing/);
+		assert.doesNotMatch(slide, /<p:sp>/);
+		assert.doesNotMatch(slide, /Example route|mobile|desktop|Load timing/);
 		const { stdout: archive } = await execFileAsync('unzip', ['-l', slideshow]);
 		assert.doesNotMatch(archive, /ppt\/slides\/slide2\.xml/);
 		const reporter = new ProgressReporter({ outputRoot: path.join(root, 'reporter'), screenshotOnlySlideshow: true, loadTesting: { enabled: false } });
-		const reporterTests = viewports.map(([viewport]) => ({
-			id: `test-${viewport}`,
-			location: { file: path.join(root, 'routes.spec.ts') },
-			title: 'captures route screenshots',
-			titlePath: () => ['routes.spec.ts', 'captures route screenshots'],
-			parent: { project: () => ({ name: `root-routes-${viewport}` }) },
-		}));
-		reporter.onBegin({}, { allTests: () => reporterTests });
 		for (const [viewport] of viewports) {
 			const captureName = 'visual-capture-00001';
 			reporter.onTestEnd(
-				reporterTests.find(({ id }) => id === `test-${viewport}`),
+				{
+					id: `test-${viewport}`,
+					location: { file: path.join(root, 'routes.spec.ts') },
+					title: 'captures route screenshots',
+					titlePath: () => ['routes.spec.ts', 'captures route screenshots'],
+					parent: { project: () => ({ name: `root-routes-${viewport}` }) },
+				},
 				{
 					attachments: [
 						{
@@ -572,7 +570,7 @@ test('writes responsive screenshot-only slides', async () => {
 		const reporterSlides = path.join(root, 'reporter', runDirectory, 'report.pptx');
 		const { stdout: reporterSlide } = await execFileAsync('unzip', ['-p', reporterSlides, 'ppt/slides/slide1.xml']);
 		assert.equal((reporterSlide.match(/<p:pic>/g) || []).length, 6);
-		assert.match(reporterSlide, /CURRENT RUN/);
+		assert.doesNotMatch(reporterSlide, /<p:sp>/);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}
