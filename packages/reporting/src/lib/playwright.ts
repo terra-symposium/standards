@@ -15,7 +15,7 @@ import { baseVisualProjectName, projectViewportName, viewportSizeLabel } from '.
 import { diagnosticCount, normalizeVisualStatus } from './core.js';
 import { gradeLoadMeasurement, loadGradeCounts, loadTestId, readLoadTestingConfig, timeLoadOperation, validateLoadBudgetOverride } from './load-testing.js';
 import { test as base } from '@playwright/test';
-import { writeScreenshotSlideshowFromDirectory, writeSlideshow } from './slideshow.js';
+import { writeScreenshotSlideshow, writeSlideshow } from './slideshow.js';
 import { writeSpreadsheet } from './spreadsheet.js';
 
 // DATA
@@ -294,32 +294,6 @@ const diagnosticText = (attachments: readonly ReporterAttachment[], name: string
 const screenshotAttachment = (attachments: readonly ReporterAttachment[]): ReporterAttachment | undefined =>
 	attachments.find((v) => ['visual', 'screenshot'].includes(v.name || '') && v.contentType === 'image/png');
 
-/** Saves one capture under a stable identity so reruns replace it without duplicating the deck. */
-const persistScreenshotCapture = (directory: string, capture: ScreenshotCapture): ScreenshotCapture => {
-	if (!capture.screenshot || !fs.existsSync(capture.screenshot)) return capture;
-	const key = createHash('sha256').update([capture.group, capture.key, capture.viewport].join('\0')).digest('hex');
-	const extension = path.extname(capture.screenshot) || '.png';
-	const screenshot = path.join(directory, `${key}${extension}`);
-	const recordFile = path.join(directory, `${key}.json`);
-	fs.mkdirSync(directory, { recursive: true });
-	if (fs.existsSync(recordFile)) {
-		try {
-			const previous = JSON.parse(fs.readFileSync(recordFile, 'utf8')) as ScreenshotCapture;
-			if ((previous.retry || 0) > (capture.retry || 0)) return { ...previous, screenshot };
-		} catch {
-			// Replace an incomplete record with the next valid result.
-		}
-	}
-	const temporaryImage = `${screenshot}.${process.pid}.tmp`;
-	fs.copyFileSync(capture.screenshot, temporaryImage);
-	fs.renameSync(temporaryImage, screenshot);
-	const persisted = { ...capture, screenshot };
-	const temporaryRecord = `${recordFile}.${process.pid}.tmp`;
-	fs.writeFileSync(temporaryRecord, JSON.stringify(persisted));
-	fs.renameSync(temporaryRecord, recordFile);
-	return persisted;
-};
-
 /** Validates the keyed-capture manifest emitted by the `visualTest` fixture. */
 const visualCaptureManifest = (attachments: readonly ReporterAttachment[]): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
 	const attachment = attachments.find((item) => item.name === 'visual-captures' && item.contentType === 'application/json');
@@ -537,7 +511,7 @@ const supplementalResults = (file: string, loadTesting: ReturnType<typeof readLo
 
 /** Creates the reusable Playwright reporter with application-specific output configuration. */
 export default class ProgressReporter {
-	private readonly options: Required<Pick<ReportingOptions, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile' | 'screenshotsDirectory'>> &
+	private readonly options: Required<Pick<ReportingOptions, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile'>> &
 		Pick<ReportingOptions, 'supplementalResultsFile'> & { loadTesting: ReturnType<typeof readLoadTestingConfig>; screenshotOnlySlideshow: boolean };
 	private readonly results: VisualResult[] = [];
 	private readonly screenshotCaptures: ScreenshotCapture[] = [];
@@ -562,7 +536,7 @@ export default class ProgressReporter {
 			slideshowFile: opts.slideshowFile || 'report.pptx',
 			supplementalResultsFile: opts.supplementalResultsFile,
 			loadTesting: readLoadTestingConfig(opts.qualityConfigFile, opts.loadTesting),
-			screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
+			screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW === '1',
 		};
 	}
 
@@ -666,20 +640,6 @@ export default class ProgressReporter {
 		};
 		this.results.push(addLoadMeasurements(norm, testId, attachedLoad.measurements, attachedLoad.testBudget, this.options.loadTesting));
 		const identity = testIdentity(test, test.parent.project()?.name || test.titlePath().find((v) => v.startsWith('root-')) || 'unknown', this.options.viewportCatalog);
-		const stableTestGroup = [identity.project, path.relative(process.cwd(), test.location.file), identity.groups, identity.title].join('\u0000');
-		if (screenshot) {
-			this.screenshotCaptures.push(
-				persistScreenshotCapture(path.resolve(this.options.screenshotsDirectory), {
-					group: `${stableTestGroup}\u0000test-result`,
-					key: 'test-result',
-					title: identity.title,
-					viewport: identity.viewport,
-					viewportSize: identity.viewportSize,
-					screenshot,
-					retry: result.retry,
-				}),
-			);
-		}
 		for (const capture of visualCaptureManifest(result.attachments)) {
 			const image = result.attachments.find((item) => item.name === capture.attachmentName && item.contentType === capture.contentType);
 			if (!image) {
@@ -697,17 +657,15 @@ export default class ProgressReporter {
 				this.runDiagnostics.push(`Screenshot data unavailable for ${capture.key} (${identity.viewport}).`);
 				continue;
 			}
-			this.screenshotCaptures.push(
-				persistScreenshotCapture(path.resolve(this.options.screenshotsDirectory), {
-					group: `${stableTestGroup}\u0000${capture.key}`,
-					key: capture.key,
-					title: redactEvidence(capture.title),
-					viewport: identity.viewport,
-					viewportSize: identity.viewportSize,
-					screenshot: capturePath,
-					retry: result.retry,
-				}),
-			);
+			this.screenshotCaptures.push({
+				group: [identity.project, identity.file, identity.groups, capture.key].join('\u0000'),
+				key: capture.key,
+				title: redactEvidence(capture.title),
+				viewport: identity.viewport,
+				viewportSize: identity.viewportSize,
+				screenshot: capturePath,
+				retry: result.retry,
+			});
 		}
 		this.terminalDiagnostics.delete(result);
 	}
@@ -755,9 +713,8 @@ export default class ProgressReporter {
 		const spreadsheet = path.join(runDir, this.options.reportFile);
 		const slideshow = path.join(runDir, this.options.slideshowFile);
 		await writeSpreadsheet(spreadsheet, run);
-		if (this.options.screenshotOnlySlideshow) {
-			await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow);
-		} else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? results : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
+		if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshow(slideshow, this.screenshotCaptures);
+		else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? results : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
 		process.stdout.write(`Test spreadsheet: ${spreadsheet}\nTest slideshow: ${slideshow}\n`);
 		const measurements = results.flatMap((r) => r.loadMeasurements || []);
 		const loadCounts = loadGradeCounts(measurements);
