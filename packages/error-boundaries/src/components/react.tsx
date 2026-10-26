@@ -57,36 +57,32 @@ export function withErrorBoundary<P extends object>(ComponentToWrap: React.Compo
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 	state: ErrorBoundaryState = { error: null };
 	/**
-	 * Stores a descendant render error so the boundary switches to its fallback.
 	 *
-	 * @param err Error caught while rendering a child.
+	 * @param err
 	 *
-	 * @return State containing the captured error.
+	 * @return
 	 */
 	static getDerivedStateFromError(err: Error): ErrorBoundaryState {
 		return { error: err };
 	}
 	/**
-	 * Reports a captured render error with its component stack when a callback is configured.
 	 *
-	 * @param err Error caught while rendering a child.
-	 * @param info React component stack captured for the failed render.
+	 * @param err
+	 * @param info
 	 */
 	componentDidCatch(err: Error, info: React.ErrorInfo): void {
 		this.props.onError?.(err, { name: this.props.name ?? 'Component', componentStack: info.componentStack ?? null });
 	}
 	/**
-	 * Clears the captured error when the boundary receives a new reset key.
 	 *
-	 * @param prev Props from the previous render, used to detect reset-key changes.
+	 * @param prev
 	 */
 	componentDidUpdate(prev: ErrorBoundaryProps): void {
 		if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null });
 	}
 	/**
-	 * Renders the children until an error is captured, then renders fallback content.
 	 *
-	 * @return The children, configured fallback, or default alert.
+	 * @return
 	 */
 	render(): React.ReactNode {
 		if (!this.state.error) return this.props.children;
