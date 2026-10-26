@@ -35,17 +35,18 @@ export type NormalizedLoadTestingConfig = {
 /** Optional inputs that have higher precedence than quality.json values. */
 export type LoadTestingOverrides = LoadTestingConfig;
 /**
- * Checks whether a parsed configuration value is a non-array record.
- * @param value Candidate value read from repository or test configuration.
  *
- * @return `true` when the value is a non-array object.
+ * @param val
+ *
+ * @return
  */
-const isRec = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof val === 'object' && !Array.isArray(val);
 /**
  * Validates one partial budget and returns a fresh object.
  *
- * @param value Budget from quality.json or test code.
+ * @param val
  * @param label Location used in configuration errors.
+ * @param valandidate budget from quality.json or test code.
  *
  * @return A validated partial budget.
  */
@@ -62,7 +63,8 @@ const budgetOverride = (value: unknown, label: string): LoadBudgetOverride => {
 /**
  * Validates and copies a partial budget supplied by a test helper.
  *
- * @param value Partial threshold override supplied by the test helper.
+ * @param val
+ * @param valandidate partial threshold override.
  *
  * @return A validated partial budget.
  */
@@ -74,8 +76,9 @@ export const validateLoadBudgetOverride = (value: LoadBudgetOverride): LoadBudge
 /**
  * Validates a named budget map.
  *
- * @param value Named budget map from configuration.
+ * @param val
  * @param label Location used in configuration errors.
+ * @param valandidate map from configuration.
  *
  * @return A validated map keyed by test identity or measurement name.
  */
@@ -87,8 +90,9 @@ const budgetMap = (value: unknown, label: string): Record<string, LoadBudgetOver
 /**
  * Checks that a complete budget has an ordered warning/failure boundary.
  *
- * @param value Complete warning and failure thresholds to validate.
+ * @param val
  * @param label Location used in configuration errors.
+ * @param valudget to validate.
  *
  * @return The validated budget.
  */
@@ -112,11 +116,11 @@ export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, override
 		'loadTesting.defaultBudget',
 	);
 	/**
-	 * Merges one named budget map over another while retaining unmentioned entries.
-	 * @param base Existing named budgets that retain lower precedence.
-	 * @param additional Named budgets that override matching base entries.
 	 *
-	 * @return A new map with additional budgets merged over the base entries.
+	 * @param base
+	 * @param additional
+	 *
+	 * @return
 	 */
 	const mergeMaps = (base: Record<string, LoadBudgetOverride>, additional: Record<string, LoadBudgetOverride>): Record<string, LoadBudgetOverride> => {
 		const merged: Record<string, LoadBudgetOverride> = { ...base };
@@ -186,9 +190,10 @@ export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => 
  * Resolves and grades one measurement using test/helper overrides, named config, and defaults.
  *
  * @param input Raw timing measurement.
- * @param cfg Normalized timing settings used as the fallback budget source.
+ * @param cfg
  * @param testId Stable test key for per-test budgets.
  * @param testOverride Optional budget set directly by the test fixture.
+ * @param cfgrmalized repository timing settings.
  *
  * @return A normalized measurement ready for artifacts.
  */
@@ -219,9 +224,11 @@ export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'gr
  * Times an operation, records its duration even when it throws, and preserves its value/error.
  *
  * @param name Stable human-readable operation name.
- * @param op Operation whose elapsed time is recorded, including when it throws.
- * @param rec Callback that receives the completed measurement.
+ * @param op
+ * @param rec
  * @param budget Optional helper-level budget override.
+ * @param opo time.
+ * @param recllback receiving the elapsed measurement.
  *
  * @return The operation result.
  */

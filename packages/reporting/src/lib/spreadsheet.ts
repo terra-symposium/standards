@@ -42,7 +42,8 @@ const LOAD_STYLES: Record<string, { fill: string; font: string }> = {
  * Applies the shared header layout to a worksheet.
  *
  * @param sheet Worksheet whose header and columns should be styled.
- * @returns Nothing; the worksheet is mutated in place.
+ *
+ * @return Nothing; the worksheet is mutated in place.
  */
 const styleHeader = (sheet: ExcelJS.Worksheet): void => {
 	sheet.views = [{ showGridLines: false, state: 'frozen', ySplit: 1 }];
@@ -57,7 +58,8 @@ const styleHeader = (sheet: ExcelJS.Worksheet): void => {
  *
  * @param cell Cell that will display the status.
  * @param status Normalized status key used to select the style.
- * @returns Nothing; the cell is mutated in place.
+ *
+ * @return Nothing; the cell is mutated in place.
  */
 const styleStatus = (cell: ExcelJS.Cell, status: string): void => {
 	const style = STATUS_STYLES[status] || STATUS_STYLES.failed;
@@ -75,8 +77,8 @@ const styleStatus = (cell: ExcelJS.Cell, status: string): void => {
 /**
  * Applies a timing grade and its semantic color treatment to a cell.
  *
- * @param cell Cell that will display the load grade.
- * @param grade Load grade label used to select the cell style.
+ * @param cell
+ * @param grade
  */
 const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 	const style = LOAD_STYLES[grade] || LOAD_STYLES.fail;
@@ -88,10 +90,12 @@ const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 /**
  * Creates a unique, Excel-safe worksheet name for one feature file.
  *
- * @param book Workbook whose existing sheet names must be avoided.
- * @param src Feature-file name used to form the base worksheet name.
+ * @param book Workbook receiving the sheet.
+ * @param src
+ * @param name Feature-file name used as the worksheet name.
+ * @param vals Results belonging to the feature file.
  *
- * @return An available worksheet name within Excel's 31-character limit.
+ * @return Nothing; the workbook is mutated in place.
  */
 const resultSheetName = (book: ExcelJS.Workbook, src: string): string => {
 	const base =
@@ -110,26 +114,22 @@ const resultSheetName = (book: ExcelJS.Workbook, src: string): string => {
 	}
 	return name;
 };
-/** Returns the populated cell values in worksheet order. */
-const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, index) => row.getCell(index + 1).value);
 /**
- * Returns the highest-priority load grade recorded for one result.
  *
- * @param val Result whose load measurements are summarized.
+ * @param val
  *
- * @return `fail`, `warning`, or `pass`, or an empty string when no grade exists.
+ * @return
  */
 const resultLoadGrade = (val: VisualResult): string => {
 	const counts = loadGradeCounts(val.loadMeasurements || []);
 	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
 };
 /**
- * Adds one feature-file result sheet, including available screenshot evidence.
  *
- * @param book Workbook receiving the sheet.
- * @param name Feature-file name used as the worksheet name.
- * @param vals Results belonging to the feature file.
- * @param loadEnabled Whether to include load-grade columns and cell styles.
+ * @param book
+ * @param name
+ * @param vals
+ * @param loadEnabled
  */
 const addResultSheet = (book: ExcelJS.Workbook, name: string, vals: readonly VisualResult[], loadEnabled: boolean): void => {
 	const sheet = book.addWorksheet(resultSheetName(book, name));
@@ -205,7 +205,7 @@ const addResultSheet = (book: ExcelJS.Workbook, name: string, vals: readonly Vis
  *
  * @param book Workbook receiving the summary sheet.
  * @param run Normalized report run to summarize.
- * @param loadEnabled Whether to include load pass, warning, and failure totals.
+ * @param loadEnabled
  *
  * @return Nothing; the workbook is mutated in place.
  */
@@ -224,8 +224,8 @@ const addSummary = (book: ExcelJS.Workbook, run: ReportRun, loadEnabled: boolean
 /**
  * Adds a row for every timed test, page navigation, and named operation.
  *
- * @param book Workbook receiving the load timings sheet.
- * @param results Results whose test, page, and operation measurements are written.
+ * @param book
+ * @param results
  */
 const addLoadTimings = (book: ExcelJS.Workbook, results: readonly VisualResult[]): void => {
 	const sheet = book.addWorksheet('Load timings');
@@ -259,7 +259,8 @@ const addLoadTimings = (book: ExcelJS.Workbook, results: readonly VisualResult[]
  *
  * @param book Workbook receiving the project sheet.
  * @param run Normalized report run to summarize.
- * @returns Nothing; the workbook is mutated in place.
+ *
+ * @return Nothing; the workbook is mutated in place.
  */
 const addProjects = (book: ExcelJS.Workbook, run: ReportRun): void => {
 	const sheet = book.addWorksheet('Projects');
@@ -277,7 +278,8 @@ const addProjects = (book: ExcelJS.Workbook, run: ReportRun): void => {
  *
  * @param book Workbook receiving the diagnostics sheet.
  * @param run Normalized report run whose diagnostics should be written.
- * @returns Nothing; the workbook is mutated in place.
+ *
+ * @return Nothing; the workbook is mutated in place.
  */
 const addDiagnostics = (book: ExcelJS.Workbook, run: ReportRun): void => {
 	const sheet = book.addWorksheet('Run diagnostics');
@@ -293,7 +295,8 @@ const addDiagnostics = (book: ExcelJS.Workbook, run: ReportRun): void => {
  *
  * @param file Output path for the spreadsheet artifact.
  * @param run Normalized results, project metadata, and diagnostics to write.
- * @returns A promise that resolves after the workbook has been written.
+ *
+ * @return A promise that resolves after the workbook has been written.
  */
 export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<void> => {
 	const loadEnabled = run.loadTestingEnabled ?? run.results.some((r) => !!r.loadMeasurements?.length);

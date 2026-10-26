@@ -86,7 +86,7 @@ const fitImg = (width: number, height: number, x: number, y: number, maxWidth: n
  * Crops a tall screenshot into a slide-friendly preview while retaining the original in notes.
  *
  * @param file Screenshot path to preview.
- * @param viewportSize Rendered viewport dimensions, formatted as width-by-height.
+ * @param viewportSize
  *
  * @return Base64 image data and preview dimensions.
  */
@@ -110,21 +110,21 @@ const viewportWidth = (r: VisualResult): number => Number.parseInt(r.viewportSiz
 /**
  * Returns the highest-priority load grade recorded for one result.
  *
- * @param r Result whose load measurements are summarized.
+ * @param r Result metadata and diagnostics to describe.
+ * @param review Screenshot review cues to include.
  *
- * @return `fail`, `warning`, or `pass`, or an empty string when no grade exists.
+ * @return Text shown beside the screenshot and in speaker notes.
  */
 const resultLoadGrade = (r: VisualResult): string => {
 	const counts = loadGradeCounts(r.loadMeasurements || []);
 	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
 };
 /**
- * Builds the visible review copy and diagnostics for one result.
  *
- * @param r Result metadata and diagnostics to describe.
- * @param review Screenshot review cues to include.
+ * @param r
+ * @param review
  *
- * @return Text shown beside the screenshot and in speaker notes.
+ * @return
  */
 const slideCopy = (r: VisualResult, review: ImgReview): string => {
 	const grade = resultLoadGrade(r);
@@ -300,8 +300,8 @@ type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['lo
 /**
  * Adds a run-level load summary slide and names the slowest measurements.
  *
- * @param presentation Presentation receiving the summary slide.
- * @param results Results whose load measurements are summarized.
+ * @param presentation
+ * @param results
  */
 const addLoadSummarySlide = (presentation: Presentation, results: readonly VisualResult[]): void => {
 	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
@@ -331,10 +331,10 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
 /**
  * Adds paginated slides containing every individual test, page, and operation measurement.
  *
- * @param presentation Presentation receiving the detail slides.
- * @param results Results whose individual load measurements are listed.
+ * @param presentation
+ * @param results
  *
- * @return Number of detail slides added.
+ * @return
  */
 const addLoadDetailSlides = (presentation: Presentation, results: readonly VisualResult[]): number => {
 	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
