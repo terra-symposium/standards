@@ -28,14 +28,12 @@ After adding the package as a development dependency, run it locally with:
 pnpm exec terra-test run --manifest .terra-tests.json
 ```
 
-Select custom suites with `--suites unit,contracts`; shared checks still run. Use `--shared-only` for workflows that should run the Standards checks without local suites. Public repositories can use the composite action directly from this public repository:
+Select custom suites with `--suites unit,contracts`; shared checks still run. Use `--shared-only` for workflows that should run the Standards checks without local suites. The same runner is available as a GitHub Action from this package directory:
 
 ```yaml
-- uses: Terra-Symposium/standards/packages/testing@3d782b9dfc4cc5b421ccbe395d65aacec9d8956d
+- uses: Terra-Symposium/standards/packages/testing@development
   with:
     manifest: .terra-tests.json
 ```
-
-Pin the action to a reviewed Standards commit SHA so workflow behavior changes only with an intentional ref update.
 
 The Action executes one plan in one job, so repositories can expose one test check even when the plan has several suites.

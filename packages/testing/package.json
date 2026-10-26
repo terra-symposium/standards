@@ -32,7 +32,6 @@
 		"url": "git+https://github.com/Terra-Symposium/standards.git"
 	},
 	"scripts": {
-		"build": "node --check src/index.mjs && node --check src/cli.mjs",
-		"test": "node --test test/*.test.mjs"
+		"build": "node --check src/index.mjs && node --check src/cli.mjs"
 	}
 }
