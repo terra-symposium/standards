@@ -23,3 +23,4 @@ export * from './display-name.js';
 export * from './patterns.js';
 export * from './ui-recommendations.js';
 export { default as QualityPlaywrightReporter } from './playwright-reporter.js';
+export type { QualityPlaywrightReporterOptions } from './playwright-reporter.js';

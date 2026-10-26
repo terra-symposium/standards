@@ -18,7 +18,10 @@ TYPES
  * Status values reported by Playwright for an individual test attempt.
  */
 type PlaywrightStatus = 'passed' | 'failed' | 'timedOut' | 'skipped' | 'interrupted';
-
+/**
+ * Normalized status rendered by the shared quality reporter.
+ */
+type QualityStatus = 'PASS' | 'FAIL' | 'SKIP';
 /**
  * Result data retained for one Playwright test attempt.
  */
@@ -34,6 +37,52 @@ type PlaywrightTestCase = {
 	results?: PlaywrightTestResult[];
 	outcome?: () => 'skipped' | 'expected' | 'unexpected' | 'flaky';
 };
+/**
+ * Minimal Playwright suite contract used to enumerate discovered tests.
+ */
+type PlaywrightSuite = { allTests(): PlaywrightTestCase[] };
+/**
+ * Final run status passed to the Playwright reporter's `onEnd` callback.
+ */
+type PlaywrightFullResult = { status: 'passed' | 'failed' | 'timedout' | 'interrupted' };
+/**
+ * Optional output sinks for the Playwright progress reporter.
+ */
+export type QualityPlaywrightReporterOptions = { write?: (text: string) => void; writeProgress?: (text: string) => void };
+
+/*//////////////////////////////////////////////////
+HELPERS
+//////////////////////////////////////////////////*/
+
+/**
+ * Resolves a completed Playwright test to one of the supported case statuses.
+ *
+ * @param test Playwright test case.
+ * @param result Last result recorded for the test, if it ran.
+ *
+ * @return Normalized pass, fail, or skip status.
+ */
+function qualityStatus(test: PlaywrightTestCase, result?: PlaywrightTestResult): QualityStatus {
+	if (!result || result.status === 'skipped' || test.expectedStatus === 'skipped') return 'SKIP';
+	const outcome = test.outcome?.();
+	if (outcome === 'skipped') return 'SKIP';
+	if (outcome === 'expected' || outcome === 'flaky') return 'PASS';
+	if (outcome === 'unexpected') return 'FAIL';
+	if (result.status === (test.expectedStatus ?? 'passed')) return 'PASS';
+	return result.status === 'passed' || result.status === 'failed' || result.status === 'timedOut' || result.status === 'interrupted' ? 'FAIL' : 'SKIP';
+}
+
+/**
+ * Returns a stable display name for a test, including its suite path when present.
+ *
+ * @param test Playwright test case.
+ *
+ * @return A deterministic display name.
+ */
+function testName(test: PlaywrightTestCase): string {
+	const titlePath = test.titlePath?.();
+	return titlePath?.length ? titlePath.join(' › ') : test.title;
+}
 
 /*//////////////////////////////////////////////////
 REPORTER
@@ -57,7 +106,7 @@ export default class QualityPlaywrightReporter {
 	 *
 	 * @param opts Optional sinks for output and progress.
 	 */
-	constructor(opts: { write?: (text: string) => void; writeProgress?: (text: string) => void } = {}) {
+	constructor(opts: QualityPlaywrightReporterOptions = {}) {
 		this.write = opts.write ?? ((text) => void process.stdout.write(text));
 		this.writeProgress = opts.writeProgress ?? ((text) => void process.stderr.write(text));
 	}
@@ -68,16 +117,7 @@ export default class QualityPlaywrightReporter {
 	 * @param _config Playwright's resolved configuration.
 	 * @param suite Root test suite supplied by Playwright.
 	 */
-	onBegin(
-		_config: unknown,
-		suite: {
-			/**
-			 * Returns every test case discovered in the root suite.
-			 * @return All cases in the suite.
-			 */
-			allTests(): PlaywrightTestCase[];
-		},
-	): void {
+	onBegin(_config: unknown, suite: PlaywrightSuite): void {
 		this.tests = suite.allTests();
 		qualityProgress('Cases', 0, this.tests.length, this.writeProgress);
 	}
@@ -99,7 +139,8 @@ export default class QualityPlaywrightReporter {
 	 */
 	onTestEnd(test: PlaywrightTestCase, result: PlaywrightTestResult): void {
 		this.lastResults.set(test, result);
-		if (!((result.status === 'failed' || result.status === 'timedOut') && result.retry < (test.retries ?? 0) && test.expectedStatus !== result.status)) this.finish(test);
+		const canRetry = (result.status === 'failed' || result.status === 'timedOut') && result.retry < (test.retries ?? 0) && test.expectedStatus !== result.status;
+		if (!canRetry) this.finish(test);
 	}
 
 	/**
@@ -107,27 +148,14 @@ export default class QualityPlaywrightReporter {
 	 *
 	 * @param result Final Playwright run result.
 	 */
-	onEnd(result: { status: 'passed' | 'failed' | 'timedout' | 'interrupted' }): void {
+	onEnd(result: PlaywrightFullResult): void {
 		const counts = { PASS: 0, FAIL: 0, SKIP: 0 };
 		for (const test of this.tests) {
 			const latestResult = this.lastResults.get(test) ?? test.results?.at(-1);
-			const outcome = latestResult && latestResult.status !== 'skipped' && test.expectedStatus !== 'skipped' ? test.outcome?.() : undefined;
-			const status =
-				this.started.has(test) && !latestResult
-					? 'FAIL'
-					: !latestResult || latestResult.status === 'skipped' || test.expectedStatus === 'skipped' || outcome === 'skipped'
-						? 'SKIP'
-						: outcome === 'expected' || outcome === 'flaky' || latestResult.status === (test.expectedStatus ?? 'passed')
-							? 'PASS'
-							: outcome === 'unexpected' || latestResult.status === 'passed' || latestResult.status === 'failed' || latestResult.status === 'timedOut' || latestResult.status === 'interrupted'
-								? 'FAIL'
-								: 'SKIP';
+			const status = this.started.has(test) && !latestResult ? 'FAIL' : qualityStatus(test, latestResult);
 			counts[status] += 1;
 			const msg = status === 'FAIL' ? latestResult?.error?.message?.replace(/\s+/gu, ' ').trim() : undefined;
-			if (status !== 'PASS') {
-				const titlePath = test.titlePath?.();
-				this.write(`  [${status}] ${titlePath?.length ? titlePath.join(' › ') : test.title}${msg ? ` — ${msg}` : ''}\n`);
-			}
+			if (status !== 'PASS') this.write(`  [${status}] ${testName(test)}${msg ? ` — ${msg}` : ''}\n`);
 			this.finish(test);
 		}
 		this.write(`Playwright ${result.status}: ${counts.PASS} passed, ${counts.FAIL} failed, ${counts.SKIP} skipped\n`);

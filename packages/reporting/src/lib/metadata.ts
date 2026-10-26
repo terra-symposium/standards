@@ -17,11 +17,7 @@ import JSZip from 'jszip';
 CONFIG
 //////////////////////////////////////////////////*/
 
-/**
- * Replaces library-generated application labels with neutral evidence metadata.
- *
- * @param file Path to the presentation file whose metadata will be updated.
- */
+/** Replaces library-generated application labels with neutral evidence metadata. */
 export const neutralizeApplicationMetadata = async (file: string): Promise<void> => {
 	const archive = await JSZip.loadAsync(await fs.readFile(file));
 	const applicationProperties = archive.file('docProps/app.xml');

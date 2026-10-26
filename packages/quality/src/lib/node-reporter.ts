@@ -62,6 +62,27 @@ export function qualityNodeReporterOptions(curr: string | undefined, reporterUrl
 }
 
 /*//////////////////////////////////////////////////
+HELPERS
+//////////////////////////////////////////////////*/
+
+/**
+ * Formats one terminal Node test result without forwarding child output.
+ *
+ * @param e Terminal pass or fail event from node:test.
+ * @param status Normalized status for the test case.
+ *
+ * @return One stable, single-line result.
+ */
+function fmtNodeResult(e: NodeTestE, status: 'PASS' | 'FAIL' | 'SKIP'): string {
+	const data = e.data;
+	const nesting = Math.max(0, data?.nesting ?? 0);
+	const err = data?.details?.error;
+	const msg = typeof err === 'string' ? err : err?.message;
+	const detail = status === 'FAIL' && msg ? ` — ${msg.replace(/\s+/gu, ' ').trim()}` : '';
+	return `${'  '.repeat(nesting)}[${status}] ${data?.name ?? 'unnamed test'}${detail}\n`;
+}
+
+/*//////////////////////////////////////////////////
 REPORTER
 //////////////////////////////////////////////////*/
 
@@ -91,54 +112,39 @@ export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
 	let lastProgressTotal = -1;
 	let terminalProtocol: 'complete' | 'legacy' | undefined;
 	let summaryCounts: NonNullable<NodeTestE['data']>['counts'];
-	const pendingByIdentity = new Map<string, { counted: boolean }[]>();
+	/** Tracks whether a pending enqueue belongs to a test case or a suite. */
+	type Pending = { counted: boolean };
+	const pendingByIdentity = new Map<string, Pending[]>();
 	const seenTerminal = new Set<string>();
-	/**
-	 * Creates a stable identity for a test event used to match completion records.
-	 * @param data Event metadata that may identify the test by ID, source, or position.
-	 * @param terminal Whether terminal events may use the test number as an identity.
-	 *
-	 * @return A serialized identity key for the event.
-	 */
 	const identity = (data: NodeTestE['data'], terminal = false): string => {
 		const file = data?.file ?? '';
 		if (data?.testId !== undefined) return JSON.stringify([file, 'id', data.testId]) ?? '';
 		if (terminal && data?.testNumber !== undefined) return JSON.stringify([file, 'number', data.testNumber]) ?? '';
 		return JSON.stringify([file, 'source', data?.line ?? null, data?.nesting ?? 0, data?.name ?? 'unnamed test']) ?? '';
 	};
-	/**
-	 * Determines whether an event represents the file-level test suite.
-	 * @param data Event metadata to compare with the test file.
-	 *
-	 * @return `true` when the event is a top-level suite event.
-	 */
 	const isFileSuite = (data: NodeTestE['data']): boolean => {
 		if (data?.nesting !== 0 || !data.name) return false;
-		/**
-		 * Extracts a normalized basename from a file path or file URL.
-		 * @param path File path to normalize.
-		 *
-		 * @return The final path segment.
-		 */
-		const basename = (path: string): string =>
-			path
-				.replace(/^file:\/\//u, '')
-				.replace(/\\/gu, '/')
-				.split('/')
-				.at(-1) ?? '';
-		return (
-			data.name === data.file ||
-			(data.file !== undefined && basename(data.name) === basename(data.file)) ||
-			(/(?:^|[/\\])[^/\\]+\.(?:test|spec)\.(?:[cm]?js|tsx?)$/u.test(data.name) && (data.file === undefined || data.line === 1))
-		);
+		const normPath = (path: string): string => path.replace(/^file:\/\//u, '').replace(/\\/gu, '/');
+		const basename = (path: string): string => normPath(path).split('/').at(-1) ?? '';
+		const fileLikeName = /(?:^|[/\\])[^/\\]+\.(?:test|spec)\.(?:[cm]?js|tsx?)$/u.test(data.name);
+		return data.name === data.file || (data.file !== undefined && basename(data.name) === basename(data.file)) || (fileLikeName && (data.file === undefined || data.line === 1));
 	};
-	/**
-	 * Updates the visible progress counts after processing a test event.
-	 */
 	const liveProgress = (): void => {
 		lastProgressCompleted = completed;
 		lastProgressTotal = Math.max(completed, enqueued);
 		qualityProgress('Cases', lastProgressCompleted, lastProgressTotal, reportProgress, { finalize: false });
+	};
+	const rememberPending = (data: NodeTestE['data'], counted: boolean): void => {
+		const key = identity(data);
+		pendingByIdentity.set(key, [...(pendingByIdentity.get(key) ?? []), { counted }]);
+	};
+	const takePending = (data: NodeTestE['data']): Pending | undefined => {
+		const key = identity(data);
+		const entries = pendingByIdentity.get(key) ?? [];
+		const [pending] = entries.splice(0, 1);
+		if (entries.length) pendingByIdentity.set(key, entries);
+		else pendingByIdentity.delete(key);
+		return pending;
 	};
 	for await (const e of src) {
 		if (e.type === 'test:summary') {
@@ -150,8 +156,7 @@ export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
 			if (isFileSuite(e.data)) continue;
 			const counted = e.data?.type !== 'suite';
 			if (counted) enqueued += 1;
-			const key = identity(e.data);
-			pendingByIdentity.set(key, [...(pendingByIdentity.get(key) ?? []), { counted }]);
+			rememberPending(e.data, counted);
 			continue;
 		}
 		if (e.type !== 'test:complete' && e.type !== 'test:pass' && e.type !== 'test:fail') continue;
@@ -161,38 +166,29 @@ export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
 		const data = e.data;
 		if (isFileSuite(data)) continue;
 		const details = data?.details;
+		const isSuite = details?.type === 'suite' || data?.type === 'suite';
 		const terminalKey = identity(data, true);
 		if (seenTerminal.has(terminalKey)) continue;
 		seenTerminal.add(terminalKey);
-		if (details?.type === 'suite' || data?.type === 'suite') {
-			const pendingKey = identity(data);
-			const pendingEntries = pendingByIdentity.get(pendingKey) ?? [];
-			const [pending] = pendingEntries.splice(0, 1);
-			if (pendingEntries.length) pendingByIdentity.set(pendingKey, pendingEntries);
-			else pendingByIdentity.delete(pendingKey);
+		const pending = takePending(data);
+		if (isSuite) {
 			if (pending?.counted) {
 				enqueued = Math.max(completed, enqueued - 1);
 				if (hasProgress) liveProgress();
 			}
 			continue;
 		}
-		const pendingKey = identity(data);
-		const pendingEntries = pendingByIdentity.get(pendingKey) ?? [];
-		const [pending] = pendingEntries.splice(0, 1);
-		if (pendingEntries.length) pendingByIdentity.set(pendingKey, pendingEntries);
-		else pendingByIdentity.delete(pendingKey);
 		if (pending && !pending.counted) enqueued += 1;
 		completed += 1;
 		liveProgress();
 		hasProgress = true;
 		const failed = e.type === 'test:fail' || (e.type === 'test:complete' && details?.passed === false);
-		const status = (details?.skip ?? data?.skip) || ((details?.todo ?? data?.todo) && failed) ? 'SKIP' : failed ? 'FAIL' : 'PASS';
+		const skip = details?.skip ?? data?.skip;
+		const todo = details?.todo ?? data?.todo;
+		const isExpectedTodoFailure = todo && failed;
+		const status = skip || isExpectedTodoFailure ? 'SKIP' : failed ? 'FAIL' : 'PASS';
 		counts[status] += 1;
-		if (status !== 'PASS') {
-			const err = e.data?.details?.error;
-			const msg = typeof err === 'string' ? err : err?.message;
-			yield `${'  '.repeat(Math.max(0, e.data?.nesting ?? 0))}[${status}] ${e.data?.name ?? 'unnamed test'}${status === 'FAIL' && msg ? ` — ${msg.replace(/\s+/gu, ' ').trim()}` : ''}\n`;
-		}
+		if (status !== 'PASS') yield fmtNodeResult(e, status);
 	}
 	const total = summaryCounts?.tests ?? enqueued;
 	const finalCompleted = summaryCounts?.tests ?? completed;
@@ -220,12 +216,14 @@ export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
  *
  * @return The per-case result lines accepted by the Node reporter API.
  */
-export default (async function* defaultQualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?: unknown): AsyncGenerator<string> {
+async function* defaultQualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?: unknown): AsyncGenerator<string> {
 	const isTestWorker = process.env.NODE_TEST_CONTEXT === 'child-v8';
+	const ownsReporter = process.env.TERRA_QUALITY_NODE_REPORTER_OWNER === '1' && !isTestWorker;
 	if (isTestWorker) delete process.env.TERRA_QUALITY_NODE_REPORTER_OWNER;
-	if (process.env.TERRA_QUALITY_NODE_REPORTER_OWNER !== '1' || isTestWorker) {
+	if (!ownsReporter) {
 		for await (const _event of src) void _event;
 		return;
 	}
 	yield* qualityNodeReporter(src, opts);
-});
+}
+export default defaultQualityNodeReporter;

@@ -34,21 +34,12 @@ export type NormalizedLoadTestingConfig = {
 };
 /** Optional inputs that have higher precedence than quality.json values. */
 export type LoadTestingOverrides = LoadTestingConfig;
-/**
- * Checks whether a value is a non-null, non-array object.
- *
- * @param val Value to inspect.
- *
- * @return Whether the value can be read as a string-keyed record.
- */
 const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof val === 'object' && !Array.isArray(val);
 /**
  * Validates one partial budget and returns a fresh object.
- *
- * @param val Value to validate as a partial timing budget.
+ * @param valandidate budget from quality.json or test code.
  * @param label Location used in configuration errors.
- *
- * @return A validated partial budget.
+ * @returns A validated partial budget.
  */
 const budgetOverride = (val: unknown, label: string): LoadBudgetOverride => {
 	if (!isRec(val)) throw new Error(`${label} must be an object with optional warnMs and failMs numbers.`);
@@ -62,10 +53,8 @@ const budgetOverride = (val: unknown, label: string): LoadBudgetOverride => {
 };
 /**
  * Validates and copies a partial budget supplied by a test helper.
- *
- * @param val Partial warning and failure thresholds supplied by a test helper.
- *
- * @return A validated partial budget.
+ * @param valandidate partial threshold override.
+ * @returns A validated partial budget.
  */
 export const validateLoadBudgetOverride = (val: LoadBudgetOverride): LoadBudgetOverride => {
 	const result = budgetOverride(val, 'load budget override');
@@ -74,11 +63,9 @@ export const validateLoadBudgetOverride = (val: LoadBudgetOverride): LoadBudgetO
 };
 /**
  * Validates a named budget map.
- *
- * @param val Value to validate as a map of named timing budgets.
+ * @param valandidate map from configuration.
  * @param label Location used in configuration errors.
- *
- * @return A validated map keyed by test identity or measurement name.
+ * @returns A validated map keyed by test identity or measurement name.
  */
 const budgetMap = (val: unknown, label: string): Record<string, LoadBudgetOverride> => {
 	if (val === undefined) return {};
@@ -87,11 +74,9 @@ const budgetMap = (val: unknown, label: string): Record<string, LoadBudgetOverri
 };
 /**
  * Checks that a complete budget has an ordered warning/failure boundary.
- *
- * @param val Complete warning and failure thresholds to check.
+ * @param valudget to validate.
  * @param label Location used in configuration errors.
- *
- * @return The validated budget.
+ * @returns The validated budget.
  */
 const completeBudget = (val: LoadBudget, label: string): LoadBudget => {
 	if (val.failMs <= val.warnMs) throw new Error(`${label}.failMs must be greater than warnMs.`);
@@ -99,11 +84,9 @@ const completeBudget = (val: LoadBudget, label: string): LoadBudget => {
 };
 /**
  * Normalizes raw settings and applies explicit options over quality.json settings.
- *
  * @param raw Values read from quality.json.
  * @param overrides Explicit reporting options with higher precedence.
- *
- * @return Validated settings with defaults applied.
+ * @returns Validated settings with defaults applied.
  */
 export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, overrides: LoadTestingOverrides = {}): NormalizedLoadTestingConfig => {
 	const rawDefault = budgetOverride(raw.defaultBudget ?? {}, 'loadTesting.defaultBudget');
@@ -112,14 +95,6 @@ export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, override
 		{ failMs: optDefault.failMs ?? rawDefault.failMs ?? DEFAULT_LOAD_BUDGET.failMs, warnMs: optDefault.warnMs ?? rawDefault.warnMs ?? DEFAULT_LOAD_BUDGET.warnMs },
 		'loadTesting.defaultBudget',
 	);
-	/**
-	 * Merges named budgets, with additional values taking precedence.
-	 *
-	 * @param base Budgets from repository configuration.
-	 * @param additional Budgets that override repository configuration.
-	 *
-	 * @return A new map containing the merged budgets.
-	 */
 	const mergeMaps = (base: Record<string, LoadBudgetOverride>, additional: Record<string, LoadBudgetOverride>): Record<string, LoadBudgetOverride> => {
 		const merged: Record<string, LoadBudgetOverride> = { ...base };
 		for (const [key, val] of Object.entries(additional)) merged[key] = { ...merged[key], ...val };
@@ -136,11 +111,9 @@ export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, override
 /**
  * Reads load settings from a repository's quality.json and applies explicit overrides.
  * Missing quality.json files preserve the shared 2s/5s defaults.
- *
  * @param file Optional quality.json path; defaults to the current repository root.
  * @param overrides Explicit settings with higher precedence than the file.
- *
- * @return Validated and normalized settings.
+ * @returns Validated and normalized settings.
  */
 export const readLoadTestingConfig = (file = path.resolve(process.cwd(), 'quality.json'), overrides: LoadTestingOverrides = {}): NormalizedLoadTestingConfig => {
 	const cfgFile = path.resolve(file);
@@ -161,22 +134,18 @@ export const readLoadTestingConfig = (file = path.resolve(process.cwd(), 'qualit
 };
 /**
  * Creates a stable test-budget key from a repository-relative file and full title path.
- *
  * @param file Absolute or relative test file path.
  * @param titlePath Full test title path, including describe groups.
  * @param root Repository root used to make the file portion portable.
- *
- * @return A stable `<file>::<title path>` identifier.
+ * @returns A stable `<file>::<title path>` identifier.
  */
 export const loadTestId = (file: string, titlePath: readonly string[], root = process.cwd()): string =>
 	`${path.relative(root, path.resolve(file)).split(path.sep).join('/')}::${titlePath.join(' › ')}`;
 /**
  * Grades one duration against an ordered budget.
- *
  * @param durationMs Elapsed time in milliseconds.
  * @param budget Warning and failure thresholds.
- *
- * @return Pass, warning, or failure grade.
+ * @returns Pass, warning, or failure grade.
  */
 export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => {
 	if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error('Load duration must be a finite non-negative number.');
@@ -186,13 +155,11 @@ export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => 
 };
 /**
  * Resolves and grades one measurement using test/helper overrides, named config, and defaults.
- *
  * @param input Raw timing measurement.
- * @param cfg Normalized repository timing settings.
+ * @param cfgrmalized repository timing settings.
  * @param testId Stable test key for per-test budgets.
  * @param testOverride Optional budget set directly by the test fixture.
- *
- * @return A normalized measurement ready for artifacts.
+ * @returns A normalized measurement ready for artifacts.
  */
 export const gradeLoadMeasurement = (input: LoadMeasurementInput, cfg: NormalizedLoadTestingConfig, testId: string, testOverride?: LoadBudgetOverride): LoadMeasurement => {
 	const cfgd = input.kind === 'test' ? cfg.testBudgets[testId] : cfg.operationBudgets[input.name];
@@ -207,10 +174,8 @@ export const gradeLoadMeasurement = (input: LoadMeasurementInput, cfg: Normalize
 };
 /**
  * Summarizes how many load measurements landed in each grade.
- *
  * @param measurements Measurements to count.
- *
- * @return Counts including grades that did not occur.
+ * @returns Counts including grades that did not occur.
  */
 export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'grade'>[]): Record<LoadGrade, number> => {
 	const counts: Record<LoadGrade, number> = { fail: 0, pass: 0, warning: 0 };
@@ -219,22 +184,19 @@ export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'gr
 };
 /**
  * Times an operation, records its duration even when it throws, and preserves its value/error.
- *
  * @param name Stable human-readable operation name.
- * @param op Operation to time.
- * @param rec Callback that receives the elapsed measurement.
+ * @param opo time.
+ * @param recllback receiving the elapsed measurement.
  * @param budget Optional helper-level budget override.
- *
- * @return The operation result.
+ * @returns The operation result.
  */
 export const timeLoadOperation = async <T>(name: string, op: () => T | Promise<T>, rec: (measurement: LoadMeasurementInput) => void, budget?: LoadBudgetOverride): Promise<T> => {
 	if (!name.trim()) throw new Error('A named load measurement is required.');
 	const valid = budget ? validateLoadBudgetOverride(budget) : undefined;
-	return (async (start) => {
-		try {
-			return await op();
-		} finally {
-			rec({ name, kind: 'operation', durationMs: performance.now() - start, ...(valid ? { budget: valid } : {}) });
-		}
-	})(performance.now());
+	const start = performance.now();
+	try {
+		return await op();
+	} finally {
+		rec({ name, kind: 'operation', durationMs: performance.now() - start, ...(valid ? { budget: valid } : {}) });
+	}
 };
