@@ -34,7 +34,7 @@ const {
 	timeLoadOperation: timeLoadOp,
 } = await import('@terra-symposium/standards-reporting/load-testing');
 const { writeSpreadsheet } = await import('@terra-symposium/standards-reporting/spreadsheet');
-const { writeSlideshow, writeSlideshowFromDirectory } = await import('@terra-symposium/standards-reporting/slideshow');
+const { writeScreenshotSlideshow, writeScreenshotSlideshowFromDirectory, writeSlideshow } = await import('@terra-symposium/standards-reporting/slideshow');
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -361,76 +361,70 @@ test('writes neutral spreadsheet and slideshow artifacts', async () => {
 	assert.match(emptyNotes, /No browser test results were collected/);
 });
 
-/* Rebuilds an image-only presentation from accumulated screenshot metadata, tolerating partial runs and corrupt sidecars. */
-test('rebuilds screenshot-only slides from a persistent partial evidence folder', async () => {
-	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-reporting-evidence-'));
-	const evidence = path.join(root, 'screenshots');
-	const { default: sharp } = await import('sharp');
-	const screenshot = path.join(evidence, 'capture.png');
-	await fs.mkdir(evidence, { recursive: true });
-	await sharp({ create: { width: 12, height: 8, channels: 4, background: { r: 40, g: 90, b: 140, alpha: 1 } } })
-		.png()
-		.toFile(screenshot);
-	const mobile = result({ screenshot, viewport: 'mobile', viewportSize: '390×844' });
-	const desktop = result({ screenshot, viewport: 'xl', viewportSize: '1280×720' });
-	await fs.writeFile(path.join(evidence, 'mobile.json'), JSON.stringify(mobile));
-	await fs.writeFile(path.join(evidence, 'desktop.json'), JSON.stringify(desktop));
-	await fs.writeFile(path.join(evidence, 'interrupted-write.json'), '{');
-	const slideshow = path.join(root, 'from-folder.pptx');
-	await writeSlideshowFromDirectory(evidence, slideshow);
-	const { stdout: archive } = await execFileAsync('unzip', ['-l', slideshow]);
-	assert.match(archive, /ppt\/slides\/slide2\.xml/);
-	const { stdout: firstSlide } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide1.xml']);
-	const { stdout: secondSlide } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide2.xml']);
-	assert.match(firstSlide, /<p:pic>/);
-	assert.match(secondSlide, /<p:pic>/);
-	assert.match(firstSlide + secondSlide, /mobile/);
-	assert.match(firstSlide + secondSlide, /xl/);
-	assert.doesNotMatch(firstSlide + secondSlide, /Status:|Load timing|No browser test results/);
-	await fs.rm(root, { recursive: true, force: true });
-});
-
-/* Persists reporter captures at result time and combines captures across separately completed viewport runs. */
-test('Playwright reporter refreshes one screenshot deck from captures accumulated across runs', async () => {
-	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-reporting-reporter-captures-'));
-	const source = path.join(root, 'source.png');
-	const { default: sharp } = await import('sharp');
-	await sharp({ create: { width: 8, height: 6, channels: 4, background: { r: 90, g: 50, b: 30, alpha: 1 } } })
-		.png()
-		.toFile(source);
-	const testCase = {
-		id: 'stable-test-id',
-		location: { file: path.join(root, 'tests', 'layout.spec.ts') },
-		title: 'renders layout',
-		titlePath: () => ['layout.spec.ts', 'renders layout'],
-		parent: { project: () => ({ name: 'web-mobile' }) },
-	};
-	const reportRoot = path.join(root, 'test-results', 'visual');
-	const run = async (projectName) => {
-		const reporter = new ProgressReporter({ outputRoot: reportRoot });
-		const captureTest = { ...testCase, parent: { project: () => ({ name: projectName }) } };
-		reporter.onTestEnd(captureTest, {
-			attachments: [{ name: 'screenshot', contentType: 'image/png', path: source }],
-			duration: 12,
-			error: undefined,
-			retry: 0,
-			status: 'passed',
-		});
-		const screenshotFiles = (await fs.readdir(path.join(reportRoot, 'screenshots'))).filter((name) => name.endsWith('.png'));
-		assert.ok(screenshotFiles.length >= 1, 'the screenshot should be durable before reporter onEnd');
-		await reporter.onEnd();
-	};
-	await run('web-mobile');
-	await run('web-xl');
-	await run('web-mobile');
-	const deck = path.join(reportRoot, 'report.pptx');
-	const { stdout: archive } = await execFileAsync('unzip', ['-l', deck]);
-	assert.match(archive, /ppt\/slides\/slide2\.xml/);
-	assert.doesNotMatch(archive, /ppt\/slides\/slide3\.xml/);
-	const evidence = await fs.readdir(path.join(reportRoot, 'screenshots'));
-	assert.equal(evidence.filter((name) => name.endsWith('.png')).length, 2);
-	assert.equal(evidence.filter((name) => name.endsWith('.json')).length, 2);
-	await fs.rm(root, { recursive: true, force: true });
+/* Ensures keyed viewport captures produce image-only PowerPoint slides. */
+test('writes responsive screenshot-only slides', async () => {
+	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-screenshot-slideshow-'));
+	try {
+		const { default: sharp } = await import('sharp');
+		const screenshot = path.join(root, 'capture.png');
+		await sharp({ create: { width: 32, height: 18, channels: 3, background: { r: 40, g: 80, b: 120 } } })
+			.png()
+			.toFile(screenshot);
+		const viewports = [
+			['mobile', '390×844'],
+			['sm', '640×800'],
+			['md', '768×900'],
+			['lg', '1024×768'],
+			['xl', '1280×720'],
+			['2xl', '1536×864'],
+		];
+		const slideshow = path.join(root, 'screenshots.pptx');
+		await writeScreenshotSlideshow(
+			slideshow,
+			viewports.map(([viewport, viewportSize]) => ({ group: 'example route', key: '/example', title: 'Example route', viewport, viewportSize, screenshot })),
+		);
+		const { stdout: slide } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide1.xml']);
+		assert.equal((slide.match(/<p:pic>/g) || []).length, 6);
+		assert.doesNotMatch(slide, /<p:sp>/);
+		assert.doesNotMatch(slide, /Example route|mobile|desktop|Load timing/);
+		const { stdout: archive } = await execFileAsync('unzip', ['-l', slideshow]);
+		assert.doesNotMatch(archive, /ppt\/slides\/slide2\.xml/);
+		const reporter = new ProgressReporter({ outputRoot: path.join(root, 'reporter'), screenshotOnlySlideshow: true, loadTesting: { enabled: false } });
+		for (const [viewport] of viewports) {
+			const captureName = 'visual-capture-00001';
+			reporter.onTestEnd(
+				{
+					id: `test-${viewport}`,
+					location: { file: path.join(root, 'routes.spec.ts') },
+					title: 'captures route screenshots',
+					titlePath: () => ['routes.spec.ts', 'captures route screenshots'],
+					parent: { project: () => ({ name: `root-routes-${viewport}` }) },
+				},
+				{
+					attachments: [
+						{
+							name: 'visual-captures',
+							contentType: 'application/json',
+							body: Buffer.from(JSON.stringify([{ attachmentName: captureName, contentType: 'image/jpeg', key: '/example', title: 'Example route' }])),
+						},
+						{ name: captureName, contentType: 'image/jpeg', path: screenshot },
+					],
+					duration: 100,
+					error: undefined,
+					retry: 0,
+					status: 'passed',
+				},
+			);
+		}
+		assert.equal(await reporter.onEnd(), undefined);
+		const runDirectory = (await fs.readdir(path.join(root, 'reporter')))[0];
+		const reporterSlides = path.join(root, 'reporter', runDirectory, 'report.pptx');
+		const { stdout: reporterSlide } = await execFileAsync('unzip', ['-p', reporterSlides, 'ppt/slides/slide1.xml']);
+		assert.equal((reporterSlide.match(/<p:pic>/g) || []).length, 6);
+		assert.doesNotMatch(reporterSlide, /<p:sp>/);
+	} finally {
+		await fs.rm(root, { recursive: true, force: true });
+	}
 });
 
 // Covers timing artifacts, supplemental runner rows, reporter enforcement, and the legacy opt-out. */
@@ -518,7 +512,7 @@ test('reports load timing details and fails only when enabled budgets are exceed
 		legacyWorkbook.worksheets.map((sheet) => sheet.name),
 		['Summary', 'slow.spec.ts', 'Projects', 'Run diagnostics'],
 	);
-	const optedOutSlideshow = path.join(root, 'opted-out', 'report.pptx');
+	const optedOutSlideshow = path.join(root, 'opted-out', optedOutRun, 'report.pptx');
 	const { stdout: legacySlide } = await execFileAsync('unzip', ['-p', optedOutSlideshow, 'ppt/slides/slide1.xml']);
 	assert.doesNotMatch(legacySlide, /Load timing summary/);
 });

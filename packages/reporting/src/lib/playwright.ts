@@ -15,7 +15,7 @@ import { baseVisualProjectName, projectViewportName, viewportSizeLabel } from '.
 import { diagnosticCount, normalizeVisualStatus } from './core.js';
 import { gradeLoadMeasurement, loadGradeCounts, loadTestId, readLoadTestingConfig, timeLoadOperation, validateLoadBudgetOverride } from './load-testing.js';
 import { test as base } from '@playwright/test';
-import { writeSlideshowFromDirectory } from './slideshow.js';
+import { writeScreenshotSlideshowFromDirectory, writeSlideshow } from './slideshow.js';
 import { writeSpreadsheet } from './spreadsheet.js';
 
 // DATA
@@ -203,6 +203,7 @@ export type ReportingOptions = {
 	projects?: readonly ProjectDefinition[];
 	viewportCatalog?: ViewportCatalog;
 	outputRoot?: string;
+	/** Folder for durable screenshot captures shared across partial and repeated test runs. */
 	screenshotsDirectory?: string;
 	reportFile?: string;
 	slideshowFile?: string;
@@ -427,32 +428,6 @@ const screenshotName = (result: VisualResult, idx: number): string => {
 	}.png`;
 };
 
-/** Persists one screenshot and its normalized metadata under a stable test-and-viewport identity. */
-const persistScreenshot = (directory: string, result: VisualResult): VisualResult => {
-	if (!result.screenshot || !fs.existsSync(result.screenshot)) return result;
-	const identity = [result.project, result.file, result.groups, result.title, result.viewport].join('\0');
-	const key = createHash('sha256').update(identity).digest('hex');
-	const imageFile = path.join(directory, `${key}.png`);
-	const recordFile = path.join(directory, `${key}.json`);
-	fs.mkdirSync(directory, { recursive: true });
-	if (fs.existsSync(recordFile)) {
-		try {
-			const previous = JSON.parse(fs.readFileSync(recordFile, 'utf8')) as VisualResult;
-			if (previous.retry > result.retry) return { ...previous, screenshot: imageFile };
-		} catch {
-			// Replace a stale or partially written record with this valid capture.
-		}
-	}
-	const temporaryImage = `${imageFile}.${process.pid}.tmp`;
-	fs.copyFileSync(result.screenshot, temporaryImage);
-	fs.renameSync(temporaryImage, imageFile);
-	const persisted = { ...result, screenshot: imageFile };
-	const temporaryRecord = `${recordFile}.${process.pid}.tmp`;
-	fs.writeFileSync(temporaryRecord, JSON.stringify(persisted));
-	fs.renameSync(temporaryRecord, recordFile);
-	return persisted;
-};
-
 /**
  * Copies captured screenshots into the timestamped run directory.
  * @param results Results whose screenshot paths should be relocated.
@@ -563,7 +538,7 @@ const supplementalResults = (file: string, loadTesting: ReturnType<typeof readLo
 /** Creates the reusable Playwright reporter with application-specific output configuration. */
 export default class ProgressReporter {
 	private readonly options: Required<Pick<ReportingOptions, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile' | 'screenshotsDirectory'>> &
-		Pick<ReportingOptions, 'supplementalResultsFile'> & { loadTesting: ReturnType<typeof readLoadTestingConfig> };
+		Pick<ReportingOptions, 'supplementalResultsFile'> & { loadTesting: ReturnType<typeof readLoadTestingConfig>; screenshotOnlySlideshow: boolean };
 	private readonly results: VisualResult[] = [];
 	private readonly screenshotCaptures: ScreenshotCapture[] = [];
 	private readonly terminalDiagnostics = new Map<object, string[]>();
@@ -690,7 +665,50 @@ export default class ProgressReporter {
 			visual: screenshot ? 'Embedded' : result.attachments.some((v) => v.name === 'visual-error') ? 'Capture failed' : 'No visual surface',
 		};
 		this.results.push(addLoadMeasurements(norm, testId, attachedLoad.measurements, attachedLoad.testBudget, this.options.loadTesting));
-		persistScreenshot(path.resolve(this.options.screenshotsDirectory), norm);
+		const identity = testIdentity(test, test.parent.project()?.name || test.titlePath().find((v) => v.startsWith('root-')) || 'unknown', this.options.viewportCatalog);
+		const stableTestGroup = [identity.project, path.relative(process.cwd(), test.location.file), identity.groups, identity.title].join('\u0000');
+		if (screenshot) {
+			this.screenshotCaptures.push(
+				persistScreenshotCapture(path.resolve(this.options.screenshotsDirectory), {
+					group: `${stableTestGroup}\u0000test-result`,
+					key: 'test-result',
+					title: identity.title,
+					viewport: identity.viewport,
+					viewportSize: identity.viewportSize,
+					screenshot,
+					retry: result.retry,
+				}),
+			);
+		}
+		for (const capture of visualCaptureManifest(result.attachments)) {
+			const image = result.attachments.find((item) => item.name === capture.attachmentName && item.contentType === capture.contentType);
+			if (!image) {
+				this.runDiagnostics.push(`Missing screenshot attachment ${capture.attachmentName} for ${capture.key} (${identity.viewport}).`);
+				continue;
+			}
+			let capturePath = image.path || '';
+			if (!capturePath && image.body) {
+				const extension = capture.contentType === 'image/png' ? 'png' : 'jpg';
+				capturePath = path.resolve('test-results/playwright-output', `${test.id.replace(/[^a-z0-9_-]/gi, '-')}-${capture.attachmentName}.${extension}`);
+				fs.mkdirSync(path.dirname(capturePath), { recursive: true });
+				fs.writeFileSync(capturePath, image.body);
+			}
+			if (!capturePath) {
+				this.runDiagnostics.push(`Screenshot data unavailable for ${capture.key} (${identity.viewport}).`);
+				continue;
+			}
+			this.screenshotCaptures.push(
+				persistScreenshotCapture(path.resolve(this.options.screenshotsDirectory), {
+					group: `${stableTestGroup}\u0000${capture.key}`,
+					key: capture.key,
+					title: redactEvidence(capture.title),
+					viewport: identity.viewport,
+					viewportSize: identity.viewportSize,
+					screenshot: capturePath,
+					retry: result.retry,
+				}),
+			);
+		}
 		this.terminalDiagnostics.delete(result);
 	}
 
@@ -735,9 +753,11 @@ export default class ProgressReporter {
 			loadTestingEnabled: this.options.loadTesting.enabled,
 		};
 		const spreadsheet = path.join(runDir, this.options.reportFile);
-		const slideshow = path.resolve(this.options.outputRoot, this.options.slideshowFile);
+		const slideshow = path.join(runDir, this.options.slideshowFile);
 		await writeSpreadsheet(spreadsheet, run);
-		await writeSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow);
+		if (this.options.screenshotOnlySlideshow) {
+			await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow);
+		} else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? results : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
 		process.stdout.write(`Test spreadsheet: ${spreadsheet}\nTest slideshow: ${slideshow}\n`);
 		const measurements = results.flatMap((r) => r.loadMeasurements || []);
 		const loadCounts = loadGradeCounts(measurements);
