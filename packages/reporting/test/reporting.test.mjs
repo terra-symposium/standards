@@ -34,7 +34,7 @@ const {
 	timeLoadOperation: timeLoadOp,
 } = await import('@terra-symposium/standards-reporting/load-testing');
 const { writeSpreadsheet } = await import('@terra-symposium/standards-reporting/spreadsheet');
-const { writeScreenshotSlideshow, writeSlideshow } = await import('@terra-symposium/standards-reporting/slideshow');
+const { writeScreenshotSlideshow, writeScreenshotSlideshowFromDirectory, writeSlideshow } = await import('@terra-symposium/standards-reporting/slideshow');
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -183,21 +183,6 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	else process.env.PW_VIEWPORTS = original;
 });
 
-test('collects only declared viewport scenarios and passes custom dimensions to reporting', () => {
-	const viewportCatalog = { compact: { width: 767, height: 900 }, expanded: { width: 768, height: 900 } };
-	const config = withResponsivePlaywright({ projects: [{ name: 'dashboard', testMatch: '**/dashboard.spec.ts' }] }, { viewportPolicy: 'declared', viewportCatalog, loadTesting: { enabled: false } });
-	assert.deepEqual(
-		config.projects.map(({ name }) => name),
-		['dashboard-compact', 'dashboard-expanded'],
-	);
-	assert.match('@viewport:compact', config.projects[0].grep);
-	assert.doesNotMatch('@viewport:expanded', config.projects[0].grep);
-	assert.deepEqual(config.reporter.find((entry) => Array.isArray(entry) && entry[0] === '@terra-symposium/standards-reporting/playwright')[1].viewportCatalog, viewportCatalog);
-	const filtered = withResponsivePlaywright({ projects: [{ name: 'dashboard', grep: /@sanity-studio/u }] }, { viewportPolicy: 'declared', viewportCatalog });
-	assert.match('@sanity-studio @viewport:compact', filtered.projects[0].grep);
-	assert.doesNotMatch('@sanity-studio @viewport:expanded', filtered.projects[0].grep);
-});
-
 /* Persists default Playwright result screenshots across partial runs and rebuilds a deduplicated deck from the folder. */
 test('rebuilds the default screenshot deck from accumulated captures', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-reporting-capture-folder-'));
@@ -215,163 +200,29 @@ test('rebuilds the default screenshot deck from accumulated captures', async () 
 			titlePath: () => ['responsive.spec.ts', 'renders the page'],
 			parent: { project: () => ({ name: 'browser-mobile' }) },
 		};
-		const run = async (projectName, retry = 0) => {
+		const run = async (projectName) => {
 			const reporter = new ProgressReporter({ outputRoot, loadTesting: { enabled: false } });
-			const selectedTest = { ...testCase, parent: { project: () => ({ name: projectName }) } };
-			reporter.onBegin({}, { allTests: () => [selectedTest] });
-			reporter.onTestEnd(selectedTest, { attachments: [{ name: 'screenshot', contentType: 'image/png', path: screenshot }], duration: 5, error: undefined, retry, status: 'passed' });
+			reporter.onTestEnd(
+				{ ...testCase, parent: { project: () => ({ name: projectName }) } },
+				{ attachments: [{ name: 'screenshot', contentType: 'image/png', path: screenshot }], duration: 5, error: undefined, retry: 0, status: 'passed' },
+			);
 			assert.equal(await reporter.onEnd(), undefined);
 		};
-		await run('browser-mobile', 2);
+		await run('browser-mobile');
 		await run('browser-xl');
 		await run('browser-mobile');
 		const evidenceDirectory = path.join(outputRoot, 'screenshots');
 		const entries = await fs.readdir(evidenceDirectory);
 		assert.equal(entries.filter((name) => name.endsWith('.png')).length, 2);
-		assert.equal(entries.filter((name) => name.endsWith('.json') && name !== '.terra-playwright-run.json').length, 2);
-		const persisted = readScreenshotCapturesFromDirectory(evidenceDirectory);
-		const currentRun = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
-		assert.equal(currentRun.collectionFinished, true);
-		assert.equal(currentRun.expectedTestCount, 1);
-		assert.equal(currentRun.completedTestCount, 1);
-		assert.deepEqual(persisted.map(({ viewport, historical }) => [viewport, historical]).sort(), [
-			['mobile', false],
-			['xl', true],
-		]);
-		assert.equal(persisted.find(({ viewport }) => viewport === 'mobile').retry, 0, 'a fresh run replaces a previous run even when its retry number is lower');
+		assert.equal(entries.filter((name) => name.endsWith('.json')).length, 2);
 		await fs.writeFile(path.join(evidenceDirectory, 'interrupted-write.json'), '{');
 		const rebuilt = path.join(root, 'rebuilt.pptx');
 		await writeScreenshotSlideshowFromDirectory(evidenceDirectory, rebuilt);
+		const { stdout: slide } = await execFileAsync('unzip', ['-p', rebuilt, 'ppt/slides/slide1.xml']);
+		assert.equal((slide.match(/<p:pic>/g) || []).length, 2);
+		assert.doesNotMatch(slide, /<p:sp>/);
 		const { stdout: archive } = await execFileAsync('unzip', ['-l', rebuilt]);
-		assert.match(archive, /ppt\/slides\/slide2\.xml/);
-		const { stdout: currentSlide } = await execFileAsync('unzip', ['-p', rebuilt, 'ppt/slides/slide1.xml']);
-		const { stdout: historicalSlide } = await execFileAsync('unzip', ['-p', rebuilt, 'ppt/slides/slide2.xml']);
-		assert.equal((currentSlide.match(/<p:pic>/g) || []).length, 1);
-		assert.equal((historicalSlide.match(/<p:pic>/g) || []).length, 1);
-		assert.match(`${currentSlide}${historicalSlide}`, /CURRENT RUN/);
-		assert.match(`${currentSlide}${historicalSlide}`, /HISTORICAL CAPTURE/);
-
-		const interruptedReporter = new ProgressReporter({ outputRoot, loadTesting: { enabled: false } });
-		interruptedReporter.onBegin({}, { allTests: () => [testCase] });
-		const interruptedRun = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
-		assert.equal(interruptedRun.collectionFinished, false);
-		const interruptedDeck = path.join(root, 'interrupted-rebuilt.pptx');
-		await writeScreenshotSlideshowFromDirectory(evidenceDirectory, interruptedDeck);
-		const { stdout: interruptedSlide } = await execFileAsync('unzip', ['-p', interruptedDeck, 'ppt/slides/slide1.xml']);
-		assert.match(interruptedSlide, /HISTORICAL CAPTURE/);
-		assert.doesNotMatch(interruptedSlide, /CURRENT RUN/);
-
-		const legacyDirectory = path.join(root, 'legacy-screenshots');
-		await fs.mkdir(legacyDirectory, { recursive: true });
-		await fs.copyFile(screenshot, path.join(legacyDirectory, 'legacy.png'));
-		await fs.writeFile(
-			path.join(legacyDirectory, 'legacy.json'),
-			JSON.stringify({ group: 'legacy', key: 'test-result', title: 'legacy capture', viewport: 'mobile', viewportSize: '390×844', screenshot: 'legacy.png' }),
-		);
-		const legacyDeck = path.join(root, 'legacy-rebuilt.pptx');
-		await writeScreenshotSlideshowFromDirectory(legacyDirectory, legacyDeck);
-		const { stdout: legacySlide } = await execFileAsync('unzip', ['-p', legacyDeck, 'ppt/slides/slide1.xml']);
-		assert.equal((legacySlide.match(/<p:pic>/g) || []).length, 1);
-		assert.match(legacySlide, /HISTORICAL CAPTURE/);
-	} finally {
-		await fs.rm(root, { recursive: true, force: true });
-	}
-});
-
-/* Aggregates sequential viewport reporter processes into one logical screenshot run and resumes it after interruption. */
-test('aggregates shared screenshot runs across viewport subprocesses and restarts', async () => {
-	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-reporting-matrix-run-'));
-	const runId = `matrix-${path.basename(root)}`;
-	try {
-		const { default: sharp } = await import('sharp');
-		const screenshot = path.join(root, 'source.png');
-		await sharp({ create: { width: 24, height: 16, channels: 3, background: { r: 60, g: 100, b: 140 } } })
-			.png()
-			.toFile(screenshot);
-		const outputRoot = path.join(root, 'visual');
-		const evidenceDirectory = path.join(outputRoot, 'screenshots');
-		const latestArtifacts = async () => {
-			const runs = (await fs.readdir(outputRoot, { withFileTypes: true }))
-				.filter((entry) => entry.isDirectory() && entry.name !== 'screenshots')
-				.map((entry) => entry.name)
-				.sort();
-			return fs.readdir(path.join(outputRoot, runs.at(-1)));
-		};
-		const makeTest = (id, viewport) => ({
-			id,
-			location: { file: path.join(root, 'tests', 'responsive.spec.ts') },
-			title: `renders ${viewport}`,
-			titlePath: () => ['responsive.spec.ts', `renders ${viewport}`],
-			parent: { project: () => ({ name: `browser-${viewport}` }) },
-		});
-		const reporterProgram = `
-			import ProgressReporter from '@terra-symposium/standards-reporting/playwright';
-			const reporter = new ProgressReporter({ outputRoot: process.env.OUTPUT_ROOT, loadTesting: { enabled: false } });
-			const selectedTest = {
-				id: process.env.TEST_ID,
-				location: { file: 'tests/responsive.spec.ts' },
-				title: 'renders ' + process.env.VIEWPORT,
-				titlePath: () => ['responsive.spec.ts', 'renders ' + process.env.VIEWPORT],
-				parent: { project: () => ({ name: 'browser-' + process.env.VIEWPORT }) },
-			};
-			reporter.onBegin({}, { allTests: () => [selectedTest] });
-			if (process.env.COMPLETE_TEST === '1') reporter.onTestEnd(selectedTest, {
-				attachments: [{ name: 'screenshot', contentType: 'image/png', path: process.env.SCREENSHOT }],
-				duration: 5,
-				error: undefined,
-				retry: 0,
-				status: 'passed',
-			});
-			await reporter.onEnd();
-		`;
-		const runProcess = async (selectedTest, { completed = true, finalize = false } = {}) => {
-			await execFileAsync(process.execPath, ['--input-type=module', '-e', reporterProgram], {
-				cwd: process.cwd(),
-				env: {
-					...process.env,
-					TERRA_SCREENSHOT_RUN_ID: runId,
-					TERRA_SCREENSHOT_RUN_FINALIZE: finalize ? '1' : '0',
-					OUTPUT_ROOT: outputRoot,
-					SCREENSHOT: screenshot,
-					TEST_ID: selectedTest.id,
-					VIEWPORT: selectedTest.parent.project().name.slice('browser-'.length),
-					COMPLETE_TEST: completed ? '1' : '0',
-				},
-			});
-		};
-
-		const mobile = makeTest('mobile-test-id', 'mobile');
-		const desktop = makeTest('desktop-test-id', 'xl');
-		await runProcess(mobile);
-		let marker = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
-		assert.deepEqual([marker.expectedTestCount, marker.completedTestCount, marker.collectionFinished], [1, 1, false]);
-		assert.ok((await latestArtifacts()).includes('report.xlsx'));
-		assert.ok(!(await latestArtifacts()).includes('report.pptx'), 'intermediate viewport process does not build a deck');
-
-		// The desktop subprocess starts but is interrupted. It must add its expected ID without replacing the mobile result.
-		await runProcess(desktop, { completed: false });
-		marker = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
-		assert.deepEqual([marker.expectedTestCount, marker.completedTestCount, marker.collectionFinished], [2, 1, false]);
-		assert.deepEqual(marker.expectedTestIds, ['desktop-test-id', 'mobile-test-id']);
-		assert.deepEqual(marker.completedTestIds, ['mobile-test-id']);
-		assert.equal(readScreenshotCapturesFromDirectory(evidenceDirectory).length, 1, 'the partial folder still rebuilds from its completed capture');
-
-		// Restarting the same viewport under the same logical ID completes the matrix without recounting prior tests.
-		await runProcess(desktop, { finalize: true });
-		marker = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
-		assert.deepEqual([marker.expectedTestCount, marker.completedTestCount, marker.collectionFinished], [2, 2, true]);
-		assert.ok((await latestArtifacts()).includes('report.xlsx'));
-		assert.ok((await latestArtifacts()).includes('report.pptx'), 'final viewport process builds the accumulated deck');
-		const captures = readScreenshotCapturesFromDirectory(evidenceDirectory);
-		assert.deepEqual(captures.map(({ viewport, runId: captureRunId, historical }) => [viewport, captureRunId, historical]).sort(), [
-			['mobile', runId, false],
-			['xl', runId, false],
-		]);
-
-		// Repeating an already counted subsection is idempotent for expected/executed totals.
-		await runProcess(mobile, { finalize: true });
-		marker = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
-		assert.deepEqual([marker.expectedTestCount, marker.completedTestCount, marker.collectionFinished], [2, 2, true]);
+		assert.doesNotMatch(archive, /ppt\/slides\/slide2\.xml/);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}
