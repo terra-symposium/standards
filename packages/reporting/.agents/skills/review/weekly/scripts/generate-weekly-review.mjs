@@ -17,10 +17,28 @@ if (!report.bigFive)
 	);
 const outputDir = outputPath.slice(0, outputPath.lastIndexOf('/'));
 
+/*//////////////////////////////////////////////////
+HELPERS
+//////////////////////////////////////////////////*/
+
+/**
+ * Runs Git in the report repository and returns trimmed command output.
+ *
+ * @param args Git arguments for the requested repository operation.
+ *
+ * @return The command's standard output with trailing whitespace removed.
+ */
 function git(args) {
 	return execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trimEnd();
 }
 
+/**
+ * Reads a line range from a file at a specific commit.
+ *
+ * @param props Commit SHA, repository path, and inclusive start/end line numbers.
+ *
+ * @return The selected source lines joined with newline characters.
+ */
 function readExcerpt({ sha, path, start, end }) {
 	return git(['show', `${sha}:${path}`])
 		.split('\n')
@@ -28,7 +46,11 @@ function readExcerpt({ sha, path, start, end }) {
 		.join('\n');
 }
 
-const usedHues = [];
+/**
+ * Selects a hue that remains visually distinct from earlier report colors.
+ *
+ * @return A hue angle in degrees.
+ */
 function hue() {
 	for (let attempt = 0; attempt < 100; attempt += 1) {
 		let value = randomInt(0, 360);
@@ -41,10 +63,24 @@ function hue() {
 	return (usedHues.at(-1) ?? 0) + 37;
 }
 
+/**
+ * Converts an OKLCH color to a hexadecimal sRGB color.
+ *
+ * @param value Hue angle in degrees.
+ * @param lightness OKLCH lightness component.
+ * @param chroma OKLCH chroma component.
+ *
+ * @return Hexadecimal color string.
+ */
 function hex(value, lightness, chroma) {
 	return new Color('oklch', [lightness, chroma, value]).to('srgb').toString({ format: 'hex' });
 }
 
+/**
+ * Builds a coordinated color palette from two distinct generated hues.
+ *
+ * @return Surface, text, rule, and accent colors for one slide group.
+ */
 function theme() {
 	const primaryHue = hue();
 	const secondaryHue = (primaryHue + 150) % 360;
@@ -58,15 +94,30 @@ function theme() {
 	};
 }
 
-const DARK = '#17251C';
-const LIGHT = '#E6F0E8';
-
+/**
+ * Rejects text whose lines exceed the selected frame's character limit.
+ *
+ * @param value Text content to inspect.
+ * @param maxChars Maximum allowed characters per line.
+ * @param name Text element label used in any error message.
+ */
 function assertLines(value, maxChars, name) {
 	for (const line of String(value).split('\n')) {
 		if (line.length > maxChars) throw new Error(`${name} line has ${line.length} characters; max is ${maxChars}. Add a deliberate line break or widen the frame.`);
 	}
 }
 
+/**
+ * Adds a text shape using the shared type and layout defaults.
+ *
+ * @param slide Slide that owns the text shape.
+ * @param value Text content to render.
+ * @param position Shape bounds in slide coordinates.
+ * @param style Optional typography, alignment, and line-length overrides.
+ * @param name Stable shape name for artifact inspection.
+ *
+ * @return The created text shape.
+ */
 function addText(slide, value, position, style = {}, name = 'text') {
 	assertLines(value, style.maxChars ?? Math.floor(position.width / Math.max(7, (style.fontSize ?? 16) * 0.52)), name);
 	const shape = slide.shapes.add({ geometry: 'textbox', name, position, fill: 'none', line: { style: 'solid', fill: 'none', width: 0 } });
@@ -86,22 +137,71 @@ function addText(slide, value, position, style = {}, name = 'text') {
 	return shape;
 }
 
+/**
+ * Adds a rectangular shape to a slide.
+ *
+ * @param slide Slide that owns the rectangle.
+ * @param position Rectangle bounds in slide coordinates.
+ * @param fill Fill color or `none`.
+ * @param line Optional border color; `none` omits the border.
+ * @param name Stable shape name for artifact inspection.
+ *
+ * @return The created rectangle shape.
+ */
 function rect(slide, position, fill, line = 'none', name = 'panel') {
 	return slide.shapes.add({ geometry: 'rect', name, position, fill, line: { style: 'solid', fill: line, width: line === 'none' ? 0 : 1 } });
 }
 
+/**
+ * Adds a rounded card using the palette's rule color.
+ *
+ * @param slide Slide that owns the card.
+ * @param position Card bounds in slide coordinates.
+ * @param colors Palette used for its border and default fill.
+ * @param name Stable shape name for artifact inspection.
+ * @param fill Optional fill override.
+ *
+ * @return The created card shape.
+ */
 function card(slide, position, colors, name, fill = colors.tone) {
 	return slide.shapes.add({ geometry: 'roundRect', name, position, fill, line: { style: 'solid', fill: colors.rule, width: 1 } });
 }
 
+/**
+ * Adds a one-pixel horizontal rule.
+ *
+ * @param slide Slide that owns the rule.
+ * @param left Left position in slide coordinates.
+ * @param top Top position in slide coordinates.
+ * @param width Rule width in slide coordinates.
+ * @param color Rule color.
+ * @param name Stable shape name for artifact inspection.
+ *
+ * @return The created rule shape.
+ */
 function rule(slide, left, top, width, color, name) {
 	return rect(slide, { left, top, width, height: 1 }, color, 'none', name);
 }
+
+/**
+ * Writes source references to the slide's visible speaker notes.
+ *
+ * @param slide Slide that receives the notes.
+ * @param lines Evidence references to list under the Sources heading.
+ */
 function notes(slide, lines) {
 	slide.speakerNotes.textFrame.setText(`[Sources]\n${lines.map(line => `- ${line}`).join('\n')}`);
 	slide.speakerNotes.setVisible(true);
 }
 
+/**
+ * Wraps text at word boundaries while preserving explicit line breaks.
+ *
+ * @param value Text to wrap.
+ * @param maxChars Maximum characters per output line.
+ *
+ * @return Wrapped text with newline-separated lines.
+ */
 function wrapLines(value, maxChars) {
 	return String(value)
 		.split('\n')
@@ -122,18 +222,41 @@ function wrapLines(value, maxChars) {
 		.join('\n');
 }
 
+/**
+ * Adds the standard title, page number, and divider to a slide.
+ *
+ * @param slide Slide to decorate.
+ * @param title Heading shown at the top of the slide.
+ * @param page One-based page number used in labels and shape names.
+ * @param colors Palette supplying title and rule colors.
+ */
 function header(slide, title, page, colors) {
 	addText(slide, title, { left: 48, top: 42, width: 1136, height: 42 }, { fontSize: 30, color: colors.text, maxChars: 62 }, `title-${page}`);
 	addText(slide, String(page).padStart(2, '0'), { left: 1180, top: 44, width: 52, height: 20 }, { fontSize: 14, color: colors.muted, alignment: 'right', maxChars: 2 }, `page-${page}`);
 	rule(slide, 48, 108, 1184, colors.rule, `rule-${page}`);
 }
 
+/**
+ * Adds the standard footer and divider to a slide.
+ *
+ * @param slide Slide to decorate.
+ * @param value Footer text.
+ * @param page One-based page number used in shape names.
+ * @param colors Palette supplying the rule and muted text colors.
+ */
 function footer(slide, value, page, colors) {
 	rule(slide, 48, 674, 1184, colors.rule, `footer-rule-${page}`);
 	addText(slide, value, { left: 48, top: 682, width: 1160, height: 18 }, { fontSize: 12, color: colors.muted, maxChars: 165 }, `footer-${page}`);
 }
 
-function codeRuns(line, colors) {
+/**
+ * Tokenizes one code line into colored text runs for a slide.
+ *
+ * @param line Source line to tokenize.
+ *
+ * @return Styled runs that preserve the original line text.
+ */
+function codeRuns(line) {
 	const pattern =
 		/(\/\/.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:const|let|var|function|return|if|else|try|catch|async|await|export|from|import|new|throw|type|interface|extends|as|typeof|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*|[\{\}\(\)\[\]\.\,;:=<>!?+\-*\/])/g;
 	const runs = [];
@@ -159,6 +282,16 @@ function codeRuns(line, colors) {
 	return runs.length ? runs : [{ run: ' ', textStyle: { color: LIGHT, fill: LIGHT } }];
 }
 
+/**
+ * Adds a syntax-colored source excerpt and records its citation.
+ *
+ * @param slide Slide that owns the code panel.
+ * @param codeInput Commit SHA, path, and line range to read.
+ * @param position Code panel bounds in slide coordinates.
+ * @param colors Palette supplying the panel border color.
+ *
+ * @return Source citation for the rendered excerpt.
+ */
 function addCode(slide, codeInput, position, colors) {
 	const source = readExcerpt(codeInput);
 	const lines = source.split('\n').map(line => line.replaceAll('\t', '    '));
@@ -188,6 +321,17 @@ function addCode(slide, codeInput, position, colors) {
 	return `${codeInput.sha} · ${codeInput.path}:${codeInput.start}-${codeInput.end}`;
 }
 
+/**
+ * Adds a screenshot with a frame and returns its source citation.
+ *
+ * @param slide Slide that owns the image.
+ * @param image Image path, route, and alternative text.
+ * @param position Image frame bounds in slide coordinates.
+ * @param colors Palette used for the frame.
+ * @param page One-based page number used in the frame name.
+ *
+ * @return Route and file path identifying the screenshot source.
+ */
 async function addScreenshot(slide, image, position, colors, page) {
 	card(slide, position, colors, `screenshot-frame-${page}`, colors.tone);
 	const bytes = await fs.readFile(image.path);
@@ -203,6 +347,11 @@ async function addScreenshot(slide, image, position, colors, page) {
 	return `${image.route} · ${image.path}`;
 }
 
+/**
+ * Reads non-merge commits from the requested refs and reporting window.
+ *
+ * @return Commits with author, date, subject, and changed paths.
+ */
 function parseCommits() {
 	const format = '%H%x09%h%x09%aN%x09%aI%x09%s';
 	return git(['log', ...refs, `--since=${report.since}`, `--until=${report.until}`, '--no-merges', `--format=${format}`])
@@ -214,6 +363,11 @@ function parseCommits() {
 		});
 }
 
+/**
+ * Reads non-merge commits from the full requested history through the report cutoff.
+ *
+ * @return Commits with author, date, and subject for the history assessment.
+ */
 function parseHistoryCommits() {
 	if (git(['rev-parse', '--is-shallow-repository']) === 'true') throw new Error('A complete Big Five assessment requires full Git history; fetch or unshallow the authoritative refs first.');
 	const format = '%H%x09%h%x09%aN%x09%aI%x09%s';
@@ -226,10 +380,14 @@ function parseHistoryCommits() {
 		});
 }
 
-function truncate(value, length) {
-	return value.length > length ? `${value.slice(0, length - 1)}…` : value;
-}
-
+/**
+ * Maps a calendar date to its rounded day position in a 90-day plan.
+ *
+ * @param date Date being mapped, in ISO calendar-date form.
+ * @param plan Plan with start and end dates defining the 90-day span.
+ *
+ * @return Rounded day offset from the plan start.
+ */
 function planDay(date, plan) {
 	const start = new Date(`${plan.start}T00:00:00Z`).getTime();
 	const end = new Date(`${plan.end}T00:00:00Z`).getTime();
@@ -237,7 +395,17 @@ function planDay(date, plan) {
 	return Math.round(((value - start) / (end - start)) * 90);
 }
 
-function validatePlan(plan, contributor, { requirePreviousObjective = true, allowUnknownProgress = false } = {}) {
+/**
+ * Checks that a contributor's plan contains complete, ordered milestones.
+ *
+ * @param plan Plan data to validate.
+ * @param contributor Contributor whose name is used in validation errors.
+ * @param props Options controlling prior-objective and unknown-progress requirements.
+ *
+ * @return `false` when no plan is supplied; otherwise `true` when valid.
+ * @throws When the supplied plan violates required fields or milestone bounds.
+ */
+function validPlan(plan, contributor, { requirePreviousObjective = true, allowUnknownProgress = false } = {}) {
 	if (!plan) return false;
 	const required = [plan.source, plan.start, plan.end, plan.asOf, plan.outcome, ...(requirePreviousObjective ? [plan.previousObjective] : [])];
 	if (!required.every(value => typeof value === 'string' && value.length))
@@ -261,6 +429,14 @@ function validatePlan(plan, contributor, { requirePreviousObjective = true, allo
 	return true;
 }
 
+/**
+ * Derives an objective timeline from deliverable assessments and full Git history.
+ *
+ * @param plan Big Five plan containing five source-backed objectives.
+ * @param historyCommits Complete non-merge commit history for the requested refs.
+ *
+ * @return Timeline milestones with evidence-linked progress and date ranges.
+ */
 function assessBigFiveTimeline(plan, historyCommits) {
 	if (typeof plan?.source !== 'string' || !plan.source.trim() || !Array.isArray(plan.objectives) || plan.objectives.length !== 5)
 		throw new Error('Big Five timeline requires a source and five objectives, each assessed against the complete history of the requested refs.');
@@ -311,6 +487,15 @@ function assessBigFiveTimeline(plan, historyCommits) {
 	};
 }
 
+/**
+ * Renders a contributor's 90-day action plan and evidence in a slide.
+ *
+ * @param deck Presentation receiving the slide.
+ * @param section Contributor section containing the plan.
+ * @param colors Palette used by the slide.
+ * @param page One-based page number.
+ * @param sources Report-level sources added to speaker notes.
+ */
 function addPlanSlide(deck, section, colors, page, sources) {
 	const plan = section.plan;
 	const slide = deck.slides.add();
@@ -374,6 +559,15 @@ function addPlanSlide(deck, section, colors, page, sources) {
 	notes(slide, [...sources, plan.source, ...plan.milestones.map(milestone => `${milestone.name}: ${milestone.evidence}`)]);
 }
 
+/**
+ * Renders meeting columns and their source references in a slide.
+ *
+ * @param deck Presentation receiving the slide.
+ * @param section Contributor section containing meeting notes.
+ * @param colors Palette used by the slide.
+ * @param page One-based page number.
+ * @param sources Report-level sources added to speaker notes.
+ */
 function addMeetingSlide(deck, section, colors, page, sources) {
 	const meeting = section.meeting;
 	const slide = deck.slides.add();
@@ -390,6 +584,16 @@ function addMeetingSlide(deck, section, colors, page, sources) {
 	notes(slide, [...sources, ...(meeting.sources ?? [])]);
 }
 
+/**
+ * Summarizes one contributor's recorded outcomes and matched goal.
+ *
+ * @param deck Presentation receiving the slide.
+ * @param section Contributor activity and slide evidence.
+ * @param goal Optional goal matched to this Git identity.
+ * @param colors Palette used by the slide.
+ * @param page One-based page number.
+ * @param sources Report-level sources added to speaker notes.
+ */
 function addContributorSummary(deck, section, goal, colors, page, sources) {
 	const slide = deck.slides.add();
 	slide.background.fill = colors.surface;
@@ -427,6 +631,15 @@ function addContributorSummary(deck, section, goal, colors, page, sources) {
 	notes(slide, [...sources, ...(goal ? [`${goal.source} · ${goal.status}`] : []), ...section.slides.flatMap(item => item.sources ?? [])]);
 }
 
+/**
+ * Records a goal comparison when no commits were attributed to its person.
+ *
+ * @param deck Presentation receiving the slide.
+ * @param goal Goal and source evidence for the person.
+ * @param colors Palette used by the slide.
+ * @param page One-based page number.
+ * @param sources Report-level sources added to speaker notes.
+ */
 function addNoCommitsSlide(deck, goal, colors, page, sources) {
 	const slide = deck.slides.add();
 	slide.background.fill = colors.surface;
@@ -454,6 +667,11 @@ function addNoCommitsSlide(deck, goal, colors, page, sources) {
 	notes(slide, [...sources, `${goal.source} · ${goal.status}`]);
 }
 
+/**
+ * Builds the weekly review deck and writes it to the requested output path.
+ *
+ * @return Resolves after the presentation has been written to disk.
+ */
 async function main() {
 	const historyCommits = parseHistoryCommits();
 	report.bigFive = assessBigFiveTimeline(report.bigFive, historyCommits);
@@ -541,7 +759,14 @@ async function main() {
 		const rangeStart = new Date(`${plan.start}T00:00:00Z`).valueOf();
 		const rangeEnd = new Date(`${plan.end}T00:00:00Z`).valueOf();
 		const range = Math.max(1, rangeEnd - rangeStart);
-		const timelineX = date => chartLeft + ((new Date(`${date}T00:00:00Z`).valueOf() - rangeStart) / range) * chartWidth;
+		/**
+		 * Maps a date within the full history window to its chart position.
+		 *
+		 * @param date ISO calendar date to position on the timeline.
+		 *
+		 * @return Horizontal position in slide coordinates.
+		 */
+		const timelineX = (date) => chartLeft + ((new Date(`${date}T00:00:00Z`).valueOf() - rangeStart) / range) * chartWidth;
 		const marker = timelineX(plan.asOf);
 		for (let index = 0; index <= 4; index += 1) {
 			const x = chartLeft + (index / 4) * chartWidth;

@@ -60,7 +60,6 @@ function SkillTree({ expanded, node, onSelect, onToggle, pathPrefix = '', select
 									aria-expanded={isExpanded}
 									className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 py-1 text-left font-[inherit] font-semibold text-(--sl-color-text) hover:bg-(--sl-color-gray-6) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--sl-color-text-accent)"
 									onClick={() => onToggle(path)}
-									type="button"
 								>
 									<span aria-hidden="true" className="w-4 text-(--sl-color-text-accent)">
 										{isExpanded ? '⌄' : '›'}
@@ -75,7 +74,6 @@ function SkillTree({ expanded, node, onSelect, onToggle, pathPrefix = '', select
 										selectedName === skill.name ? 'bg-[var(--sl-color-accent-low)] font-bold' : ''
 									}`}
 									onClick={() => onSelect(skill)}
-									type="button"
 								>
 									{hasChildren ? `Open ${skill.title} skill` : skill.title}
 								</button>

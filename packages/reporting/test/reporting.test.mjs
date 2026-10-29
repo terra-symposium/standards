@@ -40,7 +40,13 @@ const { writeScreenshotSlideshow, writeScreenshotSlideshowFromDirectory, writeSl
 HELPERS
 //////////////////////////////////////////////////*/
 
-/* Creates the smallest complete normalized result fixture for reporting tests. */
+/**
+ * Creates the smallest complete normalized result fixture for reporting tests.
+ *
+ * @param overrides Optional fields that replace the fixture defaults.
+ *
+ * @return A complete normalized result with the requested overrides applied.
+ */
 const result = (overrides = {}) => ({
 	browserErrors: '',
 	duration: 10,

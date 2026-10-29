@@ -84,7 +84,9 @@ const fitImg = (width: number, height: number, x: number, y: number, maxWidth: n
  * Crops a tall screenshot into a slide-friendly preview while retaining the original in notes.
  *
  * @param file Screenshot path to preview.
- * @returns Base64 image data and preview dimensions.
+ * @param viewportSize Rendered viewport dimensions, formatted as width-by-height.
+ *
+ * @return Base64 image data and preview dimensions.
  */
 const previewImg = async (file: string, viewportSize: string): Promise<{ data: string; height: number; width: number }> => {
 	const metadata = await sharp(file).metadata();
@@ -103,16 +105,24 @@ const previewImg = async (file: string, viewportSize: string): Promise<{ data: s
  */
 const viewportWidth = (r: VisualResult): number => Number.parseInt(r.viewportSize.split('×')[0] || '', 10) || Number.MAX_SAFE_INTEGER;
 /**
- * Builds the visible review copy and diagnostics for one result.
+ * Returns the highest-priority load grade recorded for one result.
  *
- * @param r Result metadata and diagnostics to describe.
- * @param review Screenshot review cues to include.
- * @returns Text shown beside the screenshot and in speaker notes.
+ * @param r Result whose load measurements are summarized.
+ *
+ * @return `fail`, `warning`, or `pass`, or an empty string when no grade exists.
  */
 const resultLoadGrade = (r: VisualResult): string => {
 	const counts = loadGradeCounts(r.loadMeasurements || []);
 	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
 };
+/**
+ * Builds the visible review copy and diagnostics for one result.
+ *
+ * @param r Result metadata and diagnostics to describe.
+ * @param review Screenshot review cues to include.
+ *
+ * @return Text shown beside the screenshot and in speaker notes.
+ */
 const slideCopy = (r: VisualResult, review: ImgReview): string => {
 	const grade = resultLoadGrade(r);
 	const measurements = r.loadMeasurements || [];
@@ -129,14 +139,6 @@ const slideCopy = (r: VisualResult, review: ImgReview): string => {
 	if (r.terminalErrors) lines.push('', `Terminal: ${r.terminalErrors}`);
 	return lines.join('\n');
 };
-/**
- * Adds a single-result slide with its screenshot and review prompts.
- *
- * @param presentation Presentation receiving the slide.
- * @param r Screenshot-backed result to render.
- * @param slideNumber One-based slide number shown in the title.
- * @returns A promise that resolves after the slide and notes are added.
- */
 /**
  * Adds a responsive comparison slide for results sharing one test identity.
  *
@@ -225,7 +227,12 @@ export type ScreenshotCapture = {
 export type ScreenshotSlideshowOptions = { title?: string; author?: string; company?: string; subject?: string };
 /** One test result paired with a graded timing measurement for the report. */
 type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['loadMeasurements']>[number] };
-/** Adds a run-level load summary slide and names the slowest measurements. */
+/**
+ * Adds a run-level load summary slide and names the slowest measurements.
+ *
+ * @param presentation Presentation receiving the summary slide.
+ * @param results Results whose load measurements are summarized.
+ */
 const addLoadSummarySlide = (presentation: Presentation, results: readonly VisualResult[]): void => {
 	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
 	const counts = loadGradeCounts(measurements.map(({ measurement }) => measurement));
@@ -251,7 +258,14 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
 		{ color: COLOURS.ink, fontFace: 'Aptos', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
 	);
 };
-/** Adds paginated slides containing every individual test, page, and operation measurement. */
+/**
+ * Adds paginated slides containing every individual test, page, and operation measurement.
+ *
+ * @param presentation Presentation receiving the detail slides.
+ * @param results Results whose individual load measurements are listed.
+ *
+ * @return Number of detail slides added.
+ */
 const addLoadDetailSlides = (presentation: Presentation, results: readonly VisualResult[]): number => {
 	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
 	const pageSize = 12;
