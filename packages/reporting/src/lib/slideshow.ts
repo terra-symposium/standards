@@ -225,49 +225,21 @@ export type ScreenshotCapture = {
 	capturedAt?: string;
 	/** True when the capture predates the latest run marker in its directory. */
 	historical?: boolean;
-	/** True when this capture belongs to the active run and that run has not finalized. */
-	incomplete?: boolean;
 };
 
-/** Expected test identities and viewports captured by one logical reporter run. */
-type ScreenshotRunInventory = { runId: string; collectionFinished?: boolean; expectedCaptureGroups?: Array<{ group: string; viewports: string[] }> };
-
-/** Presentation metadata and optional logical-run selection for screenshot-only captures. */
-export type ScreenshotSlideshowOptions = {
-	title?: string;
-	author?: string;
-	company?: string;
-	subject?: string;
-	/** Restrict a directory rebuild to this run; omit it to include historical captures. */
-	currentRunId?: string;
-	/** Restrict a directory-tree rebuild to one or more current run IDs per top-level repository folder. */
-	currentRunIdsBySource?: Record<string, string | string[]>;
-};
-
-/** One repository's durable screenshot directory and optional exact Playwright run. */
-export type ScreenshotDirectorySource = { label: string; directory: string; runId?: string };
+/** Presentation metadata for screenshot-only captures. */
+export type ScreenshotSlideshowOptions = { title?: string; author?: string; company?: string; subject?: string; currentRunId?: string };
 
 /** Reads persisted screenshot records and labels captures outside the latest run as historical. */
-export const readScreenshotCapturesFromDirectory = (directory: string, currentRunId?: string | readonly string[]): ScreenshotCapture[] => {
+export const readScreenshotCapturesFromDirectory = (directory: string, currentRunId?: string): ScreenshotCapture[] => {
 	if (!fs.existsSync(directory)) return [];
-	let markerRunId: string | undefined;
-	let collectionFinished: boolean | undefined;
-	const currentRunIds = new Set(typeof currentRunId === 'string' ? [currentRunId] : currentRunId || []);
-	let currentCaptureGroups: Map<string, Set<string>> | undefined;
-	try {
-		const run = JSON.parse(fs.readFileSync(path.join(directory, '.terra-playwright-run.json'), 'utf8')) as ScreenshotRunInventory;
-		markerRunId = run.runId;
-		collectionFinished = run.collectionFinished;
-		if (!currentRunIds.size) currentRunIds.add(run.runId);
-		if (currentRunIds.has(run.runId) && Array.isArray(run.expectedCaptureGroups)) {
-			currentCaptureGroups = new Map(
-				run.expectedCaptureGroups
-					.filter((item) => item && typeof item.group === 'string' && Array.isArray(item.viewports) && item.viewports.every((viewport) => typeof viewport === 'string'))
-					.map(({ group, viewports }) => [group, new Set(viewports)]),
-			);
+	if (!currentRunId) {
+		try {
+			const run = JSON.parse(fs.readFileSync(path.join(directory, '.terra-playwright-run.json'), 'utf8')) as { runId?: unknown };
+			if (typeof run.runId === 'string') currentRunId = run.runId;
+		} catch {
+			// Legacy folders have no current-run marker; their captures are historical.
 		}
-	} catch {
-		// Legacy folders have no current-run marker; their captures are historical.
 	}
 	return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry): ScreenshotCapture[] => {
 		if (!entry.isFile() || !entry.name.endsWith('.json')) return [];
@@ -284,19 +256,10 @@ export const readScreenshotCapturesFromDirectory = (directory: string, currentRu
 				typeof capture.screenshot !== 'string'
 			)
 				return [];
-			const group = capture.group;
-			const viewport = capture.viewport;
 			const screenshot = path.isAbsolute(capture.screenshot)
 				? capture.screenshot
 				: [path.resolve(directory, capture.screenshot), path.resolve(capture.screenshot)].find((candidate) => fs.existsSync(candidate));
 			if (!screenshot || !fs.existsSync(screenshot)) return [];
-			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
-			const currentTest =
-				currentCaptureGroups?.size && captureRunId === markerRunId
-					? [...currentCaptureGroups].some(([expectedGroup, viewports]) => group.startsWith(`${expectedGroup}\u0000`) && viewports.has(viewport))
-					: currentCaptureGroups && captureRunId === markerRunId
-						? false
-						: true;
 			return [
 				{
 					group: capture.group,
@@ -308,8 +271,7 @@ export const readScreenshotCapturesFromDirectory = (directory: string, currentRu
 					retry: typeof capture.retry === 'number' ? capture.retry : 0,
 					runId: typeof capture.runId === 'string' ? capture.runId : undefined,
 					capturedAt: typeof capture.capturedAt === 'string' ? capture.capturedAt : undefined,
-					historical: !captureRunId || !currentRunIds.has(captureRunId) || !currentTest,
-					incomplete: typeof captureRunId === 'string' && captureRunId === markerRunId && currentRunIds.has(captureRunId) && collectionFinished === false && currentTest,
+					historical: !currentRunId || capture.runId !== currentRunId,
 				},
 			];
 		} catch {
@@ -443,8 +405,7 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 	presentation.title = opts.title || 'Playwright screenshots';
 	const groups = new Map<string, ScreenshotCapture[]>();
 	for (const capture of captures) {
-		const runState = capture.historical ? 'historical' : capture.incomplete ? 'incomplete' : 'current';
-		const groupKey = `${capture.group}\0${runState}`;
+		const groupKey = `${capture.group}\0${capture.historical ? 'historical' : 'current'}`;
 		groups.set(groupKey, [...(groups.get(groupKey) || []), capture]);
 	}
 	const knownViewports = Object.keys(VISUAL_VIEWPORTS);
@@ -479,11 +440,9 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 		const slide = presentation.addSlide();
 		slide.background = { color: 'FFFFFF' };
 		const historical = group[0]?.historical === true;
-		const incomplete = group[0]?.incomplete === true;
-		const runLabel = historical ? 'HISTORICAL CAPTURE' : incomplete ? 'INCOMPLETE RUN' : 'CURRENT RUN';
-		slide.addText(`${runLabel} · ${group[0]?.title || 'Playwright capture'}`, {
+		slide.addText(`${historical ? 'HISTORICAL CAPTURE' : 'CURRENT RUN'} · ${group[0]?.title || 'Playwright capture'}`, {
 			bold: true,
-			color: historical ? '8A5A32' : incomplete ? '9A6A12' : '315B43',
+			color: historical ? '8A5A32' : '315B43',
 			fontFace: 'Aptos',
 			fontSize: 8,
 			fit: 'shrink',
@@ -512,60 +471,9 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 	await neutralizeApplicationMetadata(file);
 };
 
-/** Reads current and historical screenshots beneath a folder, with stable source names for multi-repository reports. */
-const readScreenshotCapturesFromDirectoryTree = (root: string, opts: ScreenshotSlideshowOptions): ScreenshotCapture[] => {
-	const visited = new Set<string>();
-	const read = (directory: string, isRoot = false): ScreenshotCapture[] => {
-		let realDirectory: string;
-		try {
-			realDirectory = fs.realpathSync(directory);
-			if (visited.has(realDirectory)) return [];
-			visited.add(realDirectory);
-		} catch {
-			return [];
-		}
-		let entries: fs.Dirent[];
-		try {
-			entries = fs.readdirSync(directory, { withFileTypes: true });
-		} catch {
-			return [];
-		}
-		const sourcePath = path.relative(root, directory);
-		const sourceName = sourcePath ? sourcePath.split(path.sep)[0] : '';
-		const prefix = sourceName ? `${sourceName} · ` : '';
-		const currentRunId = isRoot ? opts.currentRunId : opts.currentRunIdsBySource?.[sourceName];
-		const local = readScreenshotCapturesFromDirectory(directory, currentRunId).map((capture) => ({
-			...capture,
-			group: `${prefix}${capture.group}`,
-			key: sourceName ? `${sourceName}:${capture.key}` : capture.key,
-			title: `${prefix}${capture.title}`,
-		}));
-		const nested = entries
-			.filter((entry) => !['.git', 'node_modules'].includes(entry.name))
-			.filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-			.sort((first, second) => first.name.localeCompare(second.name))
-			.flatMap((entry) => {
-				const child = path.join(directory, entry.name);
-				try {
-					return fs.statSync(child).isDirectory() ? read(child) : [];
-				} catch {
-					return [];
-				}
-			});
-		return [...local, ...nested];
-	};
-	return read(root);
-};
-
-/** Rebuilds a screenshot-only slideshow from one capture folder or a tree of repository capture folders. */
+/** Rebuilds a screenshot-only slideshow from the reporter's durable capture directory. */
 export const writeScreenshotSlideshowFromDirectory = async (directory: string, file: string, opts: ScreenshotSlideshowOptions = {}): Promise<void> => {
-	const captures = readScreenshotCapturesFromDirectoryTree(directory, opts).filter((capture) => {
-		if (opts.currentRunId) return capture.runId === opts.currentRunId && !capture.historical;
-		const sourceName = capture.group.includes(' · ') ? capture.group.slice(0, capture.group.indexOf(' · ')) : '';
-		const currentRunIds = opts.currentRunIdsBySource?.[sourceName];
-		const selectedRunIds = typeof currentRunIds === 'string' ? [currentRunIds] : currentRunIds;
-		return !selectedRunIds?.length || (capture.runId !== undefined && selectedRunIds.includes(capture.runId) && !capture.historical);
-	});
+	const captures = readScreenshotCapturesFromDirectory(directory, opts.currentRunId);
 	if (captures.length) await writeScreenshotSlideshow(file, captures, opts);
 };
 

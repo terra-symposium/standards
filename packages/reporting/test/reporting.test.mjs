@@ -33,9 +33,8 @@ const {
 	readLoadTestingConfig: readLoadTestingCfg,
 	timeLoadOperation: timeLoadOp,
 } = await import('@terra-symposium/standards-reporting/load-testing');
-const { mergeSpreadsheets, writeSpreadsheet } = await import('@terra-symposium/standards-reporting/spreadsheet');
-const { readScreenshotCapturesFromDirectory, writeScreenshotSlideshow, writeScreenshotSlideshowFromDirectories, writeScreenshotSlideshowFromDirectory, writeSlideshow } =
-	await import('@terra-symposium/standards-reporting/slideshow');
+const { writeSpreadsheet } = await import('@terra-symposium/standards-reporting/spreadsheet');
+const { readScreenshotCapturesFromDirectory, writeScreenshotSlideshow, writeScreenshotSlideshowFromDirectory, writeSlideshow } = await import('@terra-symposium/standards-reporting/slideshow');
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -254,28 +253,13 @@ test('rebuilds the default screenshot deck from accumulated captures', async () 
 
 		const interruptedReporter = new ProgressReporter({ outputRoot, loadTesting: { enabled: false } });
 		interruptedReporter.onBegin({}, { allTests: () => [testCase] });
-		const interruptedTest = { ...testCase, parent: { project: () => ({ name: 'browser-mobile' }) } };
-		interruptedReporter.onTestEnd(interruptedTest, {
-			attachments: [{ name: 'screenshot', contentType: 'image/png', path: screenshot }],
-			duration: 5,
-			error: undefined,
-			retry: 0,
-			status: 'passed',
-		});
 		const interruptedRun = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
 		assert.equal(interruptedRun.collectionFinished, false);
-		const interruptedCaptures = readScreenshotCapturesFromDirectory(evidenceDirectory);
-		assert.ok(
-			interruptedCaptures.some(({ incomplete }) => incomplete),
-			JSON.stringify(interruptedCaptures.map(({ group, viewport, runId, historical, incomplete }) => ({ group, viewport, runId, historical, incomplete }))),
-		);
 		const interruptedDeck = path.join(root, 'interrupted-rebuilt.pptx');
 		await writeScreenshotSlideshowFromDirectory(evidenceDirectory, interruptedDeck);
-		const { stdout: interruptedArchive } = await execFileAsync('unzip', ['-Z1', interruptedDeck]);
-		const interruptedSlidePaths = interruptedArchive.split('\n').filter((file) => /^ppt\/slides\/slide\d+\.xml$/u.test(file));
-		const interruptedSlides = await Promise.all(interruptedSlidePaths.map(async (file) => (await execFileAsync('unzip', ['-p', interruptedDeck, file])).stdout));
-		assert.match(interruptedSlides.join(''), /INCOMPLETE RUN/);
-		assert.doesNotMatch(interruptedSlides.join(''), /CURRENT RUN/);
+		const { stdout: interruptedSlide } = await execFileAsync('unzip', ['-p', interruptedDeck, 'ppt/slides/slide1.xml']);
+		assert.match(interruptedSlide, /HISTORICAL CAPTURE/);
+		assert.doesNotMatch(interruptedSlide, /CURRENT RUN/);
 
 		const legacyDirectory = path.join(root, 'legacy-screenshots');
 		await fs.mkdir(legacyDirectory, { recursive: true });
@@ -289,141 +273,6 @@ test('rebuilds the default screenshot deck from accumulated captures', async () 
 		const { stdout: legacySlide } = await execFileAsync('unzip', ['-p', legacyDeck, 'ppt/slides/slide1.xml']);
 		assert.equal((legacySlide.match(/<p:pic>/g) || []).length, 1);
 		assert.match(legacySlide, /HISTORICAL CAPTURE/);
-	} finally {
-		await fs.rm(root, { recursive: true, force: true });
-	}
-});
-
-/* Keeps repository evidence distinct when screenshot folders reuse stable test IDs. */
-test('builds aggregate artifacts from repository screenshot folders and report workbooks', async () => {
-	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-reporting-aggregate-'));
-	try {
-		const { default: sharp } = await import('sharp');
-		const { default: ExcelJS } = await import('exceljs');
-		const screenshot = path.join(root, 'source.png');
-		await sharp({ create: { width: 24, height: 16, channels: 3, background: { r: 60, g: 100, b: 140 } } })
-			.png()
-			.toFile(screenshot);
-		const repositories = ['Website', 'Salesphere'];
-		const screenshotSources = [];
-		const spreadsheetSources = [];
-		for (const repository of repositories) {
-			const directory = path.join(root, repository.toLowerCase(), 'screenshots');
-			await fs.mkdir(directory, { recursive: true });
-			const runId = `${repository.toLowerCase()}-run`;
-			await fs.copyFile(screenshot, path.join(directory, 'capture.png'));
-			await fs.writeFile(
-				path.join(directory, 'capture.json'),
-				JSON.stringify({
-					group: 'shared-scenario',
-					key: 'step-one',
-					title: 'creates a record',
-					viewport: 'xl',
-					viewportSize: '1280×720',
-					screenshot: 'capture.png',
-					runId,
-				}),
-			);
-			await fs.writeFile(path.join(directory, '.terra-playwright-run.json'), JSON.stringify({ runId }));
-			screenshotSources.push({ label: repository, directory, runId });
-			const report = path.join(root, `${repository.toLowerCase()}.xlsx`);
-			await writeSpreadsheet(report, {
-				featureFiles: ['shared.spec.ts'],
-				projects: [{ name: 'root-public', configuredFiles: ['shared.spec.ts'] }],
-				results: [result({ file: 'shared.spec.ts', project: 'root-public', screenshot, title: `${repository} creates a record` })],
-				runDiagnostics: [`${repository} diagnostic`],
-			});
-			spreadsheetSources.push({ label: repository, file: report });
-		}
-
-		const presentation = path.join(root, 'all-repositories.pptx');
-		await writeScreenshotSlideshowFromDirectories(presentation, screenshotSources, { title: 'All repository screenshots' });
-		const { stdout: deckArchive } = await execFileAsync('unzip', ['-l', presentation]);
-		assert.match(deckArchive, /ppt\/slides\/slide2\.xml/);
-		const { stdout: firstSlide } = await execFileAsync('unzip', ['-p', presentation, 'ppt/slides/slide1.xml']);
-		const { stdout: secondSlide } = await execFileAsync('unzip', ['-p', presentation, 'ppt/slides/slide2.xml']);
-		assert.match(`${firstSlide}${secondSlide}`, /Website/);
-		assert.match(`${firstSlide}${secondSlide}`, /Salesphere/);
-
-		const combinedSpreadsheet = path.join(root, 'all-repositories.xlsx');
-		await mergeSpreadsheets(combinedSpreadsheet, spreadsheetSources);
-		const workbook = new ExcelJS.Workbook();
-		await workbook.xlsx.readFile(combinedSpreadsheet);
-		const summary = workbook.getWorksheet('All tests');
-		assert.deepEqual([summary.getCell('A2').value, summary.getCell('B2').value], ['Website', 'shared.spec.ts']);
-		assert.deepEqual([summary.getCell('A3').value, summary.getCell('B3').value], ['Salesphere', 'shared.spec.ts']);
-		assert.equal(summary.getCell('C2').value, 1);
-		assert.equal(summary.getCell('C3').value, 1);
-		assert.ok(workbook.getWorksheet('Website shared.spec.ts'));
-		assert.ok(workbook.getWorksheet('Salesphere shared.spec.ts'));
-		assert.equal(workbook.model.media.length, 2);
-	} finally {
-		await fs.rm(root, { recursive: true, force: true });
-	}
-});
-
-/* Keeps automatic screenshot decks bounded while retaining deliberate full-folder recovery. */
-test('writes one slide per current capture when a run ID is supplied', async () => {
-	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-reporting-current-run-'));
-	try {
-		const { default: sharp } = await import('sharp');
-		const evidenceDirectory = path.join(root, 'screenshots');
-		await fs.mkdir(evidenceDirectory, { recursive: true });
-		await sharp({ create: { width: 24, height: 16, channels: 3, background: { r: 60, g: 100, b: 140 } } })
-			.png()
-			.toFile(path.join(evidenceDirectory, 'capture.png'));
-		const runId = 'current-run';
-		for (let index = 0; index < 65; index++) {
-			await fs.writeFile(
-				path.join(evidenceDirectory, `capture-${index}.json`),
-				JSON.stringify({
-					group: `case-${index}\u0000test-result`,
-					key: 'test-result',
-					title: `case ${index}`,
-					viewport: 'xl',
-					viewportSize: '1280×720',
-					screenshot: 'capture.png',
-					runId,
-				}),
-			);
-		}
-		for (const [name, capture] of [
-			['retired-run', { group: 'retired-run\u0000test-result', viewport: 'xl', runId: 'historical-run' }],
-			['retired-test', { group: 'retired-test\u0000test-result', viewport: 'xl', runId }],
-			['retired-viewport', { group: 'case-0\u0000test-result', viewport: 'mobile', runId }],
-		]) {
-			await fs.writeFile(
-				path.join(evidenceDirectory, `${name}.json`),
-				JSON.stringify({ key: 'test-result', title: name, viewportSize: capture.viewport === 'mobile' ? '390×844' : '1280×720', screenshot: 'capture.png', ...capture }),
-			);
-		}
-		await fs.writeFile(
-			path.join(evidenceDirectory, '.terra-playwright-run.json'),
-			JSON.stringify({
-				runId,
-				startedAt: new Date().toISOString(),
-				expectedTestCount: 65,
-				completedTestCount: 65,
-				collectionFinished: true,
-				expectedCaptureGroups: Array.from({ length: 65 }, (_, index) => ({ group: `case-${index}`, viewports: ['xl'] })),
-			}),
-		);
-		const captures = readScreenshotCapturesFromDirectory(evidenceDirectory);
-		assert.equal(captures.filter(({ historical }) => !historical).length, 65);
-		assert.equal(captures.filter(({ historical }) => historical).length, 3);
-		const currentDeck = path.join(root, 'current.pptx');
-		await writeScreenshotSlideshowFromDirectory(evidenceDirectory, currentDeck, { currentRunId: runId });
-		const { stdout: currentArchive } = await execFileAsync('unzip', ['-l', currentDeck]);
-		assert.match(currentArchive, /ppt\/slides\/slide65\.xml/);
-		assert.doesNotMatch(currentArchive, /ppt\/slides\/slide66\.xml/);
-		const { stdout: currentSlide } = await execFileAsync('unzip', ['-p', currentDeck, 'ppt/slides/slide1.xml']);
-		assert.match(currentSlide, /CURRENT RUN/);
-		const accumulatedDeck = path.join(root, 'accumulated.pptx');
-		await writeScreenshotSlideshowFromDirectory(evidenceDirectory, accumulatedDeck);
-		const { stdout: accumulatedArchive } = await execFileAsync('unzip', ['-l', accumulatedDeck]);
-		assert.match(accumulatedArchive, /ppt\/slides\/slide68\.xml/);
-		const { stdout: historicalSlide } = await execFileAsync('unzip', ['-p', accumulatedDeck, 'ppt/slides/slide2.xml']);
-		assert.match(historicalSlide, /HISTORICAL CAPTURE/);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}
@@ -475,12 +324,12 @@ test('aggregates shared screenshot runs across viewport subprocesses and restart
 			});
 			await reporter.onEnd();
 		`;
-		const runProcess = async (selectedTest, { completed = true, finalize = false, selectedRunId = runId } = {}) => {
+		const runProcess = async (selectedTest, { completed = true, finalize = false } = {}) => {
 			await execFileAsync(process.execPath, ['--input-type=module', '-e', reporterProgram], {
 				cwd: process.cwd(),
 				env: {
 					...process.env,
-					TERRA_SCREENSHOT_RUN_ID: selectedRunId,
+					TERRA_SCREENSHOT_RUN_ID: runId,
 					TERRA_SCREENSHOT_RUN_FINALIZE: finalize ? '1' : '0',
 					OUTPUT_ROOT: outputRoot,
 					SCREENSHOT: screenshot,
@@ -523,29 +372,6 @@ test('aggregates shared screenshot runs across viewport subprocesses and restart
 		await runProcess(mobile, { finalize: true });
 		marker = JSON.parse(await fs.readFile(path.join(evidenceDirectory, '.terra-playwright-run.json'), 'utf8'));
 		assert.deepEqual([marker.expectedTestCount, marker.completedTestCount, marker.collectionFinished], [2, 2, true]);
-
-		// A later subset run gets a bounded deck while the directory can still rebuild accumulated evidence.
-		const subsetRunId = `subset-${path.basename(root)}`;
-		await runProcess(mobile, { finalize: true, selectedRunId: subsetRunId });
-		const subsetArtifacts = await latestArtifacts();
-		assert.ok(subsetArtifacts.includes('report.pptx'));
-		const runDirectories = (await fs.readdir(outputRoot, { withFileTypes: true }))
-			.filter((entry) => entry.isDirectory() && entry.name !== 'screenshots')
-			.map((entry) => entry.name)
-			.sort();
-		const subsetDeck = path.join(outputRoot, runDirectories.at(-1), 'report.pptx');
-		const { stdout: subsetSlide } = await execFileAsync('unzip', ['-p', subsetDeck, 'ppt/slides/slide1.xml']);
-		assert.equal((subsetSlide.match(/<p:pic>/g) || []).length, 1);
-		assert.match(subsetSlide, /CURRENT RUN/);
-		assert.doesNotMatch(subsetSlide, /HISTORICAL CAPTURE/);
-		const accumulatedDeck = path.join(root, 'accumulated.pptx');
-		await writeScreenshotSlideshowFromDirectory(evidenceDirectory, accumulatedDeck);
-		const { stdout: accumulatedArchive } = await execFileAsync('unzip', ['-l', accumulatedDeck]);
-		assert.match(accumulatedArchive, /ppt\/slides\/slide2\.xml/);
-		const { stdout: accumulatedCurrent } = await execFileAsync('unzip', ['-p', accumulatedDeck, 'ppt/slides/slide1.xml']);
-		const { stdout: accumulatedHistorical } = await execFileAsync('unzip', ['-p', accumulatedDeck, 'ppt/slides/slide2.xml']);
-		assert.match(accumulatedCurrent, /CURRENT RUN/);
-		assert.match(accumulatedHistorical, /HISTORICAL CAPTURE/);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}
@@ -747,96 +573,6 @@ test('writes responsive screenshot-only slides', async () => {
 		const { stdout: reporterSlide } = await execFileAsync('unzip', ['-p', reporterSlides, 'ppt/slides/slide1.xml']);
 		assert.equal((reporterSlide.match(/<p:pic>/g) || []).length, 6);
 		assert.match(reporterSlide, /CURRENT RUN/);
-	} finally {
-		await fs.rm(root, { recursive: true, force: true });
-	}
-});
-
-/* Rebuilds a multi-repository deck from a partially captured directory tree. */
-test('builds one screenshot deck from nested repository folders and keeps partial and historical captures', async () => {
-	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'terra-screenshot-tree-'));
-	try {
-		const { default: sharp } = await import('sharp');
-		for (const [name, background] of [
-			['website', { r: 40, g: 80, b: 120 }],
-			['docs', { r: 120, g: 80, b: 40 }],
-		]) {
-			const directory = path.join(root, name, 'test-results', 'visual', 'screenshots');
-			await fs.mkdir(directory, { recursive: true });
-			await sharp({ create: { width: 24, height: 16, channels: 3, background } })
-				.png()
-				.toFile(path.join(directory, 'capture.png'));
-			const group = `${name}-responsive`;
-			await fs.writeFile(
-				path.join(directory, `${name}-current.json`),
-				JSON.stringify({
-					group: `${group}\0${name}-test`,
-					key: `${name}-test`,
-					title: `${name} responsive test`,
-					viewport: 'xl',
-					viewportSize: '1280×720',
-					screenshot: 'capture.png',
-					runId: `${name}-current`,
-					capturedAt: '2026-10-31T00:00:00.000Z',
-					retry: 0,
-				}),
-			);
-			if (name === 'docs') {
-				await fs.writeFile(
-					path.join(directory, 'docs-consumer.json'),
-					JSON.stringify({
-						group: `${group}\0docs-consumer-test`,
-						key: 'docs-consumer-test',
-						title: 'docs consumer test',
-						viewport: 'xl',
-						viewportSize: '1280×720',
-						screenshot: 'capture.png',
-						runId: 'docs-consumer-current',
-						capturedAt: '2026-10-31T00:30:00.000Z',
-						retry: 0,
-					}),
-				);
-				await fs.writeFile(
-					path.join(directory, 'docs-historical.json'),
-					JSON.stringify({
-						group: `${group}\0${name}-test`,
-						key: `${name}-test`,
-						title: `${name} responsive test`,
-						viewport: 'xl',
-						viewportSize: '1280×720',
-						screenshot: 'capture.png',
-						runId: 'docs-earlier-run',
-						capturedAt: '2026-10-30T00:00:00.000Z',
-						retry: 2,
-					}),
-				);
-			}
-			await fs.writeFile(
-				path.join(directory, '.terra-playwright-run.json'),
-				JSON.stringify({ runId: `${name}-current`, expectedCaptureGroups: [{ group, viewports: ['xl', 'mobile'] }], collectionFinished: false }),
-			);
-		}
-		const slideshow = path.join(root, 'all-repositories.pptx');
-		await writeScreenshotSlideshowFromDirectory(root, slideshow);
-		const { stdout: archive } = await execFileAsync('unzip', ['-l', slideshow]);
-		assert.match(archive, /ppt\/slides\/slide4\.xml/);
-		assert.doesNotMatch(archive, /ppt\/slides\/slide5\.xml/);
-		const slides = await Promise.all([1, 2, 3, 4].map(async (index) => (await execFileAsync('unzip', ['-p', slideshow, `ppt/slides/slide${index}.xml`])).stdout));
-		assert.match(slides.join(''), /website · website responsive test/);
-		assert.match(slides.join(''), /docs · docs responsive test/);
-		assert.match(slides.join(''), /HISTORICAL CAPTURE/);
-		assert.match(slides.join(''), /INCOMPLETE RUN/);
-		const currentDeck = path.join(root, 'current-repository-runs.pptx');
-		await writeScreenshotSlideshowFromDirectory(root, currentDeck, {
-			currentRunIdsBySource: { website: 'website-current', docs: ['docs-current', 'docs-consumer-current'] },
-		});
-		const { stdout: currentArchive } = await execFileAsync('unzip', ['-l', currentDeck]);
-		assert.match(currentArchive, /ppt\/slides\/slide3\.xml/);
-		assert.doesNotMatch(currentArchive, /ppt\/slides\/slide4\.xml/);
-		const currentSlides = await Promise.all([1, 2, 3].map(async (index) => (await execFileAsync('unzip', ['-p', currentDeck, `ppt/slides/slide${index}.xml`])).stdout));
-		assert.match(currentSlides.join(''), /INCOMPLETE RUN/);
-		assert.match(currentSlides.join(''), /docs consumer test/);
-		assert.doesNotMatch(currentSlides.join(''), /HISTORICAL CAPTURE/);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}

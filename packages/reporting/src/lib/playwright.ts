@@ -321,8 +321,6 @@ const persistScreenshotCapture = (directory: string, capture: ScreenshotCapture)
 };
 
 const screenshotRunFile = '.terra-playwright-run.json';
-/** Expected test identity paired with the viewports discovered across one logical run. */
-type ExpectedScreenshotGroup = { group: string; viewports: string[] };
 /** Latest reporter collection state persisted beside accumulated screenshots. */
 type ScreenshotRun = {
 	runId: string;
@@ -331,7 +329,6 @@ type ScreenshotRun = {
 	completedTestCount: number;
 	expectedTestIds?: string[];
 	completedTestIds?: string[];
-	expectedCaptureGroups?: ExpectedScreenshotGroup[];
 	finishedAt?: string;
 	collectionFinished: boolean;
 };
@@ -349,15 +346,6 @@ const readScreenshotRun = (directory: string): ScreenshotRun | undefined => {
 			completedTestCount: value.completedTestCount,
 			expectedTestIds: Array.isArray(value.expectedTestIds) ? value.expectedTestIds.filter((id): id is string => typeof id === 'string') : undefined,
 			completedTestIds: Array.isArray(value.completedTestIds) ? value.completedTestIds.filter((id): id is string => typeof id === 'string') : undefined,
-			expectedCaptureGroups: Array.isArray(value.expectedCaptureGroups)
-				? value.expectedCaptureGroups.flatMap((item): ExpectedScreenshotGroup[] => {
-						if (!item || typeof item !== 'object') return [];
-						const row = item as Record<string, unknown>;
-						if (typeof row.group !== 'string' || !Array.isArray(row.viewports)) return [];
-						const viewports = row.viewports.filter((viewport): viewport is string => typeof viewport === 'string');
-						return [{ group: row.group, viewports }];
-					})
-				: undefined,
 			finishedAt: typeof value.finishedAt === 'string' ? value.finishedAt : undefined,
 			collectionFinished: value.collectionFinished === true,
 		};
@@ -605,7 +593,6 @@ export default class ProgressReporter {
 	private readonly runDiagnostics: string[] = [];
 	private readonly expectedTests = new Map<string, { location: { file: string }; title: string; titlePath: () => string[]; parent: { project: () => { name: string } | undefined } }>();
 	private readonly completedTests = new Set<string>();
-	private readonly expectedCaptureGroups = new Map<string, Set<string>>();
 	private readonly screenshotRunId = process.env.TERRA_SCREENSHOT_RUN_ID?.trim() || randomUUID();
 	private readonly finalizeScreenshotRun = process.env.TERRA_SCREENSHOT_RUN_FINALIZE !== '0';
 	private readonly screenshotRunStartedAt = new Date().toISOString();
@@ -645,14 +632,6 @@ export default class ProgressReporter {
 			const directory = path.resolve(this.options.screenshotsDirectory);
 			const previous = readScreenshotRun(directory);
 			const sameRun = previous?.runId === this.screenshotRunId ? previous : undefined;
-			for (const { group, viewports } of sameRun?.expectedCaptureGroups || []) this.expectedCaptureGroups.set(group, new Set(viewports));
-			for (const test of suite.allTests()) {
-				const configuredProject = test.parent.project()?.name || test.titlePath().find((v) => v.startsWith('root-')) || 'unknown';
-				const group = screenshotTestGroup(test, configuredProject, this.options.viewportCatalog);
-				const viewports = this.expectedCaptureGroups.get(group) || new Set<string>();
-				viewports.add(projectViewportName(configuredProject, this.options.viewportCatalog));
-				this.expectedCaptureGroups.set(group, viewports);
-			}
 			const expectedTestIds = [...new Set([...(sameRun?.expectedTestIds || []), ...this.expectedTests.keys()])].sort();
 			const completedTestIds = [...new Set(sameRun?.completedTestIds || [])].sort();
 			writeScreenshotRun(directory, {
@@ -661,7 +640,6 @@ export default class ProgressReporter {
 				completedTestIds,
 				expectedTestCount: Math.max(sameRun?.expectedTestCount || 0, expectedTestIds.length),
 				expectedTestIds,
-				expectedCaptureGroups: [...this.expectedCaptureGroups].map(([group, viewports]) => ({ group, viewports: [...viewports] })),
 				runId: this.screenshotRunId,
 				startedAt: sameRun?.startedAt || this.screenshotRunStartedAt,
 			});
@@ -841,7 +819,6 @@ export default class ProgressReporter {
 				completedTestIds,
 				expectedTestCount: Math.max(sameRun?.expectedTestCount || 0, expectedTestIds.length),
 				expectedTestIds,
-				expectedCaptureGroups: [...this.expectedCaptureGroups].map(([group, viewports]) => ({ group, viewports: [...viewports] })),
 				...(this.finalizeScreenshotRun ? { finishedAt: new Date().toISOString() } : {}),
 				runId: this.screenshotRunId,
 				startedAt: sameRun?.startedAt || this.screenshotRunStartedAt,
@@ -873,7 +850,7 @@ export default class ProgressReporter {
 		if (this.options.screenshotOnlySlideshow && !this.finalizeScreenshotRun) {
 			process.stdout.write('Screenshot slideshow deferred until the logical run is finalized.\n');
 		} else {
-			if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow, { currentRunId: this.screenshotRunId });
+			if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow);
 			else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? results : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
 			process.stdout.write(`Test slideshow: ${slideshow}\n`);
 		}
