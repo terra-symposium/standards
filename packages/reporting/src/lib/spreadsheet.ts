@@ -110,6 +110,8 @@ const resultSheetName = (book: ExcelJS.Workbook, src: string): string => {
 	}
 	return name;
 };
+/** Returns the populated cell values in worksheet order. */
+const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, index) => row.getCell(index + 1).value);
 /**
  * Returns the highest-priority load grade recorded for one result.
  *
