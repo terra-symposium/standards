@@ -1,5 +1,5 @@
 /**
- * packages/reporting/src/lib/playwright.ts
+ * packages/reporting/src/playwright.ts
  * Playwright fixtures and reporter for reusable test evidence.
  */
 
@@ -10,7 +10,7 @@ IMPORTS
 // API
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { baseVisualProjectName, projectViewportName, viewportSizeLabel } from './viewports.js';
 import { diagnosticCount, normalizeVisualStatus } from './core.js';
 import { gradeLoadMeasurement, loadGradeCounts, loadTestId, readLoadTestingConfig, timeLoadOperation, validateLoadBudgetOverride } from './load-testing.js';
@@ -42,10 +42,6 @@ FIXTURES
 export const diagnosticsTest = base.extend({
 	page: async ({ page, context: ctx }, use, info): Promise<void> => {
 		const diagnostics: BrowserDiagnostic[] = [];
-		/**
-		 * Captures browser console errors, uncaught page errors, and failed requests.
-		 * @param tgt Page whose console, page errors, and failed requests should be observed.
-		 */
 		const observe = (tgt: typeof page): void => {
 			tgt.on('console', (m) => {
 				if (!['error', 'warning'].includes(m.type())) return;
@@ -91,10 +87,6 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
 			const measurements: LoadMeasurementInput[] = [];
 			const pending: Promise<void>[] = [];
 			let testBudget: LoadBudgetOverride | undefined;
-			/**
-			 * Records navigation timing for each page opened during the test.
-			 * @param tgt Page whose navigation timings should be recorded.
-			 */
 			const observe = (tgt: typeof page): void => {
 				tgt.on('load', () => {
 					if (!enabled || tgt.url() === 'about:blank') return;
@@ -231,10 +223,8 @@ HELPERS
 
 /**
  * Removes terminal color escapes before diagnostics enter an artifact.
- *
- * @param val Terminal output that may contain ANSI escape sequences.
- *
- * @return Terminal output with ANSI formatting removed.
+ * @param valerminal output that may contain ANSI escape sequences.
+ * @returns Terminal output with ANSI formatting removed.
  */
 export const stripAnsi = (val: string): string => val.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, 'g'), '');
 
@@ -267,10 +257,8 @@ const terminalText = (chunk: string | Buffer): string => stripAnsi(chunk.toStrin
 
 /**
  * Identifies terminal output that should be retained as diagnostic evidence.
- *
- * @param val Normalized terminal output to check for diagnostic keywords.
- *
- * @return Whether the output contains a diagnostic keyword.
+ * @param valormalized terminal output.
+ * @returns Whether the output contains a diagnostic keyword.
  */
 const isTerminalDiagnostic = (val: string): boolean => /\b(?:error|errors|failed|failure|exception|warning|warn|timeout|requestfailed|pageerror)\b/i.test(val);
 
@@ -301,19 +289,98 @@ const diagnosticText = (attachments: readonly ReporterAttachment[], name: string
 /**
  * Resolves the path of a captured screenshot attachment.
  * @param attachments Attachments emitted for one test result.
- *
- * @return Matching screenshot attachment, or `undefined` when none exists.
+ * @returns Screenshot path, or an empty string when no screenshot exists.
  */
 const screenshotAttachment = (attachments: readonly ReporterAttachment[]): ReporterAttachment | undefined =>
 	attachments.find((v) => ['visual', 'screenshot'].includes(v.name || '') && v.contentType === 'image/png');
 
-/**
- * Reads timing samples and a test override from the fixture attachment.
- *
- * @param attachments Attachments emitted for one test result.
- *
- * @return Valid timing samples and the optional test-level budget from the fixture attachment.
- */
+/** Saves one capture under a stable identity so reruns replace it without duplicating the deck. */
+const persistScreenshotCapture = (directory: string, capture: ScreenshotCapture): ScreenshotCapture => {
+	if (!capture.screenshot || !fs.existsSync(capture.screenshot)) return capture;
+	const key = createHash('sha256').update([capture.group, capture.key, capture.viewport].join('\0')).digest('hex');
+	const extension = path.extname(capture.screenshot) || '.png';
+	const screenshot = path.join(directory, `${key}${extension}`);
+	const recordFile = path.join(directory, `${key}.json`);
+	fs.mkdirSync(directory, { recursive: true });
+	if (fs.existsSync(recordFile)) {
+		try {
+			const previous = JSON.parse(fs.readFileSync(recordFile, 'utf8')) as ScreenshotCapture;
+			if (previous.runId === capture.runId && (previous.retry || 0) > (capture.retry || 0)) return { ...previous, screenshot };
+		} catch {
+			// Replace an incomplete record with the next valid result.
+		}
+	}
+	const temporaryImage = `${screenshot}.${process.pid}.tmp`;
+	fs.copyFileSync(capture.screenshot, temporaryImage);
+	fs.renameSync(temporaryImage, screenshot);
+	const persisted = { ...capture, screenshot };
+	const temporaryRecord = `${recordFile}.${process.pid}.tmp`;
+	fs.writeFileSync(temporaryRecord, JSON.stringify(persisted));
+	fs.renameSync(temporaryRecord, recordFile);
+	return persisted;
+};
+
+const screenshotRunFile = '.terra-playwright-run.json';
+/** Latest reporter collection state persisted beside accumulated screenshots. */
+type ScreenshotRun = {
+	runId: string;
+	startedAt: string;
+	expectedTestCount: number;
+	completedTestCount: number;
+	expectedTestIds?: string[];
+	completedTestIds?: string[];
+	finishedAt?: string;
+	collectionFinished: boolean;
+};
+/** Reads the latest marker while treating malformed or legacy state as absent. */
+const readScreenshotRun = (directory: string): ScreenshotRun | undefined => {
+	try {
+		const run: unknown = JSON.parse(fs.readFileSync(path.join(directory, screenshotRunFile), 'utf8'));
+		if (!run || typeof run !== 'object') return undefined;
+		const value = run as Record<string, unknown>;
+		if (typeof value.runId !== 'string' || typeof value.startedAt !== 'string' || typeof value.expectedTestCount !== 'number' || typeof value.completedTestCount !== 'number') return undefined;
+		return {
+			runId: value.runId,
+			startedAt: value.startedAt,
+			expectedTestCount: value.expectedTestCount,
+			completedTestCount: value.completedTestCount,
+			expectedTestIds: Array.isArray(value.expectedTestIds) ? value.expectedTestIds.filter((id): id is string => typeof id === 'string') : undefined,
+			completedTestIds: Array.isArray(value.completedTestIds) ? value.completedTestIds.filter((id): id is string => typeof id === 'string') : undefined,
+			finishedAt: typeof value.finishedAt === 'string' ? value.finishedAt : undefined,
+			collectionFinished: value.collectionFinished === true,
+		};
+	} catch {
+		return undefined;
+	}
+};
+/** Atomically writes the latest run marker so interrupted captures remain identifiable. */
+const writeScreenshotRun = (directory: string, run: ScreenshotRun): void => {
+	fs.mkdirSync(directory, { recursive: true });
+	const file = path.join(directory, screenshotRunFile);
+	const temporaryFile = `${file}.${process.pid}.tmp`;
+	fs.writeFileSync(temporaryFile, JSON.stringify(run));
+	fs.renameSync(temporaryFile, file);
+};
+
+/** Validates the keyed-capture manifest emitted by the `visualTest` fixture. */
+const visualCaptureManifest = (attachments: readonly ReporterAttachment[]): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
+	const attachment = attachments.find((item) => item.name === 'visual-captures' && item.contentType === 'application/json');
+	if (!attachment) return [];
+	try {
+		const parsed: unknown = JSON.parse(readAttachment(attachment));
+		if (!Array.isArray(parsed)) return [];
+		return parsed.flatMap((item): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
+			if (!item || typeof item !== 'object') return [];
+			const row = item as Record<string, unknown>;
+			if (typeof row.attachmentName !== 'string' || typeof row.contentType !== 'string' || typeof row.key !== 'string' || typeof row.title !== 'string') return [];
+			return [{ attachmentName: row.attachmentName, contentType: row.contentType, key: row.key, title: row.title }];
+		});
+	} catch {
+		return [];
+	}
+};
+
+/** Reads timing samples and a test override from the fixture attachment. */
 const loadAttachment = (attachments: readonly ReporterAttachment[]): { measurements: LoadMeasurementInput[]; testBudget?: LoadBudgetOverride } => {
 	const attachment = attachments.find((v) => v.name === 'load-testing' && v.contentType === 'application/json');
 	if (!attachment) return { measurements: [] };
@@ -337,17 +404,7 @@ const loadAttachment = (attachments: readonly ReporterAttachment[]): { measureme
 	}
 };
 
-/**
- * Grades the test duration and attached page/operation samples for one result.
- *
- * @param result Result to augment with graded load measurements.
- * @param id Stable test identity used to resolve per-test thresholds.
- * @param inputs Valid page-load and operation measurements attached by the fixture.
- * @param testBudget Optional test-level threshold override.
- * @param cfg Normalized load-testing settings used to grade the measurements.
- *
- * @return The original result when load testing is disabled, or the result with graded timing data.
- */
+/** Grades the test duration and attached page/operation samples for one result. */
 const addLoadMeasurements = (
 	result: VisualResult,
 	id: string,
@@ -366,10 +423,9 @@ const addLoadMeasurements = (
 /**
  * Creates the framework-neutral identity fields shared by all result records.
  * @param test Playwright test identity.
- * @param cfgdProject Configured Playwright project name used to derive project and viewport labels.
+ * @param cfgdProjectgured Playwright project name.
  * @param viewportCatalog Catalog used to resolve viewport labels and sizes.
- *
- * @return Framework-neutral identity fields for a visual result.
+ * @returns Framework-neutral identity fields for a visual result.
  */
 const testIdentity = (
 	test: { location: { file: string }; title: string; titlePath: () => string[] },
@@ -391,13 +447,7 @@ const testIdentity = (
 	};
 };
 
-/**
- * Resolves the title path portion used by the stable test budget key.
- *
- * @param test Playwright test identity whose file and title path should be resolved.
- *
- * @return Title and group segments with the test file path removed.
- */
+/** Resolves the title path portion used by the stable test budget key. */
 const testTitleParts = (test: { location: { file: string }; title: string; titlePath: () => string[] }): string[] => {
 	const file = path.basename(test.location.file);
 	const fullTitlePath = test.titlePath();
@@ -408,9 +458,8 @@ const testTitleParts = (test: { location: { file: string }; title: string; title
 /**
  * Generates a stable filename for a copied screenshot.
  * @param result Result whose identity contributes to the filename.
- * @param idx Zero-based result position used to keep duplicate names distinct.
- *
- * @return A filesystem-safe screenshot filename.
+ * @param idxesult position used to keep duplicate names distinct.
+ * @returns A filesystem-safe screenshot filename.
  */
 const screenshotName = (result: VisualResult, idx: number): string => {
 	return `${String(idx + 1).padStart(4, '0')}-${
@@ -424,9 +473,8 @@ const screenshotName = (result: VisualResult, idx: number): string => {
 /**
  * Copies captured screenshots into the timestamped run directory.
  * @param results Results whose screenshot paths should be relocated.
- * @param runDir Timestamped output directory where screenshots are copied.
- *
- * @return Results with copied screenshot paths.
+ * @param runDirtamped output directory for the current run.
+ * @returns Results with copied screenshot paths.
  */
 const copyScreenshots = (results: readonly VisualResult[], runDir: string): VisualResult[] => {
 	const imgs = path.join(runDir, 'images');
@@ -439,13 +487,7 @@ const copyScreenshots = (results: readonly VisualResult[], runDir: string): Visu
 	});
 };
 
-/**
- * Redacts personal identifiers and configured secrets from report text.
- *
- * @param val Untrusted value that may contain personal identifiers or secrets.
- *
- * @return Text with identifiers, configured secrets, and the workspace path redacted.
- */
+/** Redacts personal identifiers and configured secrets from report text. */
 const redactEvidence = (val: unknown): string => {
 	let text = Array.from(stripAnsi(String(val ?? '')))
 		.filter((c) => {
@@ -461,13 +503,7 @@ const redactEvidence = (val: unknown): string => {
 	return text.replaceAll(process.cwd(), '[workspace]');
 };
 
-/**
- * Converts untrusted supplemental timing values to supported measurement inputs.
- *
- * @param val Untrusted supplemental value expected to contain timing measurements.
- *
- * @return Supported page and operation measurements with validated budgets.
- */
+/** Converts untrusted supplemental timing values to supported measurement inputs. */
 const supplementalMeasurements = (val: unknown): LoadMeasurementInput[] => {
 	if (!Array.isArray(val)) return [];
 	return val.flatMap((e): LoadMeasurementInput[] => {
@@ -485,21 +521,8 @@ const supplementalMeasurements = (val: unknown): LoadMeasurementInput[] => {
 	});
 };
 
-/**
- * Converts an optional structured results file into the shared row model.
- *
- * @param file Optional structured results file to read.
- * @param loadTesting Normalized timing settings for any measurements in the file.
- *
- * @return Normalized result rows and run-level diagnostics.
- */
+/** Converts an optional structured results file into the shared row model. */
 const supplementalResults = (file: string, loadTesting: ReturnType<typeof readLoadTestingConfig>): { results: VisualResult[]; diagnostics: string[] } => {
-	/**
-	 * Creates an interrupted row when the supplemental results file is unavailable or invalid.
-	 * @param err Explanation included in the interrupted result when the file cannot be used.
-	 *
-	 * @return An interrupted result row describing the unavailable supplemental source.
-	 */
 	const unavailable = (err: string): VisualResult => ({
 		browserErrors: '',
 		duration: 0,
@@ -715,6 +738,8 @@ export default class ProgressReporter {
 					viewportSize: identity.viewportSize,
 					screenshot,
 					retry: result.retry,
+					runId: this.screenshotRunId,
+					capturedAt: new Date().toISOString(),
 				}),
 			);
 		}
@@ -744,6 +769,8 @@ export default class ProgressReporter {
 					viewportSize: identity.viewportSize,
 					screenshot: capturePath,
 					retry: result.retry,
+					runId: this.screenshotRunId,
+					capturedAt: new Date().toISOString(),
 				}),
 			);
 		}
@@ -810,10 +837,14 @@ export default class ProgressReporter {
 		const spreadsheet = path.join(runDir, this.options.reportFile);
 		const slideshow = path.join(runDir, this.options.slideshowFile);
 		await writeSpreadsheet(spreadsheet, run);
-		if (this.options.screenshotOnlySlideshow) {
-			await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow);
-		} else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? results : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
-		process.stdout.write(`Test spreadsheet: ${spreadsheet}\nTest slideshow: ${slideshow}\n`);
+		if (this.options.screenshotOnlySlideshow && !this.finalizeScreenshotRun) {
+			process.stdout.write('Screenshot slideshow deferred until the logical run is finalized.\n');
+		} else {
+			if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow, { currentRunId: this.screenshotRunId });
+			else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? results : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
+			process.stdout.write(`Test slideshow: ${slideshow}\n`);
+		}
+		process.stdout.write(`Test spreadsheet: ${spreadsheet}\n`);
 		const measurements = results.flatMap((r) => r.loadMeasurements || []);
 		const loadCounts = loadGradeCounts(measurements);
 		if (this.options.loadTesting.enabled) process.stdout.write(`Load budgets: ${loadCounts.pass} pass, ${loadCounts.warning} warning, ${loadCounts.fail} fail.\n`);

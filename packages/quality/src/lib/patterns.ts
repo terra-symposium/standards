@@ -32,6 +32,17 @@ const EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX = () => /^export const ([A-Za-z_$][\w$]*)
  * @return
  */
 const S_G_REGEX = () => /\s+/g;
+
+/*//////////////////////////////////////////////////
+REGEX
+//////////////////////////////////////////////////*/
+
+/** One repeated static class value and its source locations. */
+export type RepeatedClassFinding = { value: string; count: number; locations: string[] };
+
+/** A configured UI pattern and the file that contains it. */
+export type UiPatternFinding = { file: string; pattern: string };
+
 /** Counts exact edits applied and conservative candidates left for review. */
 export type PatternFixResult = { fixed: number; skipped: number };
 
