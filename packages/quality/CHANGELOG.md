@@ -6,6 +6,12 @@
 
 - Add the `terra-quality-dev` launcher so repositories share Quality's port acquisition and dev-server startup behavior.
 
+## 2.0.8
+
+### Minor Changes
+
+- Add the `terra-quality-dev` launcher so repositories share Quality's port acquisition and dev-server startup behavior.
+
 ## 2.0.6
 
 ### Patch Changes
