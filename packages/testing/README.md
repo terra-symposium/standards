@@ -33,7 +33,7 @@ pnpm exec terra-test run --manifest .terra-tests.json
 Select custom suites with `--suites unit,contracts`; shared checks still run. Use `--shared-only` for workflows that should run the Standards checks without local suites. The GitHub Action is published as a public distribution mirror so public repositories can consume the Standards-owned implementation:
 
 ```yaml
-- uses: Terra-Symposium/standards-testing@1225bf06532e68d315aa2474001a67eea1924ec5
+- uses: Terra-Symposium/standards/packages/testing@3f9b31323d3617d6b565770880865ec7cf1a9704
   with:
     manifest: .terra-tests.json
 ```
