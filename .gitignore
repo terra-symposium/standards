@@ -16,3 +16,4 @@ coverage/
 # Local environment credentials
 **/.env.local
 vendor/
+**/vendor/
