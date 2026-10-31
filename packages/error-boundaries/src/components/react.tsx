@@ -25,17 +25,22 @@ export type ErrorBoundaryState = { error: Error | null };
 HELPERS
 //////////////////////////////////////////////////*/
 
-/** Wraps a component in a named error boundary without coupling it to application UI.
+/**
+ * Wraps a component in a named error boundary without coupling it to application UI.
+ *
  * @param ComponentToWrap Component to render inside the error boundary.
  * @param name Stable name reported when the wrapped component fails.
  * @param onErr Optional callback that receives render errors and component metadata.
- * @returns A component with the same props that renders through an error boundary.
+ *
+ * @return A component with the same props that renders through an error boundary.
  */
 export function withErrorBoundary<P extends object>(ComponentToWrap: React.ComponentType<P>, name: string, onErr?: ErrorReporter): React.ComponentType<P> {
 	/**
 	 * Renders the wrapped component inside the configured boundary.
+	 *
 	 * @param props Props forwarded unchanged to the wrapped component.
-	 * @returns The wrapped component as a React element under the error boundary.
+	 *
+	 * @return The wrapped component as a React element under the error boundary.
 	 */
 	function BoundedComponent(props: P): React.JSX.Element {
 		return (

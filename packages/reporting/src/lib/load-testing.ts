@@ -98,9 +98,11 @@ const completeBudget = (value: LoadBudget, label: string): LoadBudget => {
 };
 /**
  * Normalizes raw settings and applies explicit options over quality.json settings.
+ *
  * @param raw Values read from quality.json.
  * @param overrides Explicit reporting options with higher precedence.
- * @returns Validated settings with defaults applied.
+ *
+ * @return Validated settings with defaults applied.
  */
 export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, overrides: LoadTestingOverrides = {}): NormalizedLoadTestingConfig => {
 	const rawDefault = budgetOverride(raw.defaultBudget ?? {}, 'loadTesting.defaultBudget');
@@ -132,9 +134,11 @@ export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, override
 /**
  * Reads load settings from a repository's quality.json and applies explicit overrides.
  * Missing quality.json files preserve the shared 2s/5s defaults.
+ *
  * @param file Optional quality.json path; defaults to the current repository root.
  * @param overrides Explicit settings with higher precedence than the file.
- * @returns Validated and normalized settings.
+ *
+ * @return Validated and normalized settings.
  */
 export const readLoadTestingConfig = (file = path.resolve(process.cwd(), 'quality.json'), overrides: LoadTestingOverrides = {}): NormalizedLoadTestingConfig => {
 	const cfgFile = path.resolve(file);
@@ -155,18 +159,22 @@ export const readLoadTestingConfig = (file = path.resolve(process.cwd(), 'qualit
 };
 /**
  * Creates a stable test-budget key from a repository-relative file and full title path.
+ *
  * @param file Absolute or relative test file path.
  * @param titlePath Full test title path, including describe groups.
  * @param root Repository root used to make the file portion portable.
- * @returns A stable `<file>::<title path>` identifier.
+ *
+ * @return A stable `<file>::<title path>` identifier.
  */
 export const loadTestId = (file: string, titlePath: readonly string[], root = process.cwd()): string =>
 	`${path.relative(root, path.resolve(file)).split(path.sep).join('/')}::${titlePath.join(' › ')}`;
 /**
  * Grades one duration against an ordered budget.
+ *
  * @param durationMs Elapsed time in milliseconds.
  * @param budget Warning and failure thresholds.
- * @returns Pass, warning, or failure grade.
+ *
+ * @return Pass, warning, or failure grade.
  */
 export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => {
 	if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error('Load duration must be a finite non-negative number.');
@@ -176,6 +184,7 @@ export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => 
 };
 /**
  * Resolves and grades one measurement using test/helper overrides, named config, and defaults.
+ *
  * @param input Raw timing measurement.
  * @param cfg Normalized timing settings used as the fallback budget source.
  * @param testId Stable test key for per-test budgets.
@@ -196,8 +205,10 @@ export const gradeLoadMeasurement = (input: LoadMeasurementInput, cfg: Normalize
 };
 /**
  * Summarizes how many load measurements landed in each grade.
+ *
  * @param measurements Measurements to count.
- * @returns Counts including grades that did not occur.
+ *
+ * @return Counts including grades that did not occur.
  */
 export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'grade'>[]): Record<LoadGrade, number> => {
 	const counts: Record<LoadGrade, number> = { fail: 0, pass: 0, warning: 0 };
@@ -206,6 +217,7 @@ export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'gr
 };
 /**
  * Times an operation, records its duration even when it throws, and preserves its value/error.
+ *
  * @param name Stable human-readable operation name.
  * @param op Operation whose elapsed time is recorded, including when it throws.
  * @param rec Callback that receives the completed measurement.

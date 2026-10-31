@@ -34,6 +34,10 @@ HELPERS
 function candidateSpan(n: ts.Node, src: string): { start: number; end: number } | undefined {
 	if (ts.isObjectLiteralExpression(n)) {
 		let containsJsx = false;
+		/**
+		 *
+		 * @param c
+		 */
 		const findJsx = (c: ts.Node): void => {
 			if (ts.isJsxElement(c) || ts.isJsxSelfClosingElement(c) || ts.isJsxFragment(c)) {
 				containsJsx = true;
@@ -73,9 +77,21 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	const edits: { start: number; end: number; text: string }[] = [];
 
 	// HELPERS
+	/**
+	 *
+	 * @param n
+	 * @param start
+	 * @param text
+	 *
+	 * @return
+	 */
 	const collapse = (n: ts.Node, start: number, text: string): string | undefined => {
 		if (!/[\r\n]/.test(text)) return undefined;
 		const protectedRanges: { start: number; end: number }[] = [];
+		/**
+		 *
+		 * @param c
+		 */
 		const protectLiterals = (c: ts.Node): void => {
 			if (
 				ts.isStringLiteral(c) ||
@@ -92,6 +108,12 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 			ts.forEachChild(c, protectLiterals);
 		};
 		protectLiterals(n);
+		/**
+		 *
+		 * @param pos
+		 *
+		 * @return
+		 */
 		const isProtected = (pos: number): boolean => protectedRanges.some((r) => pos >= r.start && pos < r.end);
 		const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, parsed.languageVariant, text);
 		let result = '';
@@ -117,6 +139,10 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	};
 
 	// ANALYSE
+	/**
+	 *
+	 * @param n
+	 */
 	const visit = (n: ts.Node): void => {
 		const span = candidateSpan(n, original);
 		if (span) {

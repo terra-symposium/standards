@@ -48,7 +48,8 @@ type ImgReview = { cues: string[]; height: number; width: number };
  *
  * @param file Screenshot path used for dimension analysis.
  * @param r Result metadata and diagnostics used to derive review cues.
- * @returns Screenshot dimensions and prompts for visual review.
+ *
+ * @return Screenshot dimensions and prompts for visual review.
  */
 const reviewImg = async (file: string, r: VisualResult): Promise<ImgReview> => {
 	const metadata = await sharp(file).metadata();
@@ -72,7 +73,8 @@ const reviewImg = async (file: string, r: VisualResult): Promise<ImgReview> => {
  * @param y Top edge of the target region.
  * @param maxWidth Maximum target width.
  * @param maxHeight Maximum target height.
- * @returns Positioned dimensions that fit inside the target region.
+ *
+ * @return Positioned dimensions that fit inside the target region.
  */
 const fitImg = (width: number, height: number, x: number, y: number, maxWidth: number, maxHeight: number): { h: number; w: number; x: number; y: number } => {
 	const scale = Math.min(maxWidth / Math.max(width, 1), maxHeight / Math.max(height, 1));
@@ -101,7 +103,8 @@ const previewImg = async (file: string, viewportSize: string): Promise<{ data: s
  * Sorts responsive results by their rendered viewport width.
  *
  * @param r Result whose viewport label should be parsed.
- * @returns Numeric viewport width, or a final sort value when unavailable.
+ *
+ * @return Numeric viewport width, or a final sort value when unavailable.
  */
 const viewportWidth = (r: VisualResult): number => Number.parseInt(r.viewportSize.split('×')[0] || '', 10) || Number.MAX_SAFE_INTEGER;
 /**
@@ -145,7 +148,8 @@ const slideCopy = (r: VisualResult, review: ImgReview): string => {
  * @param presentation Presentation receiving the slide.
  * @param group Results for the same test across one or more viewports.
  * @param slideNumber One-based slide number shown in the title.
- * @returns A promise that resolves after the comparison slide is added.
+ *
+ * @return A promise that resolves after the comparison slide is added.
  */
 const addResponsiveSlide = async (presentation: Presentation, group: readonly VisualResult[], slideNumber: number): Promise<void> => {
 	const first = group[0];
@@ -301,7 +305,8 @@ const addLoadDetailSlides = (presentation: Presentation, results: readonly Visua
  * @param file Output path for the slideshow artifact.
  * @param results Normalized results to group and render.
  * @param opts Optional visible title and document metadata overrides.
- * @returns A promise that resolves after the slideshow has been written.
+ *
+ * @return A promise that resolves after the slideshow has been written.
  */
 export const writeSlideshow = async (file: string, results: readonly VisualResult[], opts: SlideshowOptions = {}): Promise<void> => {
 	const loadEnabled = opts.loadTestingEnabled ?? results.some((r) => !!r.loadMeasurements?.length);
