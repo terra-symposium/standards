@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
-import skills from '../generated/skills.json';
+import skills from './skills.generated.json';
+import './skills-explorer.css';
 
 type Skill = {
 	body: string;
 	description: string;
 	directory: string;
 	name: string;
+	package?: string;
+	sourcePath?: string;
 	title: string;
 };
 
@@ -20,20 +23,24 @@ type SkillTreeProps = {
 	onSelect: (skill: Skill) => void;
 	onToggle: (path: string) => void;
 	pathPrefix?: string;
-	selectedName?: string;
+	selectedPath?: string;
 };
 
 function createTree(entries: Skill[]): SkillNode {
 	const root: SkillNode = { children: new Map() };
 	for (const skill of entries) {
 		let current = root;
-		for (const segment of skill.directory.split('/')) {
+		for (const segment of [skill.package ?? 'shared', ...skill.directory.split('/')]) {
 			if (!current.children.has(segment)) current.children.set(segment, { children: new Map() });
 			current = current.children.get(segment)!;
 		}
 		current.skill = skill;
 	}
 	return root;
+}
+
+function sourcePathForSkill(skill: Skill) {
+	return skill.sourcePath ?? `.agents/skills/${skill.directory}/SKILL.md`;
 }
 
 function humanize(value: string) {
@@ -43,7 +50,7 @@ function humanize(value: string) {
 		.join(' ');
 }
 
-function SkillTree({ expanded, node, onSelect, onToggle, pathPrefix = '', selectedName }: SkillTreeProps) {
+function SkillTree({ expanded, node, onSelect, onToggle, pathPrefix = '', selectedPath }: SkillTreeProps) {
 	return (
 		<ul aria-label={pathPrefix ? undefined : 'Available skills'} className="skills-tree__list">
 			{[...node.children.entries()].map(([name, child]) => {
@@ -56,11 +63,7 @@ function SkillTree({ expanded, node, onSelect, onToggle, pathPrefix = '', select
 					<li className="skills-tree__item" key={path}>
 						<div className="skills-tree__row">
 							{hasChildren ? (
-								<button
-									aria-expanded={isExpanded}
-									className="skills-tree__group"
-									onClick={() => onToggle(path)}
-								>
+								<button aria-expanded={isExpanded} className="skills-tree__group" onClick={() => onToggle(path)}>
 									<span aria-hidden="true" className="skills-tree__chevron">
 										{isExpanded ? '⌄' : '›'}
 									</span>
