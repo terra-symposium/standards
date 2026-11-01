@@ -44,6 +44,53 @@ Every quality finding is an error. The runner completes the remaining checks and
 
 This starting configuration uses the built-in checks without requiring external tools. Enable integrations as you install and configure the corresponding repository tools. When lint is enabled, add an ESLint flat config such as `eslint.config.mjs`.
 
+Terra Quality always checks React `createRoot()` and `hydrateRoot()` mounts for a top-level error boundary and installs Astro's hydration fallback in Astro configs. `terra-quality-dev` applies these safe fixes before starting a configured development server. A normal quality check reports missing boundaries; `terra-quality error-boundaries --all` applies them explicitly, while `--warn` inspects without writing. The check cannot be disabled in `quality.json`. React roots import the boundary from `@terra-symposium/standards-error-boundaries/react`.
+
+## Native language profiles
+
+Terra Quality keeps its built-in syntax analysis scoped to JavaScript and TypeScript. Opt into the full C, Java, or Python check suite with `languageProfiles`; each profile discovers its own file extensions under `sourceRoots`, so native files are not sent through the TypeScript analyzer. Function documentation checks are discovered automatically for all four supported language groups whenever their sources appear under `sourceRoots`. For a repository with no JavaScript or TypeScript sources, leave `extensions` empty:
+
+```json
+{
+	"$schema": "./node_modules/@terra-symposium/standards-quality/quality.schema.json",
+	"sourceRoots": ["src"],
+	"extensions": [],
+	"languageProfiles": ["c", "java", "python"]
+}
+```
+
+Selected profiles run only when matching source exists. Checks skip when their language source is absent and fail with the required minimum version and installation guidance when a needed tool or required configuration is missing. Terra Quality never installs tools. Pin native tool versions in the repository or CI image for reproducible runs. JSON reports include the complete check/autofix capability map, including explicit not-applicable entries and reasons.
+
+| Profile  | Default checks                                                                                                 | Native prerequisites                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `c`      | clang-format; clang-tidy and Clang Static Analyzer; strict Doxygen documentation coverage                      | LLVM/Clang 14+; Doxygen 1.9+ and a root `Doxyfile`                                                   |
+| `java`   | google-java-format; Checkstyle with all-access Javadocs; PMD source rules; SpotBugs on compiled classes        | google-java-format 1.14+; Checkstyle 10+; PMD 7+; SpotBugs 4.8+; compatible JDK and compiled classes |
+| `python` | Ruff format/lint; mypy; Bandit; Vulture; interrogate and pydoclint documentation coverage for `.py` and `.pyi` | Ruff 0.1+; mypy 1+; Bandit 1.7+; Vulture 2+; interrogate 1.7+; pydoclint 0.11+                       |
+
+For example, on macOS install the native tools with Homebrew and add Ruff to a Python project with uv:
+
+```sh
+brew install llvm doxygen google-java-format checkstyle pmd spotbugs
+export PATH="$(brew --prefix llvm)/bin:$PATH"
+uv add --dev ruff mypy bandit vulture interrogate pydoclint
+```
+
+On Debian or Ubuntu, install the C tools with `sudo apt-get install clang clang-format clang-tidy doxygen`; install the Java and Python tools with the package manager or project wrappers used by that repository. The profile check prints its tested minimum if the installed version is too old.
+
+Build and test commands remain repository-owned. Add them to `qualityCommands` using the project’s existing Make, Maven, Gradle, Python, or other wrapper. A configured command whose name matches a profile check replaces that default; other commands run alongside the profiles. SpotBugs runs in repository health after build commands and accepts Maven `target/classes` or Gradle `build/classes/java/main`; override `java-spotbugs` for a different build layout. For example:
+
+```json
+{
+	"qualityCommands": [
+		{ "name": "c-build", "command": "make", "args": ["test"] },
+		{ "name": "java-test", "command": "./mvnw", "args": ["test"] },
+		{ "name": "python-tests", "command": "uv", "args": ["run", "pytest"] }
+	]
+}
+```
+
+Use the same command mechanism for unknown languages or industry-specific rules; Terra Quality does not imply regulatory compliance. To add a built-in language later, add its identifier, profile data record, and schema enum rather than a language parser.
+
 Run the changed-file pass with safe configured fixes enabled:
 
 ```sh

@@ -13,23 +13,25 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-	createQualityCfg,
-	documentSrcFile,
-	documentationFindings,
-	documentedCommandFindings,
-	duplicateImportFindings,
-	fixDocumentedCommands,
-	maintainSrcFile,
-	protectLongImports,
-	removeNonCodeComments,
-} from '../../dist/index.js';
+// prettier-ignore
+import { createQualityCfg, documentSrcFile, documentationFindings, documentedCommandFindings, duplicateImportFindings, fixDocumentedCommands, maintainSrcFile, protectLongImports, removeNonCodeComments } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
 TESTS
 //////////////////////////////////////////////////*/
 
+test('documentation policy excludes generated and vendor source trees', () => {
+	const root = fixtureRoot('terra-quality-documentation-pruned-');
+	fixtureFile(root, 'src/main.ts', 'function documentedScope() { return true; }\n');
+	fixtureFile(root, 'src/generated/generated.ts', 'function generatedHelper() { return true; }\n');
+	fixtureFile(root, 'src/vendor/vendor.ts', 'function vendorHelper() { return true; }\n');
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.deepEqual(
+		documentationFindings(cfg).map(({ name }) => name),
+		['documentedScope'],
+	);
+});
 test('documented commands diagnose and fix only deprecated pnpm directory flags in configured shell fences', () => {
 	const root = fixtureRoot('terra-quality-documented-commands-');
 	fixtureFile(
@@ -73,7 +75,6 @@ test('documented commands diagnose and fix only deprecated pnpm directory flags 
 	assert.equal(fixDocumentedCommands(cfg), 0, 'the transformation is idempotent');
 	assert.deepEqual(documentedCommandFindings(cfg), []);
 });
-
 test('documented command check is disabled without explicit roots and preserves CRLF', () => {
 	const root = fixtureRoot('terra-quality-document-command-disabled-');
 	fixtureFile(root, 'docs/commands.md', '```bash\r\npnpm -C packages/app test\r\n```\r\n');
@@ -83,7 +84,6 @@ test('documented command check is disabled without explicit roots and preserves 
 	assert.equal(fixDocumentedCommands(cfg), 1);
 	assert.equal(fixtureText(root, 'docs/commands.md'), '```bash\r\npnpm --dir packages/app test\r\n```\r\n');
 });
-
 test('documented command autofix preserves mixed line endings', () => {
 	const root = fixtureRoot('terra-quality-document-command-mixed-lines-');
 	fixtureFile(root, 'docs/commands.md', '```sh\r\npnpm -C packages/app test\r\npnpm --prefix packages/docs build\n```\n');
@@ -91,7 +91,6 @@ test('documented command autofix preserves mixed line endings', () => {
 	assert.equal(fixDocumentedCommands(cfg), 2);
 	assert.equal(fixtureText(root, 'docs/commands.md'), '```sh\r\npnpm --dir packages/app test\r\npnpm --dir packages/docs build\n```\n');
 });
-
 test('documentation policy independently reports types, exported functions, and inline functions', () => {
 	const root = fixtureRoot('terra-quality-documentation-policy-');
 	fixtureFile(
@@ -125,8 +124,38 @@ void [privateHelper, publicHelper, arrowHelper, expressionHelper, documented];
 			['type', 'MissingClass', 'error'],
 			['type', 'MissingStatus', 'error'],
 			['function', 'publicHelper', 'error'],
-			['inline', '<anonymous>', 'error'],
-			['inline', '<anonymous>', 'error'],
+			['inline', 'arrowHelper', 'error'],
+			['inline', 'expressionHelper', 'error'],
+		],
+	);
+});
+test('default function policy requires docs for private methods, constructors, and named function values but ignores callbacks', () => {
+	const root = fixtureRoot('terra-quality-document-all-named-functions-');
+	fixtureFile(
+		root,
+		'src/main.ts',
+		`/** src/main.ts */
+class Box {
+  /** Describes a value lookup. */
+  private lookup(key: string): string { return key; }
+  constructor(seed: string) { void seed; }
+  close(): void {}
+}
+function helper(value: number): number { return value; }
+const namedArrow = (flag: boolean) => flag;
+[1].forEach((item) => void item);
+`,
+	);
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.deepEqual(
+		documentationFindings(cfg).map(({ kind, name }) => [kind, name]),
+		[
+			['param', '@param key'],
+			['return', '@return'],
+			['function', 'constructor'],
+			['function', 'close'],
+			['function', 'helper'],
+			['function', 'namedArrow'],
 		],
 	);
 });
