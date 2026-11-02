@@ -168,12 +168,13 @@ export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
 }
 
 /**
- * Prefer the organized tests location while retaining compatibility with existing consumers.
+ * Prefer the centralized config location while retaining compatibility with existing consumers.
  * @param {string} root Repository root.
  * @return {string} Repository-relative manifest path.
  */
 function defaultManifestPath(root) {
 	const absoluteRoot = resolve(root);
+	if (existsSync(resolve(absoluteRoot, 'config/terra-tests.json'))) return 'config/terra-tests.json';
 	if (existsSync(resolve(absoluteRoot, 'tests/terra-tests.json'))) return 'tests/terra-tests.json';
 	return '.terra-tests.json';
 }
@@ -193,6 +194,8 @@ export function validateTestPlan(value, root) {
 	const names = new Set();
 	const cmds = new Set();
 	const owners = new Map();
+	const ownedFiles = new Map();
+	const testFiles = listTestFiles(resolve(root));
 	for (const [index, raw] of plan.suites.entries()) {
 		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`Test suite ${index + 1} must be an object.`);
 		const suite = /** @type {Record<string, unknown>} */ (raw);
@@ -208,16 +211,22 @@ export function validateTestPlan(value, root) {
 		const cmdKey = JSON.stringify([suite.command, args, relative(resolve(root), absoluteCwd)]);
 		if (cmds.has(cmdKey)) throw new Error(`Duplicate test command in suite ${suite.name}; each command must run once.`);
 		cmds.add(cmdKey);
-		if (suite.owns !== undefined && (!Array.isArray(suite.owns) || suite.owns.some((owner) => typeof owner !== 'string' || owner.trim() === '')))
-			throw new Error(`Test suite ${suite.name} owns must be a list of non-empty repository paths or suite identifiers.`);
+		if (!Array.isArray(suite.owns) || suite.owns.some((owner) => typeof owner !== 'string' || owner.trim() === ''))
+			throw new Error(`Test suite ${suite.name} owns must be a list of non-empty repository-relative file globs.`);
 		for (const owner of /** @type {string[]} */ (suite.owns ?? [])) {
 			const norm = owner.replaceAll('\\', '/').replace(/\/+$/u, '');
 			if (!norm || isAbsolute(norm) || norm === '..' || norm.startsWith('../') || norm.split('/').includes('..')) throw new Error(`Test suite ${suite.name} has an invalid owner: ${owner}`);
-			const previous = [...owners.entries()].find(([claimed]) => norm === claimed || norm.startsWith(`${claimed}/`) || claimed.startsWith(`${norm}/`));
-			if (previous) throw new Error(`Test ownership overlaps: ${norm} is claimed by ${previous[1]} and ${suite.name}.`);
+			if (owners.has(norm)) throw new Error(`Test ownership overlaps: ${norm} is claimed by ${owners.get(norm)} and ${suite.name}.`);
 			owners.set(norm, suite.name);
+			for (const file of testFiles.filter((path) => globRegex(norm).test(path))) {
+				const previous = ownedFiles.get(file);
+				if (previous) throw new Error(`Test file ownership overlaps: ${file} is claimed by ${previous} and ${suite.name}.`);
+				ownedFiles.set(file, suite.name);
+			}
 		}
 	}
+	const omitted = testFiles.filter((file) => !ownedFiles.has(file));
+	if (omitted.length) throw new Error(`Test files are not owned by any suite: ${omitted.join(', ')}`);
 }
 
 /**

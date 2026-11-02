@@ -7,7 +7,7 @@ description: Plan and run Terra test suites in dependency order with efficient w
 
 Use this skill when deciding what to run, in which order, against which branch or deployment, or when a suite is expensive, stateful, or responsive.
 
-For selective responsive execution and deduplicating suite commands, follow [test ownership and viewport selection](../references/ownership-and-viewport-policy.md). Run only the viewports declared for each scenario; `PW_VIEWPORTS=all` names the available catalog and does not require every test at every width when the suite uses declared selection.
+Follow [`../references/test-structure-and-responsive-evidence.md`](../references/test-structure-and-responsive-evidence.md) for ownership inventories, consolidation, and responsive coverage. Inspect source media rules and measure UI for each scenario; do not run a blanket viewport matrix.
 
 ## Boundary
 
@@ -47,7 +47,7 @@ The order is a dependency graph, not a way to hide failures. If an earlier gate 
 - Use headless mode for ordinary regression coverage. Use headed mode only for sign-in, visual capture, or a diagnosis that needs a real browser surface.
 - Run the affected viewport first while fixing, then nearby widths that exercise the same source breakpoint or measured transition. Do not expand to a blanket matrix; a single passing viewport proves only that selected scenario and size.
 
-Use the repository's canonical manifest (`tests/terra-tests.json` in current Terra repositories) and configured scripts rather than inventing alternate runners. Validate file ownership before execution. Common commands include:
+Use the repository's canonical manifest (`config/terra-tests.json` in current Terra repositories) and configured scripts rather than inventing alternate runners. Validate file ownership before execution. Common commands include:
 
 ```sh
 pnpm run test:visual
