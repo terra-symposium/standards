@@ -1,29 +1,5 @@
-# Documenting Gem Snapshots
+# Document Gem snapshots
 
-Reserved destination for documenting gem snapshots. This nested checkout contains no snapshot payload; the separate captured revision is indexed under `docs/.agents/skills/documenting/gem/snapshots/`.
+Create a versioned folder for each saved Gem state, keyed by Gem ID and a timestamp or revision. Keep metadata, exact saved instructions, and a knowledge manifest together. Add local knowledge copies only when they do not already have a stable repository source; otherwise record the path and SHA-256. Keep pre-update and post-update snapshots for comparison.
 
-## Getting started
-
-### Commands
-
-No validation command applies because no snapshot payload is present. The parent Standards docs site can be built with `pnpm docs:build` from `standards/main/`.
-
-## Security and Limitations
-
-- Treat snapshots as reference material, not live policy.
-
-## Structure
-
-This directory contains only this guide. The captured revision available elsewhere in this checkout is not copied into this reserved path.
-
-## References
-
-No revision folder or snapshot payload is present in this checkout; this README is the only local reference.
-
-## Contributing
-
-Keep captured content with its metadata and instructions; route changes through the owning skill maintainer.
-
-## Credits and license
-
-These captured files have no local license notice; the Standards root has no license file. Ask the skill owner before reuse.
+The `b2b810394d61` folder currently contains a partial capture based on earlier in-app observations. Its exact saved instruction, citation setting, and persistent knowledge list still require live verification. Conversation uploads are listed separately and are not asserted to be Gem knowledge.
