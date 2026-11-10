@@ -301,7 +301,55 @@ const readAttachment = (attachment: { body?: Buffer; contentType?: string; name?
  * @param testBudget Optional budget override for the full test duration.
  * @param cfg Load-testing configuration that determines whether measurements are enabled.
  *
- * @return The original result when disabled, otherwise a copy with graded measurements.
+ * @return Parsed diagnostic lines from the matching attachment.
+ */
+const diagnosticText = (attachments: readonly ReporterAttachment[], name: string): string[] => {
+	const attachment = attachments.find((v) => v.name === name && v.contentType === 'application/json');
+	const raw = attachment ? readAttachment(attachment) : '';
+	if (!raw) return [];
+	return parseDiagnostics(raw);
+};
+
+/**
+ * Reads timing samples and a test override from the fixture attachment.
+ *
+ * @param attachments
+ *
+ * @return
+ */
+const loadAttachment = (attachments: readonly ReporterAttachment[]): { measurements: LoadMeasurementInput[]; testBudget?: LoadBudgetOverride } => {
+	const attachment = attachments.find((v) => v.name === 'load-testing' && v.contentType === 'application/json');
+	if (!attachment) return { measurements: [] };
+	try {
+		const parsed = JSON.parse(readAttachment(attachment)) as Record<string, unknown>;
+		const measurements = Array.isArray(parsed.measurements)
+			? parsed.measurements.flatMap((v): LoadMeasurementInput[] => {
+					if (!v || typeof v !== 'object') return [];
+					const row = v as Record<string, unknown>;
+					if (typeof row.name !== 'string' || !row.name.trim() || !['page', 'operation'].includes(String(row.kind))) return [];
+					if (typeof row.durationMs !== 'number' || !Number.isFinite(row.durationMs) || row.durationMs < 0) return [];
+					let budget: LoadBudgetOverride | undefined;
+					if (row.budget && typeof row.budget === 'object') budget = validateLoadBudgetOverride(row.budget as LoadBudgetOverride);
+					return [{ name: redactEvidence(row.name), kind: row.kind as LoadMeasurementInput['kind'], durationMs: row.durationMs, ...(budget ? { budget } : {}) }];
+				})
+			: [];
+		const testBudget = parsed.testBudget && typeof parsed.testBudget === 'object' ? validateLoadBudgetOverride(parsed.testBudget as LoadBudgetOverride) : undefined;
+		return { measurements, ...(testBudget ? { testBudget } : {}) };
+	} catch {
+		return { measurements: [] };
+	}
+};
+
+/**
+ * Grades the test duration and attached page/operation samples for one result.
+ *
+ * @param result
+ * @param id
+ * @param inputs
+ * @param testBudget
+ * @param cfg
+ *
+ * @return
  */
 const addLoadMeasurements = (
 	result: VisualResult,
@@ -376,6 +424,34 @@ const testTitleParts = (test: { location: { file: string }; title: string; title
 	const fullTitlePath = test.titlePath();
 	const fileIdx = fullTitlePath.findIndex((v) => v.endsWith(file));
 	return fullTitlePath.slice(fileIdx >= 0 ? fileIdx + 1 : 0).filter(Boolean);
+};
+
+/**
+ * Copies captured screenshots into the timestamped run directory.
+ *
+ * @param results Results whose screenshot paths should be relocated.
+ * @param runDir
+ * @param runDirtamped output directory for the current run.
+ *
+ * @return Results with copied screenshot paths.
+ */
+const copyScreenshots = (results: readonly VisualResult[], runDir: string): VisualResult[] => {
+	const imgs = path.join(runDir, 'images');
+	fs.mkdirSync(imgs, { recursive: true });
+	return results.map((r, i) => {
+		if (!r.screenshot || !fs.existsSync(r.screenshot)) return r;
+		const dest = path.join(
+			imgs,
+			`${String(i + 1).padStart(4, '0')}-${
+				`${r.project}-${r.file}-${r.title}-${r.viewport}`
+					.replace(/[^a-z0-9_-]+/gi, '-')
+					.replace(/^-+|-+$/g, '')
+					.toLowerCase() || 'screenshot'
+			}.png`,
+		);
+		fs.copyFileSync(r.screenshot, dest);
+		return { ...r, screenshot: dest };
+	});
 };
 
 /**

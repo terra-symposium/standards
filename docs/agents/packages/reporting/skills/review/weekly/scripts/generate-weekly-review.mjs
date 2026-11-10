@@ -90,13 +90,13 @@ function theme() {
 /**
  * Adds a text box after checking that every line fits its chosen width.
  *
- * @param slide Presentation slide receiving the text box.
- * @param value Text content to render.
- * @param position Text-box geometry in slide coordinates.
- * @param style Text appearance and optional maximum line length.
- * @param name Stable shape name used to identify overflow errors.
+ * @param slide
+ * @param value
+ * @param position
+ * @param style
+ * @param name
  *
- * @return The created text shape.
+ * @return
  */
 function addText(slide, value, position, style = {}, name = 'text') {
 	const maxChars = style.maxChars ?? Math.floor(position.width / Math.max(7, (style.fontSize ?? 16) * 0.52));
@@ -432,12 +432,12 @@ function assessBigFiveTimeline(plan, historyCommits) {
 /**
  * Adds a contributor overview with recorded outcomes, goal evidence, and sources.
  *
- * @param deck Presentation receiving the contributor slide.
- * @param section Contributor identity and weekly Git evidence.
- * @param goal Optional goal matching this contributor's recorded identity.
- * @param colors Section palette for the overview slide.
- * @param page One-based slide number.
- * @param sources Repository and reporting-window source notes.
+ * @param deck
+ * @param section
+ * @param goal
+ * @param colors
+ * @param page
+ * @param sources
  */
 function addContributorSummary(deck, section, goal, colors, page, sources) {
 	const slide = deck.slides.add();
@@ -479,7 +479,7 @@ function addContributorSummary(deck, section, goal, colors, page, sources) {
 /**
  * Builds the weekly review deck from a validated report and its Git evidence.
  *
- * @return Resolves after writing the PowerPoint review deck.
+ * @return
  */
 async function main() {
 	if (git(['rev-parse', '--is-shallow-repository']) === 'true') throw new Error('A complete Big Five assessment requires full Git history; fetch or unshallow the authoritative refs first.');
@@ -723,12 +723,12 @@ async function main() {
 			const slide = deck.slides.add();
 			slide.background.fill = colors.surface;
 			header(slide, meeting.title ?? `${section.name} · meeting notes`, page, colors);
-			meeting.columns.forEach((col, i) => {
+			meeting.columns.forEach((column, i) => {
 				const left = 58 + (i % 2) * 582;
 				const top = 164 + Math.floor(i / 2) * 226;
 				card(slide, { left, top, width: 556, height: 192 }, colors, `meeting-${page}-${i}`, i === 0 ? colors.tone : colors.surface);
-				addText(slide, col.title, { left: left + 24, top: top + 20, width: 500, height: 22 }, { fontSize: 20, color: colors.text, maxChars: 34 }, `meeting-title-${page}-${i}`);
-				addText(slide, col.body.join('\n'), { left: left + 24, top: top + 58, width: 500, height: 112 }, { fontSize: 16, color: colors.muted, maxChars: 58 }, `meeting-body-${page}-${i}`);
+				addText(slide, column.title, { left: left + 24, top: top + 20, width: 500, height: 22 }, { fontSize: 20, color: colors.text, maxChars: 34 }, `meeting-title-${page}-${i}`);
+				addText(slide, column.body.join('\n'), { left: left + 24, top: top + 58, width: 500, height: 112 }, { fontSize: 16, color: colors.muted, maxChars: 58 }, `meeting-body-${page}-${i}`);
 			});
 			footer(slide, meeting.footer ?? 'Meeting notes provide context; GitHub and Git remain the delivery evidence.', page, colors);
 			notes(slide, [...sources, ...(meeting.sources ?? [])]);

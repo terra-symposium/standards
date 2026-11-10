@@ -432,6 +432,34 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 			);
 		}
 	}
+	if (loadEnabled) {
+		const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
+		const pageSize = 12;
+		const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
+		for (let page = 0; page < pages; page += 1) {
+			const lines = measurements
+				.slice(page * pageSize, (page + 1) * pageSize)
+				.map(
+					({ result: r, measurement }) =>
+						`${measurement.grade.toUpperCase().padEnd(7)} ${measurement.durationMs.toFixed(1).padStart(9)} ms  ${measurement.kind.padEnd(9)} ${r.file} · ${r.title} · ${measurement.name}  [warn ${measurement.budget.warnMs} / fail ${measurement.budget.failMs} ms]`,
+				);
+			const slide = presentation.addSlide();
+			slide.background = { color: COLOURS.surface };
+			slide.addText(`Load timing details ${page + 1}/${pages}`, { bold: true, color: COLOURS.ink, fontFace: 'Aptos Display', fontSize: 22, margin: 0, x: 0.55, y: 0.4, w: 12.2, h: 0.45 });
+			slide.addText(lines.join('\n') || 'No load measurements were collected.', {
+				color: COLOURS.ink,
+				fontFace: 'Aptos',
+				fontSize: 11,
+				fit: 'shrink',
+				margin: 0.08,
+				valign: 'mid',
+				x: 0.55,
+				y: 1.05,
+				w: 12.2,
+				h: 5.95,
+			});
+		}
+	}
 	await presentation.writeFile({ fileName: file });
 	await neutralizeApplicationMetadata(file);
 };
