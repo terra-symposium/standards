@@ -382,75 +382,6 @@ export const readScreenshotCapturesFromDirectory = (dir: string, currentRunId?: 
 	});
 };
 /**
- * Adds a run-level load summary slide and names the slowest measurements.
- *
- * @param presentation Presentation receiving the summary slide.
- * @param results Results whose load measurements are summarized.
- * @param colors Palette used for the summary slide's background and text.
- */
-const addLoadSummarySlide = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): void => {
-	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
-	const counts = loadGradeCounts(measurements.map(({ measurement: m }) => m));
-	const slowest = [...measurements].sort((a, b) => b.measurement.durationMs - a.measurement.durationMs).slice(0, 6);
-	const slide = presentation.addSlide();
-	slide.background = { color: colors.surface };
-	addReportTitle(slide, 'Load timing summary', colors);
-	slide.addText(`${measurements.length} measurements   ·   ${counts.pass} pass   ·   ${counts.warning} warning   ·   ${counts.fail} fail`, {
-		color: colors.accent,
-		fontFace: 'Authentic Sans',
-		fontSize: 17,
-		margin: 0,
-		x: 0.58,
-		y: 1.18,
-		w: 12.1,
-		h: 0.35,
-	});
-	slide.addText(
-		slowest.length
-			? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${m.durationMs.toFixed(1)} ms  ${r.file} · ${r.title} · ${m.name}`).join('\n')}`
-			: 'No load measurements were collected.',
-		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
-	);
-};
-/**
- * Adds paginated slides containing every individual test, page, and operation measurement.
- *
- * @param presentation Presentation receiving the detail slides.
- * @param results Results whose individual load measurements are listed.
- * @param colors Palette used for the detail slides' background and text.
- *
- * @return Number of detail slides added.
- */
-const addLoadDetailSlides = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): number => {
-	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
-	const pageSize = 12;
-	const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
-	for (let page = 0; page < pages; page += 1) {
-		const lines = measurements
-			.slice(page * pageSize, (page + 1) * pageSize)
-			.map(
-				({ result: r, measurement: m }) =>
-					`${m.grade.toUpperCase().padEnd(7)} ${m.durationMs.toFixed(1).padStart(9)} ms  ${m.kind.padEnd(9)} ${r.file} · ${r.title} · ${m.name}  [warn ${m.budget.warnMs} / fail ${m.budget.failMs} ms]`,
-			);
-		const slide = presentation.addSlide();
-		slide.background = { color: colors.surface };
-		addReportTitle(slide, `Load timing details ${page + 1}/${pages}`, colors);
-		slide.addText(lines.join('\n') || 'No load measurements were collected.', {
-			color: colors.ink,
-			fontFace: 'Authentic Sans',
-			fontSize: 11,
-			fit: 'shrink',
-			margin: 0.08,
-			valign: 'mid',
-			x: 0.55,
-			y: 1.1,
-			w: 12.2,
-			h: 5.95,
-		});
-	}
-	return pages;
-};
-/**
  * Writes screenshot-backed results as single-viewport or responsive review slides.
  *
  * @param file Output path for the slideshow artifact.
@@ -474,7 +405,29 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 	presentation.title = opts.title || 'Test evidence slideshow';
 	let slideNumber = 0;
 	if (loadEnabled) {
-		addLoadSummarySlide(presentation, results, colors);
+		const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
+		const counts = loadGradeCounts(measurements.map(({ measurement }) => measurement));
+		const slowest = [...measurements].sort((a, b) => b.measurement.durationMs - a.measurement.durationMs).slice(0, 6);
+		const slide = presentation.addSlide();
+		slide.background = { color: COLOURS.surface };
+		slide.addText('Load timing summary', { bold: true, color: COLOURS.ink, fontFace: 'Aptos Display', fontSize: 26, margin: 0, x: 0.55, y: 0.45, w: 12.2, h: 0.5 });
+		slide.addText(`${measurements.length} measurements   ·   ${counts.pass} pass   ·   ${counts.warning} warning   ·   ${counts.fail} fail`, {
+			bold: true,
+			color: COLOURS.accent,
+			fontFace: 'Aptos',
+			fontSize: 17,
+			margin: 0,
+			x: 0.58,
+			y: 1.28,
+			w: 12.1,
+			h: 0.35,
+		});
+		slide.addText(
+			slowest.length
+				? `Slowest measurements\n${slowest.map(({ result: r, measurement }) => `${measurement.grade.toUpperCase()}  ${measurement.durationMs.toFixed(1)} ms  ${r.file} · ${r.title} · ${measurement.name}`).join('\n')}`
+				: 'No load measurements were collected.',
+			{ color: COLOURS.ink, fontFace: 'Aptos', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
+		);
 		slideNumber += 1;
 	}
 
@@ -504,9 +457,34 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 		addReportTitle(slide, 'Test evidence slideshow', colors);
 		slide.addText('No browser test results were collected in this run.', { color: colors.ink, fontFace: 'Authentic Sans', fontSize: 16, x: 0.55, y: 1.05, w: 12.2, h: 0.5 });
 	}
-
-	// APPEND TIMING DETAILS AND WRITE THE DECK
-	if (loadEnabled) addLoadDetailSlides(presentation, results, colors);
+	if (loadEnabled) {
+		const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
+		const pageSize = 12;
+		const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
+		for (let page = 0; page < pages; page += 1) {
+			const lines = measurements
+				.slice(page * pageSize, (page + 1) * pageSize)
+				.map(
+					({ result: r, measurement }) =>
+						`${measurement.grade.toUpperCase().padEnd(7)} ${measurement.durationMs.toFixed(1).padStart(9)} ms  ${measurement.kind.padEnd(9)} ${r.file} · ${r.title} · ${measurement.name}  [warn ${measurement.budget.warnMs} / fail ${measurement.budget.failMs} ms]`,
+				);
+			const slide = presentation.addSlide();
+			slide.background = { color: COLOURS.surface };
+			slide.addText(`Load timing details ${page + 1}/${pages}`, { bold: true, color: COLOURS.ink, fontFace: 'Aptos Display', fontSize: 22, margin: 0, x: 0.55, y: 0.4, w: 12.2, h: 0.45 });
+			slide.addText(lines.join('\n') || 'No load measurements were collected.', {
+				color: COLOURS.ink,
+				fontFace: 'Aptos',
+				fontSize: 11,
+				fit: 'shrink',
+				margin: 0.08,
+				valign: 'mid',
+				x: 0.55,
+				y: 1.05,
+				w: 12.2,
+				h: 5.95,
+			});
+		}
+	}
 	await presentation.writeFile({ fileName: file });
 	await neutralizeApplicationMetadata(file);
 };
