@@ -121,24 +121,23 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
 			};
 			observe(page);
 			ctx.on('page', observe);
-			const controller: LoadTestController = {
-				setTestBudget: (b) => {
-					testBudget = validateLoadBudgetOverride(b);
-				},
-				measure: async <T>(n: string, o: () => T | Promise<T>, b?: LoadBudgetOverride): Promise<T> => {
-					if (!enabled) return o();
-					return timeLoadOperation(
-						n,
-						o,
-						(measurement) => {
-							measurements.push(measurement);
-						},
-						b,
-					);
-				},
-			};
 			try {
-				await use(controller);
+				await use({
+					setTestBudget: (budget) => {
+						testBudget = validateLoadBudgetOverride(budget);
+					},
+					measure: async <T>(name: string, op: () => T | Promise<T>, budget?: LoadBudgetOverride): Promise<T> => {
+						if (!enabled) return op();
+						return timeLoadOperation(
+							name,
+							op,
+							(measurement) => {
+								measurements.push(measurement);
+							},
+							budget,
+						);
+					},
+				});
 			} finally {
 				ctx.off('page', observe);
 				await Promise.all(pending);

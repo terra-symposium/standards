@@ -1,6 +1,7 @@
 /**
  * packages/testing/src/index.d.ts
  * A named repository-owned command with explicit test-file ownership.
+ * Describes one command in the repository test plan and the source paths it owns.
  */
 
 /*//////////////////////////////////////////////////

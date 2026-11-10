@@ -204,8 +204,7 @@ const previewImg = async (file: string, viewportSize: string): Promise<{ data: s
 	const metadata = await sharp(file).metadata();
 	const width = metadata.width || 1;
 	const [viewportWidth, viewportHeight] = viewportSize.split('×').map((v) => Number.parseInt(v, 10));
-	const viewportPreviewHeight = viewportWidth && viewportHeight ? Math.round((width * viewportHeight) / viewportWidth) : Math.round(width / 0.38);
-	const height = Math.min(metadata.height || 1, Math.max(1, viewportPreviewHeight));
+	const height = Math.min(metadata.height || 1, Math.max(1, viewportWidth && viewportHeight ? Math.round((width * viewportHeight) / viewportWidth) : Math.round(width / 0.38)));
 	return { data: `data:image/png;base64,${(await sharp(file).extract({ height, left: 0, top: 0, width }).png().toBuffer()).toString('base64')}`, height, width };
 };
 /**
@@ -286,10 +285,9 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 	const width = (12.55 - gap * (cols - 1)) / cols;
 	const height = (5.86 - gap * (rows - 1)) / rows;
 	for (const [idx, r] of group.entries()) {
-		const row = Math.floor(idx / cols);
 		const x = 0.38 + (idx % cols) * (width + gap);
-		const y = 1.22 + row * (height + gap);
-		slide.addShape(presentation.ShapeType.roundRect, { fill: { color: colors.surface }, line: { color: colors.line, width: 1 }, x, y, w: width, h: height, rectRadius: 0.04 });
+		const y = 1.02 + Math.floor(idx / cols) * (height + gap);
+		slide.addShape(presentation.ShapeType.roundRect, { fill: { color: 'FFFFFF' }, line: { color: COLOURS.line, width: 1 }, x, y, w: width, h: height, rectRadius: 0.04 });
 		const loadGrade = resultLoadGrade(r);
 		slide.addText(`${r.viewport} · ${r.viewportSize} · ${r.status}${loadGrade ? ` · Load ${loadGrade}` : ''}`, {
 			color: colors.accent,
@@ -496,7 +494,6 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 			presentation,
 			[...byViewport.values()].sort((a, b) => viewportWidth(a) - viewportWidth(b)),
 			++slideNumber,
-			colors,
 		);
 	}
 
