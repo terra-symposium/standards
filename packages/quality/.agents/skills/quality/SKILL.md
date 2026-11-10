@@ -1,56 +1,51 @@
 ---
 name: quality
-description: Run a repository's full quality workflow, repair findings, and commit that repository as soon as its own checks are green.
+description: Run and repair a repository's configured quality checks, or coordinate a parallel multi-repository quality sweep.
 ---
 
 # Quality
 
-Use this skill when asked to run, repair, or complete code quality across one or more repositories.
+Use this skill for an explicit repository quality sweep. Respect the requested repository scope, exclusions, and execution environment.
 
-## Work repository by repository
+## Coordinator mode
 
-- Treat each repository as an independent quality and commit unit, even when several repositories are being reviewed in parallel or in separate chats.
-- Inspect the current checkout, branch, working tree, repository instructions, and declared quality workflow before editing. Preserve unrelated changes, existing stashes, and worktrees.
-- Run the repository's full declared quality workflow and relevant tests. Fix real findings at their source; keep assertions, coverage, timing budgets, and analyzer scope intact.
-- Do not hide failures with broad ignores, suppressed diagnostics, weaker assertions, skipped tests, or fabricated configuration. Do not access secrets or change production settings.
-- A repository is green only when all required configured checks and tests pass and no unresolved in-scope quality findings remain. Report warnings, unavailable checks, and external blockers plainly; an incomplete or blocked run is not green.
+For a multi-repository sweep, the bundled provisioning script is required. Run it once to create all repository tasks as one concurrent batch; do not create the chats one at a time outside the script.
 
-## Repair configuration problems
+From the Standards repository root, for example:
 
-- Fix configuration failures at their source, then rerun the affected check and full workflow. If quality setup is missing, install the workflow defined by Terra standards; never weaken checks or change production settings or secrets.
-- If blocked, report only the failing check/error, the blocker and concrete remedy, then how you will verify it. Mark the repository blocked, not green.
+```sh
+node packages/quality/.agents/skills/quality/scripts/create-quality-chats.mjs \
+	--root /Users/kaimacann/Desktop \
+	--env kai-macann-all \
+	--skip compression \
+	--skip salesphere
+```
+
+Pass every user-requested exclusion explicitly with `--skip`. `--dry-run` prints the selected repository batch without creating tasks. Do not rerun provisioning for tasks that already exist unless the user asks to start a new batch.
+
+Track each task independently. Keep fixing repositories with actionable failures; report a blocker only after attempting the available recovery paths. A repository on hold or explicitly skipped is not a green result.
+
+## Single-repository worker mode
+
+The provisioning script embeds this skill and marks each task as a single-repository worker. Do not start additional chats from a worker task.
+
+1. Read the repository's `AGENTS.md`, README guidance, and quality configuration. Confirm the checkout, remote, branch, and working-tree state before editing.
+2. Use that repository's own quality wrapper or check script. Do not substitute a smaller custom checklist for the configured gate.
+3. Fix findings in their owning source files. Preserve behavior, public contracts, existing work, checker rules, thresholds, and waivers. Do not hide, disable, or weaken checks.
+4. Re-run the exact wrapper after each coherent fix batch. Then run any additional required tests, type checks, builds, or validation steps named by the repository's instructions.
+5. When all configured checks are green, review the complete diff, stage only task files, commit, and push normally to the matching branch if the user authorized pushing. Never force-push. Verify the pushed SHA and remaining worktree status before moving on.
+6. If a check is blocked by an environment or access failure, attempt a safe local recovery and report the exact failing command and evidence if it remains unresolved. Do not label a started or partial run as green.
+
+## Final output
+
+The final response for a batch must contain only one Markdown table, with one row for every repository in scope and one column for each configured quality check or test observed across the batch. Add `Commit` and `Push` columns so delivery is visible. Use `✓` only when the check passed and `✗` for a failed, blocked, skipped, or unrun check; add a short reason after `✗` when needed. Do not add prose before or after the table.
 
 Example:
 
-- Before: “The environment appears runnable, but task creation has stalled. This may relate to account credits, Cloud provisioning, or a session issue. An owner may need to investigate the environment and restore access before I can continue.”
-- After: “Blocked: `create_thread` timed out. Workspace owner: restore Cloud task capacity; I’ll retry chat creation and verify the run starts.”
+| Repository                     | `quality:all`        | Format               | Lint                 | Typecheck            | Tests                | Build                | Commit    | Push      |
+| ------------------------------ | -------------------- | -------------------- | -------------------- | -------------------- | -------------------- | -------------------- | --------- | --------- |
+| `ambulance-dispatch-prototype` | ✓                    | ✓                    | ✓                    | ✓                    | ✓                    | ✓                    | ✓         | ✓         |
+| `portfolio`                    | ✗ failed             | ✓                    | ✓                    | ✗ blocked            | ✓                    | ✓                    | ✗ pending | ✗ pending |
+| `compression`                  | ✗ skipped by request | ✗ skipped by request | ✗ skipped by request | ✗ skipped by request | ✗ skipped by request | ✗ skipped by request | ✗ n/a     | ✗ n/a     |
 
-## Commit policy
-
-- **Commit a repository's task changes as soon as that repository reaches green. Do not wait for the other repositories in a multi-repository task.**
-- Before committing, review that repository's diff and status. Stage only task-related changes; exclude unrelated work, caches, generated artifacts, credentials, and secret files.
-- Follow the repository's branch and commit conventions. Create a local commit and verify its hash and clean/remaining status.
-- **After a repository reaches green and its task changes are committed, push that commit from Cloud to the matching verified remote branch so it is available to the user's desktop checkout.** Fetch the remote first and confirm the target branch still has the expected starting commit. Use a normal fast-forward push; never force-push. If the remote advanced, rebase or otherwise integrate only when safe, rerun the full workflow, then push. If the update cannot be integrated safely or permissions reject the push, keep the local commit and report the exact blocker.
-- Do not merge, release, or deploy. The user has explicitly authorized branch pushes as part of this workflow; do not ask for separate approval.
-- If a repository is not green, leave its task changes uncommitted and continue useful work on other repositories. A blocker in one repository must not delay commits for repositories that are already green.
-
-## Reporting
-
-Track results per repository: branch and base commit, checks run, pass/fail/block status, task files changed, and commit hash when green and committed. Distinguish a committed repository from one whose changes are only in a working tree or stash. Do not describe the overall multi-repository task as green while any in-scope repository remains incomplete or blocked.
-
-## Multi-repository requests
-
-- For a request to run quality across multiple repositories, follow the Terra Standards root-level `$all-repos` skill at `.agents/skills/all-repos/SKILL.md`. Its required helper, `.agents/skills/all-repos/scripts/create-repo-chats.mjs`, must be run once with this file passed as `--skill-file`, the selected Cloud environment, and every in-scope repository root. It discovers each repository and provisions all tasks in one parallel batch. Do not create the same tasks individually outside the helper. If a prior batch already created some chats, resume them and provision only missing repositories. For a single repository, follow this skill directly.
-- The all-repositories coordinator owns discovery and task dispatch; this skill owns each repository's quality checks, repairs, commit, and push requirements.
-
-### Required final output
-
-- For a multi-repository sweep, the final response must be **only one Markdown table**: one row per in-scope repository and one column per required check. Use `✓` for passed and `✗` for failed, blocked, or not run. Include repository and outcome metadata (branch/base, commit, push result, or blocker) in the first column or additional metadata columns; do not add prose outside the table.
-- Each cell names its check and shows the mark, for example `✓ quality:all` or `✗ build (EROFS)`. Use `✗` for checks that could not run. Never use a dash or blank cell to imply a pass. A repository is overall green only if every required check cell is `✓` and its task changes are committed.
-
-Example (the columns are the required checks declared by these example repositories):
-
-| Repo                           | Format | Lint | Typecheck | Tests     | Build     | Overall      |
-| ------------------------------ | ------ | ---- | --------- | --------- | --------- | ------------ |
-| `sample-web` / commit `def456` | ✓      | ✓    | ✓         | ✓         | ✓         | ✓            |
-| `sample-api`                   | ✓      | ✓    | ✗ not run | ✗ not run | ✗ blocked | ✗ incomplete |
+For a worker task, return the same table with its single repository row. Use the exact configured command names as headers when they differ from this example.
