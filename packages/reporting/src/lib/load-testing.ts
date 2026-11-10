@@ -46,21 +46,18 @@ HELPERS
 
 // BUDGET VALIDATION
 /**
- * Checks whether a parsed configuration value is a non-array record.
+ * Determines whether an untrusted value is a plain object record.
  *
- * @param value Candidate value read from repository or test configuration.
+ * @param val Value to inspect.
  *
- * @param val
- *
- * @return
+ * @return Whether the value is a non-null, non-array object.
  */
 const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof val === 'object' && !Array.isArray(val);
 /**
  * Validates one partial budget and returns a fresh object.
  *
- * @param val
+ * @param val Candidate budget object to validate.
  * @param label Location used in configuration errors.
- * @param valandidate budget from quality.json or test code.
  *
  * @return A validated partial budget.
  */
@@ -89,7 +86,7 @@ export const validateLoadBudgetOverride = (value: LoadBudgetOverride): LoadBudge
 /**
  * Validates a named budget map.
  *
- * @param val
+ * @param val Candidate map of budget overrides.
  * @param label Location used in configuration errors.
  * @param valandidate map from configuration.
  *
@@ -103,7 +100,7 @@ const budgetMap = (value: unknown, label: string): Record<string, LoadBudgetOver
 /**
  * Checks that a complete budget has an ordered warning/failure boundary.
  *
- * @param val
+ * @param val Complete warning and failure thresholds to validate.
  * @param label Location used in configuration errors.
  * @param valudget to validate.
  *
@@ -130,16 +127,12 @@ export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, override
 		{ failMs: optDefault.failMs ?? rawDefault.failMs ?? DEFAULT_LOAD_BUDGET.failMs, warnMs: optDefault.warnMs ?? rawDefault.warnMs ?? DEFAULT_LOAD_BUDGET.warnMs },
 		'loadTesting.defaultBudget',
 	);
-	/**
-	 * Merges one named budget map over another while retaining unmentioned entries.
+	/** Merges two validated override maps, with additional values taking precedence.
 	 *
-	 * @param base Existing named budgets that retain lower precedence.
-	 * @param additional Named budgets that override matching base entries.
+	 * @param base Existing validated overrides.
+	 * @param additional New validated overrides to apply.
 	 *
-	 * @param base
-	 * @param additional
-	 *
-	 * @return
+	 * @return A merged override map.
 	 */
 	const mergeMaps = (base: Record<string, LoadBudgetOverride>, additional: Record<string, LoadBudgetOverride>): Record<string, LoadBudgetOverride> => {
 		const merged: Record<string, LoadBudgetOverride> = { ...base };
