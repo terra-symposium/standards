@@ -70,18 +70,25 @@ const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 	cell.alignment = { horizontal: 'center', vertical: 'middle' };
 };
 /**
- * Returns the most severe timing grade present in a visual result.
+ * Reads the populated cell values in worksheet order, including empty positions within the row.
  *
- * @param val Normalized visual result whose load measurements should be summarized.
+ * @param row Worksheet row whose values are copied into the aggregate summary.
  *
- * @return The highest grade present, or an empty string when no measurements exist.
+ * @return Cell values from the first column through the row's last populated cell.
+ */
+const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, i) => row.getCell(i + 1).value);
+/**
+ * Chooses the worst timing grade recorded for one test result.
+ *
+ * @param val Result whose timing measurements contribute to the displayed grade.
+ *
+ * @return `fail`, `warning`, `pass`, or an empty string when the result has no timing samples.
  */
 const resultLoadGrade = (val: VisualResult): string => {
 	const counts = loadGradeCounts(val.loadMeasurements || []);
 	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
 };
 
-// RESULT WORKSHEETS
 /**
  * Writes the neutral spreadsheet artifact for a normalized report run.
  *

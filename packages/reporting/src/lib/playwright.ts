@@ -225,6 +225,9 @@ export type ReportingOptions = {
 	screenshotOnlySlideshow?: boolean;
 };
 
+/** Describes one Playwright attachment supplied to the shared reporter. */
+type ReporterAttachment = { body?: Buffer; contentType?: string; name?: string; path?: string };
+
 /*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
@@ -338,6 +341,34 @@ const testIdentity = (
 		viewport,
 		viewportSize: viewportSizeLabel(viewport, viewportCatalog),
 	};
+};
+
+/**
+ * Builds the stable key shared by a test's default and keyed screenshots across viewports.
+ *
+ * @param test Playwright test whose file and title path form the screenshot identity.
+ * @param cfgdProject Configured project name used to remove the viewport suffix.
+ * @param viewportCatalog Viewport definitions used to normalize the project identity.
+ *
+ * @return Stable identity shared by default screenshots and keyed captures across viewports.
+ */
+const screenshotTestGroup = (test: { location: { file: string }; title: string; titlePath: () => string[] }, cfgdProject: string, viewportCatalog: ViewportCatalog): string => {
+	const identity = testIdentity(test, cfgdProject, viewportCatalog);
+	return [identity.project, path.relative(process.cwd(), test.location.file), identity.groups, identity.title].join('\u0000');
+};
+
+/**
+ * Resolves the title path portion used by the stable test budget key.
+ *
+ * @param test Playwright test whose runner title path supplies the stable title segments.
+ *
+ * @return Non-empty suite and test title segments, excluding the spec file entry.
+ */
+const testTitleParts = (test: { location: { file: string }; title: string; titlePath: () => string[] }): string[] => {
+	const file = path.basename(test.location.file);
+	const fullTitlePath = test.titlePath();
+	const fileIdx = fullTitlePath.findIndex((v) => v.endsWith(file));
+	return fullTitlePath.slice(fileIdx >= 0 ? fileIdx + 1 : 0).filter(Boolean);
 };
 
 /**
@@ -712,12 +743,17 @@ export default class ProgressReporter {
 					}, new Map<string, Set<string>>()),
 				].map(([n, c]) => ({ name: n, configuredFiles: [...c] })),
 			],
-			results,
+			results: [...browserResults, ...supplemental.results],
 			runDiagnostics: [...this.runDiagnostics.map(redactEvidence), ...supplemental.diagnostics],
 			loadTestingEnabled: this.options.loadTesting.enabled,
 		});
-		await writeSlideshow(slideshow, this.options.loadTesting.enabled ? results : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
-		process.stdout.write(`Test spreadsheet: ${spreadsheet}\nTest slideshow: ${slideshow}\n`);
+		if (this.options.screenshotOnlySlideshow && !this.finalizeScreenshotRun) process.stdout.write('Screenshot slideshow deferred until the logical run is finalized.\n');
+		else {
+			if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow, { currentRunId: this.screenshotRunId });
+			else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? [...browserResults, ...supplemental.results] : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
+			process.stdout.write(`Test slideshow: ${slideshow}\n`);
+		}
+		process.stdout.write(`Test spreadsheet: ${spreadsheet}\n`);
 		const loadCounts = loadGradeCounts(results.flatMap((r) => r.loadMeasurements || []));
 		if (this.options.loadTesting.enabled) process.stdout.write(`Load budgets: ${loadCounts.pass} pass, ${loadCounts.warning} warning, ${loadCounts.fail} fail.\n`);
 		return loadCounts.fail ? 'failed' : undefined;
