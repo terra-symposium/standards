@@ -59,8 +59,8 @@ const styleHeader = (sheet: ExcelJS.Worksheet): void => {
 /**
  * Applies a timing grade and its semantic color treatment to a cell.
  *
- * @param cell Cell that will display the timing grade.
- * @param grade Grade key used to select the timing color treatment.
+ * @param cell Spreadsheet cell whose value and formatting should reflect the grade.
+ * @param grade Load grade to display, such as `pass`, `warning`, or `fail`.
  */
 const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 	const style = LOAD_STYLES[grade] || LOAD_STYLES.fail;
@@ -70,18 +70,11 @@ const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 	cell.alignment = { horizontal: 'center', vertical: 'middle' };
 };
 /**
+ * Returns the most severe timing grade present in a visual result.
  *
- * @param row Worksheet row whose values are copied into the aggregate summary.
+ * @param val Normalized visual result whose load measurements should be summarized.
  *
- * @return Cell values from the first column through the row's last populated cell.
- */
-const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, i) => row.getCell(i + 1).value);
-/**
- * Chooses the worst timing grade recorded for one test result.
- *
- * @param val Result whose timing measurements contribute to the displayed grade.
- *
- * @return `fail`, `warning`, `pass`, or an empty string when the result has no timing samples.
+ * @return The highest grade present, or an empty string when no measurements exist.
  */
 const resultLoadGrade = (val: VisualResult): string => {
 	const counts = loadGradeCounts(val.loadMeasurements || []);
