@@ -90,8 +90,6 @@ const CJS_JS_JSX_MJS_TS_TSX_REGEX = /\.(?:cjs|js|jsx|mjs|ts|tsx)$/;
  */
 const G_REGEX = () => /-/g;
 const C_M_JS_TS_REGEX = /\.(?:c|m)?(?:js|ts)$/;
-const C_M_JS_TS_X_REGEX = /\.(?:c|m)?(?:js|ts)x?$/;
-const C_M_JS_TS_X_CLASS_2 = /\.(?:(?:c|m)?(?:js|ts)x?)$/;
 const CLI_CMDS = new Set([
 	'quality',
 	'history',

@@ -135,9 +135,9 @@ export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = V
 
 /** Options for the shared responsive Playwright configuration helper. */
 export type ResponsivePlaywrightOptions = {
-	/** Run each scenario only in projects named by its native @viewport:<name> tag. */
+	/** Run scenarios only in projects named by native @viewport:<name> tags. */
 	viewportPolicy?: 'all' | 'declared';
-	/** Viewports available to the suite; defaults to the shared catalog. */
+	/** Viewports available to this suite; defaults to the shared catalog. */
 	viewportCatalog?: ViewportCatalog;
 	/** Project names that represent manual, single-run browser captures. */
 	singleRunProjects?: readonly string[];
@@ -165,9 +165,8 @@ export type ResponsivePlaywrightOptions = {
  * `singleRunProjects`. The helper adds full-page automatic screenshots and the shared
  * evidence reporter while preserving any other configured reporters.
  *
- * @param cfg Playwright configuration whose regular projects should be expanded.
+ * @param cfg Existing Playwright configuration to extend.
  * @param opts Shared matrix and reporting options.
- * @param config Existing Playwright configuration.
  *
  * @return Configuration with responsive projects, native screenshots, and reporting.
  */
@@ -180,56 +179,67 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 		path.resolve(process.cwd(), 'packages/reporting/dist'),
 	];
 	const sharedDist = sharedDistCandidates.find((c) => fs.existsSync(c)) || sharedDistCandidates[0];
-	const projects = (cfg.projects || []) as Array<{ dependencies?: readonly string[]; name?: string; testMatch?: unknown; use?: Record<string, unknown> }>;
+	const resolvedSharedDist = fs.existsSync(sharedDist) ? fs.realpathSync(sharedDist) : sharedDist;
+	const external = [...(cfg.build?.external || []), path.join(resolvedSharedDist, '**')];
+	const projects = (cfg.projects || []) as Array<{ dependencies?: readonly string[]; name?: string; testMatch?: unknown; grep?: unknown; use?: Record<string, unknown> }>;
 	const dependencyProjects = new Set(projects.flatMap((p) => p.dependencies || []));
 	const singleRun = new Set(opts.singleRunProjects || []);
+	/**
+	 * Identifies projects that should run once instead of expanding across viewports.
+	 *
+	 * @param project Playwright project whose dependencies and test pattern are inspected.
+	 * @param idx Project index used to create a stable fallback name.
+	 *
+	 * @return `true` when the project is setup-only and should not expand across viewports.
+	 */
+	const isSetup = (project: (typeof projects)[number], idx: number): boolean => {
+		const name = project.name || `project-${idx + 1}`;
+		const matchText = (Array.isArray(project.testMatch) ? project.testMatch : [project.testMatch]).map((e) => (e instanceof RegExp ? e.source : String(e || ''))).join(' ');
+		return dependencyProjects.has(name) || /setup/i.test(name) || /\.setup\.[cm]?[jt]sx?/i.test(matchText);
+	};
 	const responsiveProjects = projects.flatMap((p, i) => {
 		const baseName = p.name || `project-${i + 1}`;
-		const matchText = (Array.isArray(p.testMatch) ? p.testMatch : [p.testMatch]).map((e) => (e instanceof RegExp ? e.source : String(e || ''))).join(' ');
-		if (dependencyProjects.has(baseName) || /setup/i.test(baseName) || /\.setup\.[cm]?[jt]sx?/i.test(matchText) || singleRun.has(baseName)) return [p];
+		if (isSetup(p, i) || singleRun.has(baseName)) return [p];
 		return viewports.map((v) => ({
 			...p,
 			name: visualProjectName(baseName, v, viewports),
+			...(opts.viewportPolicy === 'declared'
+				? {
+						grep: p.grep
+							? new RegExp(
+									`(?=[\\s\\S]*(?:${p.grep instanceof RegExp ? p.grep.source : p.grep}))(?=[\\s\\S]*@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$))`,
+									p.grep instanceof RegExp ? p.grep.flags : '',
+								)
+							: new RegExp(`(?:^|\\s)@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$)`),
+					}
+				: {}),
 			use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
 		}));
 	});
+	const cfgdReporters = cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : [];
+	const reportingOpts = {
+		viewportCatalog: opts.viewportCatalog,
+		outputRoot: opts.outputRoot,
+		screenshotsDirectory: opts.screenshotsDirectory,
+		supplementalResultsFile: opts.supplementalResultsFile,
+		qualityConfigFile: opts.qualityConfigFile,
+		loadTesting,
+		screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
+	};
 	const reporters = [
-		...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : []).filter((r) => {
+		...cfgdReporters.filter((r) => {
 			const name = Array.isArray(r) ? r[0] : r;
 			return !(typeof name === 'string' && name.includes('@terra-symposium/standards-reporting/playwright'));
 		}),
-		['@terra-symposium/standards-reporting/playwright', { outputRoot: opts.outputRoot, supplementalResultsFile: opts.supplementalResultsFile, qualityConfigFile: opts.qualityConfigFile, loadTesting }],
+		['@terra-symposium/standards-reporting/playwright', reportingOpts],
 	];
 	return {
 		...cfg,
 		metadata: { ...(cfg.metadata || {}), terraLoadTestingEnabled: loadTesting.enabled },
-		build: { ...(cfg.build || {}), external: [...(cfg.build?.external || []), path.join(fs.existsSync(sharedDist) ? fs.realpathSync(sharedDist) : sharedDist, '**')] },
-		outputDir: opts.outputDir || 'test-results/playwright-output',
-		projects: projects.flatMap((p, i) => {
-			const baseName = p.name || `project-${i + 1}`;
-			if (
-				projects.some((project) => (project.dependencies || []).includes(baseName)) ||
-				/setup/i.test(baseName) ||
-				/\.setup\.[cm]?[jt]sx?/i.test((Array.isArray(p.testMatch) ? p.testMatch : [p.testMatch]).map((e) => (e instanceof RegExp ? e.source : String(e || ''))).join(' ')) ||
-				(opts.singleRunProjects || []).includes(baseName)
-			)
-				return [p];
-			return viewports.map((v) => ({
-				...p,
-				name: visualProjectName(baseName, v, viewports),
-				use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
-			}));
-		}),
-		reporter: [
-			...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : []).filter((r) => {
-				const name = Array.isArray(r) ? r[0] : r;
-				return !(typeof name === 'string' && name.includes('@terra-symposium/standards-reporting/playwright'));
-			}),
-			[
-				'@terra-symposium/standards-reporting/playwright',
-				{ outputRoot: opts.outputRoot, supplementalResultsFile: opts.supplementalResultsFile, qualityConfigFile: opts.qualityConfigFile, loadTesting },
-			],
-		],
+		build: { ...(cfg.build || {}), external },
+		outputDir: opts.outputDir || 'tests/results/playwright-output',
+		projects: responsiveProjects,
+		reporter: reporters,
 		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
 	} as T;
 };

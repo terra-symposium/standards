@@ -59,8 +59,8 @@ const styleHeader = (sheet: ExcelJS.Worksheet): void => {
 /**
  * Applies a timing grade and its semantic color treatment to a cell.
  *
- * @param cell Spreadsheet cell whose value and formatting should reflect the grade.
- * @param grade Load grade to display, such as `pass`, `warning`, or `fail`.
+ * @param cell Cell that will display the timing grade.
+ * @param grade Grade key used to select the timing color treatment.
  */
 const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 	const style = LOAD_STYLES[grade] || LOAD_STYLES.fail;
@@ -70,6 +70,15 @@ const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 	cell.alignment = { horizontal: 'center', vertical: 'middle' };
 };
 /**
+ * Reads the populated cell values in worksheet order, including empty positions within the row.
+ *
+ * @param row Worksheet row whose values are copied into the aggregate summary.
+ *
+ * @return Cell values from the first column through the row's last populated cell.
+ */
+const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, i) => row.getCell(i + 1).value);
+/**
+ * Chooses the worst timing grade recorded for one test result.
  *
  * @param val Result whose timing measurements contribute to the displayed grade.
  *
@@ -79,6 +88,7 @@ const resultLoadGrade = (val: VisualResult): string => {
 	const counts = loadGradeCounts(val.loadMeasurements || []);
 	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
 };
+
 /**
  * Writes the neutral spreadsheet artifact for a normalized report run.
  *
@@ -113,18 +123,17 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 		sheet.columns = [{ width: 32 }, ...Array.from({ length: loadEnabled ? 9 : 6 }, () => ({ width: 14 }))];
 	}
 	for (const fileName of orderedFiles(run)) {
-		const vals = resultsForFile(run, fileName);
 		const base =
 			[...fileName]
 				.map((c) => ('\\/:*?[]'.includes(c) ? '_' : c))
 				.join('')
 				.replace(/^'+|'+$/g, '')
 				.slice(0, 31) || 'Results';
-		const used = new Set([...book.worksheets.map((s) => s.name.toLowerCase()), ...['summary', 'projects', 'run diagnostics']]);
 		let sheetName = base;
 		let suffix = 2;
-		while (used.has(sheetName.toLowerCase())) {
-			const label = ` (${suffix++})`;
+		while (new Set([...book.worksheets.map((s) => s.name.toLowerCase()), ...['summary', 'projects', 'run diagnostics']]).has(sheetName.toLowerCase())) {
+			const label = ` (${suffix})`;
+			suffix += 1;
 			sheetName = `${base.slice(0, 31 - label.length)}${label}`;
 		}
 		const sheet = book.addWorksheet(sheetName);
@@ -160,7 +169,7 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 				{ width: 14 },
 				{ width: 18 },
 			];
-		for (const val of vals) {
+		for (const val of resultsForFile(run, fileName)) {
 			const row = sheet.addRow([
 				val.project,
 				val.groups,
@@ -206,10 +215,9 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 		}
 	}
 	if (loadEnabled) {
-		const results = run.results;
 		const sheet = book.addWorksheet('Load timings');
 		sheet.addRow(['File', 'Test title', 'Project', 'Viewport', 'Kind', 'Measurement', 'Duration (ms)', 'Warn at (ms)', 'Fail at (ms)', 'Grade']);
-		for (const result of results) {
+		for (const result of run.results) {
 			for (const measurement of result.loadMeasurements || []) {
 				const row = sheet.addRow([
 					result.file,

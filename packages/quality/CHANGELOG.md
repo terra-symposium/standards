@@ -43,9 +43,15 @@
 
 ## 2.0.8
 
-### Minor Changes
+### Patch Changes
 
-- Add the `terra-quality-dev` launcher so repositories share Quality's port acquisition and dev-server startup behavior.
+- Autofix arbitrary length utilities to Tailwind spacing utilities when the generated declarations match.
+
+## 2.0.7
+
+### Patch Changes
+
+- Load Tailwind v4 design systems through Tailwind's Node runtime so canonical checks can read legacy configuration and plugin modules.
 
 ## 2.0.6
 

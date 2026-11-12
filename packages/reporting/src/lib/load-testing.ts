@@ -46,17 +46,17 @@ HELPERS
 
 // BUDGET VALIDATION
 /**
- * Determines whether an untrusted value is a plain object record.
+ * Checks whether a parsed configuration value is a non-array record.
  *
- * @param val Value to inspect.
+ * @param value Candidate value read from repository or test configuration.
  *
- * @return Whether the value is a non-null, non-array object.
+ * @return `true` when the value is a non-array object.
  */
-const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof val === 'object' && !Array.isArray(val);
+const isRec = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 /**
  * Validates one partial budget and returns a fresh object.
  *
- * @param val Candidate budget object to validate.
+ * @param value Budget from quality.json or test code.
  * @param label Location used in configuration errors.
  *
  * @return A validated partial budget.
@@ -74,7 +74,7 @@ const budgetOverride = (value: unknown, label: string): LoadBudgetOverride => {
 /**
  * Validates and copies a partial budget supplied by a test helper.
  *
- * @param val Partial threshold override to validate.
+ * @param value Partial threshold override supplied by the test helper.
  *
  * @return A validated partial budget.
  */
@@ -86,9 +86,8 @@ export const validateLoadBudgetOverride = (value: LoadBudgetOverride): LoadBudge
 /**
  * Validates a named budget map.
  *
- * @param val Candidate map of budget overrides.
+ * @param value Named budget map from configuration.
  * @param label Location used in configuration errors.
- * @param valandidate map from configuration.
  *
  * @return A validated map keyed by test identity or measurement name.
  */
@@ -100,9 +99,8 @@ const budgetMap = (value: unknown, label: string): Record<string, LoadBudgetOver
 /**
  * Checks that a complete budget has an ordered warning/failure boundary.
  *
- * @param val Complete warning and failure thresholds to validate.
+ * @param value Complete warning and failure thresholds to validate.
  * @param label Location used in configuration errors.
- * @param valudget to validate.
  *
  * @return The validated budget.
  */
@@ -127,12 +125,13 @@ export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, override
 		{ failMs: optDefault.failMs ?? rawDefault.failMs ?? DEFAULT_LOAD_BUDGET.failMs, warnMs: optDefault.warnMs ?? rawDefault.warnMs ?? DEFAULT_LOAD_BUDGET.warnMs },
 		'loadTesting.defaultBudget',
 	);
-	/** Merges two validated override maps, with additional values taking precedence.
+	/**
+	 * Merges one named budget map over another while retaining unmentioned entries.
 	 *
-	 * @param base Existing validated overrides.
-	 * @param additional New validated overrides to apply.
+	 * @param base Existing named budgets that retain lower precedence.
+	 * @param additional Named budgets that override matching base entries.
 	 *
-	 * @return A merged override map.
+	 * @return A new map with additional budgets merged over the base entries.
 	 */
 	const mergeMaps = (base: Record<string, LoadBudgetOverride>, additional: Record<string, LoadBudgetOverride>): Record<string, LoadBudgetOverride> => {
 		const merged: Record<string, LoadBudgetOverride> = { ...base };
@@ -207,10 +206,9 @@ export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => 
  * Resolves and grades one measurement using test/helper overrides, named config, and defaults.
  *
  * @param input Raw timing measurement.
- * @param cfg Normalized load-testing settings containing named and default budgets.
+ * @param cfg Normalized timing settings used as the fallback budget source.
  * @param testId Stable test key for per-test budgets.
  * @param testOverride Optional budget set directly by the test fixture.
- * @param cfgrmalized repository timing settings.
  *
  * @return A normalized measurement ready for artifacts.
  */
@@ -243,18 +241,20 @@ export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'gr
  * Times an operation, records its duration even when it throws, and preserves its value/error.
  *
  * @param name Stable human-readable operation name.
- * @param op Operation to time and invoke.
- * @param rec Callback that receives the elapsed measurement.
+ * @param op Operation whose elapsed time is recorded, including when it throws.
+ * @param rec Callback that receives the completed measurement.
  * @param budget Optional helper-level budget override.
  *
  * @return The operation result, or its original rejection after recording elapsed time.
  */
 export const timeLoadOperation = async <T>(name: string, op: () => T | Promise<T>, rec: (measurement: LoadMeasurementInput) => void, budget?: LoadBudgetOverride): Promise<T> => {
 	if (!name.trim()) throw new Error('A named load measurement is required.');
-	const timing = { budget: budget ? validateLoadBudgetOverride(budget) : undefined, startedAt: performance.now() };
-	try {
-		return await op();
-	} finally {
-		rec({ name, kind: 'operation', durationMs: performance.now() - timing.startedAt, ...(timing.budget ? { budget: timing.budget } : {}) });
-	}
+	const valid = budget ? validateLoadBudgetOverride(budget) : undefined;
+	return await (async (start) => {
+		try {
+			return await op();
+		} finally {
+			rec({ name, kind: 'operation', durationMs: performance.now() - start, ...(valid ? { budget: valid } : {}) });
+		}
+	})(performance.now());
 };

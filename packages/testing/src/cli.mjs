@@ -13,10 +13,11 @@ HELPERS
 //////////////////////////////////////////////////*/
 
 /**
+ * Parses the workspace test-runner command-line options.
  *
- * @param args
+ * @param args Arguments following the CLI executable name.
  *
- * @return
+ * @return The selected root, manifest, suites, and shared-suite mode.
  */
 function parseArgs(args) {
 	const [cmd, ...rest] = args;

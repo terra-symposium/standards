@@ -239,10 +239,251 @@ const previewImg = async (file: string, viewportSize: string): Promise<{ data: s
  * @return Numeric viewport width, or a final sort value when unavailable.
  */
 const viewportWidth = (r: VisualResult): number => Number.parseInt(r.viewportSize.split('×')[0] || '', 10) || Number.MAX_SAFE_INTEGER;
-/** Optional visible and metadata overrides for a slideshow artifact. */
-export type SlideshowOptions = { title?: string; author?: string; company?: string; subject?: string; loadTestingEnabled?: boolean };
-/** One test result paired with a graded timing measurement for the report. */
-type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['loadMeasurements']>[number] };
+/**
+ * Returns the highest-priority load grade recorded for one result.
+ *
+ * @param r Result whose load measurements are summarized.
+ *
+ * @return `fail`, `warning`, or `pass`, or an empty string when no grade exists.
+ */
+const resultLoadGrade = (r: VisualResult): string => {
+	const counts = loadGradeCounts(r.loadMeasurements || []);
+	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
+};
+/**
+ * Builds the visible review copy and diagnostics for one result.
+ *
+ * @param r Result metadata and diagnostics to describe.
+ * @param review Screenshot review cues to include.
+ *
+ * @return Text shown beside the screenshot and in speaker notes.
+ */
+const slideCopy = (r: VisualResult, review: ImgReview): string => {
+	const grade = resultLoadGrade(r);
+	const measurements = r.loadMeasurements || [];
+	const lines = [
+		`${r.project} · ${r.viewport} · ${r.viewportSize}`,
+		r.groups || r.file,
+		`Status: ${r.status}${r.duration ? ` · ${r.duration} ms` : ''}${grade ? ` · Load: ${grade}` : ''}`,
+		...measurements.map((i) => `Load ${i.kind}: ${i.name} — ${i.durationMs.toFixed(1)} ms (${i.grade}; warn ${i.budget.warnMs} / fail ${i.budget.failMs} ms)`),
+		'',
+		...review.cues.map((c) => `• ${c}`),
+	];
+	if (r.error) lines.push('', `Test error: ${r.error}`);
+	if (r.browserErrors) lines.push('', `Browser: ${r.browserErrors}`);
+	if (r.terminalErrors) lines.push('', `Terminal: ${r.terminalErrors}`);
+	return lines.join('\n');
+};
+/**
+ * Adds a responsive comparison slide for results sharing one test identity.
+ *
+ * @param presentation Presentation receiving the slide.
+ * @param group Results for the same test across one or more viewports.
+ * @param slideNumber One-based slide number shown in the title.
+ * @param colors Palette used for slide surfaces, labels, and separators.
+ *
+ * @return A promise that resolves after the comparison slide is added.
+ */
+const addResponsiveSlide = async (presentation: Presentation, group: readonly VisualResult[], slideNumber: number, colors: ReportColors): Promise<void> => {
+	const first = group[0];
+	if (!first) return;
+	const slide = presentation.addSlide();
+	slide.background = { color: colors.surface };
+	addReportTitle(slide, `${String(slideNumber).padStart(3, '0')}  ${first.title}`, colors);
+	slide.addText(`${first.project} · responsive comparison · ${first.groups || first.file}`, {
+		color: colors.muted,
+		fontFace: 'Authentic Sans',
+		fontSize: 9,
+		margin: 0,
+		x: 0.55,
+		y: 0.91,
+		w: 12.2,
+		h: 0.2,
+	});
+	slide.addShape(presentation.ShapeType.line, { line: { color: colors.line, width: 0.8 }, x: 0.55, y: 1.15, w: 12.2, h: 0 });
+	const notes: string[] = [];
+	const gap = 0.12;
+	const cols = Math.min(3, group.length);
+	const rows = Math.ceil(group.length / cols);
+	const width = (12.55 - gap * (cols - 1)) / cols;
+	const height = (5.86 - gap * (rows - 1)) / rows;
+	for (const [idx, r] of group.entries()) {
+		const row = Math.floor(idx / cols);
+		const x = 0.38 + (idx % cols) * (width + gap);
+		const y = 1.22 + row * (height + gap);
+		slide.addShape(presentation.ShapeType.roundRect, { fill: { color: colors.surface }, line: { color: colors.line, width: 1 }, x, y, w: width, h: height, rectRadius: 0.04 });
+		const loadGrade = resultLoadGrade(r);
+		slide.addText(`${r.viewport} · ${r.viewportSize} · ${r.status}${loadGrade ? ` · Load ${loadGrade}` : ''}`, {
+			color: colors.accent,
+			fontFace: 'Authentic Sans',
+			fontSize: 8,
+			margin: 0,
+			x: x + 0.12,
+			y: y + 0.1,
+			w: width - 0.24,
+			h: 0.2,
+		});
+		if (r.screenshot && fs.existsSync(r.screenshot)) {
+			const review = await reviewImg(r.screenshot, r);
+			const preview = await previewImg(r.screenshot, r.viewportSize);
+			slide.addImage({ data: preview.data, ...fitImg(preview.width, preview.height, x + 0.08, y + 0.38, width - 0.16, height - 0.46) });
+			notes.push(`${r.viewport}: full-page screenshot images/${path.basename(r.screenshot)}\n${slideCopy(r, review)}`);
+		} else {
+			slide.addText('SCREENSHOT MISSING', { align: 'center', color: colors.secondary, fontFace: 'Authentic Sans', fontSize: 12, x: x + 0.2, y: y + height / 2 - 0.14, w: width - 0.4, h: 0.28 });
+			notes.push(`${r.viewport}: no screenshot captured`);
+		}
+	}
+	slide.addNotes(notes.join('\n\n'));
+};
+/**
+ * Reads persisted screenshot records and labels captures outside the latest run as historical.
+ *
+ * @param dir Directory containing capture records and the optional run marker.
+ * @param currentRunId Run ID or IDs considered current; when omitted, the marker's run is selected.
+ *
+ * @return Valid captures with resolved image paths and current, historical, or incomplete provenance.
+ */
+export const readScreenshotCapturesFromDirectory = (dir: string, currentRunId?: string | readonly string[]): ScreenshotCapture[] => {
+	if (!fs.existsSync(dir)) return [];
+	let markerRunId: string | undefined;
+	let collectionFinished: boolean | undefined;
+	const currentRunIds = new Set(typeof currentRunId === 'string' ? [currentRunId] : currentRunId || []);
+	let currentCaptureGroups: Map<string, Set<string>> | undefined;
+	try {
+		const run = JSON.parse(fs.readFileSync(path.join(dir, '.terra-playwright-run.json'), 'utf8')) as {
+			runId: string;
+			collectionFinished?: boolean;
+			expectedCaptureGroups?: Array<{ group: string; viewports: string[] }>;
+		};
+		markerRunId = run.runId;
+		collectionFinished = run.collectionFinished;
+		if (!currentRunIds.size) currentRunIds.add(run.runId);
+		if (currentRunIds.has(run.runId) && Array.isArray(run.expectedCaptureGroups))
+			currentCaptureGroups = new Map(
+				run.expectedCaptureGroups
+					.filter((i) => i && typeof i.group === 'string' && Array.isArray(i.viewports) && i.viewports.every((viewport) => typeof viewport === 'string'))
+					.map(({ group: g, viewports: v }) => [g, new Set(v)]),
+			);
+	} catch {
+		// Legacy folders have no current-run marker; their captures are historical.
+	}
+	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e): ScreenshotCapture[] => {
+		if (!e.isFile() || !e.name.endsWith('.json')) return [];
+		try {
+			const row: unknown = JSON.parse(fs.readFileSync(path.join(dir, e.name), 'utf8'));
+			if (!row || typeof row !== 'object') return [];
+			const capture = row as Record<string, unknown>;
+			if (
+				typeof capture.group !== 'string' ||
+				typeof capture.key !== 'string' ||
+				typeof capture.title !== 'string' ||
+				typeof capture.viewport !== 'string' ||
+				typeof capture.viewportSize !== 'string' ||
+				typeof capture.screenshot !== 'string'
+			)
+				return [];
+			const group = capture.group;
+			const viewport = capture.viewport;
+			const screenshot = path.isAbsolute(capture.screenshot)
+				? capture.screenshot
+				: [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find((candidate) => fs.existsSync(candidate));
+			if (!screenshot || !fs.existsSync(screenshot)) return [];
+			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
+			const currentTest =
+				currentCaptureGroups?.size && captureRunId === markerRunId
+					? [...currentCaptureGroups].some(([expectedGroup, viewports]) => group.startsWith(`${expectedGroup}\u0000`) && viewports.has(viewport))
+					: currentCaptureGroups && captureRunId === markerRunId
+						? false
+						: true;
+			return [
+				{
+					group: capture.group,
+					key: capture.key,
+					title: capture.title,
+					viewport: capture.viewport,
+					viewportSize: capture.viewportSize,
+					screenshot,
+					retry: typeof capture.retry === 'number' ? capture.retry : 0,
+					runId: typeof capture.runId === 'string' ? capture.runId : undefined,
+					capturedAt: typeof capture.capturedAt === 'string' ? capture.capturedAt : undefined,
+					historical: !captureRunId || !currentRunIds.has(captureRunId) || !currentTest,
+					incomplete: typeof captureRunId === 'string' && captureRunId === markerRunId && currentRunIds.has(captureRunId) && collectionFinished === false && currentTest,
+				},
+			];
+		} catch {
+			return [];
+		}
+	});
+};
+/**
+ * Adds a run-level load summary slide and names the slowest measurements.
+ *
+ * @param presentation Presentation receiving the summary slide.
+ * @param results Results whose load measurements are summarized.
+ * @param colors Palette used for the summary slide's background and text.
+ */
+const addLoadSummarySlide = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): void => {
+	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
+	const counts = loadGradeCounts(measurements.map(({ measurement: m }) => m));
+	const slowest = [...measurements].sort((a, b) => b.measurement.durationMs - a.measurement.durationMs).slice(0, 6);
+	const slide = presentation.addSlide();
+	slide.background = { color: colors.surface };
+	addReportTitle(slide, 'Load timing summary', colors);
+	slide.addText(`${measurements.length} measurements   ·   ${counts.pass} pass   ·   ${counts.warning} warning   ·   ${counts.fail} fail`, {
+		color: colors.accent,
+		fontFace: 'Authentic Sans',
+		fontSize: 17,
+		margin: 0,
+		x: 0.58,
+		y: 1.18,
+		w: 12.1,
+		h: 0.35,
+	});
+	slide.addText(
+		slowest.length
+			? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${m.durationMs.toFixed(1)} ms  ${r.file} · ${r.title} · ${m.name}`).join('\n')}`
+			: 'No load measurements were collected.',
+		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
+	);
+};
+/**
+ * Adds paginated slides containing every individual test, page, and operation measurement.
+ *
+ * @param presentation Presentation receiving the detail slides.
+ * @param results Results whose individual load measurements are listed.
+ * @param colors Palette used for the detail slides' background and text.
+ *
+ * @return Number of detail slides added.
+ */
+const addLoadDetailSlides = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): number => {
+	const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
+	const pageSize = 12;
+	const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
+	for (let page = 0; page < pages; page += 1) {
+		const lines = measurements
+			.slice(page * pageSize, (page + 1) * pageSize)
+			.map(
+				({ result: r, measurement: m }) =>
+					`${m.grade.toUpperCase().padEnd(7)} ${m.durationMs.toFixed(1).padStart(9)} ms  ${m.kind.padEnd(9)} ${r.file} · ${r.title} · ${m.name}  [warn ${m.budget.warnMs} / fail ${m.budget.failMs} ms]`,
+			);
+		const slide = presentation.addSlide();
+		slide.background = { color: colors.surface };
+		addReportTitle(slide, `Load timing details ${page + 1}/${pages}`, colors);
+		slide.addText(lines.join('\n') || 'No load measurements were collected.', {
+			color: colors.ink,
+			fontFace: 'Authentic Sans',
+			fontSize: 11,
+			fit: 'shrink',
+			margin: 0.08,
+			valign: 'mid',
+			x: 0.55,
+			y: 1.1,
+			w: 12.2,
+			h: 5.95,
+		});
+	}
+	return pages;
+};
 /**
  * Writes screenshot-backed results as single-viewport or responsive review slides.
  *
@@ -265,29 +506,7 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 	presentation.title = opts.title || 'Test evidence slideshow';
 	let slideNumber = 0;
 	if (loadEnabled) {
-		const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
-		const counts = loadGradeCounts(measurements.map(({ measurement }) => measurement));
-		const slowest = [...measurements].sort((a, b) => b.measurement.durationMs - a.measurement.durationMs).slice(0, 6);
-		const slide = presentation.addSlide();
-		slide.background = { color: COLOURS.surface };
-		slide.addText('Load timing summary', { bold: true, color: COLOURS.ink, fontFace: 'Aptos Display', fontSize: 26, margin: 0, x: 0.55, y: 0.45, w: 12.2, h: 0.5 });
-		slide.addText(`${measurements.length} measurements   ·   ${counts.pass} pass   ·   ${counts.warning} warning   ·   ${counts.fail} fail`, {
-			bold: true,
-			color: COLOURS.accent,
-			fontFace: 'Aptos',
-			fontSize: 17,
-			margin: 0,
-			x: 0.58,
-			y: 1.28,
-			w: 12.1,
-			h: 0.35,
-		});
-		slide.addText(
-			slowest.length
-				? `Slowest measurements\n${slowest.map(({ result: r, measurement }) => `${measurement.grade.toUpperCase()}  ${measurement.durationMs.toFixed(1)} ms  ${r.file} · ${r.title} · ${measurement.name}`).join('\n')}`
-				: 'No load measurements were collected.',
-			{ color: COLOURS.ink, fontFace: 'Aptos', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
-		);
+		addLoadSummarySlide(presentation, results, colors);
 		slideNumber += 1;
 	}
 
@@ -303,106 +522,12 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 			const prev = byViewport.get(result.viewport);
 			if (!prev || result.retry >= prev.retry) byViewport.set(result.viewport, result);
 		}
-		const responsiveGroup = [...byViewport.values()].sort((a, b) => viewportWidth(a) - viewportWidth(b));
-		const first = responsiveGroup[0];
-		if (!first) continue;
-		slideNumber += 1;
-		const slide = presentation.addSlide();
-		slide.background = { color: COLOURS.surface };
-		slide.addText(`${String(slideNumber).padStart(3, '0')}  ${first.title}`, {
-			bold: true,
-			color: COLOURS.ink,
-			fit: 'shrink',
-			fontFace: 'Aptos Display',
-			fontSize: 18,
-			margin: 0,
-			x: 0.38,
-			y: 0.22,
-			w: 12.55,
-			h: 0.34,
-		});
-		slide.addText(`${first.project} · responsive comparison · ${first.groups || first.file}`, {
-			color: COLOURS.muted,
-			fontFace: 'Aptos',
-			fontSize: 8.5,
-			margin: 0,
-			x: 0.38,
-			y: 0.62,
-			w: 12.55,
-			h: 0.2,
-		});
-		slide.addShape(presentation.ShapeType.line, { line: { color: COLOURS.line, width: 1 }, x: 0.38, y: 0.9, w: 12.55, h: 0 });
-		const notes: string[] = [];
-		const gap = 0.12;
-		const cols = Math.min(3, responsiveGroup.length);
-		const rows = Math.ceil(responsiveGroup.length / cols);
-		const width = (12.55 - gap * (cols - 1)) / cols;
-		const height = (6.02 - gap * (rows - 1)) / rows;
-		for (const [idx, r] of responsiveGroup.entries()) {
-			const x = 0.38 + (idx % cols) * (width + gap);
-			const y = 1.02 + Math.floor(idx / cols) * (height + gap);
-			slide.addShape(presentation.ShapeType.roundRect, { fill: { color: 'FFFFFF' }, line: { color: COLOURS.line, width: 1 }, x, y, w: width, h: height, rectRadius: 0.04 });
-			const gradeCounts = loadGradeCounts(r.loadMeasurements || []);
-			const loadGrade = gradeCounts.fail ? 'fail' : gradeCounts.warning ? 'warning' : gradeCounts.pass ? 'pass' : '';
-			slide.addText(`${r.viewport} · ${r.viewportSize} · ${r.status}${loadGrade ? ` · Load ${loadGrade}` : ''}`, {
-				bold: true,
-				color: COLOURS.accent,
-				fontFace: 'Aptos',
-				fontSize: 7.2,
-				margin: 0,
-				x: x + 0.12,
-				y: y + 0.1,
-				w: width - 0.24,
-				h: 0.2,
-			});
-			if (r.screenshot && fs.existsSync(r.screenshot)) {
-				const reviewMetadata = await sharp(r.screenshot).metadata();
-				const cues: string[] = [];
-				if ((reviewMetadata.height || 0) > (reviewMetadata.width || 0) * 2.2) cues.push('Long full-page capture: inspect vertical rhythm, repeated whitespace, and section transitions.');
-				if (r.viewport !== 'xl') cues.push(`Responsive capture: inspect breakpoint changes at ${r.viewportSize}, especially wrapping, navigation, grids, and overflow.`);
-				if (r.browserErrors) cues.push('Browser diagnostics were captured; check whether the visible surface reflects the reported error.');
-				if (r.terminalErrors) cues.push('Terminal diagnostics were captured; compare the visible state with the runtime warning or failure.');
-				if (r.status !== 'passed') cues.push(`Test status is ${r.status}; confirm whether the visible defect is causal or incidental.`);
-				if (!cues.length) cues.push('Inspect alignment, text wrapping, control density, whitespace, and visual hierarchy for issues not covered by assertions.');
-				const previewMetadata = await sharp(r.screenshot).metadata();
-				const previewWidth = previewMetadata.width || 1;
-				const [viewportWidth, viewportHeight] = r.viewportSize.split('×').map((value) => Number.parseInt(value, 10));
-				const previewHeight = Math.min(
-					previewMetadata.height || 1,
-					Math.max(1, viewportWidth && viewportHeight ? Math.round((previewWidth * viewportHeight) / viewportWidth) : Math.round(previewWidth / 0.38)),
-				);
-				const scale = Math.min((width - 0.16) / Math.max(previewWidth, 1), (height - 0.46) / Math.max(previewHeight, 1));
-				const fittedWidth = previewWidth * scale;
-				const fittedHeight = previewHeight * scale;
-				slide.addImage({
-					data: `data:image/png;base64,${(await sharp(r.screenshot).extract({ height: previewHeight, left: 0, top: 0, width: previewWidth }).png().toBuffer()).toString('base64')}`,
-					h: fittedHeight,
-					w: fittedWidth,
-					x: x + 0.08 + (width - 0.16 - fittedWidth) / 2,
-					y: y + 0.38 + (height - 0.46 - fittedHeight) / 2,
-				});
-				notes.push(
-					`${r.viewport}: full-page screenshot images/${path.basename(r.screenshot)}\n${[
-						`${r.project} · ${r.viewport} · ${r.viewportSize}`,
-						r.groups || r.file,
-						`Status: ${r.status}${r.duration ? ` · ${r.duration} ms` : ''}${loadGrade ? ` · Load: ${loadGrade}` : ''}`,
-						...(r.loadMeasurements || []).map(
-							(measurement) =>
-								`Load ${measurement.kind}: ${measurement.name} — ${measurement.durationMs.toFixed(1)} ms (${measurement.grade}; warn ${measurement.budget.warnMs} / fail ${measurement.budget.failMs} ms)`,
-						),
-						'',
-						...cues.map((cue) => `• ${cue}`),
-						...(r.error ? ['', `Test error: ${r.error}`] : []),
-						...(r.browserErrors ? ['', `Browser: ${r.browserErrors}`] : []),
-						...(r.terminalErrors ? ['', `Terminal: ${r.terminalErrors}`] : []),
-					].join('\n')}`,
-				);
-			} else {
-				slide.addText('SCREENSHOT MISSING', { align: 'center', bold: true, color: '9A3412', fontFace: 'Aptos', fontSize: 12, x: x + 0.2, y: y + height / 2 - 0.14, w: width - 0.4, h: 0.28 });
-				notes.push(`${r.viewport}: no screenshot captured`);
-			}
-		}
-		slide.addNotes(notes.join('\n\n'));
+		await addResponsiveSlide(
+			presentation,
+			[...byViewport.values()].sort((a, b) => viewportWidth(a) - viewportWidth(b)),
+			++slideNumber,
+			colors,
+		);
 	}
 
 	// ENSURE EMPTY RUNS STILL PRODUCE A REVIEWABLE DECK
@@ -412,54 +537,9 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 		addReportTitle(slide, 'Test evidence slideshow', colors);
 		slide.addText('No browser test results were collected in this run.', { color: colors.ink, fontFace: 'Authentic Sans', fontSize: 16, x: 0.55, y: 1.05, w: 12.2, h: 0.5 });
 	}
-	if (loadEnabled) {
-		const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
-		const pageSize = 12;
-		const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
-		for (let page = 0; page < pages; page += 1) {
-			const slide = presentation.addSlide();
-			slide.background = { color: COLOURS.surface };
-			slide.addText(`Load timing details ${page + 1}/${pages}`, { bold: true, color: COLOURS.ink, fontFace: 'Aptos Display', fontSize: 22, margin: 0, x: 0.55, y: 0.4, w: 12.2, h: 0.45 });
-			slide.addText(
-				measurements
-					.slice(page * pageSize, (page + 1) * pageSize)
-					.map(
-						({ result: r, measurement }) =>
-							`${measurement.grade.toUpperCase().padEnd(7)} ${measurement.durationMs.toFixed(1).padStart(9)} ms  ${measurement.kind.padEnd(9)} ${r.file} · ${r.title} · ${measurement.name}  [warn ${measurement.budget.warnMs} / fail ${measurement.budget.failMs} ms]`,
-					)
-					.join('\n') || 'No load measurements were collected.',
-				{ color: COLOURS.ink, fontFace: 'Aptos', fontSize: 11, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.55, y: 1.05, w: 12.2, h: 5.95 },
-			);
-		}
-	}
-	if (loadEnabled) {
-		const measurements: LoadRow[] = results.flatMap((r) => (r.loadMeasurements || []).map((measurement) => ({ result: r, measurement })));
-		const pageSize = 12;
-		const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
-		for (let page = 0; page < pages; page += 1) {
-			const lines = measurements
-				.slice(page * pageSize, (page + 1) * pageSize)
-				.map(
-					({ result: r, measurement }) =>
-						`${measurement.grade.toUpperCase().padEnd(7)} ${measurement.durationMs.toFixed(1).padStart(9)} ms  ${measurement.kind.padEnd(9)} ${r.file} · ${r.title} · ${measurement.name}  [warn ${measurement.budget.warnMs} / fail ${measurement.budget.failMs} ms]`,
-				);
-			const slide = presentation.addSlide();
-			slide.background = { color: COLOURS.surface };
-			slide.addText(`Load timing details ${page + 1}/${pages}`, { bold: true, color: COLOURS.ink, fontFace: 'Aptos Display', fontSize: 22, margin: 0, x: 0.55, y: 0.4, w: 12.2, h: 0.45 });
-			slide.addText(lines.join('\n') || 'No load measurements were collected.', {
-				color: COLOURS.ink,
-				fontFace: 'Aptos',
-				fontSize: 11,
-				fit: 'shrink',
-				margin: 0.08,
-				valign: 'mid',
-				x: 0.55,
-				y: 1.05,
-				w: 12.2,
-				h: 5.95,
-			});
-		}
-	}
+
+	// APPEND TIMING DETAILS AND WRITE THE DECK
+	if (loadEnabled) addLoadDetailSlides(presentation, results, colors);
 	await presentation.writeFile({ fileName: file });
 	await neutralizeApplicationMetadata(file);
 };

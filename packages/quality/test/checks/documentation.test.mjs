@@ -486,6 +486,7 @@ void [read, incomplete, commentText];
 			['summary', '<TSDoc summary>', 'add a meaningful description for this TSDoc block'],
 			['param', '@param missing', 'add a meaningful description for @param missing'],
 			['tag', '@deprecated', 'add a meaningful description for @deprecated'],
+			['return', '@return', 'document the value returned by this function'],
 		],
 	);
 	assert.ok(findings.every((f) => f.severity === 'error'));

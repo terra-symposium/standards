@@ -57,36 +57,36 @@ export function withErrorBoundary<P extends object>(ComponentToWrap: React.Compo
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 	state: ErrorBoundaryState = { error: null };
 	/**
-	 * Derives fallback state when a descendant throws while rendering.
+	 * Stores a descendant render error so the boundary switches to its fallback.
 	 *
-	 * @param err Render error caught by React.
+	 * @param err Error caught while rendering a child.
 	 *
-	 * @return State that makes the boundary render its fallback UI.
+	 * @return State containing the captured error.
 	 */
 	static getDerivedStateFromError(err: Error): ErrorBoundaryState {
 		return { error: err };
 	}
 	/**
-	 * Reports a caught descendant error through the boundary's configured callback.
+	 * Reports a captured render error with its component stack when a callback is configured.
 	 *
-	 * @param err Error thrown by a descendant while rendering.
-	 * @param info React metadata describing the failed component tree.
+	 * @param err Error caught while rendering a child.
+	 * @param info React component stack captured for the failed render.
 	 */
 	componentDidCatch(err: Error, info: React.ErrorInfo): void {
 		this.props.onError?.(err, { name: this.props.name ?? 'Component', componentStack: info.componentStack ?? null });
 	}
 	/**
-	 * Clears the stored error when the boundary's reset key changes.
+	 * Clears the captured error when the boundary receives a new reset key.
 	 *
-	 * @param prev Props from the previous render.
+	 * @param prev Props from the previous render, used to detect reset-key changes.
 	 */
 	componentDidUpdate(prev: ErrorBoundaryProps): void {
 		if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null });
 	}
 	/**
-	 * Renders the children normally or the configured fallback after an error.
+	 * Renders the children until an error is captured, then renders fallback content.
 	 *
-	 * @return Child content or an accessible fallback element.
+	 * @return The children, configured fallback, or default alert.
 	 */
 	render(): React.ReactNode {
 		if (!this.state.error) return this.props.children;

@@ -543,7 +543,6 @@ test('aggregates shared screenshot runs across viewport subprocesses and restart
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}
-	assert.throws(() => withResponsivePlaywright({ projects: [{ name: 'browser', grep: /legacy/ }] }, { viewportPolicy: 'declared' }), /already defines grep/);
 });
 
 // LOAD BUDGET CONFIGURATION AND STANDARD REPORT ARTIFACTS

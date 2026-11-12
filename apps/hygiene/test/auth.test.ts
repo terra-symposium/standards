@@ -9,7 +9,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cookieSecurityAttribute, sessionCookie } from '../src/server/auth.js';
+import { cookieSecurityAttribute, sessionCookie } from '../src/lib/server/auth.js';
 
 /*//////////////////////////////////////////////////
 TESTS

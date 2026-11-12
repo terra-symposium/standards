@@ -11,7 +11,6 @@ IMPORTS
 import ts from 'typescript';
 import { displayPath, srcFiles } from '@terra-symposium/standards-quality-core';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { sourceKind } from './source-kind.js';
 
 // TYPES
 import type { QualityAnalysis, QualityCfg } from '@terra-symposium/standards-quality-core';
@@ -249,7 +248,7 @@ export function fixDisplayNames(cfg: QualityCfg, analysis?: QualityAnalysis): { 
 	for (const file of analysis?.files ?? srcFiles(cfg)) {
 		if (!/\.(?:c|m)?(?:js|jsx|ts|tsx)$/.test(file)) continue;
 		const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
-		const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, sourceKind(file));
+		const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, scriptKind(file));
 		if ((parsed as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length) continue;
 		const edits = new Map<number, { indent: string; names: string[] }>();
 		for (const candidate of candidatesForFile(file, analysis)) {
