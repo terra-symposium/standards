@@ -22,6 +22,8 @@ import { VISUAL_VIEWPORTS } from './viewports.js';
 // TYPES
 import type { VisualResult } from './core.js';
 
+const require = createRequire(import.meta.url);
+
 /*//////////////////////////////////////////////////
 TYPES
 //////////////////////////////////////////////////*/
@@ -45,7 +47,190 @@ type Presentation = {
 	};
 	writeFile: (options: { fileName: string }) => Promise<string>;
 };
-const COLOURS = { accent: '1F4E78', ink: '16202A', line: 'D8DEE6', muted: '52606D', surface: 'F5F7FA' };
+/** Styling tokens translated to the format expected by the PowerPoint writer. */
+type TerraDocumentBrand = { colors: { ink: string; line: string; muted: string; paper: string; primaryStrong: string; primarySoft: string; secondary: string }; fonts: { body: string } };
+/** Office-compatible hex colors used to keep slide layout code independent of brand tokens. */
+type ReportColors = { accent: string; ink: string; line: string; muted: string; surface: string; secondary: string; selected: string };
+
+/** Holds screenshot dimensions and review cues for one slide image. */
+type ImgReview = { cues: string[]; height: number; width: number };
+
+/** Optional visible and metadata overrides for a slideshow artifact. */
+export type SlideshowOptions = { title?: string; author?: string; company?: string; subject?: string; loadTestingEnabled?: boolean };
+
+/** A named screenshot collected by the shared Playwright visual-capture fixture. */
+export type ScreenshotCapture = {
+	/** Stable test- and application-scoped group key shared across viewports. */
+	group: string;
+	/** Stable capture key shared across responsive projects. */
+	key: string;
+	/** Human-readable scenario label shown above its screenshot group. */
+	title: string;
+	/** Responsive viewport name. */
+	viewport: string;
+	/** Human-readable viewport dimensions. */
+	viewportSize: string;
+	/** Accessible screenshot file. */
+	screenshot: string;
+	/** Retry number used to select the final capture for each viewport. */
+	retry?: number;
+	/** Run that produced this capture. Missing IDs identify legacy evidence. */
+	runId?: string;
+	/** Time this capture was persisted. */
+	capturedAt?: string;
+	/** True when the capture predates the latest run marker in its directory. */
+	historical?: boolean;
+	/** True when this capture belongs to the active run and that run has not finalized. */
+	incomplete?: boolean;
+};
+
+/** Presentation metadata and optional logical-run selection for screenshot-only captures. */
+export type ScreenshotSlideshowOptions = {
+	title?: string;
+	author?: string;
+	company?: string;
+	subject?: string;
+	/** Restrict a directory rebuild to this run; omit it to include historical captures. */
+	currentRunId?: string;
+	/** Restrict a directory-tree rebuild to one or more current run IDs per top-level repository folder. */
+	currentRunIdsBySource?: Record<string, string | string[]>;
+};
+
+/** One repository's durable screenshot directory and optional exact Playwright run. */
+export type ScreenshotDirectorySource = { label: string; directory: string; runId?: string };
+
+/** One test result paired with a graded timing measurement for the report. */
+type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['loadMeasurements']>[number] };
+
+/*//////////////////////////////////////////////////
+HELPERS
+//////////////////////////////////////////////////*/
+
+/**
+ * Normalizes a CSS hex color for the Office presentation API.
+ *
+ * @param value CSS hex color, with or without its leading `#`.
+ *
+ * @return Uppercase hexadecimal digits without the leading `#`.
+ */
+const officeColor = (value: string): string => value.replace(/^#/, '').toUpperCase();
+/**
+ * Converts space-separated RGB channels into a padded CSS hex color.
+ *
+ * @param channels RGB channel values separated by spaces.
+ *
+ * @return Hex color including its leading `#`.
+ */
+const hexColor = (channels: string): string =>
+	`#${channels
+		.split(' ')
+		.map((c) => Math.round(Number(c)).toString(16).padStart(2, '0'))
+		.join('')}`;
+/**
+ * Creates the low-saturation report palette from Styling's shared hue generator.
+ *
+ * @return A randomized Terra palette and body font for one generated presentation.
+ */
+const createDocumentBrand = (): TerraDocumentBrand => {
+	const hue = Math.random() * 300;
+	const options = { accentChroma: 0.04 };
+	const [primary] = terraColors(hue, options);
+	const [secondary] = terraColors(invert(hue), options);
+	return {
+		colors: {
+			ink: hexColor(primary.light[11]),
+			line: hexColor(primary.light[5]),
+			muted: hexColor(primary.light[10]),
+			paper: hexColor(primary.light[0]),
+			primaryStrong: hexColor(primary.light[10]),
+			primarySoft: hexColor(primary.light[1]),
+			secondary: hexColor(secondary.light[8]),
+		},
+		fonts: { body: 'Authentic Sans' },
+	};
+};
+/**
+ * Maps the shared Terra document brand colors to slideshow palette names.
+ *
+ * @param brand Styling colors and fonts selected for the generated document.
+ *
+ * @return Palette entries normalized for the Office presentation API.
+ */
+const reportColors = (brand: TerraDocumentBrand): ReportColors => ({
+	accent: officeColor(brand.colors.primaryStrong),
+	ink: officeColor(brand.colors.ink),
+	line: officeColor(brand.colors.line),
+	muted: officeColor(brand.colors.muted),
+	surface: officeColor(brand.colors.paper),
+	secondary: officeColor(brand.colors.secondary),
+	selected: officeColor(brand.colors.primarySoft),
+});
+/**
+ * Shared left-aligned heading treatment for every report slide.
+ *
+ * @param slide Slide that receives the heading.
+ * @param text Heading text shown at the top-left of the slide.
+ * @param colors Resolved presentation palette used for the heading color.
+ * @param fontSize Heading size in points, defaulting to the report title size.
+ */
+const addReportTitle = (slide: ReturnType<Presentation['addSlide']>, text: string, colors: ReportColors, fontSize = 24): void => {
+	slide.addText(text, { color: colors.ink, fontFace: 'Authentic Sans', fontSize, fit: 'shrink', margin: 0, x: 0.55, y: 0.4, w: 12.2, h: 0.5 });
+};
+/**
+ * Derives visual-review prompts from screenshot dimensions and test diagnostics.
+ *
+ * @param file Screenshot path used for dimension analysis.
+ * @param r Result metadata and diagnostics used to derive review cues.
+ *
+ * @return Screenshot dimensions and prompts for visual review.
+ */
+const reviewImg = async (file: string, r: VisualResult): Promise<ImgReview> => {
+	const metadata = await sharp(file).metadata();
+	const width = metadata.width || 0;
+	const height = metadata.height || 0;
+	const cues: string[] = [];
+	if (height > width * 2.2) cues.push('Long full-page capture: inspect vertical rhythm, repeated whitespace, and section transitions.');
+	if (r.viewport !== 'xl') cues.push(`Responsive capture: inspect breakpoint changes at ${r.viewportSize}, especially wrapping, navigation, grids, and overflow.`);
+	if (r.browserErrors) cues.push('Browser diagnostics were captured; check whether the visible surface reflects the reported error.');
+	if (r.terminalErrors) cues.push('Terminal diagnostics were captured; compare the visible state with the runtime warning or failure.');
+	if (r.status !== 'passed') cues.push(`Test status is ${r.status}; confirm whether the visible defect is causal or incidental.`);
+	if (!cues.length) cues.push('Inspect alignment, text wrapping, control density, whitespace, and visual hierarchy for issues not covered by assertions.');
+	return { cues, height, width };
+};
+/**
+ * Fits an image into a bounded slide region while preserving its aspect ratio.
+ *
+ * @param width Source image width.
+ * @param height Source image height.
+ * @param x Left edge of the target region.
+ * @param y Top edge of the target region.
+ * @param maxWidth Maximum target width.
+ * @param maxHeight Maximum target height.
+ *
+ * @return Positioned dimensions that fit inside the target region.
+ */
+const fitImg = (width: number, height: number, x: number, y: number, maxWidth: number, maxHeight: number): { h: number; w: number; x: number; y: number } => {
+	const scale = Math.min(maxWidth / Math.max(width, 1), maxHeight / Math.max(height, 1));
+	const fittedWidth = width * scale;
+	const fittedHeight = height * scale;
+	return { h: fittedHeight, w: fittedWidth, x: x + (maxWidth - fittedWidth) / 2, y: y + (maxHeight - fittedHeight) / 2 };
+};
+/**
+ * Crops a tall screenshot into a slide-friendly preview while retaining the original in notes.
+ *
+ * @param file Screenshot path to preview.
+ * @param viewportSize Rendered viewport dimensions, formatted as width-by-height.
+ *
+ * @return Base64 image data and preview dimensions.
+ */
+const previewImg = async (file: string, viewportSize: string): Promise<{ data: string; height: number; width: number }> => {
+	const metadata = await sharp(file).metadata();
+	const width = metadata.width || 1;
+	const [viewportWidth, viewportHeight] = viewportSize.split('×').map((v) => Number.parseInt(v, 10));
+	const viewportPreviewHeight = viewportWidth && viewportHeight ? Math.round((width * viewportHeight) / viewportWidth) : Math.round(width / 0.38);
+	const height = Math.min(metadata.height || 1, Math.max(1, viewportPreviewHeight));
+	return { data: `data:image/png;base64,${(await sharp(file).extract({ height, left: 0, top: 0, width }).png().toBuffer()).toString('base64')}`, height, width };
+};
 /**
  * Sorts responsive results by their rendered viewport width.
  *
@@ -69,9 +254,9 @@ type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['lo
  */
 export const writeSlideshow = async (file: string, results: readonly VisualResult[], opts: SlideshowOptions = {}): Promise<void> => {
 	const loadEnabled = opts.loadTestingEnabled ?? results.some((r) => !!r.loadMeasurements?.length);
-	const presentation: Presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (
-		createRequire(import.meta.url)('pptxgenjs') as new () => Presentation
-	)();
+	const brand = createDocumentBrand();
+	const colors = reportColors(brand);
+	const presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (require('pptxgenjs') as new () => Presentation)();
 	presentation.layout = 'LAYOUT_WIDE';
 	presentation.theme = { headFontFace: brand.fonts.body, bodyFontFace: brand.fonts.body, lang: 'en-AU' };
 	presentation.author = opts.author || 'Test evidence reporter';
@@ -263,9 +448,7 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 	if (!captures.length) throw new Error('No keyed Playwright screenshots were captured for the screenshot slideshow.');
 	const brand = createDocumentBrand();
 	const colors = reportColors(brand);
-	const presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (
-		createRequire(import.meta.url)('pptxgenjs') as new () => Presentation
-	)();
+	const presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (require('pptxgenjs') as new () => Presentation)();
 	presentation.layout = 'LAYOUT_WIDE';
 	presentation.theme = { headFontFace: brand.fonts.body, bodyFontFace: brand.fonts.body, lang: 'en-AU' };
 	presentation.author = opts.author || 'Test evidence reporter';

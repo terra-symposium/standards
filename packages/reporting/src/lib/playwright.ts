@@ -22,13 +22,20 @@ import { writeSpreadsheet } from './spreadsheet.js';
 import { VISUAL_VIEWPORTS } from './viewports.js';
 
 // TYPES
-import type { LoadBudgetOverride, LoadMeasurementInput, LoadTestingConfig, ProjectDefinition, VisualResult } from './core.js';
+import type { LoadBudgetOverride, LoadMeasurement, LoadMeasurementInput, LoadTestingConfig, ProjectDefinition, VisualResult } from './core.js';
+import type { Page } from '@playwright/test';
+import type { ScreenshotCapture } from './slideshow.js';
 import type { ViewportCatalog } from './viewports.js';
 
 /*//////////////////////////////////////////////////
 REGEX
 //////////////////////////////////////////////////*/
 
+/**
+ * Creates a fresh matcher for characters that cannot appear in artifact names.
+ *
+ * @return Global matcher for characters outside the test-id filename alphabet.
+ */
 const A_Z0_9_GI_REGEX = () => /[^a-z0-9_-]/gi;
 
 /*//////////////////////////////////////////////////
