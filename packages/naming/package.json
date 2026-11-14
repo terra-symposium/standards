@@ -1,6 +1,6 @@
 {
 	"name": "@terra-symposium/standards-naming",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Terra identifier naming and alias checks.",
 	"type": "module",
 	"engines": {
@@ -31,14 +31,16 @@
 		"url": "git+https://github.com/Terra-Symposium/standards.git"
 	},
 	"scripts": {
+		"quality": "node \"$(git rev-parse --show-toplevel)/scripts/quality-runner.mjs\" quality",
+		"quality:all": "node \"$(git rev-parse --show-toplevel)/scripts/quality-runner.mjs\" quality --all",
 		"build": "tsc -p config/tsconfig.json",
-		"test": "npm run build && node --test",
+		"test": "npm run build && mkdir -p tests/results && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=tests/results/junit.xml",
 		"prepare": "npm run build",
 		"typecheck": "tsc --noEmit -p config/tsconfig.json"
 	},
 	"dependencies": {
 		"@terra-symposium/standards-quality-core": "workspace:*",
-		"typescript": "^7.0.2"
+		"typescript": "^5.0.0"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.5"

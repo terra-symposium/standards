@@ -9,71 +9,49 @@ Treat every file as a cost that must justify its existence. A file stays only wh
 
 ## Rules
 
+### Repository layout
+
+For the Desktop `contracting/`, `personal/`, and `terra-symposium/` repositories, apply the shared layout rule and verify each tool's actual discovery behavior. Keep Git-owned files such as `.gitignore` at the root. Put substantive tool settings and the package implementation under `config/`; retain only the root package/workspace/lockfile entry points and other root-discovered files needed by their tools. A root `package.json` may be a small workspace adapter or a link when the package manager supports it. Update scripts and consumers when moving configuration.
+
+Place generated application output and caches under `dist/`; package-local `dist/` is valid for published workspace packages whose exports require it. A required root output path, such as `.astro` or `next-env.d.ts`, may be a tracked link into `dist/cache/`. Ensure supported build and development commands create the link target before the tool writes to it, including on a fresh checkout. Keep test source directories named `tests/` at each package boundary and test output under `tests/results/`.
+
+For this Desktop repository family, inventory release metadata alongside structure: every repository should have a root `CHANGELOG.md` and a `.changeset/` configuration. Keep one canonical changelog and preserve existing release history. Configure Changesets against the verified release branch and actual versioned packages; a private workspace adapter is not automatically a versioned package. Do not invent past releases, package versions, or a publish workflow merely to fill a common file set.
+
 ### Source ownership
 
 Apply this source tree as a rule, not a suggestion. Every source file must have exactly one semantic owner. A framework-mandated route or an explicitly declared package export may use a thin facade; neither is permission to keep implementation in the wrong folder.
 
 - `src/app/` owns application bootstrapping and composition that is not a framework-owned route.
 
-`src/lib/` owns non-visual domain logic, server services, adapters, presets, algorithms, and shared
-types. Put server-only modules under `src/lib/server/`; do not invent a parallel `src/server/`
-owner. Put the package API barrel in `src/lib/index.ts`.
+`src/lib/` owns non-visual domain logic, server services, adapters, presets, algorithms, and shared types. Put server-only modules under `src/lib/server/`; do not invent a parallel `src/server/` owner. Put the package API barrel in `src/lib/index.ts`.
 
-`src/actions/` owns framework-native actions and request handlers only when the framework defines
-that source owner; ordinary services called by those handlers still belong in `src/lib/`.
+`src/actions/` owns framework-native actions and request handlers only when the framework defines that source owner; ordinary services called by those handlers still belong in `src/lib/`.
 
 - `src/components/` owns rendered UI; keep component domains below it, such as `src/components/ui/`.
 
-`src/hooks/` owns reusable framework hooks. Keep a hook beside its sole owning component only when
-it is genuinely private to that component.
+`src/hooks/` owns reusable framework hooks. Keep a hook beside its sole owning component only when it is genuinely private to that component.
 
-`src/styles/` owns authored stylesheets and design tokens. `src/assets/` owns imported images,
-fonts, and other source assets with their attribution.
+`src/styles/` owns authored stylesheets and design tokens. `src/assets/` owns imported images, fonts, and other source assets with their attribution.
 
-`src/pages/` owns framework route entries only. Move importable private components, services, types,
-and assets out of route trees to their canonical owner even when the framework ignores their current
-filename as a route.
+`src/pages/` owns framework route entries only. Move importable private components, services, types, and assets out of route trees to their canonical owner even when the framework ignores their current filename as a route.
 
-Framework routes stay at the exact path required by the framework. A public facade may remain in its
-named domain, but its implementation belongs to its source owner.
+Framework routes stay at the exact path required by the framework. A public facade may remain in its named domain, but its implementation belongs to its source owner.
 
-Put a type beside its sole owner. Put cross-module types in `src/lib/types.ts`; do not create a
-second root `src/types.ts`.
+Put a type beside its sole owner. Put cross-module types in `src/lib/types.ts`; do not create a second root `src/types.ts`.
 
 - Tests mirror source ownership under the established test root. Update discovery when tests move.
 
-A package root `src/index.ts` may remain only as a thin public facade to `src/lib/index.ts`; put its
-implementation under the owning folder. The same exception applies to a `src/<subpath>/index.ts`
-only when `package.json#exports` declares that exact public subpath and the file only re-exports
-canonical owners.
+A package root `src/index.ts` may remain only as a thin public facade to `src/lib/index.ts`; put its implementation under the owning folder. The same exception applies to a `src/<subpath>/index.ts` only when `package.json#exports` declares that exact public subpath and the file only re-exports canonical owners.
 
-A `src/lib/` owner is mandatory as soon as a package has reusable non-visual implementation. Put
-color/hue algorithms, class-name helpers, presets, adapters, and cross-domain types there even when
-they began as convenient root files. The package root barrel exports library APIs only; it must not
-re-export UI or application modules.
+A `src/lib/` owner is mandatory as soon as a package has reusable non-visual implementation. Put color/hue algorithms, class-name helpers, presets, adapters, and cross-domain types there even when they began as convenient root files. The package root barrel exports library APIs only; it must not re-export UI or application modules.
 
-Visual code has one owner: `src/components/<domain>/`. Do not keep parallel `src/ui/` and
-`src/components/ui/` implementations. A declared `./ui` package export may have a thin facade at
-`src/ui/index.ts`; its implementation remains under `src/components/`.
+Visual code has one owner: `src/components/<domain>/`. Do not keep parallel `src/ui/` and `src/components/ui/` implementations. A declared `./ui` package export may have a thin facade at `src/ui/index.ts`; its implementation remains under `src/components/`.
 
-Do not leave repository-owned source or test modules in catchall basenames or folders (`misc`,
-`common`, `helpers`, `utils`, `utilities`), optionally prefixed with `_`, in any supported extension
-or directory. This prohibition applies at every depth, including `src/lib/`, script modules, and
-test support. Split mixed files into responsibility-named modules; moving or renaming a catchall
-intact does not fix ownership. Do not duplicate domains such as `src/ui/ui/`. A directory containing
-only a pass-through barrel has no ownership and must be merged away unless that exact path is a
-declared public subpath. Framework/tool exceptions must name the exact required path and rule.
+Do not leave repository-owned source or test modules in catchall basenames or folders (`misc`, `common`, `helpers`, `utils`, `utilities`), optionally prefixed with `_`, in any supported extension or directory. This prohibition applies at every depth, including `src/lib/`, script modules, and test support. Split mixed files into responsibility-named modules; moving or renaming a catchall intact does not fix ownership. Do not duplicate domains such as `src/ui/ui/`. A directory containing only a pass-through barrel has no ownership and must be merged away unless that exact path is a declared public subpath. Framework/tool exceptions must name the exact required path and rule.
 
-Apply host source-ownership and catchall rules only to code maintained as part of the repository. A
-`vendor/<package>/` tree that is an exact lockfile dependency or a documented fork keeps that
-package's upstream layout, internal basenames, and relative imports. Preserve the upstream names
-when a documented patch or security fix depends on them; record the exact dependency and reason
-rather than renaming vendored internals to satisfy host conventions. Dependency trees and generated
-outputs are audited as artifacts, not as host application source.
+Apply host source-ownership and catchall rules only to code maintained as part of the repository. A `vendor/<package>/` tree that is an exact lockfile dependency or a documented fork keeps that package's upstream layout, internal basenames, and relative imports. Preserve the upstream names when a documented patch or security fix depends on them; record the exact dependency and reason rather than renaming vendored internals to satisfy host conventions. Dependency trees and generated outputs are audited as artifacts, not as host application source.
 
-Do not retain misplaced files merely to avoid editing references. Move each implementation to its
-owner, then update imports, exports, test discovery, package manifests, documentation, generated
-indexes, and consumers in the same change.
+Do not retain misplaced files merely to avoid editing references. Move each implementation to its owner, then update imports, exports, test discovery, package manifests, documentation, generated indexes, and consumers in the same change.
 
 ### Delete-first pruning
 
@@ -116,7 +94,7 @@ indexes, and consumers in the same change.
 ## Workflow
 
 1. Confirm the repository root, local instructions, branch, and working-tree status. Do not reset, commit, or overwrite existing changes.
-2. Build a complete path inventory, including the source tree, configuration, generated artifacts, and relevant ignored files. Check import graphs, package exports, the script invocation graph, migration runner/ledger, globs, routes, tests, docs, publication manifests, and in-scope consumers. For every source-root file, record its semantic owner before judging whether its current path is acceptable.
+2. Build a complete path inventory, including the source tree, configuration, generated artifacts, and relevant ignored files. Check import graphs, package exports, the script invocation graph, migration runner/ledger, globs, routes, tests, docs, publication manifests, and in-scope consumers. For every source-root file, record its semantic owner before judging whether its current path is acceptable. When comparing repositories, report variation across package and lockfile placement, source layout, docs, tests, quality tools, CI, hooks, editor settings, deployment, release metadata, and generated output. Distinguish tool-required or product-specific differences from inconsistent conventions. Inspect the working tree as well as the Git index so staged moves do not appear to be live duplicate paths.
 3. Record exact dispositions and evidence. A deterministic ownership or pruning rule makes the corresponding move or deletion mandatory when implementation is requested. Use **blocked** only for a named live consumer, framework constraint, public contract, user-owned data, or unresolved retention rule.
 4. Apply moves, merges, and deletions. Update all direct, dynamic, documented, and generated references in the same change. Preserve public import names with one explicit facade/export only when a current consumer needs it.
 5. Search for old paths, script names, and config references. Run `git diff --check` and the requested narrow static validation. Do not run repository test suites or execute scripts/migrations unless the user asked for that verification.
@@ -125,21 +103,12 @@ indexes, and consumers in the same change.
 
 The task is complete only when:
 
-Every inventoried file has an exact disposition and every unblocked move, merge, or deletion is
-applied.
+Every inventoried file has an exact disposition and every unblocked move, merge, or deletion is applied.
 
-Source ownership is canonical: reusable non-visual implementation is under `src/lib/`, visual
-implementation under `src/components/<domain>/`, and only framework-required files or declared thin
-package-export facades remain elsewhere. Each repository needing manual environment setup has one
-root template, and no unexplained duplicate or generated residue remains.
+Source ownership is canonical: reusable non-visual implementation is under `src/lib/`, visual implementation under `src/components/<domain>/`, and only framework-required files or declared thin package-export facades remain elsewhere. Each repository needing manual environment setup has one root template, and no unexplained duplicate or generated residue remains.
 
-Every retained script has a caller or named operator/recovery role; every removed migration is
-proven abandoned or replaced by a supported baseline, and unresolved migration state is reported as
-blocked.
+Every retained script has a caller or named operator/recovery role; every removed migration is proven abandoned or replaced by a supported baseline, and unresolved migration state is reported as blocked.
 
-Imports, exports, scripts, routes, test discovery, docs, manifests, and consumers reference the
-final paths. Searches for removed paths return no live references.
+Imports, exports, scripts, routes, test discovery, docs, manifests, and consumers reference the final paths. Searches for removed paths return no live references.
 
-Report exact moved, merged, and deleted paths; before/after structure; checks run; preserved
-working-tree state; and any blocked files with the evidence preventing removal. Never substitute a
-percentage for file dispositions.
+Report exact moved, merged, and deleted paths; before/after structure; checks run; preserved working-tree state; and any blocked files with the evidence preventing removal. Never substitute a percentage for file dispositions.

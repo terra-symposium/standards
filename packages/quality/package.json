@@ -1,6 +1,6 @@
 {
 	"name": "@terra-symposium/standards-quality",
-	"version": "2.2.0",
+	"version": "2.3.7",
 	"description": "Configurable quality checks and maintenance tooling for software repositories",
 	"homepage": "https://standards-docs.netlify.app/",
 	"type": "module",
@@ -45,14 +45,16 @@
 		"quality-configs"
 	],
 	"scripts": {
+		"quality": "node \"$(git rev-parse --show-toplevel)/scripts/quality-runner.mjs\" quality",
+		"quality:all": "node \"$(git rev-parse --show-toplevel)/scripts/quality-runner.mjs\" quality --all",
 		"build": "tsc -p config/tsconfig.json",
-		"test": "npm run build && node --test",
+		"test": "npm run build && mkdir -p tests/results && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=tests/results/junit.xml",
 		"prepare": "npm run build",
 		"typecheck": "tsc --noEmit -p config/tsconfig.json"
 	},
 	"dependencies": {
-		"@terra-symposium/standards-error-boundaries": "^0.1.2",
-		"typescript": "^7.0.2",
+		"@terra-symposium/standards-error-boundaries": "workspace:*",
+		"typescript": "^5.0.0",
 		"@terra-symposium/standards-quality-core": "workspace:*",
 		"@terra-symposium/standards-documentation": "workspace:*",
 		"@terra-symposium/standards-formatting": "workspace:*",

@@ -1,5 +1,87 @@
 # @terra-symposium/standards-quality
 
+## 2.3.7
+
+### Patch Changes
+
+- 5bc2ec1: Keep shared regex exports referenced outside changed-file source roots during safe autofix.
+- Updated dependencies [5bc2ec1]
+  - @terra-symposium/standards-patterns@0.2.3
+
+## 2.3.6
+
+### Patch Changes
+
+- fd7c500: Preserve shared regex exports used by unchanged source files when Quality fixes a changed-file scope.
+- Updated dependencies [fd7c500]
+  - @terra-symposium/standards-patterns@0.2.2
+
+## 2.3.5
+
+### Patch Changes
+
+- 622d20e: Keep a declaration-specific single-use comment valid when a package-only scan has no local consumer of an exported declaration and the repository scan checks its external consumer.
+- Updated dependencies [622d20e]
+  - @terra-symposium/standards-refactoring@0.2.4
+
+## 2.3.4
+
+### Patch Changes
+
+- 62bfc19: Keep a reasoned, declaration-local single-use marker valid when a repository-wide scan sees additional consumers in another module. Package scans still enforce the marker for a sole consumer, and malformed, detached, duplicate, or genuinely stale markers remain errors.
+- Updated dependencies [62bfc19]
+  - @terra-symposium/standards-refactoring@0.2.3
+
+## 2.3.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @terra-symposium/standards-error-boundaries@0.1.3
+  - @terra-symposium/standards-language-checks@0.2.1
+  - @terra-symposium/standards-naming@0.2.1
+  - @terra-symposium/standards-patterns@0.2.1
+  - @terra-symposium/standards-quality-core@0.2.1
+  - @terra-symposium/standards-quality-reports@0.2.1
+  - @terra-symposium/standards-security@0.2.1
+  - @terra-symposium/standards-ui-quality@0.2.1
+  - @terra-symposium/standards-documentation@0.2.2
+  - @terra-symposium/standards-formatting@0.2.3
+  - @terra-symposium/standards-imports@0.2.2
+  - @terra-symposium/standards-refactoring@0.2.2
+
+## 2.3.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @terra-symposium/standards-documentation@0.2.1
+  - @terra-symposium/standards-formatting@0.2.2
+  - @terra-symposium/standards-imports@0.2.1
+
+## 2.3.1
+
+### Patch Changes
+
+- 8e9ae0e: Resolve Knip's working directory from flat configuration entry paths when the configuration file is nested under `config/`. This keeps repository source files and their dependencies in the same Knip workspace.
+
+## 2.3.0
+
+### Minor Changes
+
+- 6cdc7c1: Add explicit `configRoot` support for discovering centralized ESLint, Prettier, Knip, and TypeScript configuration while keeping source paths and subprocesses rooted at the repository.
+
+### Patch Changes
+
+- 51eac04: Discover ESLint flat configs from `config/` after all conventional root config filenames.
+- c35b7f2: Discover quality configuration and tool configs from the repository config directory.
+- 38157d8: Prevent overlapping Quality fix runs and restore files if an autofix introduces syntax errors. Reject token-changing object layout rewrites. Support reasoned, declaration-specific single-use exceptions.
+- c435ddf: Discover `config/tsconfig.json` when a repository has no root TypeScript project config.
+- 62b2b08: Order test suites by scope, preserve recommendation command exit codes, and clarify malformed ESLint report errors.
+- Updated dependencies [38157d8]
+  - @terra-symposium/standards-formatting@0.2.1
+  - @terra-symposium/standards-refactoring@0.2.1
+
 ## 2.2.0
 
 ### Minor Changes
