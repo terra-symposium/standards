@@ -20,13 +20,13 @@ Terra Hygiene separates source analysis from native tool and repository command 
 		{ id: 'built-in', type: 'process', data: { title: 'Built-in checks' } },
 		{ id: 'tools', type: 'process', data: { title: 'Configured tools' } },
 		{ id: 'commands', type: 'process', data: { title: 'Repository commands' } },
-		{ id: 'report', type: 'terminal', data: { title: 'Findings and exit status' } }
+		{ id: 'report', type: 'terminal', data: { title: 'Findings and exit status' } },
 	]}
 	edges={[
 		{ id: 'scope-built-in', source: 'scope', target: 'built-in' },
 		{ id: 'built-in-tools', source: 'built-in', target: 'tools' },
 		{ id: 'tools-commands', source: 'tools', target: 'commands' },
-		{ id: 'commands-report', source: 'commands', target: 'report' }
+		{ id: 'commands-report', source: 'commands', target: 'report' },
 	]}
 	height={230}
 />
