@@ -319,42 +319,6 @@ test('reports concise-name drift without changing source', () => {
 	assert.equal(namingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }))[0].suggestion, 'org');
 });
 test('renames requested words across casing, separators, compounds, plurals, and inflections', () => {
-	const additionalWords = {
-		application: 'app',
-		argument: 'arg',
-		component: 'comp',
-		configuration: 'config',
-		description: 'desc',
-		destination: 'dest',
-		document: 'doc',
-		element: 'el',
-		environment: 'env',
-		maximum: 'max',
-		message: 'msg',
-		minimum: 'min',
-		number: 'num',
-		original: 'orig',
-		parameter: 'param',
-		previous: 'prev',
-		property: 'prop',
-		reference: 'ref',
-		source: 'src',
-		temporary: 'temp',
-	};
-	for (const [word, short] of Object.entries(additionalWords)) {
-		assert.equal(renameId(word), short, word);
-		assert.equal(renameId(`${word}Path`), `${short}Path`, `${word}Path`);
-	}
-	for (const [plural, short] of Object.entries({
-		sources: 'srcs',
-		destinations: 'dests',
-		configurations: 'configs',
-		parameters: 'params',
-		references: 'refs',
-		properties: 'props',
-		temporaries: 'temps',
-	}))
-		assert.equal(renameId(plural), short, plural);
 	const cases = {
 		error: 'err',
 		Error: 'Err',
@@ -385,20 +349,42 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		directories: 'dirs',
 		functions: 'fns',
 		organisations: 'orgs',
-		SourcePath: 'SrcPath',
-		SOURCE_PATH: 'SRC_PATH',
-		'source-path': 'src-path',
-		destinationPath: 'destPath',
-		DestinationPath: 'DestPath',
-		DESTINATION_PATH: 'DEST_PATH',
-		'destination-path': 'dest-path',
 	};
 	for (const [name, expected] of Object.entries(cases)) assert.equal(renameId(name), expected, name);
 	for (const name of [
-		'application', 'argument', 'articleDefinition', 'category', 'component', 'configuration', 'context', 'description',
-		'destination', 'document', 'element', 'environment', 'event', 'index', 'maximum', 'message', 'minimum', 'number',
-		'original', 'parameter', 'previous', 'property', 'reference', 'request', 'requestId', 'response', 'source', 'sourcePath',
-		'target', 'temp', 'temporary', 'temporaryPath', 'value',
+		'application',
+		'argument',
+		'articleDefinition',
+		'category',
+		'component',
+		'configuration',
+		'context',
+		'description',
+		'destination',
+		'document',
+		'element',
+		'environment',
+		'event',
+		'index',
+		'maximum',
+		'message',
+		'minimum',
+		'number',
+		'original',
+		'parameter',
+		'previous',
+		'property',
+		'reference',
+		'request',
+		'requestId',
+		'response',
+		'source',
+		'sourcePath',
+		'target',
+		'temp',
+		'temporary',
+		'temporaryPath',
+		'value',
 	])
 		assert.equal(renameId(name), name, `${name} remains a complete domain or API name`);
 	assert.equal(renameId('image'), 'img');
