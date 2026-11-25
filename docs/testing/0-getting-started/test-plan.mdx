@@ -60,7 +60,7 @@ Select named custom suites while retaining the shared checks.
 
 ## Discovery and compatibility
 
-The canonical path is `config/tests.json`. If it is absent, the runner recognizes `tests/tests.json` and the legacy root `.tests.json`. Pass `--manifest PATH` to select another location.
+The canonical path is `config/tests.json`. If it is absent, the runner recognizes legacy `config/terra-tests.json`, then `tests/tests.json`, `tests/terra-tests.json`, and root `.tests.json` or `.terra-tests.json`. Pass `--manifest PATH` to select another location.
 
 ===[When tests move]
 

@@ -39,9 +39,9 @@ pnpm exec test-runner run --manifest config/tests.json
 ```
 
 `--suites unit,contracts` selects named local suites while retaining shared checks. `--shared-only`
-runs Standards checks without local suites. The runner discovers `config/tests.json`, then
-`tests/tests.json`, then legacy `.tests.json` when no manifest is specified. A repository with no
-custom suites may omit the manifest.
+runs Standards checks without local suites. The runner prefers `config/tests.json`, then accepts legacy `config/terra-tests.json`, followed
+by `tests/tests.json`, `tests/terra-tests.json`, `.tests.json`, and `.terra-tests.json` when no
+manifest is specified. A repository with no custom suites may omit the manifest.
 
 ## Configuration
 

@@ -2,7 +2,7 @@ name: Terra test plan
 description: Run a repository test plan once with shared suite validation and reporting.
 inputs:
   manifest:
-    description: Repository-relative JSON test-plan path. Defaults to config/tests.json, then tests/tests.json, then the legacy root path.
+    description: Repository-relative JSON test-plan path. Defaults to config/tests.json, then the legacy config/terra-tests.json, tests/tests.json, tests/terra-tests.json, and root paths.
     required: false
     default: ''
   suites:

@@ -394,7 +394,12 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'destination-path': 'dest-path',
 	};
 	for (const [name, expected] of Object.entries(cases)) assert.equal(renameId(name), expected, name);
-	for (const name of ['articleDefinition', 'category', 'context', 'event', 'index', 'request', 'requestId', 'response', 'value'])
+	for (const name of [
+		'application', 'argument', 'articleDefinition', 'category', 'component', 'configuration', 'context', 'description',
+		'destination', 'document', 'element', 'environment', 'event', 'index', 'maximum', 'message', 'minimum', 'number',
+		'original', 'parameter', 'previous', 'property', 'reference', 'request', 'requestId', 'response', 'source', 'sourcePath',
+		'target', 'temp', 'temporary', 'temporaryPath', 'value',
+	])
 		assert.equal(renameId(name), name, `${name} remains a complete domain or API name`);
 	assert.equal(renameId('image'), 'img');
 });
@@ -404,7 +409,7 @@ test('does not rename substrings, protected platform names, or underscore placeh
 	}
 	assert.equal(renameId('repositoryFactory'), 'repoFactory');
 });
-test('naming fixes source and destination parameters with their JSDoc tags', () => {
+test('preserves complete source, destination, and temporary parameter names', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-path-names-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src/main.ts');
@@ -414,10 +419,10 @@ test('naming fixes source and destination parameters with their JSDoc tags', () 
 	);
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	const updated = readFileSync(file, 'utf8');
-	assert.match(updated, /@param srcPath Input file/);
-	assert.match(updated, /@param destPath Output file/);
-	assert.match(updated, /function copy\(srcPath: string, destPath: string\)/);
-	assert.match(updated, /return srcPath \+ destPath/);
+	assert.match(updated, /@param sourcePath Input file/);
+	assert.match(updated, /@param destinationPath Output file/);
+	assert.match(updated, /function copy\(sourcePath: string, destinationPath: string\)/);
+	assert.match(updated, /return sourcePath \+ destinationPath/);
 });
 test('does not collapse comment-only blocks before else', () => {
 	const file = join(mkdtempSync(join(tmpdir(), 'hygiene-')), 'main.ts');

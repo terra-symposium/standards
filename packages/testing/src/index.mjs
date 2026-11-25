@@ -49,7 +49,8 @@ function listTestFiles(root) {
 			const path = resolve(dir, entry.name);
 			const child = relative(root, path).replaceAll('\\', '/');
 			if (entry.isDirectory()) {
-				if (entry.name === 'test' && child !== '.agents/skills/test') throw new Error(`Legacy test directory ${child}; move it to tests/ and update its generator.`);
+				if (entry.name === 'test' && child !== '.agents/skills/test' && !existsSync(resolve(path, 'SKILL.md')))
+					throw new Error(`Legacy test directory ${child}; move it to tests/ and update its generator.`);
 				visit(path);
 			} else if (entry.isFile() && ((/(^|\/)tests\//u.test(child) && /\.[cm]?[jt]sx?$/u.test(entry.name)) || /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(entry.name))) {
 				files.push(child);
@@ -189,7 +190,11 @@ export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
 function defaultManifestPath(root) {
 	const absoluteRoot = resolve(root);
 	if (existsSync(resolve(absoluteRoot, 'config/tests.json'))) return 'config/tests.json';
+	if (existsSync(resolve(absoluteRoot, 'config/terra-tests.json'))) return 'config/terra-tests.json';
 	if (existsSync(resolve(absoluteRoot, 'tests/tests.json'))) return 'tests/tests.json';
+	if (existsSync(resolve(absoluteRoot, 'tests/terra-tests.json'))) return 'tests/terra-tests.json';
+	if (existsSync(resolve(absoluteRoot, '.tests.json'))) return '.tests.json';
+	if (existsSync(resolve(absoluteRoot, '.terra-tests.json'))) return '.terra-tests.json';
 	return '.tests.json';
 }
 

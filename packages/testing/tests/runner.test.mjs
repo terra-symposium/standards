@@ -119,10 +119,22 @@ test('default discovery prefers config/tests.json and preserves explicit manifes
 		mkdirSync(join(root, 'config'), { recursive: true });
 		mkdirSync(join(root, 'tests'), { recursive: true });
 		writeFileSync(join(root, 'config/tests.json'), JSON.stringify(configPlan));
+		writeFileSync(join(root, 'config/terra-tests.json'), JSON.stringify({ version: 1, suites: [] }));
 		writeFileSync(join(root, 'tests/tests.json'), JSON.stringify(testsPlan));
 
 		assert.deepEqual(readTestPlan(root), configPlan);
 		assert.deepEqual(readTestPlan(root, 'tests/tests.json'), testsPlan);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+test('default discovery accepts config/terra-tests.json as a legacy fallback', () => {
+	const root = fixtureRoot();
+	try {
+		const legacyPlan = { version: 1, suites: [] };
+		mkdirSync(join(root, 'config'), { recursive: true });
+		writeFileSync(join(root, 'config/terra-tests.json'), JSON.stringify(legacyPlan));
+		assert.deepEqual(readTestPlan(root), legacyPlan);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -171,6 +183,8 @@ test('manifest validation rejects duplicate commands, overlapping file ownership
 test('manifest validation rejects a legacy test directory before it can be owned', () => {
 	const root = fixtureRoot();
 	try {
+		mkdirTest(root, 'docs/testing/0-getting-started/test/SKILL.md');
+		assert.doesNotThrow(() => validateTestPlan({ version: 1, suites: [] }, root));
 		mkdirTest(root, 'test/legacy.test.mjs');
 		assert.throws(
 			() => validateTestPlan({ version: 1, suites: [{ name: 'legacy', command: 'node', args: ['test.mjs'], owns: ['test/*.test.mjs'] }] }, root),
