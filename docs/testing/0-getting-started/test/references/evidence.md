@@ -22,6 +22,8 @@ tests/results/visual/<timestamp>/images/
 
 **PowerPoint:** inspect every slide at readable size, including passed tests and every selected breakpoint. Record slide/test, viewport, dimensions, evidence, severity, affected contract, and whether each observation is confirmed, diagnostic, or needs source verification. Review clipping, overflow, wrapping, alignment, contrast, focus, density, hierarchy, navigation, modals, loading/empty/error states, and breakpoint changes. Open original images when a slide is too small.
 
+When assembling a deck from saved runs, inventory executed test IDs and viewport projects from the result records before reading image files. Give every executed result a slide. Flag a screenshot capture error recorded in test attachments, reporter diagnostics, or logs even when another screenshot exists for that result. For each failed capture, show a neutral gray rectangle in the image area labeled `Screenshot capture failed`, with the test, viewport, result, and brief diagnostic visible; do not substitute a screenshot from another test or run. Use the same placeholder for a missing or unreadable image and distinguish that cause in the label. Keep test assertion failures separate from screenshot capture failures. Generate the deck from saved artifacts without rerunning Playwright; rerun only a specifically identified missing test and viewport when fresh evidence is required.
+
 ## Handoff
 
 Cross-check slides, workbook rows, Playwright output, attachments, and browser/terminal diagnostics. Missing artifacts, screenshots, unexplained rows/slides, or reporter exceptions are infrastructure findings. Keep one record per actionable screenshot; group root causes only after listing every affected test and viewport.
