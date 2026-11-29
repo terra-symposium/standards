@@ -11,6 +11,7 @@ import { collapseInlineIfs } from './inline-if.js';
 import { collapseTypesAndObjects } from './collapse.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { protectLongImports } from '@terra-symposium/hygiene/documentation';
+import { normalizeSectionCommentSpacing } from '../../../lib/comment-spacing.js';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { hasGeneratedSourceHeader, srcFiles } from '@terra-symposium/hygiene/core';
@@ -52,6 +53,7 @@ export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 
 	const tool = cfg.tools?.prettier;
 	const executable = tool && (tool.includes('/') || tool.includes('\\')) ? tool : resolve(cfg.root, 'node_modules/.bin', tool ?? 'prettier');
 	const cmd = existsSync(executable) ? executable : (tool ?? 'prettier');
+	let failed = 0;
 	if (fix) {
 		const available = spawnSync(cmd, ['--version'], { cwd: cfg.root, encoding: 'utf8', stdio: 'pipe' });
 		if (available.error || available.status !== 0) {
@@ -62,11 +64,21 @@ export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 
 	const origs = fix ? new Map(files.map(file => [file, readFileSync(file, 'utf8')])) : undefined;
 	if (fix) {
 		for (const file of files) {
+			const src = readFileSync(file, 'utf8');
+			const spaced = normalizeSectionCommentSpacing(src);
+			if (spaced !== src) writeFileSync(file, spaced);
 			if (/\.(?:c|m)?(?:js|jsx|ts|tsx)$/u.test(file)) {
 				collapseInlineIfs(file);
 				collapseTypesAndObjects(file);
 			}
 			if (cfg.oneLineImports) protectLongImports(file, cfg.prettierPrintWidth);
+		}
+	} else {
+		for (const file of files) {
+			const source = readFileSync(file, 'utf8');
+			if (normalizeSectionCommentSpacing(source) === source) continue;
+			console.error(`${file}: add blank lines around section comments`);
+			failed = 1;
 		}
 	}
 	const args = [fix ? '--write' : '--check', '--ignore-unknown'];
@@ -86,7 +98,6 @@ export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 
 		bytes += size;
 	}
 	if (batch.length) batches.push(batch);
-	let failed = 0;
 	const checkArgs = ['--check', '--ignore-unknown', ...(prettierConfig ? ['--config', prettierConfig] : []), ...(prettierIgnore ? ['--ignore-path', prettierIgnore] : [])];
 	for (const targets of batches) {
 		const result = spawnSync(cmd, [...args, ...targets], { cwd: cfg.root, stdio: 'inherit', maxBuffer: 64 * 1024 * 1024 });

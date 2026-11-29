@@ -32,6 +32,8 @@ Apply this source tree as a rule, not a suggestion. Every source file must have 
 
 Framework routes stay at the exact path required by the framework. A public facade may remain in its named domain, but its implementation belongs to its source owner.
 
+For Astro trees, inspect each `.astro` component alongside nearby `.tsx` components that render the same page or layout. Trace their imports, package exports, and real consumers. When a TSX file only forwards props or markup for Astro and has no independent React host contract, move its rendering and types into the `.astro` component, remove the TSX file, and update its callers, tests, and docs. A separate React component is justified only by an active non-Astro consumer or an explicitly supported React API; lack of hooks alone does not establish that the TSX file is redundant. Record that contract when retaining the pair.
+
 Put a type beside its sole owner. Put cross-module types in `src/lib/types.ts`; do not create a second root `src/types.ts`.
 
 - Tests mirror source ownership under the established test root. Update discovery when tests move.

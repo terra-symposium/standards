@@ -26,7 +26,7 @@ test('documentation reports missing path headers and inline TSDoc openings witho
 	fixtureFile(root, 'src/missing.mjs', '/** A purpose. */\nexport const value = 1;\n');
 	fixtureFile(root, 'src/wrong.mjs', '/**\n * src/old.mjs\n */\nexport const value = 1;\n');
 	fixtureFile(root, 'src/valid.mjs', '/**\n * src/valid.mjs\n * A purpose.\n */\nexport const value = 1;\n');
-	fixtureFile(root, 'src/type.mjs', '/**\n * src/type.mjs\n */\nexport const value = /** @type {number} */ (1);\n');
+	fixtureFile(root, 'src/type.mjs', '/**\n * src/type.mjs\n * Type fixture metadata.\n */\nexport const value = /** @type {number} */ (1);\n');
 	assert.deepEqual(
 		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true, multilineTsdoc: true } } }))
 			.filter(({ kind }) => kind === 'file' || kind === 'summary')
@@ -74,8 +74,8 @@ test('documentation requires descriptions, parameter tags, and return tags in se
 test('nested Quality roots accept only their own or containing Git repository path', () => {
 	const root = fixtureRoot('hygiene-doc-nested-root-');
 	fixtureFile(root, '.git/HEAD', 'ref: refs/heads/main\n');
-	fixtureFile(root, 'projects/app/src/repository.mjs', '/**\n * projects/app/src/repository.mjs\n */\nexport const value = 1;\n');
-	fixtureFile(root, 'projects/app/src/local.mjs', '/**\n * src/local.mjs\n */\nexport const value = 1;\n');
+	fixtureFile(root, 'projects/app/src/repository.mjs', '/**\n * projects/app/src/repository.mjs\n * Repository metadata fixture.\n */\nexport const value = 1;\n');
+	fixtureFile(root, 'projects/app/src/local.mjs', '/**\n * src/local.mjs\n * Local metadata fixture.\n */\nexport const value = 1;\n');
 	fixtureFile(root, 'projects/app/src/wrong.mjs', '/**\n * app/src/wrong.mjs\n */\nexport const value = 1;\n');
 	assert.deepEqual(
 		documentationFindings(createQualityCfg({ root: `${root}/projects/app`, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true } } }))
@@ -88,7 +88,7 @@ test('nested Quality roots accept only their own or containing Git repository pa
 test('documentation can require an IMPORTS heading before import declarations', () => {
 	const root = fixtureRoot('hygiene-import-heading-');
 	fixtureFile(root, 'src/missing.tsx', "import React from 'react';\nexport const missing = React.version;\n");
-	fixtureFile(root, 'src/present.tsx', "/** File summary. */\n\n/*/////////////\nIMPORTS\n/////////////*/\nimport React from 'react';\nexport const present = React.version;\n");
+	fixtureFile(root, 'src/present.tsx', "/** File summary. */\n\n/*/////////////\nIMPORTS\n/////////////*/\n\nimport React from 'react';\nexport const present = React.version;\n");
 	fixtureFile(root, 'src/no-imports.tsx', 'export const noImports = true;\n');
 	assert.deepEqual(
 		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], documentation: { required: { functions: false, importSection: true } } }))
@@ -118,15 +118,86 @@ test('documentation places every import in one populated section and ignores ban
 			.filter(({ kind }) => kind === 'section')
 			.map(({ file, name, line, reason }) => [file, name, line, reason]),
 		[
+			['src/directive.ts', 'IMPORTS', 2, 'add a blank line before this comment section'],
+			['src/directive.ts', 'IMPORTS', 2, 'add a blank line after this comment section'],
+			['src/duplicate.ts', 'IMPORTS', 1, 'add a blank line after this comment section'],
+			['src/duplicate.ts', 'CONFIG', 5, 'add a blank line before this comment section'],
+			['src/duplicate.ts', 'CONFIG', 5, 'add a blank line after this comment section'],
+			['src/duplicate.ts', 'CONFIG', 9, 'add a blank line before this comment section'],
+			['src/duplicate.ts', 'CONFIG', 9, 'add a blank line after this comment section'],
 			['src/duplicate.ts', 'CONFIG', 9, 'merge duplicate section headings'],
+			['src/empty.ts', 'IMPORTS', 1, 'add a blank line after this comment section'],
 			['src/empty.ts', 'IMPORTS', 1, 'remove the empty section heading or add its source content'],
+			['src/empty.ts', 'CONFIG', 5, 'add a blank line after this comment section'],
 			['src/empty.ts', 'IMPORTS', 1, 'remove the IMPORTS heading from a file without static imports'],
 			['src/front-missing.astro', 'IMPORTS', 2, 'add an IMPORTS section heading before static imports'],
+			['src/front.astro', 'IMPORTS', 2, 'add a blank line after this comment section'],
+			['src/late.ts', 'IMPORTS', 2, 'add a blank line before this comment section'],
+			['src/late.ts', 'IMPORTS', 2, 'add a blank line after this comment section'],
 			['src/late.ts', 'IMPORTS', 2, 'move the IMPORTS section before source code'],
 			['src/late.ts', 'IMPORTS', 1, 'move this static import inside the IMPORTS section'],
+			['src/outside.ts', 'IMPORTS', 1, 'add a blank line after this comment section'],
+			['src/outside.ts', 'CONFIG', 5, 'add a blank line before this comment section'],
+			['src/outside.ts', 'CONFIG', 5, 'add a blank line after this comment section'],
 			['src/outside.ts', 'IMPORTS', 9, 'move this static import inside the IMPORTS section'],
 		],
 	);
+});
+
+test('documentation treats import groups separately and counts code after TSDoc comments', () => {
+	const root = fixtureRoot('hygiene-import-groups-and-tsdoc-sections-');
+	fixtureFile(
+		root,
+		'src/main.ts',
+		"/*/////\nIMPORTS\n/////*/\n\n// COMPONENTS\nimport Widget from 'widget';\n\n/*/////\nCOMPONENTS\n/////*/\n\n/** Returns `null` when the widget is unavailable. */\nexport const value = Widget;\nvoid value;\n",
+	);
+	assert.deepEqual(
+		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } })).filter(
+			({ kind }) => kind === 'section',
+		),
+		[],
+	);
+});
+
+test('file headers require a description below their repository-relative path', () => {
+	const root = fixtureRoot('hygiene-file-header-description-');
+	fixtureFile(root, 'src/missing.ts', '/**\n * src/missing.ts\n */\nexport const value = 1;\n');
+	fixtureFile(root, 'src/valid.ts', '/**\n * src/valid.ts\n * Holds the shared value.\n */\nexport const value = 1;\n');
+	assert.deepEqual(
+		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, fileHeader: true } } }))
+			.filter(({ kind }) => kind === 'file')
+			.map(({ file, reason }) => [file, reason]),
+		[['src/missing.ts', 'add a meaningful file description after src/missing.ts']],
+	);
+});
+
+test('single-line comment groups have whitespace before but not after the group', () => {
+	const root = fixtureRoot('hygiene-comment-section-spacing-');
+	const file = fixtureFile(root, 'src/main.ts', 'const ready = true;\n// HANDLERS\nconst handle = () => ready;\nvoid handle;\n');
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } });
+	assert.deepEqual(
+		documentationFindings(cfg)
+			.filter(({ reason }) => reason.startsWith('add a blank line'))
+			.map(({ file: name, line }) => [name, line]),
+		[['src/main.ts', 2]],
+	);
+	assert.equal(documentSrcFile(cfg, file), true);
+	assert.equal(fixtureText(root, 'src/main.ts'), 'const ready = true;\n\n// HANDLERS\nconst handle = () => ready;\nvoid handle;\n');
+	assert.equal(documentSrcFile(cfg, file), false, 'spacing normalization is idempotent');
+});
+
+test('banner sections have whitespace before and after the full banner', () => {
+	const root = fixtureRoot('hygiene-banner-section-spacing-');
+	const file = fixtureFile(root, 'src/main.ts', 'const ready = true;\n/*/////\nCONFIG\n/////*/\nconst value = ready;\nvoid value;\n');
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } });
+	assert.deepEqual(
+		documentationFindings(cfg)
+			.filter(({ reason }) => reason.startsWith('add a blank line'))
+			.map(({ reason }) => reason),
+		['add a blank line before this comment section', 'add a blank line after this comment section'],
+	);
+	assert.equal(documentSrcFile(cfg, file), true);
+	assert.equal(fixtureText(root, 'src/main.ts'), 'const ready = true;\n\n/*/////\nCONFIG\n/////*/\n\nconst value = ready;\nvoid value;\n');
 });
 
 test('C documentation checks static definitions and header declarations with ownership, pointer parameters, and locations', () => {

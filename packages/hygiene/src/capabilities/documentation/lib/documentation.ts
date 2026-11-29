@@ -9,6 +9,7 @@ IMPORTS
 
 // API
 import ts from 'typescript';
+import { hasBlankLineAfterGroup, needsBlankLineAfterSection, needsBlankLineBeforeSection, normalizeSectionCommentSpacing, sectionCommentRanges } from '../../../lib/comment-spacing.js';
 import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { dirname, extname, relative, resolve, sep } from 'node:path';
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -852,8 +853,15 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
 			if (parent === repoRoot) break;
 			repoRoot = parent;
 		}
-		if (!header || ![expected, existsSync(resolve(repoRoot, '.git')) ? relative(repoRoot, file).replaceAll('\\', '/') : expected].includes(tsdocLines(header).find(line => line.text)?.text ?? ''))
+		const lines = header
+			? tsdocLines(header)
+					.map(line => line.text)
+					.filter(Boolean)
+			: [];
+		if (!header || ![expected, existsSync(resolve(repoRoot, '.git')) ? relative(repoRoot, file).replaceAll('\\', '/') : expected].includes(lines[0] ?? ''))
 			findings.push(documentationCommentReport(file, parsed, header?.start ?? 0, expected, 'file', `start the file with a TSDoc header whose first content line is ${expected}`, cfg));
+		else if (!lines[1] || lines[1]!.startsWith('@'))
+			findings.push(documentationCommentReport(file, parsed, header.start, expected, 'file', `add a meaningful file description after ${expected}`, cfg));
 	}
 	if (cfg.documentation?.required?.multilineTsdoc)
 		for (const block of blocks)
@@ -987,29 +995,39 @@ function documentationReport(file: string, parsed: ts.SourceFile, node: ts.Node,
  * @return Missing, misplaced, duplicate, and empty section findings.
  */
 function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile, lineOffset = 0): DocumentationFinding[] {
-	const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, src);
-	const sections: { start: number; end: number; label: string }[] = [];
+	const sections = sectionCommentRanges(src).flatMap(range => {
+		const text = src.slice(range.start, range.end);
+		const match = range.kind === 'banner' ? /^\/\*\/{3,}[ \t]*\r?\n[ \t]*([A-Z][A-Z0-9 &/_-]*)[ \t]*\r?\n\/{3,}\*\/$/u.exec(text) : /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u.exec(text);
+		return match ? [{ ...range, label: match[1]!.trim(), banner: range.kind === 'banner' }] : [];
+	});
 	const code: number[] = [];
-	for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-		if (token === ts.SyntaxKind.MultiLineCommentTrivia) {
-			const match = /^\/\*\/{3,}[ \t]*\r?\n[ \t]*([A-Z][A-Z0-9 &/_-]*)[ \t]*\r?\n\/{3,}\*\/$/u.exec(scanner.getTokenText());
-			if (match) sections.push({ start: scanner.getTokenPos(), end: scanner.getTextPos(), label: match[1]!.trim() });
-		} else if (token > ts.SyntaxKind.LastTriviaToken) code.push(scanner.getTokenPos());
-	}
+	const collectCode = (node: ts.Node): void => {
+		if (ts.isJSDoc(node)) return;
+		if (node !== parsed) code.push(node.getStart(parsed));
+		ts.forEachChild(node, collectCode);
+	};
+	collectCode(parsed);
 	const findings: DocumentationFinding[] = [];
+	const sectionRanges = new Map(sections.map(section => [section.start, section]));
 	const report = (offset: number, label: string, reason: string): void => {
 		const pos = parsed.getLineAndCharacterOfPosition(offset);
 		findings.push({ file: displayPath(cfg, file), line: pos.line + lineOffset + 1, column: pos.character + 1, name: label, kind: 'section', reason, severity: 'error' });
 	};
 	const seen = new Set<string>();
+	const importSection = sections.find(section => section.label === 'IMPORTS' && section.banner);
 	for (const [index, section] of sections.entries()) {
-		if (seen.has(section.label)) report(section.start, section.label, 'merge duplicate section headings');
-		seen.add(section.label);
-		if (!code.some(offset => offset >= section.end && offset < (sections[index + 1]?.start ?? src.length)))
+		const importGroup = Boolean(
+			importSection && !section.banner && section.start > importSection.end && section.start < (sections.find(next => next.banner && next.start > importSection.start)?.start ?? src.length),
+		);
+		if (sectionRanges.has(section.start) && needsBlankLineBeforeSection(src, section.start)) report(section.start, section.label, 'add a blank line before this comment section');
+		if (section.banner && needsBlankLineAfterSection(src, section.end)) report(section.start, section.label, 'add a blank line after this comment section');
+		if (!section.banner && hasBlankLineAfterGroup(src, section.end)) report(section.start, section.label, 'remove the blank line after this comment group');
+		if (!importGroup && seen.has(section.label)) report(section.start, section.label, 'merge duplicate section headings');
+		if (!importGroup) seen.add(section.label);
+		if (!importGroup && !code.some(offset => offset >= section.end && offset < (sections.slice(index + 1).find(next => next.banner)?.start ?? src.length)))
 			report(section.start, section.label, 'remove the empty section heading or add its source content');
 	}
 	const imports = parsed.statements.filter((statement): statement is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(statement) || ts.isImportEqualsDeclaration(statement));
-	const importSection = sections.find(section => section.label === 'IMPORTS');
 	const directives: { start: number; end: number }[] = [];
 	for (const statement of parsed.statements) {
 		if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression) || !new Set(['use client', 'use server', 'use strict']).has(statement.expression.text)) break;
@@ -1020,10 +1038,10 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
 	if (importSection) {
 		if (code.some(offset => offset < importSection.start && !directives.some(directive => offset >= directive.start && offset < directive.end)))
 			report(importSection.start, 'IMPORTS', 'move the IMPORTS section before source code');
+		const nextBanner = sections.find(section => section.banner && section.start > importSection.start)?.start ?? src.length;
 		for (const declaration of imports) {
 			const offset = declaration.getStart(parsed);
-			if (offset < importSection.end || offset >= (sections.find(section => section.start > importSection.start)?.start ?? src.length))
-				report(offset, 'IMPORTS', 'move this static import inside the IMPORTS section');
+			if (offset < importSection.end || offset >= nextBanner) report(offset, 'IMPORTS', 'move this static import inside the IMPORTS section');
 		}
 	}
 	return findings;
@@ -1138,33 +1156,35 @@ export function documentationFindings(cfg: QualityCfg, analysis?: QualityAnalysi
  * @return Whether an existing TSDoc block was reformatted.
  */
 export function documentSrcFile(cfg: QualityCfg, file: string): boolean {
-	if (!cfg.documentation?.required?.multilineTsdoc || !SUPPORTED.has(extname(file))) return false;
+	if (!SUPPORTED.has(extname(file))) return false;
 	const src = readFileSync(file, 'utf8');
 	const parsed = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, srcKind(file));
 	const newline = src.includes('\r\n') ? '\r\n' : '\n';
 	const opening = '/' + '*'.repeat(2);
 	const edits: { start: number; end: number; text: string }[] = [];
-	for (const block of tsdocBlocks(src, parsed)) {
-		if (src.slice(src.lastIndexOf('\n', block.start - 1) + 1, block.start).trim()) continue;
-		if (R_N_U_REGEX.test(block.text) || S_TYPE_SATISFIES_B_U_REGEX.test(block.text)) continue;
-		const body = block.text.slice(3, -2);
-		const lineEnd = body.indexOf('\n');
-		let fmt: string;
-		if (lineEnd < 0) {
-			const description = body.trim();
-			if (!description) continue;
-			fmt = `${opening}${newline} * ${description}${newline} */`;
-		} else {
-			const description = body.slice(0, lineEnd).replace(/\r$/u, '').trim();
-			if (!description) continue;
-			const separator = body[lineEnd - 1] === '\r' ? '\r\n' : '\n';
-			fmt = `${opening}${separator} * ${description}${separator}${body.slice(lineEnd + 1)}*/`;
+	if (cfg.documentation?.required?.multilineTsdoc) {
+		for (const block of tsdocBlocks(src, parsed)) {
+			if (src.slice(src.lastIndexOf('\n', block.start - 1) + 1, block.start).trim()) continue;
+			if (R_N_U_REGEX.test(block.text) || S_TYPE_SATISFIES_B_U_REGEX.test(block.text)) continue;
+			const body = block.text.slice(3, -2);
+			const lineEnd = body.indexOf('\n');
+			let fmt: string;
+			if (lineEnd < 0) {
+				const description = body.trim();
+				if (!description) continue;
+				fmt = `${opening}${newline} * ${description}${newline} */`;
+			} else {
+				const description = body.slice(0, lineEnd).replace(/\r$/u, '').trim();
+				if (!description) continue;
+				const separator = body[lineEnd - 1] === '\r' ? '\r\n' : '\n';
+				fmt = `${opening}${separator} * ${description}${separator}${body.slice(lineEnd + 1)}*/`;
+			}
+			if (fmt !== block.text) edits.push({ start: block.start, end: block.end, text: fmt });
 		}
-		if (fmt !== block.text) edits.push({ start: block.start, end: block.end, text: fmt });
 	}
-	if (!edits.length) return false;
 	let updated = src;
 	for (const edit of edits.reverse()) updated = `${updated.slice(0, edit.start)}${edit.text}${updated.slice(edit.end)}`;
+	updated = normalizeSectionCommentSpacing(updated);
 	if (updated === src) return false;
 	writeFileSync(file, updated);
 	return true;

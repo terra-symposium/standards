@@ -108,5 +108,6 @@
 		"ui-recommendations": true,
 		"github": false
 	},
-	"skippedDirectories": [".agents/skills"]
+	"skippedDirectories": [],
+	"protectedPathParts": ["src/components/ui"]
 }
