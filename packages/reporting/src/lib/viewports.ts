@@ -31,7 +31,7 @@ const A_Z0_9_GI_REGEX = () => /[^a-z0-9-]/gi;
  * The default responsive viewport catalog used by the shared reporter.
  */
 export const VISUAL_VIEWPORTS = {
-	mobile: { height: 844, width: 390 },
+	xs: { height: 844, width: 390 },
 	sm: { height: 800, width: 640 },
 	md: { height: 900, width: 768 },
 	lg: { height: 768, width: 1024 },
@@ -75,13 +75,14 @@ HELPERS
 export const resolveVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: ViewportCatalog = VISUAL_VIEWPORTS): VisualViewport[] => {
 	const names = Object.keys(catalog);
 	const selection = raw?.trim().toLowerCase() || 'all';
+	const phoneViewport = names.includes('xs') ? 'xs' : names.includes('mobile') ? 'mobile' : 'xs';
 	const selected =
 		selection === 'all'
 			? names
 			: selection
 					.split(/[\s,]+/)
 					.filter(Boolean)
-					.map(n => (names.includes(n) ? n : { computer: 'xl', default: 'xl', desktop: 'xl', phone: 'mobile', tablet: 'md', wide: '2xl' }[n] || n));
+					.map(n => (names.includes(n) ? n : { computer: 'xl', default: 'xl', desktop: 'xl', phone: phoneViewport, tablet: 'md', wide: '2xl' }[n] || n));
 	const unique = selected.filter((n, i) => selected.indexOf(n) === i);
 	const invalid = unique.filter(n => !names.includes(n));
 	if (invalid.length) throw new Error(`Unknown PW_VIEWPORTS value(s): ${invalid.join(', ')}. Use default, all, or ${names.join(', ')}.`);
@@ -112,6 +113,7 @@ export const projectViewportName = (projectName: string, catalog: ViewportCatalo
 	const names = Object.keys(catalog).sort((a, b) => b.length - a.length);
 	const match = names.find(n => projectName.endsWith(`-${n}`));
 	if (match) return match;
+	if (!('mobile' in catalog) && 'xs' in catalog && projectName.endsWith('-mobile')) return 'xs';
 	return names.includes(projectName) ? projectName : 'xl';
 };
 
@@ -125,6 +127,7 @@ export const projectViewportName = (projectName: string, catalog: ViewportCatalo
  */
 export const baseVisualProjectName = (projectName: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
 	const viewport = projectViewportName(projectName, catalog);
+	if (viewport === 'xs' && projectName.endsWith('-mobile')) return projectName.slice(0, -'-mobile'.length);
 	return projectName.endsWith(`-${viewport}`) ? projectName.slice(0, -(viewport.length + 1)) : projectName;
 };
 

@@ -116,14 +116,14 @@ test('normalizes result summaries and viewport project names', () => {
 	assert.deepEqual(parseDiagnostics(JSON.stringify([{ level: 'error', message: 'Broken request', url: 'http://localhost' }])), ['error: Broken request (http://localhost)']);
 	assert.deepEqual(orderedFiles({ featureFiles: ['example.spec.ts'], projects: [], results: vals, runDiagnostics: [] }), ['example.spec.ts', 'other.spec.ts']);
 	assert.equal(
-		visualProjectName('root-example', { name: 'mobile', width: 390, height: 844 }, [
-			{ name: 'mobile', width: 390, height: 844 },
+		visualProjectName('root-example', { name: 'xs', width: 390, height: 844 }, [
+			{ name: 'xs', width: 390, height: 844 },
 			{ name: 'xl', width: 1280, height: 720 },
 		]),
-		'root-example-mobile',
+		'root-example-xs',
 	);
 	assert.deepEqual(resolveVisualViewports('phone,desktop'), [
-		{ name: 'mobile', width: 390, height: 844 },
+		{ name: 'xs', width: 390, height: 844 },
 		{ name: 'xl', width: 1280, height: 720 },
 	]);
 	const customCatalog = { mobile: { width: 390, height: 844 }, 'interaction-mobile': { width: 375, height: 812 }, desktop: { width: 1440, height: 900 } };
@@ -217,7 +217,7 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	const defaultViewports = resolveVisualViewports();
 	assert.deepEqual(
 		defaultViewports.map(({ name: n }) => n),
-		['mobile', 'sm', 'md', 'lg', 'xl', '2xl'],
+		['xs', 'sm', 'md', 'lg', 'xl', '2xl'],
 	);
 	if (orig === undefined) delete process.env.PW_VIEWPORTS;
 	else process.env.PW_VIEWPORTS = orig;
@@ -235,12 +235,12 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	);
 	assert.deepEqual(
 		cfg.projects.map(({ name: n }) => n),
-		['browser-mobile', 'browser-sm', 'browser-md', 'browser-lg', 'browser-xl', 'browser-2xl', 'auth-setup', 'app-mobile', 'app-sm', 'app-md', 'app-lg', 'app-xl', 'app-2xl', 'manual-capture'],
+		['browser-xs', 'browser-sm', 'browser-md', 'browser-lg', 'browser-xl', 'browser-2xl', 'auth-setup', 'app-xs', 'app-sm', 'app-md', 'app-lg', 'app-xl', 'app-2xl', 'manual-capture'],
 	);
 	assert.equal(cfg.outputDir, 'tests/results/playwright-output');
 	assert.deepEqual(cfg.use.screenshot, { mode: 'on', fullPage: true, caret: 'initial' });
-	assert.deepEqual(cfg.projects.find(({ name: n }) => n === 'app-mobile').dependencies, ['auth-setup']);
-	assert.equal(cfg.projects.find(({ name: n }) => n === 'browser-mobile').use.viewport.width, 390);
+	assert.deepEqual(cfg.projects.find(({ name: n }) => n === 'app-xs').dependencies, ['auth-setup']);
+	assert.equal(cfg.projects.find(({ name: n }) => n === 'browser-xs').use.viewport.width, 390);
 	assert.ok(cfg.reporter.some(r => Array.isArray(r) && r[0] === '@terra-symposium/reporting/playwright'));
 	// hygiene-ignore single-use -- Keep the screenshot-only configuration distinct from the default browser projects.
 	const screenshotsOnly = withResponsivePlaywright({ projects: [{ name: 'browser' }] }, { screenshotOnlySlideshow: true });
@@ -310,10 +310,10 @@ test('rebuilds the default screenshot deck from accumulated captures', async () 
 		assert.equal(currentRun.expectedTestCount, 1);
 		assert.equal(currentRun.completedTestCount, 1);
 		assert.deepEqual(persisted.map(({ viewport, historical }) => [viewport, historical]).sort(), [
-			['mobile', false],
 			['xl', true],
+			['xs', false],
 		]);
-		assert.equal(persisted.find(({ viewport }) => viewport === 'mobile').retry, 0, 'a fresh run replaces a previous run even when its retry number is lower');
+		assert.equal(persisted.find(({ viewport }) => viewport === 'xs').retry, 0, 'a fresh run replaces a previous run even when its retry number is lower');
 		await fs.writeFile(path.join(evidenceDir, 'interrupted-write.json'), '{');
 		const rebuilt = path.join(root, 'rebuilt.pptx');
 		await writeScreenshotSlideshowFromDir(evidenceDir, rebuilt);
@@ -561,8 +561,8 @@ test('aggregates shared screenshot runs across viewport subprocesses and restart
 		// hygiene-ignore single-use -- Keep screenshot capture metadata named while asserting its routes and files.
 		const captures = readScreenshotCapturesFromDir(evidenceDir);
 		assert.deepEqual(captures.map(({ viewport, runId: captureRunId, historical }) => [viewport, captureRunId, historical]).sort(), [
-			['mobile', runId, false],
 			['xl', runId, false],
+			['xs', runId, false],
 		]);
 
 		// Repeating an already counted subsection is idempotent for expected/executed totals.
