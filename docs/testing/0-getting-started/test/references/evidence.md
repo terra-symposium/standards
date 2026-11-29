@@ -26,6 +26,8 @@ When assembling a deck from saved runs, inventory executed test IDs and viewport
 
 Use explicit capture intent when choosing slides. Omit API, source-contract, and other logic-only tests whose automatic Playwright image is intentionally empty; keep their results in the workbook. Retain a visual test with a failed or missing capture and show its gray placeholder. If the report requests every configured viewpoint, compare the visual-test roster with the full catalog, capture missing test/viewpoint combinations before finalizing, and never label an unexecuted viewpoint as a screenshot failure.
 
+Use one shared responsive catalog for the report: `xs`, `sm`, `md`, `lg`, `xl`, and `2xl` by default. Keep additional breakpoint probes in their own diagnostic results rather than silently changing the slide matrix for one suite. Put the Playwright test title and its describe context on each slide, and show measured seconds for each executed viewport; mark unavailable timings honestly. Create native PowerPoint sections for the tested domains so the slide navigator groups related tests.
+
 ## Handoff
 
 Cross-check slides, workbook rows, Playwright output, attachments, and browser/terminal diagnostics. Missing artifacts, screenshots, unexplained rows/slides, or reporter exceptions are infrastructure findings. Keep one record per actionable screenshot; group root causes only after listing every affected test and viewport.
