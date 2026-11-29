@@ -14,11 +14,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
 // prettier-ignore
-import { aliasFindings, callbackAlias, createQualityAnalysis, createQualityCfg, declarationScope, fixNaming, hasPrefixReplacement, identifierTokens, isApprovedId, isCallbackDeclaration, isProtectedFilename, isProtectedPath, isRenamableDeclaration, namingFindings, renameDeclaration, renameId } from '../../dist/index.js';
+import { aliasFindings, callbackAlias, createQualityAnalysis, createQualityCfg, declarationScope, fixNaming, hasReplacement, identifierTokens, isApprovedId, isCallbackDeclaration, isProtectedFilename, isProtectedPath, isRenamableDeclaration, namingFindings, renameDeclaration, renameId } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
 
 // DATA
-import { CALLBACK_ALIASES, IDENTIFIER_REPLACEMENTS, PREFIX_REPLACEMENTS, PROTECTED_IDENTIFIERS } from '../../dist/index.js';
+import { CALLBACK_ALIASES, PROTECTED_IDENTIFIERS, REPLACEMENTS } from '../../dist/index.js';
 
 test('naming checks ignore archived Markdown prose while keeping Markdown in the quality scope', () => {
 	const root = fixtureRoot('hygiene-naming-markdown-');
@@ -71,16 +71,17 @@ TESTS
 //////////////////////////////////////////////////*/
 
 test('naming maps are immutable and identifier tokenisation preserves separators, acronyms, and numbers', () => {
-	assert.equal(Object.isFrozen(IDENTIFIER_REPLACEMENTS), true);
-	assert.equal(Object.isFrozen(PREFIX_REPLACEMENTS), true);
+	assert.equal(Object.isFrozen(REPLACEMENTS), true);
 	assert.equal(Object.isFrozen(CALLBACK_ALIASES), true);
 	assert.deepEqual(identifierTokens('HTTPServer2URL'), ['HTTP', 'Server', '2', 'URL']);
 	assert.deepEqual(identifierTokens('article_error-2_value'), ['article', 'error', '2', 'value']);
 	assert.deepEqual(identifierTokens(''), []);
 });
-test('callback aliases retain descriptive names and use only the conventional numeric index', () => {
+test('callback aliases use collection initials and the conventional numeric index', () => {
 	assert.equal(callbackAlias('member'), 'member');
+	assert.equal(callbackAlias('member', [], true), 'm');
 	assert.equal(callbackAlias('unknownValue'), 'unknownValue');
+	assert.equal(callbackAlias('unknownValue', [], true), 'u');
 	assert.equal(callbackAlias('field'), 'field');
 	assert.equal(callbackAlias('label'), 'label');
 	assert.equal(callbackAlias('customer', ['c']), 'customer');
@@ -98,6 +99,24 @@ test('renameId shortens established terms without abbreviating domain words or t
 		category: 'category',
 		customerCategory: 'customerCategory',
 		intelligence: 'intel',
+		previous: 'prev',
+		previousValue: 'prevVal',
+		source: 'src',
+		sources: 'srcs',
+		dataSource: 'dataSrc',
+		DATA_SOURCE: 'DATA_SRC',
+		destination: 'dest',
+		destinationPath: 'destPath',
+		current: 'curr',
+		currentValue: 'currVal',
+		value: 'val',
+		VALUE: 'VAL',
+		evaluateFilterToken: 'evalFilterToken',
+		resolveValue: 'resVal',
+		operator: 'op',
+		saveContext: 'saveCtx',
+		configReadOnly: 'cfgReadOnly',
+		CONFIG_READ_ONLY: 'CFG_READ_ONLY',
 		image: 'img',
 		imagePath: 'imgPath',
 		images: 'imgs',
@@ -108,38 +127,104 @@ test('renameId shortens established terms without abbreviating domain words or t
 		terror: 'terror',
 		isActive: 'isActive',
 		normalizedResponse: 'normResponse',
-		target: 'target',
-		targets: 'targets',
+		newCalculation: 'newCalc',
+		newCalculations: 'newCalcs',
+		NewCalculation: 'NewCalc',
+		NEW_CALCULATION: 'NEW_CALC',
+		NEW_CALCULATIONS: 'NEW_CALCS',
+		new_calculation: 'new_calc',
+		newNormalisedValue: 'newNormVal',
+		target: 'tgt',
+		targets: 'tgts',
+		targetValue: 'tgtVal',
 	};
 	for (const [name, expected] of Object.entries(cases)) assert.equal(renameId(name), expected, name);
 	assert.equal(renameId('activeCard'), 'activeCard');
 	assert.equal(renameId('nextCard'), 'nextCard');
 	assert.equal(renameId('cleanCard'), 'cleanCard');
 	assert.equal(renameId('safeCard'), 'safeCard');
-	assert.equal(hasPrefixReplacement('activeCard'), false);
-	assert.equal(hasPrefixReplacement('normalisedValue'), true);
-	assert.equal(hasPrefixReplacement('customerCategory'), false);
+	assert.equal(hasReplacement('activeCard'), false);
+	assert.equal(hasReplacement('normalisedValue'), true);
+	assert.equal(hasReplacement('customerNormalisedValue'), true);
+	assert.equal(hasReplacement('NEW_CALCULATION'), true);
+	assert.equal(hasReplacement('customerCategory'), false);
 	assert.equal(isApprovedId('org'), true);
 	assert.equal(isApprovedId('organization'), false);
 });
-test('protected path and filename predicates handle generated folders, declaration files, route conventions, and Windows separators', () => {
-	assert.equal(isProtectedPath('/repo/node_modules/pkg.ts'), true);
-	assert.equal(isProtectedPath('C:\\repo\\src\\components\\ui\\button.tsx'), true);
-	assert.equal(isProtectedPath('/repo/src/components/ui'), true);
+test('naming fixes shared replacements in bindings and documented parameters', () => {
+	const root = fixtureRoot('hygiene-naming-replacements-');
+	fixtureFile(
+		root,
+		'src/main.ts',
+		'/** Copies a sourcePath file.\n * @param sourcePath Input sourcePath file.\n * @param destinationPath Output destinationPath file.\n */\nfunction copy(sourcePath: string, destinationPath: string): string { return sourcePath + destinationPath; }\n',
+	);
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.equal(fixNaming(cfg), 1);
+	assert.equal(
+		fixtureText(root, 'src/main.ts'),
+		'/** Copies a sourcePath file.\n * @param srcPath Input sourcePath file.\n * @param destPath Output destinationPath file.\n */\nfunction copy(srcPath: string, destPath: string): string { return srcPath + destPath; }\n',
+	);
+	assert.deepEqual(namingFindings(cfg), []);
+});
+test('naming fixes numeric indexes in direct, nested, and Array.from callbacks', () => {
+	const root = fixtureRoot('hygiene-naming-map-index-');
+	fixtureFile(
+		root,
+		'src/main.ts',
+		'const direct = records.map((source, index) => source + index);\nconst nested = groups.map((group) => group.map((field, index) => ({ field, index })));\nconst from = Array.from({ length: 3 }, (_, index) => index);\nvoid [direct, nested, from];\n',
+	);
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.equal(fixNaming(cfg), 1);
+	assert.equal(
+		fixtureText(root, 'src/main.ts'),
+		'const direct = records.map((s, i) => s + i);\nconst nested = groups.map((g) => g.map((f, i) => ({ field: f, index: i })));\nconst from = Array.from({ length: 3 }, (_, i) => i);\nvoid [direct, nested, from];\n',
+	);
+	assert.deepEqual(namingFindings(cfg), []);
+});
+test('target locals shorten without changing the target object property', () => {
+	const root = fixtureRoot('hygiene-target-local-');
+	fixtureFile(root, 'src/main.ts', 'function move(item) { const target = item.target; return target; }\n');
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.deepEqual(
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
+		[['target', 'tgt']],
+	);
+	assert.equal(fixNaming(cfg), 1);
+	assert.equal(fixtureText(root, 'src/main.ts'), 'function move(item) { const tgt = item.target; return tgt; }\n');
+});
+test('protected path and filename predicates use consumer quality config', () => {
+	assert.equal(isProtectedPath('/repo/node_modules/pkg.ts'), false);
+	assert.equal(isProtectedPath('/repo/node_modules/pkg.ts', ['node_modules']), true);
+	assert.equal(isProtectedPath('C:\\repo\\src\\components\\ui\\button.tsx', ['src/components/ui']), true);
 	assert.equal(isProtectedPath('/repo/types/global.d.ts'), true);
 	assert.equal(isProtectedPath('/repo/src/lib/main.ts'), false);
-	assert.equal(isProtectedFilename('/repo/app/page.tsx'), true);
-	assert.equal(isProtectedFilename('C:\\repo\\route.ts'), true);
+	assert.equal(isProtectedFilename('/repo/app/page.tsx'), false);
+	assert.equal(isProtectedFilename('/repo/app/page.tsx', ['page.tsx']), true);
+	assert.equal(isProtectedFilename('C:\\repo\\route.ts', ['route.ts']), true);
 	assert.equal(isProtectedFilename('/repo/page.tsx.bak'), false);
 	assert.ok(PROTECTED_IDENTIFIERS.has('Request'));
 });
-test('complete target identifiers are preserved in owned source', () => {
+test('naming protections apply only when the consumer configures them', () => {
+	const root = fixtureRoot('hygiene-configured-name-protection-');
+	fixtureFile(root, 'src/page.ts', 'const error = true;\nvoid error;\n');
+	fixtureFile(root, 'src/route.ts', 'const error = true;\nvoid error;\n');
+	const base = { root, sourceRoots: ['src'], extensions: ['.ts'] };
+	assert.equal(namingFindings(createQualityCfg(base)).length, 2);
+	assert.deepEqual(
+		namingFindings(createQualityCfg({ ...base, protectedFilenames: ['page.ts'], protectedPathParts: ['src/route.ts'] })).map(({ file }) => file),
+		[],
+	);
+});
+test('target identifiers use the concise form in owned source', () => {
 	const root = fixtureRoot('hygiene-target-naming-');
 	fixtureFile(root, 'src/main.ts', 'const targets = [1];\nconsole.log(targets);\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.deepEqual(namingFindings(cfg), []);
-	assert.equal(fixNaming(cfg), 0);
-	assert.match(fixtureText(root, 'src/main.ts'), /const targets = \[1\];/);
+	assert.deepEqual(
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
+		[['targets', 'tgts']],
+	);
+	assert.equal(fixNaming(cfg), 1);
+	assert.match(fixtureText(root, 'src/main.ts'), /const tgts = \[1\];/);
 	assert.deepEqual(namingFindings(cfg), []);
 });
 test('generated headers stay in source scope but do not receive source naming rewrites', () => {
@@ -153,7 +238,7 @@ test('generated headers stay in source scope but do not receive source naming re
 	assert.equal(fixtureText(root, 'src/sanity.types.ts'), src);
 	assert.equal(file.endsWith('sanity.types.ts'), true);
 });
-test('declaration predicates distinguish repository-owned declarations, public contracts, parameter properties, and owning scopes', () => {
+test('declaration predicates include exported declarations and exclude parameter properties', () => {
 	const { file, nodes } = identifiers(`
 const localValue = 1;
 export const publicValue = 2;
@@ -168,14 +253,14 @@ export type PublicType = string;
 const expression = function namedExpression() { return true; };
 class WithProperty { constructor(readonly destination: string) {} }
 `);
-	const declaration = name => nodes.find(n => n.text === name && n.parent.name === n);
-	for (const name of ['localValue', 'localFunction', 'LocalClass', 'LocalContract', 'LocalType', 'namedExpression']) assert.equal(isRenamableDeclaration(declaration(name)), true, name);
-	for (const name of ['publicValue', 'publicFunction', 'PublicClass', 'PublicContract', 'PublicType']) assert.equal(isRenamableDeclaration(declaration(name)), false, name);
-	const param = declaration('parameter');
+	const dec = name => nodes.find(n => n.text === name && n.parent.name === n);
+	for (const name of ['localValue', 'localFunction', 'LocalClass', 'LocalContract', 'LocalType', 'namedExpression']) assert.equal(isRenamableDeclaration(dec(name)), true, name);
+	for (const name of ['publicValue', 'publicFunction', 'PublicClass', 'PublicContract', 'PublicType']) assert.equal(isRenamableDeclaration(dec(name)), true, name);
+	const param = dec('parameter');
 	assert.equal(isRenamableDeclaration(param), true);
-	assert.equal(isRenamableDeclaration(declaration('destination')), false);
+	assert.equal(isRenamableDeclaration(dec('destination')), false);
 	assert.equal(declarationScope(param).kind, ts.SyntaxKind.FunctionDeclaration);
-	assert.equal(declarationScope(declaration('localValue')), file);
+	assert.equal(declarationScope(dec('localValue')), file);
 	assert.equal(renameDeclaration(param), 'parameter');
 });
 test('callback declaration APIs classify inline helper, collection, and event-handler callbacks', () => {
@@ -208,7 +293,7 @@ void [mapped, rendered, ordinary, handle, view, column];
 	assert.equal(callbacks.length, 7);
 	const supported = callbacks.filter(n => isCallbackDeclaration(n));
 	assert.equal(supported.length, 6);
-	assert.equal(renameDeclaration(supported[0]), 'customer');
+	assert.equal(renameDeclaration(supported[0]), 'c');
 	assert.equal(renameDeclaration(supported[1]), 'i');
 	assert.equal(renameDeclaration(supported[2]), 'block');
 	assert.equal(renameDeclaration(supported[3]), 'customer');
@@ -220,29 +305,47 @@ test('naming keeps descriptive callback names assigned to object properties', ()
 	fixtureFile(root, 'src/main.ts', 'const spec = { render: (member) => member.signature };\nvoid spec;\n');
 	assert.deepEqual(namingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), []);
 });
-test('collection callback names retain domain words and shorten only numeric indexes', () => {
+test('collection callback parameters use one-letter aliases and resolve collisions', () => {
 	const root = fixtureRoot('hygiene-callback-initials-');
 	fixtureFile(
 		root,
 		'src/main.ts',
-		`const mapped = members.map((member, index) => member.id + index);
+		`const mapped = rows.map((row, index) => row.id + index);
+const nested = (withRows) => withRows((rows) => rows.map((row) => omitRecordKey(row, 'key')));
 const collided = values.map((member, metadata, m) => member + metadata + m);
-void [mapped, collided];
+void [mapped, nested, collided];
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
 		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
-		[['index', 'i']],
+		[
+			['row', 'r'],
+			['index', 'i'],
+			['row', 'r'],
+			['member', 'e'],
+			['metadata', 't'],
+		],
 	);
 	const params = [];
 	const visit = node => {
-		if (ts.isIdentifier(node) && ['member', 'index'].includes(node.text) && ts.isParameter(node.parent)) params.push(node);
+		if (ts.isIdentifier(node) && ['row', 'index'].includes(node.text) && ts.isParameter(node.parent)) params.push(node);
 		ts.forEachChild(node, visit);
 	};
-	visit(ts.createSourceFile('fixture.ts', 'values.map((member, index) => member + index)', ts.ScriptTarget.Latest, true, ts.ScriptKind.TS));
-	assert.deepEqual(params.map(renameDeclaration), ['member', 'i']);
+	visit(ts.createSourceFile('fixture.ts', 'rows.map((row, index) => row + index)', ts.ScriptTarget.Latest, true, ts.ScriptKind.TS));
+	assert.deepEqual(params.map(renameDeclaration), ['r', 'i']);
+});
+test('configured concise names apply to nested state-update callbacks', () => {
+	const root = fixtureRoot('hygiene-nested-state-callback-');
+	fixtureFile(root, 'src/main.tsx', `const view = <button onClick={() => setState(previous => previous + 1)} />;\nvoid view;\n`);
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	assert.deepEqual(
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
+		[['previous', 'prev']],
+	);
+	assert.equal(fixNaming(cfg), 1);
+	assert.equal(fixtureText(root, 'src/main.tsx'), `const view = <button onClick={() => setState(prev => prev + 1)} />;\nvoid view;\n`);
 });
 test('alias analysis keeps only stable local identifier and type aliases', () => {
 	const root = fixtureRoot('hygiene-alias-api-');
@@ -390,12 +493,42 @@ export const result = [read(2, 3).second, readIsolated<string>({ value: 7 })];
 });
 test('naming findings use shared analysis, report severity by replacement kind, and preserve protected declarations', () => {
 	const root = fixtureRoot('hygiene-naming-');
-	fixtureFile(root, 'src/main.ts', 'const category = true;\nconst activeValue = false;\nconst request = true;\nvoid [category, activeValue, request];\n');
+	fixtureFile(
+		root,
+		'src/main.ts',
+		'const category = true;\nconst activeValue = false;\nconst request = true;\nconst val = 0;\nfunction read(value: number) { return value; }\nfunction readOuter(value: number) { return val + value; }\nvoid [category, activeValue, request, read, readOuter];\n',
+	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], protectedIdentifiers: ['request'] });
 	assert.deepEqual(
 		namingFindings(cfg, createQualityAnalysis(cfg)).map(f => [f.name, f.suggestion, f.severity]),
-		[],
+		[
+			['activeValue', 'activeVal', 'error'],
+			['value', 'val', 'error'],
+		],
 	);
+});
+test('function-type callback parameters use their signature scope for replacement conflicts', () => {
+	const root = fixtureRoot('hygiene-function-type-parameter-scope-');
+	fixtureFile(root, 'src/main.ts', 'const val = 0;\ntype Change = (value: number) => number;\nvoid [val];\n');
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.deepEqual(
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
+		[['value', 'val']],
+	);
+});
+test('exported repository declarations use replacements and update local references', () => {
+	const root = fixtureRoot('hygiene-exported-replacement-');
+	fixtureFile(root, 'src/main.ts', "export function evaluateFilterToken(value: string): string { return value; }\nconst result = evaluateFilterToken('ok');\nvoid result;\n");
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.deepEqual(
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
+		[
+			['evaluateFilterToken', 'evalFilterToken'],
+			['value', 'val'],
+		],
+	);
+	assert.equal(fixNaming(cfg), 1);
+	assert.equal(fixtureText(root, 'src/main.ts'), "export function evalFilterToken(val: string): string { return val; }\nconst result = evalFilterToken('ok');\nvoid result;\n");
 });
 test('safe naming fixes preserve serialized discriminator values and object keys', () => {
 	const root = fixtureRoot('hygiene-serialized-naming-');
@@ -413,10 +546,10 @@ void compareBrightness;
 	assert.equal(fixNaming(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), 1);
 	assert.equal(
 		fixtureText(root, 'src/main.ts'),
-		`const compBrightness = (normApiPitchers) => ({
+		`const compBrightness = (normsApiPitchers) => ({
 	type: "terraBlock",
 	terraBlock: "terraBlock",
-	compareBrightness: normApiPitchers,
+	compareBrightness: normsApiPitchers,
 	label: "compareBrightness normalizesApiPitchers",
 });
 // compareBrightness normalizesApiPitchers
@@ -424,7 +557,7 @@ void compBrightness;
 `,
 	);
 });
-test('safe naming fixes preserve authored TSDoc while renaming code identifiers', () => {
+test('safe naming fixes update TSDoc parameter names and preserve comment prose', () => {
 	const root = fixtureRoot('hygiene-naming-tsdoc-');
 	const documentation = `/**
  * Describes the normalized pitcher selection.
@@ -436,10 +569,31 @@ test('safe naming fixes preserve authored TSDoc while renaming code identifiers'
 	fixtureFile(root, 'src/main.ts', orig);
 	assert.equal(fixNaming(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), 1);
 	const updated = fixtureText(root, 'src/main.ts');
-	assert.ok(updated.startsWith(`${documentation}\n`));
-	assert.equal(updated.slice(0, updated.indexOf('\nconst ')), documentation);
-	assert.match(updated, /const compBrightness = \(normApiPitchers\) => normApiPitchers;/u);
+	const updatedDocumentation = documentation.replace('@param normalizesApiPitchers', '@param normsApiPitchers');
+	assert.ok(updated.startsWith(`${updatedDocumentation}\n`));
+	assert.equal(updated.slice(0, updated.indexOf('\nconst ')), updatedDocumentation);
+	assert.match(updated, /const compBrightness = \(normsApiPitchers\) => normsApiPitchers;/u);
 	assert.ok(updated.endsWith('void compBrightness;\n'));
+});
+test('safe naming fixes destructured prop aliases and their TSDoc parameter names', () => {
+	const root = fixtureRoot('hygiene-naming-destructured-tsdoc-');
+	fixtureFile(root, 'src/main.tsx', '/** Displays the selected value.\n * @param value Selected option.\n */\nexport function Select({ value }: { value: string }) { return value; }\n');
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	assert.deepEqual(
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
+		[['value', 'val']],
+	);
+	assert.equal(fixNaming(cfg), 1);
+	assert.equal(fixtureText(root, 'src/main.tsx'), '/** Displays the selected value.\n * @param val Selected option.\n */\nexport function Select({ value: val }: { value: string }) { return val; }\n');
+	const staleRoot = fixtureRoot('hygiene-naming-stale-destructured-tsdoc-');
+	fixtureFile(staleRoot, 'src/main.tsx', '/** Displays the selected value.\n * @param value Selected option.\n */\nexport function Select({ value: val }: { value: string }) { return val; }\n');
+	const staleCfg = createQualityCfg({ root: staleRoot, sourceRoots: ['src'], extensions: ['.tsx'] });
+	assert.deepEqual(namingFindings(staleCfg), []);
+	assert.equal(fixNaming(staleCfg), 1);
+	assert.equal(
+		fixtureText(staleRoot, 'src/main.tsx'),
+		'/** Displays the selected value.\n * @param val Selected option.\n */\nexport function Select({ value: val }: { value: string }) { return val; }\n',
+	);
 });
 test('for-of event bindings use the concise loop alias', () => {
 	const root = fixtureRoot('hygiene-naming-event-loop-');
@@ -461,14 +615,14 @@ test('safe naming fixes rename only Astro frontmatter callbacks and preserve tem
 	assert.deepEqual(
 		namingFindings(cfg).map(({ name, suggestion }) => [name, suggestion]),
 		[
-			['organization', 'org'],
-			['organization', 'org'],
+			['organization', 'o'],
+			['organization', 'o'],
 		],
 	);
 	assert.equal(fixNaming(cfg), 1);
 	assert.equal(
 		fixtureText(root, 'src/index.astro'),
-		`---\nconst page = 'outside';\nconst groups = [{ slug: 'overview' }];\nconst entries = groups.filter((org) => org.slug).map((org) => ({ slug: org.slug }));\n---\n<p>{page}</p>\n`,
+		`---\nconst page = 'outside';\nconst groups = [{ slug: 'overview' }];\nconst entries = groups.filter((o) => o.slug).map((o) => ({ slug: o.slug }));\n---\n<p>{page}</p>\n`,
 	);
 	assert.deepEqual(namingFindings(cfg), []);
 });
@@ -480,11 +634,11 @@ test('Astro naming findings inspect frontmatter only and keep offsets in the sou
 	const findings = namingFindings(cfg);
 	assert.deepEqual(
 		findings.map(({ name, suggestion }) => [name, suggestion]),
-		[['organization', 'org']],
+		[['organization', 'o']],
 	);
 	assert.equal(findings[0]?.start, orig.indexOf('organization'));
 	assert.equal(fixNaming(cfg), 1);
-	assert.equal(fixtureText(root, 'src/index.astro'), `---\nconst records = [{ name: 'Terra' }];\nconst entries = records.filter((org) => org.name);\n---\n<a href="/organization">organization</a>\n`);
+	assert.equal(fixtureText(root, 'src/index.astro'), `---\nconst records = [{ name: 'Terra' }];\nconst entries = records.filter((o) => o.name);\n---\n<a href="/organization">organization</a>\n`);
 });
 test('safe naming fixes leave Astro files with malformed frontmatter untouched', () => {
 	const root = fixtureRoot('hygiene-naming-astro-malformed-');

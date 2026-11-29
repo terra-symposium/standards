@@ -69,6 +69,16 @@
 		"externalPrefixes": { "type": "array", "items": { "type": "string" } },
 		"renameExports": { "type": "boolean" },
 		"protectedIdentifiers": { "type": "array", "items": { "type": "string" } },
+		"protectedPathParts": {
+			"type": "array",
+			"items": { "type": "string" },
+			"description": "Path segments or repository-relative paths excluded from symbol renaming."
+		},
+		"protectedFilenames": {
+			"type": "array",
+			"items": { "type": "string" },
+			"description": "File basenames excluded from symbol renaming."
+		},
 		"enabledChecks": { "$ref": "#/$defs/checkToggles" },
 		"autofix": { "$ref": "#/$defs/autofixToggles" },
 		"documentation": {
@@ -98,6 +108,14 @@
 							"description": "Require TSDoc for exported named functions, including substantive descriptions for every parameter."
 						},
 						"noInlineFunctions": { "type": "boolean" },
+						"fileHeader": {
+							"type": "boolean",
+							"description": "Require a leading TSDoc header with the repository-relative source path followed by a meaningful file description."
+						},
+						"multilineTsdoc": {
+							"type": "boolean",
+							"description": "Require multiline TSDoc openings with the description on the line after the opening delimiter."
+						},
 						"importSection": {
 							"type": "boolean",
 							"description": "Require one populated IMPORTS section containing every static import and no empty or duplicate section headings in JavaScript, TypeScript, and Astro frontmatter."

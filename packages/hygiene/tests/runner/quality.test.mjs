@@ -11,7 +11,7 @@ IMPORTS
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 // prettier-ignore
-import { aliasFindings, checkImports, collapseInlineIfs, collapseTypesAndObjects, createQualityAnalysis, createQualityCfg, documentationFindings, maintainSrcFile, namingFindings, objectForwardingFindings, performancePatternFindings, protectLongImports, qualityNodeReporter, regexFindings, renameId, runQuality, runQualityCli, runTailwindCanonical, srcFiles } from '../../dist/index.js';
+import { aliasFindings, checkImports, collapseInlineIfs, collapseTypesAndObjects, createQualityAnalysis, createQualityCfg, documentationFindings, fixNaming, maintainSrcFile, namingFindings, objectForwardingFindings, performancePatternFindings, protectLongImports, qualityNodeReporter, regexFindings, renameId, runQuality, runQualityCli, runTailwindCanonical, srcFiles } from '../../dist/index.js';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -349,6 +349,11 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		directories: 'dirs',
 		functions: 'fns',
 		organisations: 'orgs',
+		previous: 'prev',
+		previousValue: 'prevValue',
+		newCalculation: 'newCalc',
+		NEW_CALCULATION: 'NEW_CALC',
+		target: 'tgt',
 	};
 	for (const [name, expected] of Object.entries(cases)) assert.equal(renameId(name), expected, name);
 	for (const name of [
@@ -360,7 +365,6 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'configuration',
 		'context',
 		'description',
-		'destination',
 		'document',
 		'element',
 		'environment',
@@ -372,15 +376,11 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'number',
 		'original',
 		'parameter',
-		'previous',
 		'property',
 		'reference',
 		'request',
 		'requestId',
 		'response',
-		'source',
-		'sourcePath',
-		'target',
 		'temp',
 		'temporary',
 		'temporaryPath',
@@ -394,21 +394,6 @@ test('does not rename substrings, protected platform names, or underscore placeh
 		assert.equal(renameId(name), name, name);
 	}
 	assert.equal(renameId('repositoryFactory'), 'repoFactory');
-});
-test('preserves complete source, destination, and temporary parameter names', () => {
-	const root = mkdtempSync(join(tmpdir(), 'hygiene-path-names-'));
-	mkdirSync(join(root, 'src'));
-	const file = join(root, 'src/main.ts');
-	writeFileSync(
-		file,
-		'/** Copies a file.\n * @param sourcePath Input file.\n * @param destinationPath Output file.\n */\nfunction copy(sourcePath: string, destinationPath: string): string { return sourcePath + destinationPath; }\n',
-	);
-	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	const updated = readFileSync(file, 'utf8');
-	assert.match(updated, /@param sourcePath Input file/);
-	assert.match(updated, /@param destinationPath Output file/);
-	assert.match(updated, /function copy\(sourcePath: string, destinationPath: string\)/);
-	assert.match(updated, /return sourcePath \+ destinationPath/);
 });
 test('does not collapse comment-only blocks before else', () => {
 	const file = join(mkdtempSync(join(tmpdir(), 'hygiene-')), 'main.ts');
@@ -581,11 +566,11 @@ void [short, long];
 		assert.match(result, /const long = \{\n/);
 	},
 );
-test('formatting leaves documentation comments and section labels agent-owned', () => {
+test('formatting preserves comment prose and separates structural section labels', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-no-comment-authoring-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	const orig = '// Keep this human-authored note.\nconst value={active:true};\n';
+	const orig = '// Keep this human-authored note.\nconst value={active:true};\n// HANDLERS\nconst handle = () => value.active;\nvoid handle;\n';
 	writeFileSync(file, orig);
 	assert.equal(maintainSrcFile(root, file), false);
 	assert.equal(readFileSync(file, 'utf8'), orig);
@@ -595,7 +580,7 @@ test('formatting leaves documentation comments and section labels agent-owned', 
 		'--fix',
 	]);
 	const fmt = readFileSync(file, 'utf8');
-	assert.equal(fmt, '// Keep this human-authored note.\nconst value = { active: true };\n');
+	assert.equal(fmt, '// Keep this human-authored note.\nconst value = { active: true };\n\n// HANDLERS\nconst handle = () => value.active;\nvoid handle;\n');
 	assert.equal(maintainSrcFile(root, file), false);
 	assert.equal(readFileSync(file, 'utf8'), fmt);
 });
@@ -681,14 +666,12 @@ test('naming retains descriptive collection parameters and preserves empty docum
  * @returns
  */
 function read(member: string): string { return member; }
-const mapped = records.map((member, index) => member.name + index);
-void [read, mapped];
+void read;
 `,
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	runQualityCli(cfg, ['naming', '--all', '--fix']);
 	const output = readFileSync(file, 'utf8');
-	assert.match(output, /records\.map\(\(member, i\) => member\.name \+ i\)/);
 	assert.match(output, /\* @param member\n \* @returns/);
 	assert.deepEqual(
 		documentationFindings(cfg)
@@ -881,7 +864,7 @@ test('naming fix mode leaves protected component paths unchanged', () => {
 	const file = join(root, 'src', 'components', 'ui', 'chart.tsx');
 	const src = 'const output = payload.map((item, index) => item[index]);\nvoid output;\n';
 	writeFileSync(file, src);
-	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }), ['naming', '--all', '--fix']);
+	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], protectedPathParts: ['src/components/ui'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
 test('naming applies meaningful configured identifiers in callback parameters', () => {
@@ -926,7 +909,7 @@ void [articleErr, ErrBoundary];
 	);
 	assert.deepEqual(namingFindings(cfg), []);
 });
-test('naming preserves exported contracts and configurable protected identifiers', () => {
+test('naming honors configured protected identifiers', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-naming-protected-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
@@ -937,13 +920,13 @@ test('naming preserves exported contracts and configurable protected identifiers
 	assert.equal(readFileSync(file, 'utf8'), src);
 	assert.deepEqual(namingFindings(cfg), []);
 });
-test('naming preserves full-value parameter names and their JSDoc tags', () => {
+test('naming shortens value parameters and updates their JSDoc tags', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, '/** @param value - Input value. */\nfunction result(value: string) { return value; }\nvoid result;\n');
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), '/** @param value - Input value. */\nfunction result(value: string) { return value; }\nvoid result;\n');
+	assert.equal(readFileSync(file, 'utf8'), '/** @param val - Input value. */\nfunction result(val: string) { return val; }\nvoid result;\n');
 });
 test('naming preserves explicitly unused underscore parameters', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
@@ -1000,7 +983,7 @@ test('naming keeps distinct aliases for adjacent parameters', () => {
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, 'function run(config: object, command: string) { return [config, command]; }\nvoid run;\n');
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'function run(config: object, cmd: string) { return [config, cmd]; }\nvoid run;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'function run(cfg: object, cmd: string) { return [cfg, cmd]; }\nvoid run;\n');
 });
 test('naming reuses aliases in sibling function scopes and updates their TSDoc', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-function-scopes-'));
@@ -1010,7 +993,7 @@ test('naming reuses aliases in sibling function scopes and updates their TSDoc',
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(
 		readFileSync(file, 'utf8'),
-		'/** @param config */\nexport function first(config: object) { return config; }\n/** @param config */\nexport function second(config: object) { return config; }\n',
+		'/** @param cfg */\nexport function first(cfg: object) { return cfg; }\n/** @param cfg */\nexport function second(cfg: object) { return cfg; }\n',
 	);
 });
 test('naming ignores external types, JSX attributes, properties, and exported contracts', () => {
@@ -1032,14 +1015,14 @@ test('naming preserves intrinsic JSX tags when component symbols are unresolved'
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
-test('naming ignores declarations exported through an export list', () => {
+test('naming shortens declarations exported through export lists and preserves the exported name', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
 	const file = join(root, 'src', 'main.ts');
 	const src = 'function previous() {}\nexport { previous };\n';
 	writeFileSync(file, src);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	runQualityCli(cfg, ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), src);
+	assert.equal(fixNaming(cfg), 1);
+	assert.equal(readFileSync(file, 'utf8'), 'function prev() {}\nexport { prev as previous };\n');
 	assert.deepEqual(namingFindings(cfg), []);
 });

@@ -79,6 +79,8 @@ export type QualityCfg = {
 	aliases?: Record<string, string>;
 	externalPrefixes?: string[];
 	protectedIdentifiers?: string[];
+	protectedPathParts?: string[];
+	protectedFilenames?: string[];
 	frameworkEntryExports?: Record<string, string[]>;
 	knipPackageMappings?: { sourceRoots: string[]; packageRoot: string }[];
 	renameExports?: boolean;

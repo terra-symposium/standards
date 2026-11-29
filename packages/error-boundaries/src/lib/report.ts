@@ -1,7 +1,5 @@
 /**
  * packages/error-boundaries/src/lib/report.ts
- */
-/**
  * Structured client-side failure reporting shared by React and Astro boundaries.
  */
 

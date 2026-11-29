@@ -14,10 +14,12 @@ import ts from 'typescript';
 import { createHash } from 'node:crypto';
 // prettier-ignore
 import { accessibilityFindings, displayNameFindings, errorBoundaryFindings, fixAccessibleNames, fixDisplayNames, fixErrorBoundaries, uiComponentRecommendations } from '@terra-symposium/hygiene/ui';
+// prettier-ignore
 import {
 	aliasFindings,
 	declarationScope,
 	isCallbackDeclaration,
+	isProtectedFilename,
 	isProtectedPath,
 	isRenamableDeclaration,
 	namingFindings,
@@ -29,6 +31,8 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { buildGitHubReport, formatGitHubReport, hasGitHubAuth, qualityNodeReporterOptions, writeHistoryReport } from '@terra-symposium/hygiene/reports';
 import { checkImports, duplicateImportFindings, fixDuplicateImports } from '@terra-symposium/hygiene/imports';
 import { collapseInlineIfs, collapseTypesAndObjects } from '@terra-symposium/hygiene/formatting';
+import { normalizeSectionCommentSpacing } from './comment-spacing.js';
+// prettier-ignore
 import {
 	createQualityAnalysis,
 	hasGeneratedSourceHeader,
@@ -353,6 +357,8 @@ export function createQualityCfg(cfg: QualityCfg): QualityCfg {
 		singleUse: cfg.singleUse ? { ...cfg.singleUse, skippedDirectories: cfg.singleUse.skippedDirectories ?? [] } : undefined,
 		aliases: cfg.aliases ?? {},
 		protectedIdentifiers: cfg.protectedIdentifiers ?? [],
+		protectedPathParts: cfg.protectedPathParts ?? [],
+		protectedFilenames: cfg.protectedFilenames ?? [],
 		lintRoots: (cfg.lintRoots ?? []).map(p => resolve(root, p)),
 		typecheckRoots: (cfg.typecheckRoots ?? []).map(p => resolve(root, p)),
 		typecheckCommand: cfg.typecheckCommand,
@@ -3239,7 +3245,11 @@ function runTailwindCanonicalCheck(cfg: QualityCfg, fix: boolean): Promise<void>
 function fixNames(cfg: QualityCfg, all: boolean): void {
 	// TypeScript's parser does not understand Astro frontmatter. Keep Astro in
 	// reporting/import scope, but never apply symbol renames to it.
-	const allowed = new Set(filesFor(cfg, all).filter(file => !isProtectedPath(file) && !file.endsWith('.astro') && !hasGeneratedSourceHeader(readFileSync(file, 'utf8'))));
+	const allowed = new Set(
+		filesFor(cfg, all).filter(
+			file => !isProtectedPath(file, cfg.protectedPathParts) && !isProtectedFilename(file, cfg.protectedFilenames) && !file.endsWith('.astro') && !hasGeneratedSourceHeader(readFileSync(file, 'utf8')),
+		),
+	);
 	let program = ts.createProgram({
 		rootNames: srcFiles(cfg).filter(f => C_M_JS_TS_X_CLASS_2.test(f)),
 		options: {
@@ -3878,7 +3888,8 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 	if (qualityCheckEnabled(cfg, 'document'))
 		sFix('documentation', () => {
 			if (opts.fix && qualityAutofixEnabled(cfg, 'document', opts.fix)) {
-				for (const finding of documentationFindings(scopedCfg(cfg, opts.all)).filter(f => f.name === '<TSDoc opening>')) documentSrcFile(cfg, resolve(cfg.root, finding.file));
+				for (const finding of documentationFindings(scopedCfg(cfg, opts.all)).filter(f => f.name === '<TSDoc opening>' || f.reason === 'add a blank line before this comment section'))
+					documentSrcFile(cfg, resolve(cfg.root, finding.file));
 				if (filesFor(cfg, opts.all).length) runDocumentation(cfg, opts, true);
 			} else {
 				if (documentationFindings(scopedCfg(cfg, opts.all)).some(f => f.severity === 'error')) runDocumentation(cfg, opts, true);
@@ -4354,6 +4365,9 @@ export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | strin
 		const directTgts = fmtSuppliedTgts.map(t => resolve(cfg.root, t));
 		const collapseTgts = directTgts.length ? knownFiles.filter(f => directTgts.some(t => resolve(f) === t || resolve(f).startsWith(`${t}${sep}`))) : knownFiles;
 		for (const file of collapseTgts) {
+			const source = readFileSync(file, 'utf8');
+			const spaced = normalizeSectionCommentSpacing(source);
+			if (spaced !== source) writeFileSync(file, spaced);
 			if (!C_M_JS_TS_REGEX.test(file)) continue;
 			collapseInlineIfs(file);
 			collapseTypesAndObjects(file);
