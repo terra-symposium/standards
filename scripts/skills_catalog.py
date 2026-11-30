@@ -69,11 +69,15 @@ def skill_details(path: Path, repo: Path) -> tuple[str, str, list[str]]:
     if repo.name == "standards":
         name = fields["name"]
         if not re.fullmatch(r"[a-z][a-z0-9]*", name):
-            raise ValueError(f"Standards skill names must be one lowercase word: {path}: {name}")
+            raise ValueError(
+                f"Standards skill names must be one lowercase word: {path}: {name}"
+            )
         if path.parent.name != name:
             raise ValueError(f"Skill folder must match its name in {path}: {name}")
         heading = re.search(r"(?m)^#\s+(.+?)\s*$", source)
-        heading_name = re.sub(r"[^a-z0-9]", "", heading.group(1).lower()) if heading else ""
+        heading_name = (
+            re.sub(r"[^a-z0-9]", "", heading.group(1).lower()) if heading else ""
+        )
         if heading_name != name:
             raise ValueError(f"Skill heading must match its name in {path}: {name}")
         if path.parent.parent.name == "additional-skills":
@@ -87,15 +91,23 @@ def skill_details(path: Path, repo: Path) -> tuple[str, str, list[str]]:
             try:
                 leaf_fields = yaml.safe_load(leaf_match.group(1))
             except yaml.YAMLError as error:
-                raise ValueError(f"Invalid frontmatter in skill leaf {leaf}: {error}") from error
+                raise ValueError(
+                    f"Invalid frontmatter in skill leaf {leaf}: {error}"
+                ) from error
             title = leaf_fields.get("title") if isinstance(leaf_fields, dict) else None
-            title_slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") if isinstance(title, str) else ""
+            title_slug = (
+                re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+                if isinstance(title, str)
+                else ""
+            )
             if title_slug != leaf.stem:
                 raise ValueError(f"Skill leaf title must match its filename: {leaf}")
             skill_link = re.search(r"\[[^\]]*SKILL\.md[^\]]*\]\(([^)]+)\)", leaf_source)
             expected_route = f"/1-hygiene/additional-skills/{name}/"
             if not skill_link or skill_link.group(1) != expected_route:
-                raise ValueError(f"Skill leaf must link to its canonical SKILL.md: {leaf}")
+                raise ValueError(
+                    f"Skill leaf must link to its canonical SKILL.md: {leaf}"
+                )
     metadata = fields.get("metadata")
     if not isinstance(metadata, dict) or "related-files" not in metadata:
         raise ValueError(f"Missing metadata.related-files: {path}")
