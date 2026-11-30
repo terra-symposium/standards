@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Security'
+  short_description: 'Review source policy and dependency alerts'
+  default_prompt: 'Use $security to review this repository’s source security and dependency alerts.'

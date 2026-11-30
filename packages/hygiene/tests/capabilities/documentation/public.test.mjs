@@ -15,9 +15,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 test('public API exports the capability contract', () => {
-	assert.ok('documentationFindings' in api, 'exports documentationFindings');
-	assert.ok('documentSrcFile' in api, 'exports documentSrcFile');
-	assert.ok('documentedCommandFindings' in api, 'exports documentedCommandFindings');
+	assert.ok('docFindings' in api, 'exports docFindings');
+	assert.ok('docSrcFile' in api, 'exports docSrcFile');
+	assert.ok('docCmdFindings' in api, 'exports docCmdFindings');
 });
 test('standalone CLI exposes shared help', () => {
 	// hygiene-ignore single-use -- Keep the generated script fixture path separate from the command that executes it.

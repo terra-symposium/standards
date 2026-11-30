@@ -1,0 +1,108 @@
+---
+title: Security
+description: Detect configured forbidden source patterns and unsafe environment access.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/security</code> applies source-based security rules to shared Hygiene scope.
+
+**Provides**
+
+- Finds configured forbidden terms and import specifiers.
+- Finds committed environment files and client-side secret-shaped environment reads.
+- Finds dotenv loading and process.env access outside configured runtime roots.
+
+**Does not**
+
+- It cannot prove a value is secret or discover every dynamic loader and alias.
+- It does not replace dependency auditing, secret scanning, or runtime controls.
+
+:::example[Before and after: Move environment access to server-owned code]
+
+Change type: Manual remediation.
+
+**Before**
+
+~~~ts
+const apiKey = process.env.API_KEY;
+export const clientConfig = { apiKey };
+~~~
+
+**After**
+
+~~~ts
+// server/config.ts
+export const apiKey = process.env.API_KEY;
+
+// Client code imports only the safe values it needs.
+~~~
+
+:::
+
+## Installation
+
+~~~sh
+pnpm add -D @terra-symposium/hygiene
+~~~
+
+| Requirement | Value |
+| --- | --- |
+| Runtime | Node.js >=18.18 |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| Policy | <code>security.forbiddenTerms</code>, <code>forbiddenImports</code>, <code>clientRoots</code>, and <code>runtimeRoots</code>. |
+| Legacy field | <code>allowProcessEnvRoots</code> is accepted; migrate it to <code>runtimeRoots</code>. |
+| Scope | Shared roots, extensions, and exclusions. |
+
+~~~json
+{
+  "security": {
+    "clientRoots": ["src/client"],
+    "runtimeRoots": ["src/server", "scripts"],
+    "forbiddenImports": ["node:child_process"]
+  }
+}
+~~~
+
+See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context | Command | Scope and effect |
+| --- | --- | --- |
+| Local, changed files | pnpm exec security | Uses changed and untracked files; supported fixes are enabled by default. |
+| CI, full scope | pnpm exec security --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
+| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/security | <code>securityFindings</code> and associated finding/configuration types. |
+| @terra-symposium/hygiene/security/cli | CLI export; installed command: <code>security</code>. |
+
+~~~ts
+import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { securityFindings } from '@terra-symposium/hygiene/security';
+
+const findings = securityFindings(loadQualityConfig());
+~~~
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Source policy | <code>enabledChecks.security</code> and the <code>security</code> object. | Configured forbidden source and environment access outside approved roots. | No fixer; maintainer changes and reviews owning code. | Reports without writes. |
+
+=== [Agent workflow: `security/SKILL.md`]
+
+Use the [canonical `security/SKILL.md`](/1-hygiene/additional-skills/security/) for agent-led work on this capability.
+
+===

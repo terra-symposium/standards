@@ -76,7 +76,7 @@ export const QUALITY_CAPABILITY_CHECKS: readonly QualityCheckName[] = [
 	'accessibility',
 	'display-name',
 	'performance-patterns',
-	'documented-commands',
+	'documented-cmds',
 	'lint',
 	'knip',
 	'dead-code',
@@ -111,7 +111,7 @@ export const QUALITY_CAPABILITY_AUTOFIXES: readonly LangAutofixName[] = [
 	'regexDedup',
 	'accessibility',
 	'displayName',
-	'documentedCommands',
+	'documentedCmds',
 ];
 
 /**
@@ -144,7 +144,7 @@ const native = (provider: string): LanguageCapability => ({ status: 'supported',
  */
 const notApplicable = (reason: string): LanguageCapability => ({ status: 'not-applicable', provider: 'none', reason });
 const NO_NATIVE_FIX = 'No safe language-native autofix is provided for this check.';
-const COMMON_SHARED_CHECKS: QualityCheckName[] = ['documented-commands', 'recommend', 'command', 'diff', 'github'];
+const COMMON_SHARED_CHECKS: QualityCheckName[] = ['documented-cmds', 'recommend', 'command', 'diff', 'github'];
 const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<QualityCheckName, string>> = {
 	forward: 'Object-forwarding analysis follows JavaScript and TypeScript syntax.',
 	accessibility: 'Accessible-name analysis applies to JSX/TSX and UI framework semantics.',
@@ -211,7 +211,7 @@ export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks
 			QualityCheckName,
 			LanguageCapability
 		>,
-		autofixes: Object.fromEntries(QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCommands' ? shared() : shared('Terra Quality JS/TS fixer')])) as Record<
+		autofixes: Object.fromEntries(QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : shared('Terra Quality JS/TS fixer')])) as Record<
 			LangAutofixName,
 			LanguageCapability
 		>,
@@ -228,7 +228,7 @@ export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks
 			]),
 		) as Record<QualityCheckName, LanguageCapability>,
 		autofixes: Object.fromEntries(
-			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCommands' ? shared() : NATIVE_AUTOFIXES.c[n] ? native(NATIVE_AUTOFIXES.c[n]!) : notApplicable(NO_NATIVE_FIX)]),
+			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.c[n] ? native(NATIVE_AUTOFIXES.c[n]!) : notApplicable(NO_NATIVE_FIX)]),
 		) as Record<LangAutofixName, LanguageCapability>,
 	},
 	java: {
@@ -243,7 +243,7 @@ export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks
 			]),
 		) as Record<QualityCheckName, LanguageCapability>,
 		autofixes: Object.fromEntries(
-			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCommands' ? shared() : NATIVE_AUTOFIXES.java[n] ? native(NATIVE_AUTOFIXES.java[n]!) : notApplicable(NO_NATIVE_FIX)]),
+			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.java[n] ? native(NATIVE_AUTOFIXES.java[n]!) : notApplicable(NO_NATIVE_FIX)]),
 		) as Record<LangAutofixName, LanguageCapability>,
 	},
 	python: {
@@ -258,7 +258,7 @@ export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks
 			]),
 		) as Record<QualityCheckName, LanguageCapability>,
 		autofixes: Object.fromEntries(
-			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCommands' ? shared() : NATIVE_AUTOFIXES.python[n] ? native(NATIVE_AUTOFIXES.python[n]!) : notApplicable(NO_NATIVE_FIX)]),
+			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.python[n] ? native(NATIVE_AUTOFIXES.python[n]!) : notApplicable(NO_NATIVE_FIX)]),
 		) as Record<LangAutofixName, LanguageCapability>,
 	},
 };
@@ -566,7 +566,7 @@ export function resolveLanguageProfiles(cfg: QualityCfg): LanguageProfileResolut
  * @return Whether the profile check should run under the configured toggle.
  */
 function profileQualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): boolean {
-	if (check === 'accessibility' || check === 'display-name' || check === 'documented-commands') return cfg.enabledChecks?.[check] === true;
+	if (check === 'accessibility' || check === 'display-name' || check === 'documented-cmds') return cfg.enabledChecks?.[check] === true;
 	return cfg.enabledChecks?.[check] !== false;
 }
 

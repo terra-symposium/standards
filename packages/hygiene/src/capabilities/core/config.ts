@@ -73,7 +73,7 @@ export function capabilityCheckEnabled(
 		| 'accessibility'
 		| 'display-name'
 		| 'performance-patterns'
-		| 'documented-commands'
+		| 'documented-cmds'
 		| 'lint'
 		| 'knip'
 		| 'dead-code'
@@ -92,7 +92,7 @@ export function capabilityCheckEnabled(
 		| 'github',
 ): boolean {
 	if (check === 'error-boundaries') return true;
-	if (check === 'accessibility' || check === 'display-name' || check === 'documented-commands') return cfg.enabledChecks?.[check] === true;
+	if (check === 'accessibility' || check === 'display-name' || check === 'documented-cmds') return cfg.enabledChecks?.[check] === true;
 	return cfg.enabledChecks?.[check] !== false;
 }
 
@@ -120,7 +120,7 @@ export function capabilityAutofixEnabled(
 		| 'regexDedup'
 		| 'accessibility'
 		| 'displayName'
-		| 'documentedCommands'
+		| 'documentedCmds'
 		| 'duplicateImports'
 		| 'errorBoundaries',
 	cliFix = true,

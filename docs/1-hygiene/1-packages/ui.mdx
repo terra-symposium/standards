@@ -1,0 +1,113 @@
+---
+title: UI
+description: Check accessibility, names, boundaries, and UI recommendations.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/ui</code> analyzes UI source for selected accessibility, component identity, boundary, and recommendation rules.
+
+**Provides**
+
+- Checks source-evident accessible names on supported JSX controls.
+- Checks named forwardRef components for display names.
+- Checks React roots and Astro integration for supported error-boundary setup.
+- Can report configured shared-component recommendations.
+
+**Does not**
+
+- Static findings do not prove accessibility or runtime recovery.
+- It does not invent labels, keyboard behavior, fallback copy, or component implementations.
+
+:::example[Before and after: Give an icon button an accessible name]
+
+Change type: Automatic fix when supported.
+
+**Before**
+
+~~~tsx
+<button title="Save"><SaveIcon /></button>
+~~~
+
+**After**
+
+~~~tsx
+<button title="Save" aria-label="Save"><SaveIcon /></button>
+~~~
+
+:::
+
+## Installation
+
+~~~sh
+pnpm add -D @terra-symposium/hygiene
+~~~
+
+| Requirement | Value |
+| --- | --- |
+| Runtime | Node.js >=18.18 |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+| Peer package | <code>@terra-symposium/boundaries</code> is required for static boundary analysis. |
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| Accessibility and names | <code>enabledChecks.accessibility</code>, <code>enabledChecks.display-name</code>, and their autofix fields. |
+| Boundaries | <code>enabledChecks.error-boundaries</code> is mandatory; <code>autofix.errorBoundaries</code> controls supported edits. |
+| Recommendations | <code>uiRecommendations.rules</code>, extensions, ignored files/directories; enable <code>ui-recommendations</code>. |
+| Forbidden UI strings | Owned by [Patterns](/1-hygiene/1-packages/patterns/). |
+
+~~~json
+{
+  "enabledChecks": {
+    "accessibility": true,
+    "display-name": true,
+    "ui-recommendations": true
+  },
+  "autofix": { "accessibility": true, "displayName": true }
+}
+~~~
+
+See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context | Command | Scope and effect |
+| --- | --- | --- |
+| Local, changed files | pnpm exec ui-quality | Uses changed and untracked files; supported fixes are enabled by default. |
+| CI, full scope | pnpm exec ui-quality --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
+| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| CI, recommendations | pnpm exec hygiene ui-recommendations --all --warn | Read-only configured component recommendations. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/ui | <code>accessibilityFindings</code>, <code>displayNameFindings</code>, <code>errorBoundaryFindings</code>, and <code>uiComponentRecommendations</code>. |
+| @terra-symposium/hygiene/ui/cli | CLI export; installed command: <code>ui-quality</code>. |
+| Peer | <code>@terra-symposium/boundaries</code> supplies runtime implementations. |
+
+~~~ts
+import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { accessibilityFindings } from '@terra-symposium/hygiene/ui';
+
+const findings = accessibilityFindings(loadQualityConfig());
+~~~
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Accessibility | <code>enabledChecks.accessibility</code>; <code>autofix.accessibility</code>. | Missing source-evident names on supported controls. | May copy a literal title to aria-label or hide a redundant unnamed SVG. | Reports without writes. |
+| Display names | <code>enabledChecks.display-name</code>; <code>autofix.displayName</code>. | Direct named forwardRef components missing displayName. | Adds a name only when insertion is unambiguous. | Reports without writes. |
+| Error boundaries | Mandatory boundary check; <code>autofix.errorBoundaries</code>. | React roots or Astro integration missing supported setup. | Adds supported wrappers/config only. | Reports without writes. |
+| Recommendations | <code>enabledChecks.ui-recommendations</code> and rules. | Source matching configured shared components. | No source rewrite. | Read-only. |
+
+=== [Agent workflow: `quality/SKILL.md`]
+
+Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+
+===

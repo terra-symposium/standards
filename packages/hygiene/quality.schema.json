@@ -84,7 +84,7 @@
 		"documentation": {
 			"type": "object",
 			"properties": {
-				"commandRoots": {
+				"cmdRoots": {
 					"type": "array",
 					"items": { "type": "string" },
 					"description": "Markdown roots where fenced pnpm commands are checked for deprecated directory flags."
@@ -334,7 +334,7 @@
 					"type": "boolean",
 					"description": "Reports configured syntax patterns that may repeat work in collection callbacks; advisory only."
 				},
-				"documented-commands": {
+				"documented-cmds": {
 					"type": "boolean",
 					"description": "Checks deprecated pnpm directory flags in configured Markdown shell fences."
 				},
@@ -381,7 +381,7 @@
 					"type": "boolean",
 					"description": "Adds a conventional displayName to a direct named forwardRef declaration."
 				},
-				"documentedCommands": {
+				"documentedCmds": {
 					"type": "boolean",
 					"description": "Rewrites pnpm -C and --prefix to the repository's canonical --dir flag in configured Markdown shell fences."
 				}

@@ -53,7 +53,7 @@
 		"document": false
 	},
 	"documentation": {
-		"commandRoots": ["docs"],
+		"cmdRoots": ["docs"],
 		"required": {
 			"types": true,
 			"functions": true,
@@ -91,7 +91,7 @@
 		"accessibility": true,
 		"display-name": true,
 		"performance-patterns": true,
-		"documented-commands": true,
+		"documented-cmds": true,
 		"lint": true,
 		"knip": true,
 		"dead-code": true,

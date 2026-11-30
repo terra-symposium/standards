@@ -18,7 +18,7 @@ export const QUALITY_CHECK_NAMES = [
 	'accessibility',
 	'display-name',
 	'performance-patterns',
-	'documented-commands',
+	'documented-cmds',
 	'lint',
 	'knip',
 	'dead-code',
@@ -57,7 +57,7 @@ export type QualityAutofixName =
 	| 'regexDedup'
 	| 'accessibility'
 	| 'displayName'
-	| 'documentedCommands'
+	| 'documentedCmds'
 	| 'errorBoundaries'
 	| 'duplicateImports';
 /**
@@ -101,7 +101,7 @@ export type QualityCfg = {
 			| 'regexDedup'
 			| 'accessibility'
 			| 'displayName'
-			| 'documentedCommands'
+			| 'documentedCmds'
 			| 'duplicateImports'
 			| 'errorBoundaries',
 			boolean
@@ -109,7 +109,7 @@ export type QualityCfg = {
 	> & { document?: false };
 	documentation?: {
 		required?: { types?: boolean; functions?: boolean; exportedFunctions?: boolean; noInlineFunctions?: boolean; importSection?: boolean; fileHeader?: boolean; multilineTsdoc?: boolean };
-		commandRoots?: string[];
+		cmdRoots?: string[];
 		cAuthors?: Record<string, string>;
 	};
 	enabledCommands?: Record<string, boolean>;

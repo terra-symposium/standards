@@ -9,9 +9,9 @@ IMPORTS
 
 // API
 import { capabilityAutofixEnabled, capabilityCheckEnabled, runCapabilityCli } from '@terra-symposium/hygiene/core';
-import { documentationFindings, documentedCommandFindings, fixDocumentedCommands } from './index.js';
+import { docFindings, docCmdFindings, fixDocCmds } from './index.js';
 runCapabilityCli('documentation', (c, o) => {
-	const cmdsEnabled = capabilityCheckEnabled(c, 'documented-commands');
-	if (cmdsEnabled && capabilityAutofixEnabled(c, 'documentedCommands', o.fix) && c.documentation?.commandRoots?.length) fixDocumentedCommands(c);
-	return [...(capabilityCheckEnabled(c, 'document') ? documentationFindings(c) : []), ...(cmdsEnabled && c.documentation?.commandRoots?.length ? documentedCommandFindings(c) : [])];
+	const cmdsEnabled = capabilityCheckEnabled(c, 'documented-cmds');
+	if (cmdsEnabled && capabilityAutofixEnabled(c, 'documentedCmds', o.fix) && c.documentation?.cmdRoots?.length) fixDocCmds(c);
+	return [...(capabilityCheckEnabled(c, 'document') ? docFindings(c) : []), ...(cmdsEnabled && c.documentation?.cmdRoots?.length ? docCmdFindings(c) : [])];
 });

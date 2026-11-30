@@ -51,7 +51,7 @@ const IMPORT_SUPPORTED = new Set([...SUPPORTED, '.astro']);
 /**
  * Documentation requirements that select which declarations need source comments.
  */
-export type DocumentationRequirements = NonNullable<NonNullable<QualityCfg['documentation']>['required']>;
+export type DocRequirements = NonNullable<NonNullable<QualityCfg['documentation']>['required']>;
 
 /**
  * A repeated named import reported within one source file.
@@ -68,8 +68,8 @@ const PNPM_DIR_FLAG = /^(\s*(?:\$\s*)?pnpm)\s+(?:-C|--prefix)(\s+)("[^"]+"|'[^']
  *
  * @return Deprecated pnpm directory commands found in configured Markdown.
  */
-export function documentedCommandFindings(cfg: QualityCfg): { file: string; line: number; command: string; recommendation: string }[] {
-	const roots = cfg.documentation?.commandRoots?.map(p => resolve(cfg.root, p)) ?? [];
+export function docCmdFindings(cfg: QualityCfg): { file: string; line: number; cmd: string; recommendation: string }[] {
+	const roots = cfg.documentation?.cmdRoots?.map(p => resolve(cfg.root, p)) ?? [];
 	if (!roots.length) return [];
 	return srcFiles({ ...cfg, sourceRoots: roots, extensions: ['.md', '.mdx'] }).flatMap(f => {
 		let inShellFence = false;
@@ -85,7 +85,7 @@ export function documentedCommandFindings(cfg: QualityCfg): { file: string; line
 					inShellFence = false;
 					return [];
 				}
-				return PNPM_DIR_FLAG.exec(line) ? [{ file: displayPath(cfg, f), line: i + 1, command: line.trim(), recommendation: 'replace the pnpm directory flag with --dir' }] : [];
+				return PNPM_DIR_FLAG.exec(line) ? [{ file: displayPath(cfg, f), line: i + 1, cmd: line.trim(), recommendation: 'replace the pnpm directory flag with --dir' }] : [];
 			});
 	});
 }
@@ -97,8 +97,8 @@ export function documentedCommandFindings(cfg: QualityCfg): { file: string; line
  *
  * @return Number of deprecated commands replaced.
  */
-export function fixDocumentedCommands(cfg: QualityCfg): number {
-	const roots = cfg.documentation?.commandRoots?.map(p => resolve(cfg.root, p)) ?? [];
+export function fixDocCmds(cfg: QualityCfg): number {
+	const roots = cfg.documentation?.cmdRoots?.map(p => resolve(cfg.root, p)) ?? [];
 	if (!roots.length) return 0;
 	let fixed = 0;
 	for (const file of srcFiles({ ...cfg, sourceRoots: roots, extensions: ['.md', '.mdx'] })) {
@@ -134,7 +134,7 @@ DOCUMENTATION
 /**
  * One missing, malformed, or detached source-documentation item.
  */
-export type DocumentationFinding = {
+export type DocFinding = {
 	file: string;
 	line: number;
 	column: number;
@@ -143,7 +143,7 @@ export type DocumentationFinding = {
 	reason: string;
 	severity: 'error';
 };
-export const DOCUMENTATION_DESCRIPTION_NOTICE = 'Ask an agent for meaningful documentation prose; this check only reports missing descriptions and never generates them in bulk.';
+export const DOC_DESCRIPTION_NOTICE = 'Ask an agent for meaningful documentation prose; this check only reports missing descriptions and never generates them in bulk.';
 /**
  * Source offsets and exact comment text for one TSDoc block.
  */
@@ -376,7 +376,7 @@ export function protectLongImports(fileName: string, printWidth = 200): boolean 
 	return writeValidatedSrc(fileName, next);
 }
 
-// hygiene-ignore single-use -- Keep the documented documentationScriptKind declaration so its parameter and return contract remains attached.
+// hygiene-ignore single-use -- Keep the docScriptKind declaration so its parameter and return contract remains attached.
 /**
  * Selects the TypeScript parser mode used by documentation checks.
  *
@@ -384,7 +384,7 @@ export function protectLongImports(fileName: string, printWidth = 200): boolean 
  *
  * @return TypeScript compiler script kind for the filename.
  */
-function documentationScriptKind(fileName: string): ts.ScriptKind {
+function docScriptKind(fileName: string): ts.ScriptKind {
 	if (/\.[cm]?tsx$/.test(fileName)) return ts.ScriptKind.TSX;
 	if (/\.[cm]?jsx$/.test(fileName)) return ts.ScriptKind.JSX;
 	if (/\.[cm]?js$/.test(fileName)) return ts.ScriptKind.JS;
@@ -398,7 +398,7 @@ function documentationScriptKind(fileName: string): ts.ScriptKind {
  *
  * @return `true` for supported JavaScript and TypeScript extensions.
  */
-function documentationSupported(fileName: string): boolean {
+function docSupported(fileName: string): boolean {
 	return /\.(?:c|m)?(?:js|jsx|ts|tsx)$/.test(fileName);
 }
 
@@ -410,7 +410,7 @@ function documentationSupported(fileName: string): boolean {
  *
  * @return Whether the file is outside generated and vendor directories.
  */
-function documentationSrcIncluded(cfg: QualityCfg, file: string): boolean {
+function docSrcIncluded(cfg: QualityCfg, file: string): boolean {
 	return !relative(cfg.root, file)
 		.split(sep)
 		.some(d => ['generated', 'vendor', 'target', 'out'].includes(d));
@@ -422,12 +422,12 @@ function documentationSrcIncluded(cfg: QualityCfg, file: string): boolean {
  * @param cfg Quality configuration used to render repository-relative diagnostics.
  * @param file C or header source path passed to Clang for declaration parsing.
  * @param src Source text whose documentation declarations are audited.
- * @param documentedSignatures Signatures already documented by matching source/header blocks.
+ * @param docSignatures Signatures already documented by matching source/header blocks.
  * @param missingTgts Map populated with missing declaration locations for duplicate suppression.
  *
  * @return Findings for missing, malformed, or misordered Doxygen documentation.
  */
-function cDocumentationFindings(cfg: QualityCfg, file: string, src: string, documentedSignatures = new Set<string>(), missingTgts = new Map<string, string>()): DocumentationFinding[] {
+function cDocFindings(cfg: QualityCfg, file: string, src: string, docSignatures = new Set<string>(), missingTgts = new Map<string, string>()): DocFinding[] {
 	const parsed = spawnSync(
 		cfg.tools?.clang ?? 'clang',
 		['-x', 'c', '-std=c11', '-fsyntax-only', '-Wno-everything', '-Wno-unknown-pragmas', '-Wno-ignored-attributes', '-Xclang', '-ast-dump=json', file],
@@ -465,7 +465,7 @@ function cDocumentationFindings(cfg: QualityCfg, file: string, src: string, docu
 	const author = Object.entries(cfg.documentation?.cAuthors ?? {})
 		.filter(([p]) => rel.startsWith(p.replace(/\/$/, '') + '/'))
 		.sort(([l], [r]) => r.length - l.length)[0]?.[1];
-	const findings: DocumentationFinding[] = [];
+	const findings: DocFinding[] = [];
 	const deduplicated = new Map<string, (typeof declarations)[number]>();
 	for (const declaration of declarations) {
 		const prev = deduplicated.get(declaration.signature);
@@ -489,7 +489,7 @@ function cDocumentationFindings(cfg: QualityCfg, file: string, src: string, docu
 					return result;
 				})(declaration.comment)
 			: undefined;
-		const report = (name: string, kind: DocumentationFinding['kind'], reason: string): void => {
+		const report = (name: string, kind: DocFinding['kind'], reason: string): void => {
 			findings.push({ file: displayPath(cfg, file), line: declaration.line, column: 1, name, kind, reason, severity: 'error' });
 		};
 		if (!comment) {
@@ -497,7 +497,7 @@ function cDocumentationFindings(cfg: QualityCfg, file: string, src: string, docu
 			report(declaration.name, 'function', `missing documentation block for ${declaration.name}`);
 			continue;
 		}
-		documentedSignatures.add(declaration.signature);
+		docSignatures.add(declaration.signature);
 		if (!comment.summary.trim()) report('<summary>', 'summary', 'add a meaningful documentation summary');
 		const documented = comment.params.map(({ name: n }) => n);
 		for (const name of declaration.params) if (!documented.includes(name)) report(`@param ${name}`, 'param', `missing @param ${name}`);
@@ -531,7 +531,7 @@ type CNode = {
  * @return `true` when a documentation comment directly precedes the node.
  */
 function documented(node: ts.Node, src: string): boolean {
-	const tgt = documentationTgt(node);
+	const tgt = docTgt(node);
 	const doc = [...src.slice(tgt.getFullStart(), tgt.getStart()).matchAll(S_S_G_REGEX())].at(-1);
 	if (!doc) return false;
 	// The generated file header is source-level metadata, not documentation for
@@ -558,7 +558,7 @@ function documented(node: ts.Node, src: string): boolean {
  * @return `true` when the node is explicitly exported.
  */
 function exported(node: ts.Node): boolean {
-	const tgt = documentationTgt(node);
+	const tgt = docTgt(node);
 	return !!(ts.canHaveModifiers(tgt) && ts.getModifiers(tgt)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword));
 }
 
@@ -595,9 +595,9 @@ function fnParamNames(param: ts.ParameterDeclaration, index: number): string[] {
  *
  * @return Identifier text, or `<anonymous>` when the declaration has no identifier.
  */
-function documentationNodeName(node: ts.Node): string {
+function docNodeName(node: ts.Node): string {
 	if (ts.isConstructorDeclaration(node)) return 'constructor';
-	const tgt = documentationTgt(node);
+	const tgt = docTgt(node);
 	if (tgt !== node && ts.isVariableStatement(tgt)) {
 		const declaration = tgt.declarationList.declarations.find(c => containsNode(c, node));
 		if (declaration) return declaration.name.getText();
@@ -613,7 +613,7 @@ function documentationNodeName(node: ts.Node): string {
  *
  * @return Variable statement for a named function value, otherwise node itself.
  */
-function documentationTgt(node: ts.Node): ts.Node {
+function docTgt(node: ts.Node): ts.Node {
 	if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
 		if (ts.isVariableDeclaration(node.parent) && node.parent.initializer === node) {
 			let tgt: ts.Node = node.parent;
@@ -643,8 +643,8 @@ function isNamedDocumentationFn(node: ts.Node): node is ts.SignatureDeclaration 
 		ts.isMethodSignature(node)
 	)
 		return true;
-	if (ts.isFunctionExpression(node)) return Boolean(node.name) || documentationTgt(node) !== node;
-	if (ts.isArrowFunction(node)) return documentationTgt(node) !== node;
+	if (ts.isFunctionExpression(node)) return Boolean(node.name) || docTgt(node) !== node;
+	if (ts.isArrowFunction(node)) return docTgt(node) !== node;
 	return false;
 }
 
@@ -770,11 +770,11 @@ function tsdocTagEntries(lines: TSDocLine[]): { tag: string; subject: string; de
  *
  * @return Findings for misplaced tags or missing group separators.
  */
-function tsdocLayoutFindings(cfg: QualityCfg, file: string, parsed: ts.SourceFile, lines: TSDocLine[]): DocumentationFinding[] {
-	const findings: DocumentationFinding[] = [];
+function tsdocLayoutFindings(cfg: QualityCfg, file: string, parsed: ts.SourceFile, lines: TSDocLine[]): DocFinding[] {
+	const findings: DocFinding[] = [];
 	const params = lines.flatMap((line, idx) => (/^@param\b/iu.test(line.text) ? [idx] : []));
 	const report = (idx: number, reason: string): void => {
-		findings.push(documentationCommentReport(file, parsed, lines[idx]!.offset, '<TSDoc layout>', 'tag', reason, cfg));
+		findings.push(docCommentReport(file, parsed, lines[idx]!.offset, '<TSDoc layout>', 'tag', reason, cfg));
 	};
 	const firstParam = params[0];
 	const firstReturn = lines.flatMap((line, idx) => (/^@returns?\b/iu.test(line.text) ? [idx] : []))[0];
@@ -814,7 +814,7 @@ function returnsVal(node: ts.SignatureDeclaration): boolean {
 	return valReturn;
 }
 
-// hygiene-ignore single-use -- Keep the documented documentationBlockFor declaration so its parameter and return contract remains attached.
+// hygiene-ignore single-use -- Keep the docBlockFor declaration so its parameter and return contract remains attached.
 /**
  * Finds the TSDoc block directly attached to a declaration.
  *
@@ -823,8 +823,8 @@ function returnsVal(node: ts.SignatureDeclaration): boolean {
  *
  * @return The attached TSDoc block, or `undefined` when the declaration is undocumented.
  */
-function documentationBlockFor(src: string, node: ts.Node): TSDocBlock | undefined {
-	const range = (ts.getLeadingCommentRanges(src, documentationTgt(node).getFullStart()) ?? []).at(-1);
+function docBlockFor(src: string, node: ts.Node): TSDocBlock | undefined {
+	const range = (ts.getLeadingCommentRanges(src, docTgt(node).getFullStart()) ?? []).at(-1);
 	if (!range || range.kind !== ts.SyntaxKind.MultiLineCommentTrivia || !src.slice(range.pos, range.end).startsWith('/**')) return undefined;
 	return { start: range.pos, end: range.end, text: src.slice(range.pos, range.end) };
 }
@@ -841,9 +841,9 @@ function documentationBlockFor(src: string, node: ts.Node): TSDocBlock | undefin
  *
  * @return Warning findings for missing file, summary, or tag descriptions.
  */
-function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile): DocumentationFinding[] {
+function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile): DocFinding[] {
 	const blocks = tsdocBlocks(src, parsed);
-	const findings: DocumentationFinding[] = [];
+	const findings: DocFinding[] = [];
 	const header = fileHeaderBlock(src, blocks);
 	if (cfg.documentation?.required?.fileHeader) {
 		const expected = displayPath(cfg, file).replaceAll('\\', '/');
@@ -859,14 +859,14 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
 					.filter(Boolean)
 			: [];
 		if (!header || ![expected, existsSync(resolve(repoRoot, '.git')) ? relative(repoRoot, file).replaceAll('\\', '/') : expected].includes(lines[0] ?? ''))
-			findings.push(documentationCommentReport(file, parsed, header?.start ?? 0, expected, 'file', `start the file with a TSDoc header whose first content line is ${expected}`, cfg));
+			findings.push(docCommentReport(file, parsed, header?.start ?? 0, expected, 'file', `start the file with a TSDoc header whose first content line is ${expected}`, cfg));
 		else if (!lines[1] || lines[1]!.startsWith('@'))
-			findings.push(documentationCommentReport(file, parsed, header.start, expected, 'file', `add a meaningful file description after ${expected}`, cfg));
+			findings.push(docCommentReport(file, parsed, header.start, expected, 'file', `add a meaningful file description after ${expected}`, cfg));
 	}
 	if (cfg.documentation?.required?.multilineTsdoc)
 		for (const block of blocks)
 			if (!R_N_U_REGEX.test(block.text) && !S_TYPE_SATISFIES_B_U_REGEX.test(block.text))
-				findings.push(documentationCommentReport(file, parsed, block.start, '<TSDoc opening>', 'summary', 'put the TSDoc description on the line after /**', cfg));
+				findings.push(docCommentReport(file, parsed, block.start, '<TSDoc opening>', 'summary', 'put the TSDoc description on the line after /**', cfg));
 	const attached = new Set<number>();
 	const requiredAttached = new Set<number>();
 	const inlineContainers: ts.Node[] = [];
@@ -874,7 +874,7 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
 
 	const markAttached = (node: ts.Node): void => {
 		if (ts.isTypeNode(node) || ts.isObjectLiteralExpression(node)) inlineContainers.push(node);
-		const tgt = documentationTgt(node);
+		const tgt = docTgt(node);
 		const requiresDocumentation =
 			((ts.isClassDeclaration(node) || ts.isEnumDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && requirements.types) ||
 			(isNamedDocumentationFn(node) && (requirements.functions || (requirements.exportedFunctions && exported(node)))) ||
@@ -913,7 +913,7 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
 		// JSDoc type casts and parameter annotations document expressions rather than declarations.
 		if (/@type\s*\{/u.test(block.text)) continue;
 		if (!attached.has(block.start)) {
-			findings.push(documentationCommentReport(file, parsed, block.start, '<detached TSDoc>', 'orphan', 'remove or attach this TSDoc to a declaration', cfg));
+			findings.push(docCommentReport(file, parsed, block.start, '<detached TSDoc>', 'orphan', 'remove or attach this TSDoc to a declaration', cfg));
 			continue;
 		}
 		if (cfg.documentation?.required?.multilineTsdoc) findings.push(...tsdocLayoutFindings(cfg, file, parsed, tsdocLines(block)));
@@ -926,12 +926,12 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
 				.map(l => l.text)
 				.filter(Boolean).length
 		)
-			findings.push(documentationCommentReport(file, parsed, block.start, '<TSDoc summary>', 'summary', 'add a meaningful description for this TSDoc block', cfg));
+			findings.push(docCommentReport(file, parsed, block.start, '<TSDoc summary>', 'summary', 'add a meaningful description for this TSDoc block', cfg));
 		for (const entry of tsdocTagEntries(lines)) {
 			if (DESC_OPTIONAL_TAGS.has(entry.tag.toLowerCase()) || entry.description) continue;
 			const name = `@${entry.tag}${entry.subject ? ` ${entry.subject}` : ''}`;
 			findings.push(
-				documentationCommentReport(
+				docCommentReport(
 					file,
 					parsed,
 					entry.offset,
@@ -959,7 +959,7 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
  *
  * @return Documentation error.
  */
-function documentationCommentReport(file: string, parsed: ts.SourceFile, offset: number, name: string, kind: DocumentationFinding['kind'], reason: string, cfg: QualityCfg): DocumentationFinding {
+function docCommentReport(file: string, parsed: ts.SourceFile, offset: number, name: string, kind: DocFinding['kind'], reason: string, cfg: QualityCfg): DocFinding {
 	const pos = parsed.getLineAndCharacterOfPosition(offset);
 	return { file: displayPath(cfg, file), line: pos.line + 1, column: pos.character + 1, name, kind, reason, severity: 'error' };
 }
@@ -977,7 +977,7 @@ function documentationCommentReport(file: string, parsed: ts.SourceFile, offset:
  *
  * @return Structured documentation finding.
  */
-function documentationReport(file: string, parsed: ts.SourceFile, node: ts.Node, name: string, kind: DocumentationFinding['kind'], reason: string, cfg: QualityCfg): DocumentationFinding {
+function docReport(file: string, parsed: ts.SourceFile, node: ts.Node, name: string, kind: DocFinding['kind'], reason: string, cfg: QualityCfg): DocFinding {
 	const pos = parsed.getLineAndCharacterOfPosition(node.getStart(parsed));
 	return { file: displayPath(cfg, file), line: pos.line + 1, column: pos.character + 1, name, kind, reason, severity: 'error' };
 }
@@ -994,7 +994,7 @@ function documentationReport(file: string, parsed: ts.SourceFile, node: ts.Node,
  *
  * @return Missing, misplaced, duplicate, and empty section findings.
  */
-function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile, lineOffset = 0): DocumentationFinding[] {
+function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile, lineOffset = 0): DocFinding[] {
 	const sections = sectionCommentRanges(src).flatMap(range => {
 		const text = src.slice(range.start, range.end);
 		const match = range.kind === 'banner' ? /^\/\*\/{3,}[ \t]*\r?\n[ \t]*([A-Z][A-Z0-9 &/_-]*)[ \t]*\r?\n\/{3,}\*\/$/u.exec(text) : /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u.exec(text);
@@ -1007,7 +1007,7 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
 		ts.forEachChild(node, collectCode);
 	};
 	collectCode(parsed);
-	const findings: DocumentationFinding[] = [];
+	const findings: DocFinding[] = [];
 	const sectionRanges = new Map(sections.map(section => [section.start, section]));
 	const report = (offset: number, label: string, reason: string): void => {
 		const pos = parsed.getLineAndCharacterOfPosition(offset);
@@ -1057,13 +1057,13 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
  *
  * @return Documentation findings for the file.
  */
-function documentationFindingsForFile(
+function docFindingsForFile(
 	cfg: QualityCfg,
 	file: string,
 	requirements: { types?: boolean; functions?: boolean; exportedFunctions?: boolean; noInlineFunctions?: boolean; importSection?: boolean; fileHeader?: boolean; multilineTsdoc?: boolean },
 	analysis?: QualityAnalysis,
-): DocumentationFinding[] {
-	if (!documentationSupported(file) && extname(file) !== '.astro') return [];
+): DocFinding[] {
+	if (!docSupported(file) && extname(file) !== '.astro') return [];
 	const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 	// Regex-dedup registries are generated API plumbing marked as non-editable;
 	// their exported factories inherit documentation from the authored source use sites.
@@ -1073,41 +1073,41 @@ function documentationFindingsForFile(
 		if (!frontmatter || !requirements.importSection) return [];
 		return sectionFindings(cfg, file, frontmatter.text, ts.createSourceFile(file, frontmatter.text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS), frontmatter.lineOffset);
 	}
-	const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, documentationScriptKind(file));
+	const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, docScriptKind(file));
 	const findings = descFindingsForFile(cfg, file, src, parsed);
 	if (requirements.importSection) findings.push(...sectionFindings(cfg, file, src, parsed));
 
 	const visit = (node: ts.Node): void => {
 		if (requirements.types && (ts.isClassDeclaration(node) || ts.isEnumDeclaration(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && !documented(node, src))
-			findings.push(documentationReport(file, parsed, node, documentationNodeName(node), 'type', 'add TSDoc for this type', cfg));
+			findings.push(docReport(file, parsed, node, docNodeName(node), 'type', 'add TSDoc for this type', cfg));
 		if (isNamedDocumentationFn(node)) {
 			if (requirements.functions || (requirements.exportedFunctions && exported(node))) {
 				if (!documented(node, src)) {
-					findings.push(documentationReport(file, parsed, node, documentationNodeName(node), 'function', 'add TSDoc for this function', cfg));
+					findings.push(docReport(file, parsed, node, docNodeName(node), 'function', 'add TSDoc for this function', cfg));
 				} else {
-					const block = documentationBlockFor(src, node);
+					const block = docBlockFor(src, node);
 					if (block) {
 						const entries = tsdocTagEntries(tsdocLines(block));
-						const documentedParams = new Set(entries.filter(e => e.tag.toLowerCase() === 'param').map(e => e.subject));
+						const docParams = new Set(entries.filter(e => e.tag.toLowerCase() === 'param').map(e => e.subject));
 						const declaredParams = new Set(node.parameters.flatMap((param, i) => fnParamNames(param, i)));
 						for (const [idx, param] of node.parameters.entries()) {
 							for (const name of fnParamNames(param, idx))
-								if (!documentedParams.has(name)) findings.push(documentationReport(file, parsed, node, `@param ${name}`, 'param', `document the ${name} parameter`, cfg));
+								if (!docParams.has(name)) findings.push(docReport(file, parsed, node, `@param ${name}`, 'param', `document the ${name} parameter`, cfg));
 						}
 						for (const entry of entries.filter(item => {
 							if (item.tag.toLowerCase() !== 'param' || !item.subject || declaredParams.has(item.subject)) return false;
 							return !declaredParams.has(item.subject.split('.')[0]!);
 						})) {
-							findings.push(documentationCommentReport(file, parsed, entry.offset, `@param ${entry.subject}`, 'param', `remove stale @param ${entry.subject}`, cfg));
+							findings.push(docCommentReport(file, parsed, entry.offset, `@param ${entry.subject}`, 'param', `remove stale @param ${entry.subject}`, cfg));
 						}
 						if (returnsVal(node) && !entries.some(e => ['return', 'returns'].includes(e.tag.toLowerCase())))
-							findings.push(documentationReport(file, parsed, node, '@return', 'return', 'document the value returned by this function', cfg));
+							findings.push(docReport(file, parsed, node, '@return', 'return', 'document the value returned by this function', cfg));
 					}
 				}
 			}
 		}
 		if (requirements.noInlineFunctions && (ts.isArrowFunction(node) || ts.isFunctionExpression(node)))
-			findings.push(documentationReport(file, parsed, node, documentationNodeName(node), 'inline', 'move this function to a named declaration', cfg));
+			findings.push(docReport(file, parsed, node, docNodeName(node), 'inline', 'move this function to a named declaration', cfg));
 		ts.forEachChild(node, visit);
 	};
 	visit(parsed);
@@ -1122,28 +1122,28 @@ function documentationFindingsForFile(
  *
  * @return Documentation findings across the configured source scope.
  */
-export function documentationFindings(cfg: QualityCfg, analysis?: QualityAnalysis): DocumentationFinding[] {
+export function docFindings(cfg: QualityCfg, analysis?: QualityAnalysis): DocFinding[] {
 	const requirements = { functions: true, ...cfg.documentation?.required };
 	const sharedAnalysis = analysis;
-	const documentedSignatures = new Set<string>();
+	const docSignatures = new Set<string>();
 	const missingTgts = new Map<string, string>();
 	// hygiene-ignore single-use -- Analyze C files first to populate documented signatures and missing targets before other findings.
 	const cFindings = srcFiles({ ...cfg, extensions: ['.c', '.h'] })
-		.filter(f => documentationSrcIncluded(cfg, f))
-		.flatMap(f => cDocumentationFindings(cfg, f, readFileSync(f, 'utf8'), documentedSignatures, missingTgts));
+		.filter(f => docSrcIncluded(cfg, f))
+		.flatMap(f => cDocFindings(cfg, f, readFileSync(f, 'utf8'), docSignatures, missingTgts));
 	// hygiene-ignore single-use -- Complete the other source scan before selecting primary C declarations below.
 	const otherFindings = (
 		sharedAnalysis?.files
-			? sharedAnalysis.files.filter(f => documentationSrcIncluded(cfg, f) && (documentationSupported(f) || (requirements.importSection && extname(f) === '.astro')))
-			: srcFiles(cfg).filter(f => documentationSrcIncluded(cfg, f) && (documentationSupported(f) || (requirements.importSection && extname(f) === '.astro')))
-	).flatMap(f => documentationFindingsForFile(cfg, f, requirements, sharedAnalysis));
+			? sharedAnalysis.files.filter(f => docSrcIncluded(cfg, f) && (docSupported(f) || (requirements.importSection && extname(f) === '.astro')))
+			: srcFiles(cfg).filter(f => docSrcIncluded(cfg, f) && (docSupported(f) || (requirements.importSection && extname(f) === '.astro')))
+	).flatMap(f => docFindingsForFile(cfg, f, requirements, sharedAnalysis));
 	const primaryMissing = new Map<string, string>();
 	for (const [tgt, signature] of missingTgts) if (!primaryMissing.has(signature)) primaryMissing.set(signature, tgt);
 	return [...cFindings, ...otherFindings].filter(f => {
 		if (f.kind !== 'function' || !f.reason.startsWith('missing documentation block')) return true;
 		const tgt = `${f.file}|${f.line}|${f.name}`;
 		const signature = missingTgts.get(tgt);
-		return !signature || (!documentedSignatures.has(signature) && primaryMissing.get(signature) === tgt);
+		return !signature || (!docSignatures.has(signature) && primaryMissing.get(signature) === tgt);
 	});
 }
 
@@ -1155,7 +1155,7 @@ export function documentationFindings(cfg: QualityCfg, analysis?: QualityAnalysi
  *
  * @return Whether an existing TSDoc block was reformatted.
  */
-export function documentSrcFile(cfg: QualityCfg, file: string): boolean {
+export function docSrcFile(cfg: QualityCfg, file: string): boolean {
 	if (!SUPPORTED.has(extname(file))) return false;
 	const src = readFileSync(file, 'utf8');
 	const parsed = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, srcKind(file));

@@ -1,12 +1,12 @@
 # Standards documentation
 
-Start with the [repository overview](../README.md), then choose the guide for your task:
+Start with the [Standards repository overview](https://github.com/Terra-Symposium/standards/blob/development/README.md), then choose the guide for your task:
 
-- [Hygiene](hygiene/0-getting-started/overview.mdx): install, configure, and run repository checks.
-- [Boundaries](error-boundaries/): use React error boundaries and framework integrations.
-- [Reporting](reporting/): collect and review test evidence.
-- [Testing](testing/): define and run repository test plans.
-- [Contributing](contributing/0-workspace/getting-started.mdx): work on and release Standards packages.
-- [Agent guides](agents/): task-specific repository workflows.
+- [Hygiene](/1-hygiene/0-getting-started/get-started/): install, configure, and run repository checks.
+- [Boundaries](/2-boundaries/0-concepts/boundary-model/): use React error boundaries and framework integrations.
+- [Reporting](/4-reporting/0-getting-started/overview/): collect and review test evidence.
+- [Testing](/3-testing/0-getting-started/test-plan/): define and run repository test plans.
+- [Contributing](/0-contributing/0-workspace/getting-started/): work on and release Standards packages.
+- [Agent workflows](/1-hygiene/additional-skills/quality/): browse the Quality workflow and related skill references.
 
-For renamed packages, follow the [migration guide](quality/5-operations/migration.mdx).
+For renamed package imports, follow the [Package migration reference](/1-hygiene/additional-skills/package/references/migration/).

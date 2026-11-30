@@ -11,7 +11,7 @@ IMPORTS
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 // prettier-ignore
-import { aliasFindings, checkImports, collapseInlineIfs, collapseTypesAndObjects, createQualityAnalysis, createQualityCfg, documentationFindings, fixNaming, maintainSrcFile, namingFindings, objectForwardingFindings, performancePatternFindings, protectLongImports, qualityNodeReporter, regexFindings, renameId, runQuality, runQualityCli, runTailwindCanonical, srcFiles } from '../../dist/index.js';
+import { aliasFindings, checkImports, collapseInlineIfs, collapseTypesAndObjects, createQualityAnalysis, createQualityCfg, docFindings, fixNaming, maintainSrcFile, namingFindings, objectForwardingFindings, performancePatternFindings, protectLongImports, qualityNodeReporter, regexFindings, renameId, runQuality, runQualityCli, runTailwindCanonical, srcFiles } from '../../dist/index.js';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,13 +21,13 @@ import { tmpdir } from 'node:os';
 import { QualityPlaywrightReporter } from '../../dist/index.js';
 
 // DATA
-import { DOCUMENTATION_DESCRIPTION_NOTICE } from '../../dist/index.js';
+import { DOC_DESCRIPTION_NOTICE } from '../../dist/index.js';
 
 afterEach(() => {
 	process.exitCode = undefined;
 });
 test('consolidated quality modules expose their behavior from the public package entrypoint', () => {
-	for (const check of [aliasFindings, createQualityAnalysis, documentationFindings, QualityPlaywrightReporter, qualityNodeReporter, regexFindings, runTailwindCanonical])
+	for (const check of [aliasFindings, createQualityAnalysis, docFindings, QualityPlaywrightReporter, qualityNodeReporter, regexFindings, runTailwindCanonical])
 		assert.equal(typeof check, 'function');
 });
 test('source skip settings normalize and appear in the published schema', () => {
@@ -69,11 +69,11 @@ test('documentation warnings identify missing summary and tag descriptions witho
 function read(value: string): string { return value; }
 `,
 	);
-	const findings = documentationFindings(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.ts'] }));
+	const findings = docFindings(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.ts'] }));
 	assert.deepEqual(new Set(findings.map(f => f.kind)), new Set(['summary', 'param', 'return']));
 	assert.ok(findings.every(f => f.severity === 'error'));
-	assert.match(DOCUMENTATION_DESCRIPTION_NOTICE, /Ask an agent/);
-	assert.match(DOCUMENTATION_DESCRIPTION_NOTICE, /never generates them in bulk/);
+	assert.match(DOC_DESCRIPTION_NOTICE, /Ask an agent/);
+	assert.match(DOC_DESCRIPTION_NOTICE, /never generates them in bulk/);
 });
 test('quality fix leaves empty documentation comments for an agent to review', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-empty-doc-comment-'));
@@ -93,7 +93,7 @@ test('quality fix leaves empty documentation comments for an agent to review', (
 			diff: false,
 			'display-name': false,
 			document: true,
-			'documented-commands': false,
+			'documented-cmds': false,
 			format: false,
 			forward: false,
 			github: false,
@@ -113,7 +113,7 @@ test('quality fix leaves empty documentation comments for an agent to review', (
 	});
 	runQualityCli(cfg, ['quality', '--all', '--skip-commands', '--skip-recommendations', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), orig);
-	assert.ok(documentationFindings(cfg).some(({ kind }) => kind === 'summary'));
+	assert.ok(docFindings(cfg).some(({ kind }) => kind === 'summary'));
 });
 test('quality scans generated source but does not apply naming edits to it', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-generated-name-'));
@@ -133,7 +133,7 @@ test('quality scans generated source but does not apply naming edits to it', () 
 			diff: false,
 			'display-name': false,
 			document: false,
-			'documented-commands': false,
+			'documented-cmds': false,
 			format: false,
 			forward: false,
 			github: false,
@@ -592,7 +592,7 @@ test('documentation reports an empty section fence left by a source rewrite', ()
 	const file = join(srcDir, 'main.js');
 	writeFileSync(file, '/*//////////////////////////////////////////////////\nCONFIG\n//////////////////////////////////////////////////*/\n');
 	// hygiene-ignore single-use -- Keep the fixture findings available for the section assertion.
-	const findings = documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.js'], documentation: { required: { importSection: true } } }));
+	const findings = docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.js'], documentation: { required: { importSection: true } } }));
 	assert.deepEqual(
 		findings.filter(({ kind }) => kind === 'section').map(({ name, reason }) => [name, reason]),
 		[['CONFIG', 'remove the empty section heading or add its source content']],
@@ -674,7 +674,7 @@ void read;
 	const output = readFileSync(file, 'utf8');
 	assert.match(output, /\* @param member\n \* @returns/);
 	assert.deepEqual(
-		documentationFindings(cfg)
+		docFindings(cfg)
 			.filter(({ kind: k }) => ['summary', 'param', 'return'].includes(k))
 			.map(({ kind: k }) => k),
 		['summary', 'param', 'return'],
