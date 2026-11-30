@@ -1,0 +1,104 @@
+---
+title: Formatting
+description: Source headers, import and section layout, safe transforms, and Prettier.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/formatting</code> maintains source layout and invokes the consumer's configured formatter.
+
+**Provides**
+
+- Normalizes supported headers, import groups, section layout, whitespace, and long imports.
+- Applies syntax-aware layout transforms and configured Prettier.
+- Exports small source transforms for direct use.
+
+**Does not**
+
+- It does not install Prettier or choose the consumer's rules.
+- It does not replace linting or semantic refactoring.
+
+:::example[Before and after: Format a source file]
+
+Change type: Automatic formatting.
+
+**Before**
+
+~~~ts
+const options={enabled:true};
+~~~
+
+**After**
+
+~~~ts
+const options = { enabled: true };
+~~~
+
+:::
+
+## Installation
+
+~~~sh
+pnpm add -D @terra-symposium/hygiene
+~~~
+
+| Requirement | Value |
+| --- | --- |
+| Runtime | Node.js >=18.18 |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+| Peer/tool | Install Prettier and any framework plugin in the consuming repository. |
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| Formatter | <code>tools.prettier</code> selects the executable. |
+| Layout | <code>prettierPrintWidth</code> and <code>oneLineImports</code>. |
+| Enable/fix | <code>enabledChecks.format</code> and <code>autofix.format</code>. |
+
+~~~json
+{
+  "enabledChecks": { "format": true },
+  "autofix": { "format": true },
+  "tools": { "prettier": "node_modules/.bin/prettier" },
+  "prettierPrintWidth": 120
+}
+~~~
+
+See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context | Command | Scope and effect |
+| --- | --- | --- |
+| Local, changed files | pnpm exec formatting | Uses changed and untracked files; supported fixes are enabled by default. |
+| CI, full scope | pnpm exec formatting --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
+| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/formatting | <code>runFormatting</code>, <code>collapseInlineIfs</code>, and <code>collapseTypesAndObjects</code>; re-exports the single Documentation-owned <code>maintainSrcFile</code>, <code>protectLongImports</code>, and <code>removeNonCodeComments</code> implementations. |
+| @terra-symposium/hygiene/formatting/cli | CLI export; installed command: <code>formatting</code>. |
+
+~~~ts
+import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { runFormatting } from '@terra-symposium/hygiene/formatting';
+
+runFormatting(loadQualityConfig(), { fix: false });
+~~~
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Source layout | <code>enabledChecks.format</code> and <code>autofix.format</code>. | Headers, imports, section layout, whitespace, and long imports. | Applies supported safe changes and configured Prettier. | Reports without writes. |
+
+=== [Agent workflow: `quality/SKILL.md`]
+
+Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+
+===

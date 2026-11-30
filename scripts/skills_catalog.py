@@ -14,7 +14,7 @@ import yaml
 
 DESKTOP = Path(__file__).resolve().parents[3]
 SITE_OUTPUT = (
-    Path(__file__).resolve().parents[1] / "docs/contributing/4-skills/catalog.mdx"
+    Path(__file__).resolve().parents[1] / "docs/0-contributing/4-skills/catalog.mdx"
 )
 ROOTS = ("contracting", "personal", "terra-symposium")
 
@@ -66,6 +66,36 @@ def skill_details(path: Path, repo: Path) -> tuple[str, str, list[str]]:
         raise ValueError(f"Missing name or description: {path}")
     if fields.get("skill") is not True:
         raise ValueError(f"Docs skill page is missing skill: true: {path}")
+    if repo.name == "standards":
+        name = fields["name"]
+        if not re.fullmatch(r"[a-z][a-z0-9]*", name):
+            raise ValueError(f"Standards skill names must be one lowercase word: {path}: {name}")
+        if path.parent.name != name:
+            raise ValueError(f"Skill folder must match its name in {path}: {name}")
+        heading = re.search(r"(?m)^#\s+(.+?)\s*$", source)
+        heading_name = re.sub(r"[^a-z0-9]", "", heading.group(1).lower()) if heading else ""
+        if heading_name != name:
+            raise ValueError(f"Skill heading must match its name in {path}: {name}")
+        if path.parent.parent.name == "additional-skills":
+            leaf = path.parent.parent / f"{name}-guide.mdx"
+            if not leaf.is_file():
+                raise ValueError(f"Missing user-facing skill leaf: {leaf}")
+            leaf_source = leaf.read_text()
+            leaf_match = re.match(r"\A---\n(.*?)\n---\n", leaf_source, re.DOTALL)
+            if not leaf_match:
+                raise ValueError(f"Missing frontmatter in skill leaf: {leaf}")
+            try:
+                leaf_fields = yaml.safe_load(leaf_match.group(1))
+            except yaml.YAMLError as error:
+                raise ValueError(f"Invalid frontmatter in skill leaf {leaf}: {error}") from error
+            title = leaf_fields.get("title") if isinstance(leaf_fields, dict) else None
+            title_slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") if isinstance(title, str) else ""
+            if title_slug != leaf.stem:
+                raise ValueError(f"Skill leaf title must match its filename: {leaf}")
+            skill_link = re.search(r"\[[^\]]*SKILL\.md[^\]]*\]\(([^)]+)\)", leaf_source)
+            expected_route = f"/1-hygiene/additional-skills/{name}/"
+            if not skill_link or skill_link.group(1) != expected_route:
+                raise ValueError(f"Skill leaf must link to its canonical SKILL.md: {leaf}")
     metadata = fields.get("metadata")
     if not isinstance(metadata, dict) or "related-files" not in metadata:
         raise ValueError(f"Missing metadata.related-files: {path}")
@@ -169,8 +199,10 @@ def generate() -> tuple[str, dict[Path, list[tuple[str, str, str]]]]:
             "Docs pages marked `skill: true`."
         ),
         (
-            "Edit the owning Docs page, then run `python3 scripts/skills_catalog.py` "
-            "from Standards."
+            "Edit the owning Docs page, then run `pnpm run skills:catalog` from "
+            "Standards to refresh the central inventory and Standards-local list. "
+            "Use `python3 scripts/skills_catalog.py --all-repositories` only "
+            "when refreshing every repository-local list is intended."
         ),
         "Shared Standards skills are also packaged in the Terra skills plugin.",
         "",
@@ -271,6 +303,18 @@ def local_catalog(repo: Path, entries: list[tuple[str, str, str]]) -> str:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--repo",
+        action="append",
+        dest="repos",
+        default=None,
+        help="Repository-local README to update (repeatable; defaults to standards).",
+    )
+    parser.add_argument(
+        "--all-repositories",
+        action="store_true",
+        help="Update/check every repository-local README in addition to the central catalog.",
+    )
     args = parser.parse_args()
     try:
         rendered, local_entries = generate()
@@ -281,9 +325,29 @@ if __name__ == "__main__":
         "description: Find canonical agent workflows across the Desktop "
         "repositories.\n---\n\n" + rendered
     )
+    if args.all_repositories and args.repos:
+        sys.exit("Do not combine --all-repositories with --repo")
+    requested_repositories = args.repos or ["standards"]
+    selected_repositories = (
+        local_entries.items()
+        if args.all_repositories
+        else (
+            (repo, entries)
+            for repo, entries in local_entries.items()
+            if repo.name in requested_repositories
+        )
+    )
+    selected_repositories = list(selected_repositories)
+    known_repositories = {repo.name for repo in local_entries}
+    unknown_repositories = set(requested_repositories) - known_repositories
+    if unknown_repositories and not args.all_repositories:
+        sys.exit(
+            "Unknown skill catalog repository: "
+            + ", ".join(sorted(unknown_repositories))
+        )
     if args.check:
         stale = not SITE_OUTPUT.exists() or SITE_OUTPUT.read_text() != site
-        for repo, entries in local_entries.items():
+        for repo, entries in selected_repositories:
             if not entries:
                 continue
             output = repo / ".agents/README.md"
@@ -295,7 +359,7 @@ if __name__ == "__main__":
     else:
         SITE_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         SITE_OUTPUT.write_text(site)
-        for repo, entries in local_entries.items():
+        for repo, entries in selected_repositories:
             if not entries:
                 continue
             output = repo / ".agents/README.md"

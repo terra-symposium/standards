@@ -14,7 +14,7 @@ IMPORTS
 import assert from 'node:assert/strict';
 import test from 'node:test';
 // prettier-ignore
-import { createQualityAnalysis, createQualityCfg, documentSrcFile, documentationFindings, documentedCommandFindings, duplicateImportFindings, fixDocumentedCommands, fixDuplicateImports, maintainSrcFile, removeNonCodeComments } from '../../dist/index.js';
+import { createQualityAnalysis, createQualityCfg, docSrcFile, docFindings, docCmdFindings, duplicateImportFindings, fixDocCmds, fixDuplicateImports, maintainSrcFile, removeNonCodeComments } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
@@ -28,7 +28,7 @@ test('documentation reports missing path headers and inline TSDoc openings witho
 	fixtureFile(root, 'src/valid.mjs', '/**\n * src/valid.mjs\n * A purpose.\n */\nexport const value = 1;\n');
 	fixtureFile(root, 'src/type.mjs', '/**\n * src/type.mjs\n * Type fixture metadata.\n */\nexport const value = /** @type {number} */ (1);\n');
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true, multilineTsdoc: true } } }))
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true, multilineTsdoc: true } } }))
 			.filter(({ kind }) => kind === 'file' || kind === 'summary')
 			.map(({ file, kind }) => [file, kind]),
 		[
@@ -59,7 +59,7 @@ test('documentation requires descriptions, parameter tags, and return tags in se
 		'/**\n * Adds values.\n *\n * @param left - First value.\n *\n * @param right - Second value.\n *\n * @return Sum.\n */\nexport const paramGap = (left: number, right: number) => left + right;\n',
 	);
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, multilineTsdoc: true } } }))
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, multilineTsdoc: true } } }))
 			.filter(({ name }) => name === '<TSDoc layout>')
 			.map(({ file, reason }) => [file, reason]),
 		[
@@ -78,7 +78,7 @@ test('nested Quality roots accept only their own or containing Git repository pa
 	fixtureFile(root, 'projects/app/src/local.mjs', '/**\n * src/local.mjs\n * Local metadata fixture.\n */\nexport const value = 1;\n');
 	fixtureFile(root, 'projects/app/src/wrong.mjs', '/**\n * app/src/wrong.mjs\n */\nexport const value = 1;\n');
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root: `${root}/projects/app`, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true } } }))
+		docFindings(createQualityCfg({ root: `${root}/projects/app`, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true } } }))
 			.filter(({ kind }) => kind === 'file')
 			.map(({ file }) => file),
 		['src/wrong.mjs'],
@@ -91,7 +91,7 @@ test('documentation can require an IMPORTS heading before import declarations', 
 	fixtureFile(root, 'src/present.tsx', "/** File summary. */\n\n/*/////////////\nIMPORTS\n/////////////*/\n\nimport React from 'react';\nexport const present = React.version;\n");
 	fixtureFile(root, 'src/no-imports.tsx', 'export const noImports = true;\n');
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], documentation: { required: { functions: false, importSection: true } } }))
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], documentation: { required: { functions: false, importSection: true } } }))
 			.filter(({ name }) => name === 'IMPORTS')
 			.map(({ file, kind, line }) => [file, kind, line]),
 		[['src/missing.tsx', 'section', 1]],
@@ -114,7 +114,7 @@ test('documentation places every import in one populated section and ignores ban
 	fixtureFile(root, 'src/front.astro', "---\n/*/////\nIMPORTS\n/////*/\nimport thing from 'thing';\nconst value = thing;\n---\n<div>{value}</div>\n");
 	fixtureFile(root, 'src/front-missing.astro', "---\nimport thing from 'thing';\nconst value = thing;\n---\n<div>{value}</div>\n");
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.astro'], documentation: { required: { functions: false, importSection: true } } }))
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.astro'], documentation: { required: { functions: false, importSection: true } } }))
 			.filter(({ kind }) => kind === 'section')
 			.map(({ file, name, line, reason }) => [file, name, line, reason]),
 		[
@@ -152,7 +152,7 @@ test('documentation treats import groups separately and counts code after TSDoc 
 		"/*/////\nIMPORTS\n/////*/\n\n// COMPONENTS\nimport Widget from 'widget';\n\n/*/////\nCOMPONENTS\n/////*/\n\n/** Returns `null` when the widget is unavailable. */\nexport const value = Widget;\nvoid value;\n",
 	);
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } })).filter(
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } })).filter(
 			({ kind }) => kind === 'section',
 		),
 		[],
@@ -164,7 +164,7 @@ test('file headers require a description below their repository-relative path', 
 	fixtureFile(root, 'src/missing.ts', '/**\n * src/missing.ts\n */\nexport const value = 1;\n');
 	fixtureFile(root, 'src/valid.ts', '/**\n * src/valid.ts\n * Holds the shared value.\n */\nexport const value = 1;\n');
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, fileHeader: true } } }))
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, fileHeader: true } } }))
 			.filter(({ kind }) => kind === 'file')
 			.map(({ file, reason }) => [file, reason]),
 		[['src/missing.ts', 'add a meaningful file description after src/missing.ts']],
@@ -176,14 +176,14 @@ test('single-line comment groups have whitespace before but not after the group'
 	const file = fixtureFile(root, 'src/main.ts', 'const ready = true;\n// HANDLERS\nconst handle = () => ready;\nvoid handle;\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg)
+		docFindings(cfg)
 			.filter(({ reason }) => reason.startsWith('add a blank line'))
 			.map(({ file: name, line }) => [name, line]),
 		[['src/main.ts', 2]],
 	);
-	assert.equal(documentSrcFile(cfg, file), true);
+	assert.equal(docSrcFile(cfg, file), true);
 	assert.equal(fixtureText(root, 'src/main.ts'), 'const ready = true;\n\n// HANDLERS\nconst handle = () => ready;\nvoid handle;\n');
-	assert.equal(documentSrcFile(cfg, file), false, 'spacing normalization is idempotent');
+	assert.equal(docSrcFile(cfg, file), false, 'spacing normalization is idempotent');
 });
 
 test('banner sections have whitespace before and after the full banner', () => {
@@ -191,12 +191,12 @@ test('banner sections have whitespace before and after the full banner', () => {
 	const file = fixtureFile(root, 'src/main.ts', 'const ready = true;\n/*/////\nCONFIG\n/////*/\nconst value = ready;\nvoid value;\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg)
+		docFindings(cfg)
 			.filter(({ reason }) => reason.startsWith('add a blank line'))
 			.map(({ reason }) => reason),
 		['add a blank line before this comment section', 'add a blank line after this comment section'],
 	);
-	assert.equal(documentSrcFile(cfg, file), true);
+	assert.equal(docSrcFile(cfg, file), true);
 	assert.equal(fixtureText(root, 'src/main.ts'), 'const ready = true;\n\n/*/////\nCONFIG\n/////*/\n\nconst value = ready;\nvoid value;\n');
 });
 
@@ -238,7 +238,7 @@ static void clear_buffer(void) { const char *text = "fake_call()"; (void)text; }
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src/c'], extensions: [], documentation: { cAuthors: { 'src/c': 'haadi', 'src/c/compression': 'kai' } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ name: n, file: f, line: l }) => [n, f, l]),
+		docFindings(cfg).map(({ name: n, file: f, line: l }) => [n, f, l]),
 		[],
 	);
 });
@@ -248,12 +248,12 @@ test('C documentation treats matching header prototypes and source definitions a
 	fixtureFile(root, 'src/c/module/impl.c', 'int transform(int value) { return value; }\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src/c'], extensions: [] });
 	// hygiene-ignore single-use -- Keep the reported findings list named while asserting its specific diagnostics.
-	const findings = documentationFindings(cfg).filter(({ kind: k, name: n }) => k === 'function' && n === 'transform');
+	const findings = docFindings(cfg).filter(({ kind: k, name: n }) => k === 'function' && n === 'transform');
 	assert.equal(findings.length, 1);
 	fixtureFile(root, 'src/c/other/api.h', `/** Transforms a value.\n * @param value input value\n * @return transformed value\n * @author haadi\n */\nint transform_value(int value);\n`);
 	fixtureFile(root, 'src/c/other/impl.c', 'int transform_value(int value) { return value; }\n');
 	assert.deepEqual(
-		documentationFindings(cfg).filter(({ kind: k, name: n }) => k === 'function' && n === 'transform_value'),
+		docFindings(cfg).filter(({ kind: k, name: n }) => k === 'function' && n === 'transform_value'),
 		[],
 	);
 });
@@ -279,7 +279,7 @@ int empty_result(void);
 `,
 	);
 	fixtureFile(root, 'src/c/login/session.c', `/** Starts a login session.\n * @author kai\n */\nvoid login_session(void);\n`);
-	const findings = documentationFindings(
+	const findings = docFindings(
 		createQualityCfg({ root, sourceRoots: ['src/c'], extensions: [], documentation: { cAuthors: { 'src/c/encryption': 'marceline', 'src/c/login': 'marceline' } } }),
 	);
 	assert.ok(findings.some(({ name: n, reason: r }) => n === '<summary>' && r.includes('summary')));
@@ -312,7 +312,7 @@ void invoke(void (*callback)(int), int value) { if (value) callback(value); }
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src/c'], extensions: [], documentation: { cAuthors: { 'src/c': 'haadi' } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ name: n }) => n),
+		docFindings(cfg).map(({ name: n }) => n),
 		[],
 	);
 });
@@ -324,12 +324,12 @@ test('documentation policy excludes generated and vendor source trees', () => {
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ name: n }) => n),
+		docFindings(cfg).map(({ name: n }) => n),
 		['documentedScope'],
 	);
 });
 test('documented commands diagnose and fix only deprecated pnpm directory flags in configured shell fences', () => {
-	const root = fixtureRoot('hygiene-documented-commands-');
+	const root = fixtureRoot('hygiene-documented-cmds-');
 	fixtureFile(
 		root,
 		'docs/commands.md',
@@ -345,15 +345,15 @@ test('documented commands diagnose and fix only deprecated pnpm directory flags 
 			'```',
 		].join('\n'),
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { commandRoots: ['docs'] } });
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { cmdRoots: ['docs'] } });
 	assert.deepEqual(
-		documentedCommandFindings(cfg).map(({ line: l, command: c }) => [l, c]),
+		docCmdFindings(cfg).map(({ line: l, cmd: c }) => [l, c]),
 		[
 			[3, 'pnpm -C packages/app test'],
 			[4, 'pnpm --prefix "packages/docs" build -- --watch'],
 		],
 	);
-	assert.equal(fixDocumentedCommands(cfg), 2);
+	assert.equal(fixDocCmds(cfg), 2);
 	assert.equal(
 		fixtureText(root, 'docs/commands.md'),
 		[
@@ -368,26 +368,26 @@ test('documented commands diagnose and fix only deprecated pnpm directory flags 
 			'```',
 		].join('\n'),
 	);
-	assert.equal(fixDocumentedCommands(cfg), 0, 'the transformation is idempotent');
-	assert.deepEqual(documentedCommandFindings(cfg), []);
+	assert.equal(fixDocCmds(cfg), 0, 'the transformation is idempotent');
+	assert.deepEqual(docCmdFindings(cfg), []);
 });
 test('documented command check is disabled without explicit roots and preserves CRLF', () => {
 	const root = fixtureRoot('hygiene-document-command-disabled-');
 	fixtureFile(root, 'docs/commands.md', '```bash\r\npnpm -C packages/app test\r\n```\r\n');
 	// hygiene-ignore single-use -- Keep the disabled-check configuration distinct from the enabled configuration asserted later.
 	const disabled = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.deepEqual(documentedCommandFindings(disabled), []);
+	assert.deepEqual(docCmdFindings(disabled), []);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { commandRoots: ['docs'] } });
-	assert.equal(fixDocumentedCommands(cfg), 1);
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { cmdRoots: ['docs'] } });
+	assert.equal(fixDocCmds(cfg), 1);
 	assert.equal(fixtureText(root, 'docs/commands.md'), '```bash\r\npnpm --dir packages/app test\r\n```\r\n');
 });
 test('documented command autofix preserves mixed line endings', () => {
 	const root = fixtureRoot('hygiene-document-command-mixed-lines-');
 	fixtureFile(root, 'docs/commands.md', '```sh\r\npnpm -C packages/app test\r\npnpm --prefix packages/docs build\n```\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { commandRoots: ['docs'] } });
-	assert.equal(fixDocumentedCommands(cfg), 2);
+	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { cmdRoots: ['docs'] } });
+	assert.equal(fixDocCmds(cfg), 2);
 	assert.equal(fixtureText(root, 'docs/commands.md'), '```sh\r\npnpm --dir packages/app test\r\npnpm --dir packages/docs build\n```\n');
 });
 test('documentation policy independently reports types, exported functions, and inline functions', () => {
@@ -414,7 +414,7 @@ void [privateHelper, publicHelper, arrowHelper, expressionHelper, documented];
 `,
 	);
 	assert.deepEqual(
-		documentationFindings(
+		docFindings(
 			createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { types: true, functions: false, exportedFunctions: true, noInlineFunctions: true } } }),
 		).map(f => [f.kind, f.name, f.severity]),
 		[
@@ -448,7 +448,7 @@ const namedArrow = (flag: boolean) => flag;
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ kind: k, name: n }) => [k, n]),
+		docFindings(cfg).map(({ kind: k, name: n }) => [k, n]),
 		[
 			['param', '@param key'],
 			['return', '@return'],
@@ -474,7 +474,7 @@ export function processValue(value: number): number {
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.deepEqual(documentationFindings(cfg), []);
+	assert.deepEqual(docFindings(cfg), []);
 });
 test('documentation policy skips the explicit generated regex-dedup registry marker', () => {
 	const root = fixtureRoot('hygiene-generated-regex-docs-');
@@ -490,7 +490,7 @@ test('documentation policy skips the explicit generated regex-dedup registry mar
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'] });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ file, name }) => [file, name]),
+		docFindings(cfg).map(({ file, name }) => [file, name]),
 		[
 			['src/handwritten.mjs', 'handwritten'],
 			['src/spoof.mjs', 'before'],
@@ -518,7 +518,7 @@ void fakeRepository;
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		documentationFindings(cfg, createQualityAnalysis(cfg)).map(({ kind: findingKind, name }) => [findingKind, name]),
+		docFindings(cfg, createQualityAnalysis(cfg)).map(({ kind: findingKind, name }) => [findingKind, name]),
 		[['function', 'loadCourse']],
 	);
 });
@@ -541,7 +541,7 @@ void [privateHelper, publicHelper];
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { types: true, functions: false, exportedFunctions: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ kind: k, name: n }) => [k, n]),
+		docFindings(cfg).map(({ kind: k, name: n }) => [k, n]),
 		[
 			['summary', '<TSDoc summary>'],
 			['param', '@param value'],
@@ -563,7 +563,7 @@ export function useDashboardConfigurationDialog(initialConfigure: string | undef
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(f => [f.kind, f.name, f.severity]),
+		docFindings(cfg).map(f => [f.kind, f.name, f.severity]),
 		[
 			['param', '@param initialConfigure', 'error'],
 			['param', '@param allowed', 'error'],
@@ -581,7 +581,7 @@ test('documentation errors identify detached TSDoc without rewriting it', () => 
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ kind: k, name: n, severity: s }) => [k, n, s]),
+		docFindings(cfg).map(({ kind: k, name: n, severity: s }) => [k, n, s]),
 		[['orphan', '<detached TSDoc>', 'error']],
 	);
 	assert.equal(removeNonCodeComments(file), false);
@@ -591,7 +591,7 @@ test('documentation recognizes an inline JSDoc expression cast', () => {
 	const root = fixtureRoot('hygiene-inline-jsdoc-cast-');
 	fixtureFile(root, 'src/main.mjs', '/** src/main.mjs */\nconst ids = values.map(value => /** @type {{ id: string }} */ (value).id);\n');
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'] })).filter(f => f.kind === 'orphan'),
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'] })).filter(f => f.kind === 'orphan'),
 		[],
 	);
 });
@@ -615,7 +615,7 @@ test('documentation recognizes standalone JSDoc typedef declarations and audits 
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { types: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ kind: findingKind, name }) => [findingKind, name]),
+		docFindings(cfg).map(({ kind: findingKind, name }) => [findingKind, name]),
 		[['summary', '<TSDoc summary>']],
 	);
 });
@@ -635,7 +635,7 @@ export function normalizeTitle(title: string): string { return title.trim(); }
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ kind: findingKind, name, severity }) => [findingKind, name, severity]),
+		docFindings(cfg).map(({ kind: findingKind, name, severity }) => [findingKind, name, severity]),
 		[['orphan', '<detached TSDoc>', 'error']],
 	);
 });
@@ -652,7 +652,7 @@ test('documentation description audit accepts TSDoc attached to a type member', 
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.deepEqual(documentationFindings(cfg), []);
+	assert.deepEqual(docFindings(cfg), []);
 });
 test('documentation findings reject stale props tags and require individual destructured parameter tags', () => {
 	const root = fixtureRoot('hygiene-destructured-function-doc-');
@@ -669,7 +669,7 @@ export function renderLabel({ label }: { label: string }) { return label; }
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(f => [f.kind, f.name, f.reason]),
+		docFindings(cfg).map(f => [f.kind, f.name, f.reason]),
 		[
 			['param', '@param label', 'document the label parameter'],
 			['param', '@param props', 'remove stale @param props'],
@@ -695,12 +695,12 @@ export function renderLabel({ label, ...props }: { label: string; id?: string })
 	);
 	// hygiene-ignore single-use -- Keep the fixture configuration named for the assertion below.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true, multilineTsdoc: true } } });
-	assert.deepEqual(documentationFindings(cfg), []);
+	assert.deepEqual(docFindings(cfg), []);
 });
 test('documentation ignores comment markers in glob strings', () => {
 	const root = fixtureRoot('hygiene-comment-glob-');
 	fixtureFile(root, 'src/main.ts', "export const config = { ignored: ['/tmp/render/**'] };\nconst template = `/** Generated text ${value} */`;\n");
-	assert.deepEqual(documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { multilineTsdoc: true } } })), []);
+	assert.deepEqual(docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { multilineTsdoc: true } } })), []);
 });
 test('documentation accepts multiline TSDoc attached to nested type nodes', () => {
 	const root = fixtureRoot('hygiene-nested-type-doc-');
@@ -722,12 +722,12 @@ type Dialogue = { block: /**
  */ Choices };
 `,
 	);
-	assert.deepEqual(documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, multilineTsdoc: true } } })), []);
+	assert.deepEqual(docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, multilineTsdoc: true } } })), []);
 });
 test('documentation accepts inline JSDoc type annotations on parameters', () => {
 	const root = fixtureRoot('hygiene-jsdoc-param-cast-');
 	fixtureFile(root, 'src/main.js', `export function read(/** @type {string} */ value) { return value; }\n`);
-	assert.deepEqual(documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.js'], documentation: { required: { functions: false, multilineTsdoc: true } } })), []);
+	assert.deepEqual(docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.js'], documentation: { required: { functions: false, multilineTsdoc: true } } })), []);
 });
 test('documentation description audits report missing prose while accepting documented tags and optional tags', () => {
 	const root = fixtureRoot('hygiene-documentation-descriptions-');
@@ -755,7 +755,7 @@ const commentText = '/** @param fake */';
 void [read, incomplete, commentText];
 `,
 	);
-	const findings = documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
+	const findings = docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
 	assert.deepEqual(
 		findings.map(f => [f.kind, f.name, f.reason]),
 		[
@@ -779,7 +779,7 @@ export function check(value: string): string { return value; }
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
 	assert.deepEqual(
-		documentationFindings(cfg).map(({ kind: checkKind, name }) => [checkKind, name]),
+		docFindings(cfg).map(({ kind: checkKind, name }) => [checkKind, name]),
 		[
 			['param', '@param value'],
 			['return', '@return'],
@@ -802,7 +802,7 @@ export const keepDeepPath = (curr: string, n: string): string => n;
 `,
 	);
 	assert.deepEqual(
-		documentationFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } })).map(
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } })).map(
 			({ kind: findingKind, name, reason }) => [findingKind, name, reason],
 		),
 		[
@@ -828,7 +828,7 @@ export function resolveWorkspace(options: { project: string }): string { return 
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
-	assert.deepEqual(documentationFindings(cfg), []);
+	assert.deepEqual(docFindings(cfg), []);
 });
 test('documentation description audit continues after nested template expressions and ignores comment-shaped string content', () => {
 	const root = fixtureRoot('hygiene-documentation-after-template-');
@@ -853,7 +853,7 @@ test('documentation description audit continues after nested template expression
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'] });
 	assert.deepEqual(
-		documentationFindings(cfg).map(f => [f.kind, f.name]),
+		docFindings(cfg).map(f => [f.kind, f.name]),
 		[
 			['summary', '<TSDoc summary>'],
 			['param', '@param value'],
@@ -868,9 +868,9 @@ test('documentation audits recognize a BOM and shebang before a generated file h
 	fixtureFile(root, 'src/script.ts', '\uFEFF#!/usr/bin/env node\n/**\n * src/script.ts\n * Runs the fixture as a script.\n */\nconst value = true;\nvoid value;\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.deepEqual(documentationFindings(cfg), []);
+	assert.deepEqual(docFindings(cfg), []);
 });
-test('documentSrcFile leaves missing documentation for an author to write', () => {
+test('docSrcFile leaves missing documentation for an author to write', () => {
 	const root = fixtureRoot('hygiene-document-scaffold-');
 	const file = fixtureFile(
 		root,
@@ -889,16 +889,16 @@ void [existing, missing, publicMissing, inline];
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { types: true, functions: true, exportedFunctions: true, noInlineFunctions: true } } });
 	// hygiene-ignore single-use -- Capture the original fixture text before the tested transformation changes or compares it.
 	const orig = fixtureText(root, 'src/main.ts');
-	assert.equal(documentSrcFile(cfg, file), false);
+	assert.equal(docSrcFile(cfg, file), false);
 	const first = fixtureText(root, 'src/main.ts');
 	assert.equal(first, orig);
-	assert.equal(documentSrcFile(cfg, file), false);
+	assert.equal(docSrcFile(cfg, file), false);
 	assert.equal(fixtureText(root, 'src/main.ts'), first);
-	assert.equal(documentSrcFile({ ...cfg, documentation: { required: { types: true } }, root }, fixtureFile(root, 'src/notes.json', '{"value": true}\n')), false);
+	assert.equal(docSrcFile({ ...cfg, documentation: { required: { types: true } }, root }, fixtureFile(root, 'src/notes.json', '{"value": true}\n')), false);
 	assert.equal(fixtureText(root, 'src/notes.json'), '{"value": true}\n');
-	assert.equal(documentSrcFile(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), file), false);
+	assert.equal(docSrcFile(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), file), false);
 });
-test('documentSrcFile formats existing TSDoc openings without changing prose or inline type casts', () => {
+test('docSrcFile formats existing TSDoc openings without changing prose or inline type casts', () => {
 	const root = fixtureRoot('hygiene-document-format-tsdoc-');
 	const file = fixtureFile(
 		root,
@@ -906,13 +906,13 @@ test('documentSrcFile formats existing TSDoc openings without changing prose or 
 		'/** Keeps this description. */\r\nexport const documented = true;\r\n/** @type {number} */\r\nconst inline = 1;\r\nconst cast = /** @type {number} */ (1);\r\n/** Existing details.\r\n * The second line remains.\r\n */\r\nexport const value = inline + cast;\r\n',
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, multilineTsdoc: true } } });
-	assert.equal(documentSrcFile(cfg, file), true);
+	assert.equal(docSrcFile(cfg, file), true);
 	assert.equal(
 		fixtureText(root, 'src/main.ts'),
 		'/**\r\n * Keeps this description.\r\n */\r\nexport const documented = true;\r\n/** @type {number} */\r\nconst inline = 1;\r\nconst cast = /** @type {number} */ (1);\r\n/**\r\n * Existing details.\r\n * The second line remains.\r\n */\r\nexport const value = inline + cast;\r\n',
 	);
-	assert.equal(documentSrcFile(cfg, file), false, 'formatting is idempotent');
-	assert.deepEqual(documentationFindings(cfg), []);
+	assert.equal(docSrcFile(cfg, file), false, 'formatting is idempotent');
+	assert.deepEqual(docFindings(cfg), []);
 });
 test('legacy source maintenance preserves authored comments and section labels', () => {
 	const root = fixtureRoot('hygiene-documentation-maintenance-no-op-');

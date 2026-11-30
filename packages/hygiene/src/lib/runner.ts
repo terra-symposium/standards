@@ -45,7 +45,7 @@ import {
 } from '@terra-symposium/hygiene/core';
 // prettier-ignore
 import { deadCodeEditsIntroduceTypeErrors, deadCodeTypeProgram, fixObjectForwarding, fixSingleUseDeclarations, objectForwardingFindings, singleUseFindings } from '@terra-symposium/hygiene/refactoring';
-import { documentSrcFile, documentationFindings, documentedCommandFindings, fixDocumentedCommands } from '@terra-symposium/hygiene/documentation';
+import { docSrcFile, docFindings, docCmdFindings, fixDocCmds } from '@terra-symposium/hygiene/documentation';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isBuiltin } from 'node:module';
@@ -247,7 +247,7 @@ type GenericFinding =
 	| { file: string; line: number; column: number; element: string; message: string; fixable: boolean }
 	| { file: string; line: number; column: number; component: string; recommendation: string }
 	| { file: string; line: number; column: number; method: string; receiver: string; recommendation: string }
-	| { file: string; line: number; command: string; recommendation: string }
+	| { file: string; line: number; cmd: string; recommendation: string }
 	| { value: string; count: number; locations: string[] }
 	| { source: string; count: number; locations: string[] }
 	| { file: string; pattern: string };
@@ -268,7 +268,7 @@ HELPERS
  */
 export function qualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): boolean {
 	if (check === 'error-boundaries') return true;
-	if (check === 'accessibility' || check === 'display-name' || check === 'documented-commands') return cfg.enabledChecks?.[check] === true;
+	if (check === 'accessibility' || check === 'display-name' || check === 'documented-cmds') return cfg.enabledChecks?.[check] === true;
 	return cfg.enabledChecks?.[check] !== false;
 }
 
@@ -409,7 +409,7 @@ function qualityLabel(name: string): string {
 		aliases: 'Aliases',
 		'dead-code': 'Dead Code',
 		documentation: 'Documentation',
-		'documented-commands': 'Documented Commands',
+		'documented-cmds': 'Documented Commands',
 		forwarding: 'Forwarding',
 		'performance-patterns': 'Performance Patterns',
 		'repeated-classes': 'Repeated Classes',
@@ -2953,7 +2953,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 			agentAction: single.agentAction,
 		});
 	}
-	for (const finding of documentationFindings(scopedCfg(cfg, true)).filter(i => i.kind === 'orphan'))
+	for (const finding of docFindings(scopedCfg(cfg, true)).filter(i => i.kind === 'orphan'))
 		findings.push({
 			rule: 'tsdoc/detached',
 			file: finding.file,
@@ -3178,7 +3178,7 @@ function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
 	if (qualityCheckEnabled(cfg, 'accessibility')) checks.push(['accessibility', () => accessibilityFindings(cfg, analysis)]);
 	if (qualityCheckEnabled(cfg, 'display-name')) checks.push(['display-name', () => displayNameFindings(cfg, analysis)]);
 	if (cfg.performancePatterns && qualityCheckEnabled(cfg, 'performance-patterns')) checks.push(['performance-patterns', () => performancePatternFindings(cfg, analysis)]);
-	if (cfg.documentation?.commandRoots?.length && qualityCheckEnabled(cfg, 'documented-commands')) checks.push(['documented-commands', () => documentedCommandFindings(cfg)]);
+	if (cfg.documentation?.cmdRoots?.length && qualityCheckEnabled(cfg, 'documented-cmds')) checks.push(['documented-cmds', () => docCmdFindings(cfg)]);
 	if (cfg.security && qualityCheckEnabled(cfg, 'security')) checks.push(['security', () => securityFindings(cfg)]);
 	if (cfg.repeatedClasses && qualityCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
 	if (cfg.regexDedup && qualityCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
@@ -3192,7 +3192,7 @@ function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
 			printFindings(
 				findings,
 				f =>
-					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? `${'line' in f ? `${f.line}:${f.column} ` : ''}${f.message}` : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'command' in f ? `${f.line}: ${f.recommendation} (${f.command})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? `${'line' in f ? `${f.line}:${f.column} ` : ''}${f.message}` : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
 				advisory,
 			);
 			printCheckStatus(name, advisory ? 0 : findings.length);
@@ -3623,7 +3623,7 @@ export function runQuality(
 	naming: ReturnType<typeof namingFindings>;
 	aliases: ReturnType<typeof aliasFindings>;
 	forwarding: ReturnType<typeof objectForwardingFindings>;
-	documentation: ReturnType<typeof documentationFindings>;
+	documentation: ReturnType<typeof docFindings>;
 } {
 	void _strict;
 	const scoped = scopedCfg(cfg, all);
@@ -3633,7 +3633,7 @@ export function runQuality(
 		naming: [] as ReturnType<typeof namingFindings>,
 		aliases: [] as ReturnType<typeof aliasFindings>,
 		forwarding: [] as ReturnType<typeof objectForwardingFindings>,
-		documentation: [] as ReturnType<typeof documentationFindings>,
+		documentation: [] as ReturnType<typeof docFindings>,
 	};
 	let duplicateImports: ReturnType<typeof duplicateImportFindings> = [];
 	if (qualityCheckEnabled(cfg, 'import')) {
@@ -3682,7 +3682,7 @@ export function runQuality(
 		result.documentation = runFindingCheck(
 			'documentation',
 			'Checking meaningful file, function, and parameter documentation',
-			() => documentationFindings(scoped, ctx),
+			() => docFindings(scoped, ctx),
 			f => `Documentation error: ${f.file}:${f.line}:${f.column} ${f.name}; ${f.reason}.`,
 		);
 	if (result.imports.length || duplicateImports.length || result.aliases.length || result.documentation.length > 0 || result.naming.length > 0 || result.forwarding.length > 0) process.exitCode = 1;
@@ -3866,7 +3866,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 		});
 	if (fix('accessibility') && qualityCheckEnabled(cfg, 'accessibility')) sFix('accessibility', () => fixAccessibleNames(scoped));
 	if (fix('displayName') && qualityCheckEnabled(cfg, 'display-name')) sFix('display-name', () => fixDisplayNames(scoped));
-	if (fix('documentedCommands') && qualityCheckEnabled(cfg, 'documented-commands')) sFix('documented-commands', () => fixDocumentedCommands(cfg));
+	if (fix('documentedCmds') && qualityCheckEnabled(cfg, 'documented-cmds')) sFix('documented-cmds', () => fixDocCmds(cfg));
 	if (fix('forward') && qualityCheckEnabled(cfg, 'forward'))
 		sFix('forwarding', () => {
 			const result = fixObjectForwarding(scoped);
@@ -3888,11 +3888,11 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 	if (qualityCheckEnabled(cfg, 'document'))
 		sFix('documentation', () => {
 			if (opts.fix && qualityAutofixEnabled(cfg, 'document', opts.fix)) {
-				for (const finding of documentationFindings(scopedCfg(cfg, opts.all)).filter(f => f.name === '<TSDoc opening>' || f.reason === 'add a blank line before this comment section'))
-					documentSrcFile(cfg, resolve(cfg.root, finding.file));
+				for (const finding of docFindings(scopedCfg(cfg, opts.all)).filter(f => f.name === '<TSDoc opening>' || f.reason === 'add a blank line before this comment section'))
+					docSrcFile(cfg, resolve(cfg.root, finding.file));
 				if (filesFor(cfg, opts.all).length) runDocumentation(cfg, opts, true);
 			} else {
-				if (documentationFindings(scopedCfg(cfg, opts.all)).some(f => f.severity === 'error')) runDocumentation(cfg, opts, true);
+				if (docFindings(scopedCfg(cfg, opts.all)).some(f => f.severity === 'error')) runDocumentation(cfg, opts, true);
 			}
 		});
 	if (fix('errorBoundaries'))
@@ -4089,7 +4089,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 			printFindings(
 				findings as readonly GenericFinding[],
 				f =>
-					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'command' in f ? `${f.line}: ${f.recommendation} (${f.command})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
 			);
 			if (findings.length) process.exitCode = 1;
 			return;
@@ -4099,7 +4099,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		printFindings(
 			findings as readonly GenericFinding[],
 			f =>
-				`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'command' in f ? `${f.line}: ${f.recommendation} (${f.command})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+			`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
 		);
 		if (findings.length) process.exitCode = 1;
 		return;

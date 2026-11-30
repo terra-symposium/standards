@@ -1,0 +1,109 @@
+---
+title: Reports
+description: Generate repository health and history reports and configure test-runner reporters.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/reports</code> provides read-only GitHub/history reports and Node/Playwright test-runner adapters.
+
+**Provides**
+
+- Summarizes configured GitHub health when authenticated access is available.
+- Builds or writes a Git history report.
+- Emits test progress and summaries through Node and Playwright reporters.
+
+**Does not**
+
+- It does not edit source or fail a run based on report findings.
+- It does not define test scenarios, upload artifacts, or set retention.
+
+:::example[Before and after: Collect a history report]
+
+Change type: API usage.
+
+**Before**
+
+~~~ts
+const history = readFileSync('.git/logs/HEAD', 'utf8');
+const report = parseHistoryLines(history);
+~~~
+
+**After**
+
+~~~ts
+const report = createHistoryReport(process.cwd());
+writeHistoryReport(process.cwd(), 'dist/history.json');
+~~~
+
+:::
+
+## Installation
+
+~~~sh
+pnpm add -D @terra-symposium/hygiene
+~~~
+
+| Requirement | Value |
+| --- | --- |
+| Runtime | Node.js >=18.18 |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+| GitHub access | Set GH_TOKEN, GITHUB_TOKEN, or GH_ENTERPRISE_TOKEN with the required read permissions. |
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| GitHub targets | <code>github.repositories</code> and optional <code>github.requiredFeatures</code>. |
+| Output | The CLI writes JSON to stdout; <code>--report-json PATH</code> writes history JSON to the chosen file. |
+| Unavailable data | Unauthenticated or inaccessible data stays unknown/partial rather than becoming zero. |
+
+~~~json
+{
+  "github": {
+    "repositories": ["Terra-Symposium/standards"],
+    "requiredFeatures": ["dependencyGraph", "secretScanning"]
+  }
+}
+~~~
+
+See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context | Command | Scope and effect |
+| --- | --- | --- |
+| Local GitHub report | pnpm exec hygiene-reports github --config config/quality.json | Reads configured GitHub repositories and prints JSON; does not modify source. |
+| Local history report | pnpm exec hygiene-reports history --config config/quality.json | Reads the current checkout and prints JSON. |
+| CI, persist history | pnpm exec hygiene-reports history --config config/quality.json --report-json dist/history.json | Writes only the explicitly selected report file and prints JSON. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/reports | <code>buildGitHubReport</code>, <code>createHistoryReport</code>, <code>writeHistoryReport</code>, <code>qualityNodeReporter</code>, and <code>QualityPlaywrightReporter</code>. |
+| Explicit subpaths | <code>/reports/github</code>, <code>/reports/history</code>, <code>/reports/node-reporter</code>, <code>/reports/playwright-reporter</code>, and <code>/reports/cli</code>. |
+| CLI | <code>hygiene-reports</code> with <code>github</code> and <code>history</code> commands. |
+
+~~~ts
+import { createHistoryReport, writeHistoryReport } from '@terra-symposium/hygiene/reports';
+
+const report = createHistoryReport(process.cwd());
+writeHistoryReport(process.cwd(), 'dist/history.json');
+~~~
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| GitHub | <code>github.repositories</code> and <code>github.requiredFeatures</code>. | Repository metrics, settings, alerts, and access state. | No fixer. | Read-only; inaccessible fields remain unknown. |
+| History | Git checkout and optional <code>--report-json PATH</code>. | Repository change history. | Writes only the selected report path. | Read-only when no output path is supplied. |
+| Test reporters | Node or Playwright config. | Progress and test result summaries. | No source fixes. | Reporter output only. |
+
+=== [Agent workflow: `quality/SKILL.md`]
+
+Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+
+===

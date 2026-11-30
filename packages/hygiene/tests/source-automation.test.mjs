@@ -100,7 +100,7 @@ export async function runQualityFromCfg(root, args) {
 			accessibility: false,
 			'display-name': false,
 			'performance-patterns': false,
-			'documented-commands': false,
+			'documented-cmds': false,
 			lint: false,
 			knip: false,
 			'dead-code': false,
@@ -179,11 +179,11 @@ test('new default-path checks require an explicit rollout toggle', () => {
 	const cfg = createQualityCfg({ root: fixtureRoot('hygiene-check-rollout-'), sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.equal(qualityCheckEnabled(cfg, 'accessibility'), false);
 	assert.equal(qualityCheckEnabled(cfg, 'display-name'), false);
-	assert.equal(qualityCheckEnabled(cfg, 'documented-commands'), false);
-	const enabled = createQualityCfg({ ...cfg, enabledChecks: { accessibility: true, 'display-name': true, 'documented-commands': true } });
+	assert.equal(qualityCheckEnabled(cfg, 'documented-cmds'), false);
+	const enabled = createQualityCfg({ ...cfg, enabledChecks: { accessibility: true, 'display-name': true, 'documented-cmds': true } });
 	assert.equal(qualityCheckEnabled(enabled, 'accessibility'), true);
 	assert.equal(qualityCheckEnabled(enabled, 'display-name'), true);
-	assert.equal(qualityCheckEnabled(enabled, 'documented-commands'), true);
+	assert.equal(qualityCheckEnabled(enabled, 'documented-cmds'), true);
 });
 test('explicit safe fixes preserve untracked workflow semantics and leave captured assets untouched', () => {
 	verifySafeFixSrcOwnership();

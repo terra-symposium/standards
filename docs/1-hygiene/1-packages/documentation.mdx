@@ -1,0 +1,114 @@
+---
+title: Documentation
+description: TSDoc, JSDoc, Doxygen, documented commands, and duplicate-import findings.
+---
+
+## Purpose
+
+`@terra-symposium/hygiene/documentation` checks authored API documentation and configured Markdown shell examples.
+
+**Provides**
+
+- Checks required docs for configured declarations and files.
+- Checks C/header declarations against Doxygen requirements and configured authors.
+- Finds issues in configured command examples and exposes the shared duplicate-import logic.
+
+**Does not**
+
+- It does not invent documentation prose.
+- Local import resolution belongs to Imports.
+
+:::example[Before and after: Document an exported function]
+
+Change type: Manual remediation.
+
+**Before**
+
+~~~ts
+export function formatDate(value: Date): string {
+  return value.toISOString();
+}
+~~~
+
+**After**
+
+~~~ts
+/** Formats a date as an ISO timestamp.
+ * @param value Date to format.
+ * @returns ISO-formatted date string.
+ */
+export function formatDate(value: Date): string {
+  return value.toISOString();
+}
+~~~
+
+:::
+
+## Installation
+
+~~~sh
+pnpm add -D @terra-symposium/hygiene
+~~~
+
+| Requirement | Value |
+| --- | --- |
+| Runtime | Node.js >=18.18 |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| Declaration rules | `documentation.required` selects types, functions, exported functions, inline functions, import sections, headers, and multiline TSDoc. |
+| Command examples | `documentation.cmdRoots` selects Markdown roots checked for supported pnpm forms. |
+| C authors | `documentation.cAuthors` maps source paths to Doxygen authors. |
+
+~~~json
+{
+  "documentation": {
+    "required": { "exportedFunctions": true, "fileHeader": true },
+    "cmdRoots": ["docs"]
+  },
+  "enabledChecks": { "documented-cmds": true }
+}
+~~~
+
+See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context | Command | Scope and effect |
+| --- | --- | --- |
+| Local, changed files | pnpm exec documentation | Uses changed and untracked files; supported fixes are enabled by default. |
+| CI, full scope | pnpm exec documentation --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
+| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/documentation | `docFindings`, `docCmdFindings`, `fixDocCmds`, and `docSrcFile` (compatibility no-op). |
+| @terra-symposium/hygiene/documentation/cli | CLI export; installed command: `documentation`. |
+
+~~~ts
+import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { docFindings } from '@terra-symposium/hygiene/documentation';
+
+const findings = docFindings(loadQualityConfig());
+~~~
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Declaration docs | `enabledChecks.document` and `documentation.required`. | Missing or malformed required prose and declaration metadata. | No prose fixer; findings need a human-authored correction. | Reports without writes. |
+| Documented commands | `enabledChecks.documented-cmds` and `cmdRoots`. | Unsupported forms in selected Markdown examples. | Normalizes recognized command forms when enabled. | Reports without writes. |
+| Duplicate imports | Shared source scope; implementation is also exposed through Imports. | Duplicate imported bindings. | Shared fixer API; focused Imports CLI owns this run. | Reports without writes. |
+
+=== [Agent workflow: `quality/SKILL.md`]
+
+Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+
+===

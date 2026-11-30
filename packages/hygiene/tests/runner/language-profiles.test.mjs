@@ -11,7 +11,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityCfg, documentationFindings, inspectLanguageProfileTool, resolveLanguageProfiles, runQualityCli } from '../../dist/index.js';
+import { createQualityCfg, docFindings, inspectLanguageProfileTool, resolveLanguageProfiles, runQualityCli } from '../../dist/index.js';
 import { delimiter, dirname, join } from 'node:path';
 import { fixtureFile, fixtureRoot, fixtureText, resetExitCode } from '../../support/fixtures.mjs';
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
@@ -32,7 +32,7 @@ const DISABLED_SRC_CHECKS = {
 	accessibility: false,
 	'display-name': false,
 	'performance-patterns': false,
-	'documented-commands': false,
+	'documented-cmds': false,
 	lint: false,
 	knip: false,
 	'dead-code': false,
@@ -178,7 +178,7 @@ test('C documentation is a built-in source check and does not require a Doxyfile
 	fixtureFile(root, 'src/main.c', 'static int helper(void) { return 1; }\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.c'], enabledChecks: { ...DISABLED_SRC_CHECKS, document: true } });
 	assert.deepEqual(resolveLanguageProfiles(cfg).failed, []);
-	assert.ok(documentationFindings(cfg).some(({ name, reason }) => name === 'helper' && reason.includes('missing documentation block')));
+	assert.ok(docFindings(cfg).some(({ name, reason }) => name === 'helper' && reason.includes('missing documentation block')));
 });
 test('profile tool checks enforce their minimum version and include installation guidance', () => {
 	const root = fixtureRoot('hygiene-language-tool-version-');

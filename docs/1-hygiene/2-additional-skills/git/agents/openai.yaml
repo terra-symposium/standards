@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Git'
+  short_description: 'Manage Git commits, issues, PRs, branches, and worktrees'
+  default_prompt: 'Use $git to handle this repository’s Git workflow, preserving useful work and verifying the exact scope.'

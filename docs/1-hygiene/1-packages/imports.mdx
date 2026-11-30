@@ -1,0 +1,106 @@
+---
+title: Imports
+description: Resolve local imports and detect duplicate imported bindings.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/imports</code> checks imports against repository paths, aliases, extensions, and external prefixes.
+
+**Provides**
+
+- Resolves relative and aliased imports, including extensionless and index modules.
+- Reports duplicate bindings through the single Documentation-owned implementation.
+- Uses shared roots and exclusions.
+
+**Does not**
+
+- It does not rewrite package exports or infer arbitrary runtime loaders.
+- It does not guess replacement paths.
+
+:::example[Before and after: Consolidate duplicate bindings]
+
+Change type: Automatic fix when unambiguous.
+
+**Before**
+
+~~~ts
+import { readFile } from 'node:fs';
+import { writeFile } from 'node:fs';
+import { readFile as readAgain } from 'node:fs';
+~~~
+
+**After**
+
+~~~ts
+import { readFile, writeFile } from 'node:fs';
+~~~
+
+:::
+
+## Installation
+
+~~~sh
+pnpm add -D @terra-symposium/hygiene
+~~~
+
+| Requirement | Value |
+| --- | --- |
+| Runtime | Node.js >=18.18 |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| Paths | <code>sourceRoots</code>, <code>includeRoots</code>, <code>extensions</code>, and skip fields. |
+| Aliases | <code>aliases</code> maps internal prefixes to repository paths. |
+| External namespaces | <code>externalPrefixes</code> marks genuine external modules. |
+| Fix policy | <code>autofix.duplicateImports</code>. |
+
+~~~json
+{
+  "aliases": { "@/": "src/" },
+  "externalPrefixes": ["@vendor/"],
+  "autofix": { "duplicateImports": true }
+}
+~~~
+
+See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context | Command | Scope and effect |
+| --- | --- | --- |
+| Local, changed files | pnpm exec imports | Uses changed and untracked files; supported fixes are enabled by default. |
+| CI, full scope | pnpm exec imports --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
+| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/imports | <code>checkImports</code>, <code>duplicateImportFindings</code>, and <code>fixDuplicateImports</code>. |
+| @terra-symposium/hygiene/imports/cli | CLI export; installed command: <code>imports</code>. |
+
+~~~ts
+import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { checkImports } from '@terra-symposium/hygiene/imports';
+
+const findings = checkImports(loadQualityConfig());
+~~~
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Local resolution | <code>enabledChecks.import</code> and shared path settings. | Imports that do not resolve to local files or declared external prefixes. | Does not guess a replacement path. | Reports without writes. |
+| Duplicate bindings | <code>enabledChecks.import</code>; <code>autofix.duplicateImports</code> controls edits. | Duplicate bindings from one module. | Combines/removes bindings when unambiguous. | Reports without writes. |
+
+=== [Agent workflow: `quality/SKILL.md`]
+
+Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+
+===

@@ -1,0 +1,117 @@
+---
+title: Reporting
+description: Playwright evidence, load checks, spreadsheets, and slideshow APIs.
+---
+
+## Purpose
+
+<code>@terra-symposium/reporting</code> collects Playwright diagnostics and responsive visual evidence, and creates spreadsheet and slideshow artifacts from normalized results.
+
+**Provides**
+
+- Playwright diagnostics, load-test helpers, and screenshot evidence utilities.
+- Shared responsive viewport projects and evidence reporting.
+- Spreadsheet and slideshow generation from normalized results.
+
+**Does not**
+
+- Define the consuming application's test scenarios, authentication, server setup, or secrets.
+- Upload, publish, secure, or retain artifacts for the consumer.
+- Replace <code>@terra-symposium/hygiene/reports</code>, which owns GitHub/history reports and Node/Playwright quality-run reporters.
+
+:::example[Before and after: add a responsive viewport matrix]
+
+Change type: API usage.
+
+**Before**
+
+~~~ts
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests',
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+});
+~~~
+
+**After**
+
+~~~ts
+import { defineConfig } from '@playwright/test';
+import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
+
+export default withResponsivePlaywright(defineConfig({
+  testDir: './tests',
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+}));
+~~~
+
+:::
+
+## Installation
+
+~~~sh
+pnpm add -D @terra-symposium/reporting @playwright/test
+~~~
+
+| Requirement | Value |
+| --- | --- |
+| Runtime | Node.js 18.18 or newer. |
+| Playwright peer | <code>@playwright/test</code> >=1.52.0 and &lt;2. |
+| Artifact libraries | Spreadsheet, slideshow, zip, and image-processing dependencies install with the package. |
+| Browser/runtime setup | The consuming repository installs browsers and configures its Playwright server, projects, and secrets. |
+
+## Configuration
+
+| Setting | Purpose |
+| --- | --- |
+| <code>withResponsivePlaywright(config, options)</code> | Expands regular projects across the shared viewport set and adds screenshot/evidence behavior. |
+| <code>singleRunProjects</code> | Keeps selected named projects from expanding across viewports. |
+| <code>viewportPolicy</code> | Selects the supported viewport selection policy. |
+| Load-test settings | May come from shared Quality config or explicit API options. |
+| Artifact options | Configure workbook and deck builders when generating artifacts. |
+
+The helper preserves the supplied Playwright configuration and reporters while adding responsive projects.
+
+## Usage
+
+### Commands
+
+| Context | Command | Scope and effect |
+| --- | --- | --- |
+| Local Playwright run | <code>pnpm exec playwright test</code> | Runs the consumer's configured tests and writes outputs configured by that project. |
+| CI Playwright run | <code>pnpm exec playwright test</code> | Uses the same project configuration in CI; the consumer controls servers, credentials, and artifact upload. |
+| Package CLI | None. | This package publishes APIs; it does not provide a reporting command-line executable. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| <code>@terra-symposium/reporting</code> and <code>/core</code> | Normalized report types and common result helpers. |
+| <code>/playwright</code> | <code>diagnosticsTest</code>, <code>loadTest</code>, <code>visualTest</code>, reporter and evidence helpers. |
+| <code>/viewports</code> | <code>withResponsivePlaywright</code>, viewport catalog, and project-name helpers. |
+| <code>/load-testing</code> | Load-test config validation, aggregation, and budget helpers. |
+| <code>/spreadsheet</code> | Workbook creation for normalized report runs. |
+| <code>/slideshow</code> | Review decks and screenshot-only responsive decks. |
+
+~~~ts
+import { defineConfig } from '@playwright/test';
+import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
+
+export default withResponsivePlaywright(defineConfig({ testDir: './tests' }));
+~~~
+
+## Checks and fixes
+
+| Capability | Configuration | Result | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Playwright diagnostics | Consumer test config and diagnostics API. | Normalized per-test diagnostics. | No source fixer. | Emits test evidence. |
+| Responsive visuals | Responsive helper and viewport options. | Responsive projects and screenshots. | No source fixer. | Captures evidence during tests. |
+| Load testing | Load-test budgets and API. | Timing aggregation and budget results. | No source fixer. | Executes configured workload and reports outcomes. |
+| Spreadsheet/slideshow | Normalized report input and builder options. | Generated artifact files. | Writes only requested artifacts. | No source changes. |
+
+=== [Test workflow: `test/SKILL.md`]
+
+Use the [canonical `test/SKILL.md`](/3-testing/0-getting-started/test/) to configure and verify Playwright tests, browser evidence, and load checks in the consuming repository.
+
+===
