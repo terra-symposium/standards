@@ -473,11 +473,11 @@ function renameCapturesOuterReference(declaration: ts.Identifier, suggestion: st
 	const visit = (node: ts.Node): void => {
 		if (captures) return;
 		if (ts.isIdentifier(node) && node.text === suggestion && !ts.findAncestor(node.parent, ts.isTypeNode)) {
-			const isPropertyName =
+			if (!(
 				(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) ||
 				(ts.isQualifiedName(node.parent) && node.parent.right === node) ||
-				((ts.isPropertyAssignment(node.parent) || ts.isMethodDeclaration(node.parent) || ts.isMethodSignature(node.parent) || ts.isPropertyDeclaration(node.parent)) && node.parent.name === node);
-			if (!isPropertyName) {
+				((ts.isPropertyAssignment(node.parent) || ts.isMethodDeclaration(node.parent) || ts.isMethodSignature(node.parent) || ts.isPropertyDeclaration(node.parent)) && node.parent.name === node)
+			)) {
 				const symbol = ts.isShorthandPropertyAssignment(node.parent) ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node);
 				const targetScope = symbol && symbol !== declSymbol ? symbolScope(symbol) : undefined;
 				if (targetScope && targetScope !== scope && scopeContains(targetScope, scope)) captures = true;

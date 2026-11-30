@@ -27,8 +27,7 @@ afterEach(() => {
 	process.exitCode = undefined;
 });
 test('consolidated quality modules expose their behavior from the public package entrypoint', () => {
-	for (const check of [aliasFindings, createQualityAnalysis, docFindings, QualityPlaywrightReporter, qualityNodeReporter, regexFindings, runTailwindCanonical])
-		assert.equal(typeof check, 'function');
+	for (const check of [aliasFindings, createQualityAnalysis, docFindings, QualityPlaywrightReporter, qualityNodeReporter, regexFindings, runTailwindCanonical]) assert.equal(typeof check, 'function');
 });
 test('source skip settings normalize and appear in the published schema', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-source-skip-config-'));
@@ -991,10 +990,7 @@ test('naming reuses aliases in sibling function scopes and updates their TSDoc',
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, '/** @param config */\nexport function first(config: object) { return config; }\n/** @param config */\nexport function second(config: object) { return config; }\n');
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(
-		readFileSync(file, 'utf8'),
-		'/** @param cfg */\nexport function first(cfg: object) { return cfg; }\n/** @param cfg */\nexport function second(cfg: object) { return cfg; }\n',
-	);
+	assert.equal(readFileSync(file, 'utf8'), '/** @param cfg */\nexport function first(cfg: object) { return cfg; }\n/** @param cfg */\nexport function second(cfg: object) { return cfg; }\n');
 });
 test('naming ignores external types, JSX attributes, properties, and exported contracts', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
@@ -1019,8 +1015,7 @@ test('naming shortens declarations exported through export lists and preserves t
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
 	const file = join(root, 'src', 'main.ts');
-	const src = 'function previous() {}\nexport { previous };\n';
-	writeFileSync(file, src);
+	writeFileSync(file, 'function previous() {}\nexport { previous };\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.equal(fixNaming(cfg), 1);
 	assert.equal(readFileSync(file, 'utf8'), 'function prev() {}\nexport { prev as previous };\n');

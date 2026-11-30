@@ -32,8 +32,7 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
 	const ranges: SectionCommentRange[] = [];
 	for (const { start, end } of [...comments.values()].sort((left, right) => left.start - right.start)) {
 		const text = src.slice(start, end);
-		const heading = /^\/\/\s+[A-Z][A-Z0-9 &/_-]*\s*$/u.test(text) || /^\/\*\/{3,}[ \t]*\r?\n[ \t]*[A-Z][A-Z0-9 &/_-]*[ \t]*\r?\n\/{3,}\*\/$/u.test(text);
-		if (!heading) continue;
+		if (!(/^\/\/\s+[A-Z][A-Z0-9 &/_-]*\s*$/u.test(text) || /^\/\*\/{3,}[ \t]*\r?\n[ \t]*[A-Z][A-Z0-9 &/_-]*[ \t]*\r?\n\/{3,}\*\/$/u.test(text))) continue;
 		const lineStart = src.lastIndexOf('\n', start - 1) + 1;
 		if (src.slice(lineStart, start).trim()) continue;
 		const previousLineEnd = lineStart - 1;
