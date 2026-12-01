@@ -24,50 +24,50 @@ Change type: Manual remediation.
 
 **Before**
 
-~~~ts
+```ts
 const apiKey = process.env.API_KEY;
 export const clientConfig = { apiKey };
-~~~
+```
 
 **After**
 
-~~~ts
+```ts
 // server/config.ts
 export const apiKey = process.env.API_KEY;
 
 // Client code imports only the safe values it needs.
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Policy | <code>security.forbiddenTerms</code>, <code>forbiddenImports</code>, <code>clientRoots</code>, and <code>runtimeRoots</code>. |
-| Legacy field | <code>allowProcessEnvRoots</code> is accepted; migrate it to <code>runtimeRoots</code>. |
-| Scope | Shared roots, extensions, and exclusions. |
+| Setting      | Purpose                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Policy       | <code>security.forbiddenTerms</code>, <code>forbiddenImports</code>, <code>clientRoots</code>, and <code>runtimeRoots</code>. |
+| Legacy field | <code>allowProcessEnvRoots</code> is accepted; migrate it to <code>runtimeRoots</code>.                                       |
+| Scope        | Shared roots, extensions, and exclusions.                                                                                     |
 
-~~~json
+```json
 {
-  "security": {
-    "clientRoots": ["src/client"],
-    "runtimeRoots": ["src/server", "scripts"],
-    "forbiddenImports": ["node:child_process"]
-  }
+	"security": {
+		"clientRoots": ["src/client"],
+		"runtimeRoots": ["src/server", "scripts"],
+		"forbiddenImports": ["node:child_process"]
+	}
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -75,25 +75,25 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec security | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec security --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec security                     | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec security --all --warn        | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
-| Entry point | Representative exports |
-| --- | --- |
-| @terra-symposium/hygiene/security | <code>securityFindings</code> and associated finding/configuration types. |
-| @terra-symposium/hygiene/security/cli | CLI export; installed command: <code>security</code>. |
+| Entry point                           | Representative exports                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| @terra-symposium/hygiene/security     | <code>securityFindings</code> and associated finding/configuration types. |
+| @terra-symposium/hygiene/security/cli | CLI export; installed command: <code>security</code>.                     |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { securityFindings } from '@terra-symposium/hygiene/security';
 
 const findings = securityFindings(loadQualityConfig());
-~~~
+```
 
 ## Checks and fixes
 

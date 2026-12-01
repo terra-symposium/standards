@@ -52,7 +52,7 @@ test('shared config lookup and changed-file scope include modified and untracked
 		const cfg = api.loadQualityConfig(config);
 		assert.equal(cfg.root, root);
 		assert.deepEqual(
-			api.workingSrcFiles(cfg).map(file => relative(root, file)),
+			api.workingSrcFiles(cfg).map(f => relative(root, f)),
 			['src/added.ts', 'src/changed.ts'],
 		);
 		assert.deepEqual(api.qualityScope(cfg).sourceRoots, [join(root, 'src')]);

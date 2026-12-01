@@ -9,7 +9,7 @@ IMPORTS
 // API
 import { createHash } from 'node:crypto';
 import { db } from './db.js';
-import { parseBuildReport, parseHistoryReport, reportTargetsTrackedBranch } from './history.js';
+import { parseBuildReport, parseHistoryReport, reportTgtsTrackedBranch } from './history.js';
 
 // TYPES
 import type { BuildReport, HistoryReport } from './history.js';
@@ -129,5 +129,5 @@ export async function ingestBuildReport(repoId: number, report: BuildReport, src
 			conclusion = excluded.conclusion, tests_passed = excluded.tests_passed, tests_failed = excluded.tests_failed, tests_skipped = excluded.tests_skipped,
 			checks_enabled = excluded.checks_enabled, checks_total = excluded.checks_total, checks_clean = excluded.checks_clean,
 			quality_findings = excluded.quality_findings, run_source = excluded.run_source, quality_policy_branch = excluded.quality_policy_branch, processed_at = now()`;
-	if (report.history && reportTargetsTrackedBranch(report.history, `${repo.owner}/${repo.name}`, [report.branch])) await persistHistoryReport(repoId, runId, report.history, report.completedAt);
+	if (report.history && reportTgtsTrackedBranch(report.history, `${repo.owner}/${repo.name}`, [report.branch])) await persistHistoryReport(repoId, runId, report.history, report.completedAt);
 }

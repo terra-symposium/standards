@@ -102,7 +102,7 @@ This captured page contains ordinary course text.
 	const cfg = createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.js', '.tsx', '.ts'] });
 	assert.deepEqual(
 		srcFiles(cfg),
-		[app, authoredLongLine, gemTool, importedJsx, jsxFragment].sort((left, right) => left.localeCompare(right)),
+		[app, authoredLongLine, gemTool, importedJsx, jsxFragment].sort((l, r) => l.localeCompare(r)),
 	);
 	assert.deepEqual(
 		nonProgramSrcFiles(cfg),
@@ -114,7 +114,7 @@ This captured page contains ordinary course text.
 			join(root, 'content/viewer/course-data.js'),
 			fmtBundle,
 			gemAttachment,
-		].sort((left, right) => left.localeCompare(right)),
+		].sort((l, r) => l.localeCompare(r)),
 	);
 });
 test('root-wide source discovery excludes nested pnpm dependency sources', () => {
@@ -156,7 +156,7 @@ test('root-wide source discovery excludes Python virtual-environment packages', 
 	fixtureFile(root, 'config/.venv/lib/python3.13/site-packages/third_party/__pycache__/cache.py', 'def cached(): ...\n');
 	assert.deepEqual(
 		srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.c', '.py', '.pyi'] })),
-		[appC, appPython].sort((left, right) => left.localeCompare(right)),
+		[appC, appPython].sort((l, r) => l.localeCompare(r)),
 	);
 });
 test('working-tree discovery includes modified and untracked sources but excludes ignored files', () => {

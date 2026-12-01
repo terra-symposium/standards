@@ -9,7 +9,7 @@ IMPORTS
 // API
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { db } from './db.js';
-import { repositoryAdmin } from './github.js';
+import { repoAdmin } from './github.js';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -28,12 +28,12 @@ HELPERS
 /**
  * Hashes a secret before it is used as a database lookup key.
  *
- * @param value Secret value to hash.
+ * @param val Secret value to hash.
  *
  * @return The lowercase hexadecimal SHA-256 digest.
  */
-function digest(value: string): string {
-	return createHash('sha256').update(value).digest('hex');
+function digest(val: string): string {
+	return createHash('sha256').update(val).digest('hex');
 }
 
 /**
@@ -43,7 +43,7 @@ function digest(value: string): string {
  *
  * @return The cookie attribute, or an empty string for loopback HTTP.
  */
-export function cookieSecurityAttribute(origin = process.env.APP_ORIGIN): string {
+export function cookieSecurityAttr(origin = process.env.APP_ORIGIN): string {
 	if (!origin) return '; Secure';
 	const { hostname, protocol } = new URL(origin);
 	return protocol === 'http:' && (hostname === '127.0.0.1' || hostname === '[::1]') ? '' : '; Secure';
@@ -65,29 +65,29 @@ function key(): Buffer {
 /**
  * Encrypts a string with AES-256-GCM and encodes the IV, tag, and ciphertext.
  *
- * @param value Plaintext value to encrypt.
+ * @param val Plaintext value to encrypt.
  *
  * @return A base64url-encoded authenticated ciphertext.
  */
-function encrypt(value: string): string {
+function encrypt(val: string): string {
 	const iv = randomBytes(12);
 	const cipher = createCipheriv('aes-256-gcm', key(), iv);
 	// hygiene-ignore single-use -- Finish encryption before assembling the IV, tag, and ciphertext buffer.
-	const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+	const data = Buffer.concat([cipher.update(val, 'utf8'), cipher.final()]);
 	return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64url');
 }
 
 /**
  * Decrypts an AES-256-GCM value produced by {@link encrypt}.
  *
- * @param value Base64url-encoded IV, authentication tag, and ciphertext.
+ * @param val Base64url-encoded IV, authentication tag, and ciphertext.
  *
  * @return The decrypted UTF-8 string.
  *
  * @throws {Error} If the value is malformed or its authentication tag is invalid.
  */
-function decrypt(value: string): string {
-	const data = Buffer.from(value, 'base64url');
+function decrypt(val: string): string {
+	const data = Buffer.from(val, 'base64url');
 	const decipher = createDecipheriv('aes-256-gcm', key(), data.subarray(0, 12));
 	decipher.setAuthTag(data.subarray(12, 28));
 	return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8');
@@ -137,7 +137,7 @@ export async function createSession(userId: number, login: string, accessToken: 
  * @return A `Set-Cookie` header value.
  */
 export function sessionCookie(token: string, maxAge = 604800, origin = process.env.APP_ORIGIN): string {
-	return `${COOKIE}=${token}; Path=/; HttpOnly${cookieSecurityAttribute(origin)}; SameSite=Lax; Max-Age=${maxAge}`;
+	return `${COOKIE}=${token}; Path=/; HttpOnly${cookieSecurityAttr(origin)}; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
 /**
@@ -196,8 +196,8 @@ export async function removeSession(request: Request): Promise<void> {
  *
  * @return Whether GitHub reports the user permission as `admin`.
  */
-export async function canReadRepository(user: Session, repo: { owner: string; name: string }): Promise<boolean> {
-	return repositoryAdmin(repo.owner, repo.name, user.github_login, user.access_token);
+export async function canReadRepo(user: Session, repo: { owner: string; name: string }): Promise<boolean> {
+	return repoAdmin(repo.owner, repo.name, user.github_login, user.access_token);
 }
 
 // hygiene-ignore single-use -- Keep constant-time comparison exported as the authentication API boundary.

@@ -10,10 +10,10 @@ IMPORTS
 // API
 import fs from 'node:fs';
 import path from 'node:path';
-import { readLoadTestingConfig } from './load-testing.js';
+import { readLoadTestingCfg } from './load-testing.js';
 
 // TYPES
-import type { LoadTestingConfig } from './core.js';
+import type { LoadTestingCfg } from './core.js';
 import type { PlaywrightTestConfig } from '@playwright/test';
 
 /*//////////////////////////////////////////////////
@@ -72,7 +72,7 @@ HELPERS
  *
  * @throws When the selection contains a name absent from the catalog.
  */
-export const resolveVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: ViewportCatalog = VISUAL_VIEWPORTS): VisualViewport[] => {
+export const resVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: ViewportCatalog = VISUAL_VIEWPORTS): VisualViewport[] => {
 	const names = Object.keys(catalog);
 	const selection = raw?.trim().toLowerCase() || 'all';
 	const phoneViewport = names.includes('xs') ? 'xs' : names.includes('mobile') ? 'mobile' : 'xs';
@@ -147,7 +147,7 @@ export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = V
 /**
  * Options for the shared responsive Playwright configuration helper.
  */
-export type ResponsivePlaywrightOptions = {
+export type ResponsivePlaywrightOpts = {
 	/**
 	 * Run scenarios only in projects named by native @viewport:<name> tags.
 	 */
@@ -183,7 +183,7 @@ export type ResponsivePlaywrightOptions = {
 	/**
 	 * Explicit timing settings that override matching quality.json values.
 	 */
-	loadTesting?: LoadTestingConfig;
+	loadTesting?: LoadTestingCfg;
 	/**
 	 * Write the shared PowerPoint from keyed screenshots only, with no text slides.
 	 */
@@ -203,9 +203,9 @@ export type ResponsivePlaywrightOptions = {
  *
  * @return Configuration with responsive projects, native screenshots, and reporting.
  */
-export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOptions = {}): T => {
-	const viewports = resolveVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
-	const loadTesting = readLoadTestingConfig(opts.qualityConfigFile, opts.loadTesting);
+export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOpts = {}): T => {
+	const viewports = resVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
+	const loadTesting = readLoadTestingCfg(opts.qualityConfigFile, opts.loadTesting);
 	const sharedDistCandidates = [
 		path.resolve(process.cwd(), 'node_modules/@terra-symposium/reporting/dist'),
 		path.resolve(process.cwd(), 'dist'),

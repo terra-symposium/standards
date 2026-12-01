@@ -125,12 +125,12 @@ test('GitHub report classifies open issues and security alerts without exposing 
 	assert.deepEqual(result.metrics, { openIssues: 1, openPullRequests: 1, dependabotAlerts: 1, malwareAlerts: 1, codeScanningAlerts: 1, secretScanningAlerts: 1 });
 	assert.equal(result.features.dependencyGraph, 'enabled');
 	assert.equal(result.features.groupedUpdates, 'enabled');
-	assert.doesNotMatch(result.findings.find(finding => finding.category === 'issue').title, /\p{Cc}/u);
-	assert.deepEqual(new Set(result.findings.map(finding => finding.category)), new Set(['issue', 'dependabot', 'malware', 'code-scanning', 'secret-scanning']));
-	assert.ok(result.findings.every(finding => finding.agentInstructions.length > 30));
+	assert.doesNotMatch(result.findings.find(f => f.category === 'issue').title, /\p{Cc}/u);
+	assert.deepEqual(new Set(result.findings.map(f => f.category)), new Set(['issue', 'dependabot', 'malware', 'code-scanning', 'secret-scanning']));
+	assert.ok(result.findings.every(f => f.agentInstructions.length > 30));
 	assert.equal(JSON.stringify(report).includes('must-never-appear'), false);
-	assert.match(result.findings.find(finding => finding.category === 'malware').agentInstructions, /Remove the affected package/);
-	assert.match(result.findings.find(finding => finding.category === 'secret-scanning').agentInstructions, /Never read, copy, print/);
+	assert.match(result.findings.find(f => f.category === 'malware').agentInstructions, /Remove the affected package/);
+	assert.match(result.findings.find(f => f.category === 'secret-scanning').agentInstructions, /Never read, copy, print/);
 });
 test('GitHub report keeps unavailable alert counts unknown instead of reporting zero', () => {
 	// hygiene-ignore single-use -- Keep the fake GitHub API function identity stable across report requests.
@@ -183,13 +183,13 @@ process.stdout.write('[]');
 		const cfg = { root, sourceRoots: ['src'], extensions: ['.ts'], github: { repositories: [repo] } };
 		runQualityCli(cfg, ['github', '--repository', repo, '--report-json', 'github-report.json']);
 		const report = JSON.parse(readFileSync(join(root, 'github-report.json'), 'utf8'));
-		assert.equal(report.checks.find(check => check.name === 'github').status, 'findings');
+		assert.equal(report.checks.find(c => c.name === 'github').status, 'findings');
 		assert.equal(report.github.repositories[0].repository, repo);
 		assert.equal(report.github.repositories[0].metrics.openIssues, 1);
 		assert.ok(report.github.repositories[0].findings[0].agentInstructions);
 		assert.equal(report.github.repositories[0].features.codeScanning, 'disabled');
 		assert.equal(report.github.repositories[0].features.secretScanning, 'disabled');
-		assert.ok(report.checks.some(check => check.name === 'documentation' && check.status === 'skipped'));
+		assert.ok(report.checks.some(c => c.name === 'documentation' && c.status === 'skipped'));
 	} finally {
 		process.env.PATH = origPath;
 		if (origToken === undefined) delete process.env.GH_TOKEN;

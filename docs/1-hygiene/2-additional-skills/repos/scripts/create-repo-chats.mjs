@@ -11,18 +11,18 @@ import { readdir, readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 const args = process.argv.slice(2);
-const valueOptions = new Set(['--env', '--skill-file', '--skip', '--goal']);
-const options = new Map();
+const valOpts = new Set(['--env', '--skill-file', '--skip', '--goal']);
+const opts = new Map();
 const roots = [];
 
 for (let index = 0; index < args.length; index++) {
 	const arg = args[index];
-	if (valueOptions.has(arg)) {
+	if (valOpts.has(arg)) {
 		if (!args[index + 1] || args[index + 1].startsWith('--')) {
 			console.error(`Missing value for ${arg}.`);
 			process.exit(2);
 		}
-		options.set(arg, args[++index]);
+		opts.set(arg, args[++index]);
 	} else if (arg.startsWith('--')) {
 		console.error(`Unknown option: ${arg}`);
 		process.exit(2);
@@ -31,13 +31,13 @@ for (let index = 0; index < args.length; index++) {
 	}
 }
 
-const envId = (options.get('--env') ?? process.env.CODEX_CLOUD_ENVIRONMENT_ID)?.split('~').at(-1);
-const skillFile = options.get('--skill-file');
+const envId = (opts.get('--env') ?? process.env.CODEX_CLOUD_ENVIRONMENT_ID)?.split('~').at(-1);
+const skillFile = opts.get('--skill-file');
 const skipNames = new Set(
-	(options.get('--skip') ?? '')
+	(opts.get('--skip') ?? '')
 		.split(',')
 		.filter(Boolean)
-		.map(name => name.toLowerCase()),
+		.map(n => n.toLowerCase()),
 );
 
 if (!envId || !skillFile || roots.length === 0) {
@@ -54,7 +54,7 @@ if (!envId || !skillFile || roots.length === 0) {
  */
 async function gitRoot(path) {
 	try {
-		const { stdout } = await new Promise((resolveResult, reject) => execFile('git', ['-C', path, 'rev-parse', '--show-toplevel'], (err, stdout) => (err ? reject(err) : resolveResult({ stdout }))));
+		const { stdout } = await new Promise((resResult, reject) => execFile('git', ['-C', path, 'rev-parse', '--show-toplevel'], (err, stdout) => (err ? reject(err) : resResult({ stdout }))));
 		return resolve(stdout.trim());
 	} catch {
 		return undefined;
@@ -92,7 +92,7 @@ async function discover(path, repos = new Map()) {
 
 const repos = new Map();
 for (const root of roots) await discover(resolve(root), repos);
-const tgts = [...repos.keys()].filter(path => !skipNames.has(basename(path).toLowerCase())).sort();
+const tgts = [...repos.keys()].filter(p => !skipNames.has(basename(p).toLowerCase())).sort();
 if (tgts.length === 0) {
 	console.error('No Git repositories found after exclusions.');
 	process.exit(1);
@@ -114,7 +114,7 @@ try {
  * @returns {Promise<{repo: string, code: number, stdout: string, stderr: string}>} Submission result.
  */
 async function run(repo) {
-	return await new Promise(resolveResult => {
+	return await new Promise(resResult => {
 		const child = spawn(
 			'codex',
 			[
@@ -124,7 +124,7 @@ async function run(repo) {
 				envId,
 				'-c',
 				'model="gpt-6-luna"',
-				`Apply the selected worker skill to repository ${basename(repo)} in this Codex Cloud task. Work only on this repository. Verify its origin, starting branch and commit, initial working-tree state, and repository instructions before editing. Use the skill and user goal below; complete its checks and report verified changes. Preserve unrelated work and use a separate checkout for this repo. Follow the skill's commit, push, and permission rules; do not broaden them. If the user's goal gives an additional-change threshold, count distinct valid changes for this repository only and stop at that threshold or after a full pass finds no further valid changes. Do not invent changes. If a checkout is read-only or temporary writes disappear between commands, move to a persistent writable clone/worktree or interactive session and continue; do not stop at the first mount failure. The final answer must be one Markdown table with one row for this repo, columns for the selected skill's required checks or goal, and commit/push or blocker metadata. Use ✓ and ✗ for every result.\n\nUSER GOAL\n${options.get('--goal') ?? 'Run the selected worker skill to its stated completion criteria.'}\n\nWORKER SKILL\n${skill}`,
+				`Apply the selected worker skill to repository ${basename(repo)} in this Codex Cloud task. Work only on this repository. Verify its origin, starting branch and commit, initial working-tree state, and repository instructions before editing. Use the skill and user goal below; complete its checks and report verified changes. Preserve unrelated work and use a separate checkout for this repo. Follow the skill's commit, push, and permission rules; do not broaden them. If the user's goal gives an additional-change threshold, count distinct valid changes for this repository only and stop at that threshold or after a full pass finds no further valid changes. Do not invent changes. If a checkout is read-only or temporary writes disappear between commands, move to a persistent writable clone/worktree or interactive session and continue; do not stop at the first mount failure. The final answer must be one Markdown table with one row for this repo, columns for the selected skill's required checks or goal, and commit/push or blocker metadata. Use ✓ and ✗ for every result.\n\nUSER GOAL\n${opts.get('--goal') ?? 'Run the selected worker skill to its stated completion criteria.'}\n\nWORKER SKILL\n${skill}`,
 			],
 			{ cwd: repo, stdio: ['ignore', 'pipe', 'pipe'] },
 		);
@@ -139,15 +139,15 @@ async function run(repo) {
 		child.on('error', err => {
 			const result = { repo, code: 127, stdout, stderr: `${stderr}${err.message}` };
 			console.log(`\n### ${basename(repo)} (submit exit ${result.code})\n${result.stderr.trim()}`);
-			resolveResult(result);
+			resResult(result);
 		});
 		child.on('close', code => {
 			const result = { repo, code: code ?? 1, stdout, stderr };
 			console.log(`\n### ${basename(repo)} (submit exit ${result.code})\n${result.stdout.trim()}${result.stderr ? `\n${result.stderr.trim()}` : ''}`);
-			resolveResult(result);
+			resResult(result);
 		});
 	});
 }
 
 console.log(`Submitting all ${tgts.length} ${basename(resolve(skillFile))} Cloud tasks in one parallel batch; excluding: ${[...skipNames].join(', ') || 'none'}`);
-if ((await Promise.all(tgts.map(run))).some(result => result.code !== 0)) process.exitCode = 1;
+if ((await Promise.all(tgts.map(run))).some(r => r.code !== 0)) process.exitCode = 1;

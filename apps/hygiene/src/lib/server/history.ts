@@ -78,9 +78,9 @@ export function parseHistoryReport(input: unknown): HistoryReport {
 	if (typeof report.generatedAt !== 'string' || !Number.isFinite(Date.parse(report.generatedAt))) throw new Error('Invalid history report timestamp');
 	if (!Array.isArray(report.commits)) throw new Error('Invalid history report commits');
 	const seen = new Set<string>();
-	const commits = report.commits.map((value): HistoryCommit => {
-		if (!value || typeof value !== 'object') throw new Error('Invalid history report commit');
-		const commit = value as Record<string, unknown>;
+	const commits = report.commits.map((v): HistoryCommit => {
+		if (!v || typeof v !== 'object') throw new Error('Invalid history report commit');
+		const commit = v as Record<string, unknown>;
 		if (typeof commit.sha !== 'string' || !COMMIT_SHA.test(commit.sha) || seen.has(commit.sha)) throw new Error('Invalid or duplicate history commit SHA');
 		if (typeof commit.authorDate !== 'string' || !Number.isFinite(Date.parse(commit.authorDate))) throw new Error('Invalid history commit date');
 		for (const key of ['additions', 'deletions', 'sourceLines'] as const) {
@@ -150,6 +150,6 @@ export function parseBuildReport(input: unknown): BuildReport {
  *
  * @returns Whether the report belongs to that repository and targets an enabled branch.
  */
-export function reportTargetsTrackedBranch(report: HistoryReport, repo: string, enabledBranches: readonly string[]): boolean {
+export function reportTgtsTrackedBranch(report: HistoryReport, repo: string, enabledBranches: readonly string[]): boolean {
 	return report.repository.toLowerCase() === repo.toLowerCase() && enabledBranches.includes(report.branch);
 }

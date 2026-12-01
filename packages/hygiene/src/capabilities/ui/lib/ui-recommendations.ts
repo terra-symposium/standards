@@ -69,7 +69,7 @@ HELPERS
  *
  * @return Static string value, or undefined when the value is dynamic or absent.
  */
-function staticAttrValue(attr: ts.JsxAttribute | undefined): string | undefined {
+function staticAttrVal(attr: ts.JsxAttribute | undefined): string | undefined {
 	const init = attr?.initializer;
 	if (!init) return attr ? '' : undefined;
 	if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) return init.text;
@@ -94,12 +94,12 @@ function jsxAttr(el: ts.JsxOpeningLikeElement, name: string): ts.JsxAttribute | 
 /**
  * Resolves the shared text-link variant represented by static anchor classes.
  *
- * @param value Static class attribute value.
+ * @param val Static class attribute value.
  *
  * @return The matching ButtonLink underline variant for recognized text-link styling.
  */
-function textLinkVariant(value: string | undefined): string | undefined {
-	const classes = new Set((value ?? '').split(S_U_REGEX).filter(Boolean));
+function textLinkVariant(val: string | undefined): string | undefined {
+	const classes = new Set((val ?? '').split(S_U_REGEX).filter(Boolean));
 	const color = classes.has('text-primary')
 		? 'primary'
 		: classes.has('text-secondary-foreground')
@@ -121,7 +121,7 @@ function textLinkVariant(value: string | undefined): string | undefined {
  * @return Static class string when available.
  */
 function staticClasses(el: ts.JsxOpeningLikeElement): string | undefined {
-	return staticAttrValue(jsxAttr(el, 'className')) ?? staticAttrValue(jsxAttr(el, 'class'));
+	return staticAttrVal(jsxAttr(el, 'className')) ?? staticAttrVal(jsxAttr(el, 'class'));
 }
 
 /*//////////////////////////////////////////////////
@@ -173,12 +173,12 @@ export function uiComponentRecommendations(cfg: QualityCfg): UiComponentRecommen
 							(function ruleMatches(rule: UiRecommendationRule, el: ts.JsxOpeningLikeElement): boolean {
 								const type = jsxAttr(el, 'type');
 								if (rule.types) {
-									const typeValue = type ? staticAttrValue(type) : 'text';
-									if (typeValue === undefined || !rule.types.includes(typeValue.toLowerCase())) return false;
+									const typeVal = type ? staticAttrVal(type) : 'text';
+									if (typeVal === undefined || !rule.types.includes(typeVal.toLowerCase())) return false;
 								}
 								if (rule.when === 'button-like')
-									return (function isButtonLike(value: string | undefined): boolean {
-										const classes = new Set((value ?? '').split(S_U_REGEX).filter(Boolean));
+									return (function isButtonLike(val: string | undefined): boolean {
+										const classes = new Set((val ?? '').split(S_U_REGEX).filter(Boolean));
 										return (
 											[...classes].some(c => /^px-/u.test(c)) &&
 											[...classes].some(c => /^py-/u.test(c)) &&

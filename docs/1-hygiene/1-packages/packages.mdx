@@ -5,29 +5,29 @@ description: Map focused Hygiene capabilities to their commands and owner guides
 
 The Hygiene package is the shared runner and distribution for these capabilities. It loads one `quality.json`, applies the common source scope, and runs the configured checks. Capabilities are sections of that package, not separate npm packages.
 
-| Capability | Responsibility | Focused command |
-| --- | --- | --- |
-| [Core](/1-hygiene/1-packages/core/) | Shared configuration, source scope, analysis context, and types. | No CLI; used by other capabilities. |
-| [Documentation](/1-hygiene/1-packages/documentation/) | TSDoc/JSDoc, Doxygen, documented commands, and duplicate-import findings. | `pnpm exec documentation` |
-| [Formatting](/1-hygiene/1-packages/formatting/) | Source layout, safe transforms, and configured Prettier. | `pnpm exec formatting` |
-| [Imports](/1-hygiene/1-packages/imports/) | Local import resolution and duplicate bindings. | `pnpm exec imports` |
-| [Languages](/1-hygiene/1-packages/languages/) | Optional C, Java, and Python profiles. | `pnpm exec language-checks` |
-| [Naming](/1-hygiene/1-packages/naming/) | Identifier naming and compatibility aliases. | `pnpm exec naming` |
-| [Patterns](/1-hygiene/1-packages/patterns/) | Performance, repeated classes, regex, Tailwind, and UI patterns. | `pnpm exec patterns` |
-| [Refactoring](/1-hygiene/1-packages/refactoring/) | Object forwarding, single-use declarations, and private dead code. | `pnpm exec refactoring` |
-| [Reports](/1-hygiene/1-packages/reports/) | GitHub and history reports plus test-runner reporters. | `pnpm exec hygiene-reports` |
-| [Security](/1-hygiene/1-packages/security/) | Configured source-security findings. | `pnpm exec security` |
-| [UI](/1-hygiene/1-packages/ui/) | Accessibility, display names, error-boundary setup, and UI recommendations. | `pnpm exec ui-quality` |
+| Capability                                            | Responsibility                                                              | Focused command                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------- |
+| [Core](/1-hygiene/1-packages/core/)                   | Shared configuration, source scope, analysis context, and types.            | No CLI; used by other capabilities. |
+| [Documentation](/1-hygiene/1-packages/documentation/) | TSDoc/JSDoc, Doxygen, documented commands, and duplicate-import findings.   | `pnpm exec documentation`           |
+| [Formatting](/1-hygiene/1-packages/formatting/)       | Source layout, safe transforms, and configured Prettier.                    | `pnpm exec formatting`              |
+| [Imports](/1-hygiene/1-packages/imports/)             | Local import resolution and duplicate bindings.                             | `pnpm exec imports`                 |
+| [Languages](/1-hygiene/1-packages/languages/)         | Optional C, Java, and Python profiles.                                      | `pnpm exec language-checks`         |
+| [Naming](/1-hygiene/1-packages/naming/)               | Identifier naming and compatibility aliases.                                | `pnpm exec naming`                  |
+| [Patterns](/1-hygiene/1-packages/patterns/)           | Performance, repeated classes, regex, Tailwind, and UI patterns.            | `pnpm exec patterns`                |
+| [Refactoring](/1-hygiene/1-packages/refactoring/)     | Object forwarding, single-use declarations, and private dead code.          | `pnpm exec refactoring`             |
+| [Reports](/1-hygiene/1-packages/reports/)             | GitHub and history reports plus test-runner reporters.                      | `pnpm exec hygiene-reports`         |
+| [Security](/1-hygiene/1-packages/security/)           | Configured source-security findings.                                        | `pnpm exec security`                |
+| [UI](/1-hygiene/1-packages/ui/)                       | Accessibility, display names, error-boundary setup, and UI recommendations. | `pnpm exec ui-quality`              |
 
 ## Run one capability or the full workflow
 
 A focused command uses the same `quality.json` and source scope as the aggregate runner. Use it to troubleshoot or run one family. CI should normally use `pnpm exec hygiene quality --all --warn` so the complete configured scope is checked without autofixes. Run builds and functional tests as their own CI steps.
 
-| Mode | Example | Effect |
-| --- | --- | --- |
-| Local focused | `pnpm exec imports` | Checks the current changed and untracked source; safe fixes follow configuration. |
-| CI focused | `pnpm exec imports --all --warn` | Checks the configured source scope without writes. |
-| CI aggregate | `pnpm exec hygiene quality --all --warn` | Runs every enabled capability in the configured phase order without autofixes. |
+| Mode          | Example                                  | Effect                                                                            |
+| ------------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
+| Local focused | `pnpm exec imports`                      | Checks the current changed and untracked source; safe fixes follow configuration. |
+| CI focused    | `pnpm exec imports --all --warn`         | Checks the configured source scope without writes.                                |
+| CI aggregate  | `pnpm exec hygiene quality --all --warn` | Runs every enabled capability in the configured phase order without autofixes.    |
 
 For package scripts, publishing, migration, and consumer updates, use the [Package reference](/1-hygiene/1-packages/package/).
 

@@ -112,20 +112,20 @@ function isBindingScope(node: ts.Node): boolean {
 /**
  * Finds the scope that owns a variable declaration, accounting for `var` hoisting.
  *
- * @param declaration Variable declaration whose binding scope is needed.
+ * @param dec Variable declaration whose binding scope is needed.
  *
  * @return Nearest scope that owns the declaration according to `let`, `const`, or `var` rules.
  */
-function declarationScope(declaration: ts.VariableDeclaration): ts.Node {
-	const list = declaration.parent;
+function decScope(dec: ts.VariableDeclaration): ts.Node {
+	const list = dec.parent;
 	const blockScoped = (list.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) !== 0;
-	for (let current: ts.Node | undefined = list.parent; current; current = current.parent) {
-		if (!isBindingScope(current)) continue;
-		if (ts.isSourceFile(current)) return current;
-		if (blockScoped && !ts.isFunctionLike(current)) return current;
-		if (!blockScoped && ts.isFunctionLike(current)) return current;
+	for (let curr: ts.Node | undefined = list.parent; curr; curr = curr.parent) {
+		if (!isBindingScope(curr)) continue;
+		if (ts.isSourceFile(curr)) return curr;
+		if (blockScoped && !ts.isFunctionLike(curr)) return curr;
+		if (!blockScoped && ts.isFunctionLike(curr)) return curr;
 	}
-	return declaration.getSourceFile();
+	return dec.getSourceFile();
 }
 
 // hygiene-ignore single-use -- Keep the documented candidatesForAssignment declaration so its parameter and return contract remains attached.
@@ -141,9 +141,9 @@ function declarationScope(declaration: ts.VariableDeclaration): ts.Node {
 function candidatesForAssignment(node: ts.Node, name: string, byName: Map<string, Candidate[]>): Candidate[] {
 	const candidates = byName.get(name);
 	if (!candidates) return [];
-	for (let current: ts.Node | undefined = node.parent; current; current = current.parent) {
-		if (!isBindingScope(current)) continue;
-		const matches = candidates.filter(c => c.scope === current);
+	for (let curr: ts.Node | undefined = node.parent; curr; curr = curr.parent) {
+		if (!isBindingScope(curr)) continue;
+		const matches = candidates.filter(c => c.scope === curr);
 		if (matches.length) return matches;
 	}
 	return [];
@@ -165,9 +165,9 @@ function candidatesForFile(file: string, analysis?: QualityAnalysis): Candidate[
 
 	const collect = (node: ts.Node): void => {
 		if (ts.isVariableStatement(node)) {
-			for (const declaration of node.declarationList.declarations) {
-				if (!ts.isIdentifier(declaration.name) || !isForwardRef(declaration.initializer)) continue;
-				const candidate: Candidate = { name: declaration.name.text, declaration, statement: node, scope: declarationScope(declaration), assignment: 'missing' };
+			for (const dec of node.declarationList.declarations) {
+				if (!ts.isIdentifier(dec.name) || !isForwardRef(dec.initializer)) continue;
+				const candidate: Candidate = { name: dec.name.text, declaration: dec, statement: node, scope: decScope(dec), assignment: 'missing' };
 				candidates.push(candidate);
 				byName.set(candidate.name, [...(byName.get(candidate.name) ?? []), candidate]);
 			}

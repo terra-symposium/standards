@@ -158,7 +158,7 @@ test('merge commits count source changes against their first parent', () => {
 		git(root, ['commit', '-qm', 'main change']);
 		git(root, ['merge', '--no-ff', '-qm', 'merge feature', 'feature']);
 		const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-		const merge = createHistoryReport(root, { repository: 'owner/repo', branch: 'main' }).commits.find(commit => commit.sha === headSha);
+		const merge = createHistoryReport(root, { repository: 'owner/repo', branch: 'main' }).commits.find(c => c.sha === headSha);
 		assert.ok(merge);
 		assert.equal(merge.additions, 1);
 		assert.equal(merge.deletions, 0);

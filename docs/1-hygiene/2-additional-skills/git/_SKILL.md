@@ -16,7 +16,6 @@ Choose the requested Git workflow and follow its complete reference before chang
 
 Do not commit, push, merge, close, or delete refs unless the active request authorizes that operation. When authorized, preserve useful changes, follow repository protections, and report exact validation and cleanup results.
 
-
 ## References
 
 - For an authorized local commit, follow [commit workflow](references/commits.md).

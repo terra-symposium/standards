@@ -29,8 +29,8 @@ test('documentation reports missing path headers and inline TSDoc openings witho
 	fixtureFile(root, 'src/type.mjs', '/**\n * src/type.mjs\n * Type fixture metadata.\n */\nexport const value = /** @type {number} */ (1);\n');
 	assert.deepEqual(
 		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true, multilineTsdoc: true } } }))
-			.filter(({ kind }) => kind === 'file' || kind === 'summary')
-			.map(({ file, kind }) => [file, kind]),
+			.filter(({ kind: k }) => k === 'file' || k === 'summary')
+			.map(({ file: f, kind: k }) => [f, k]),
 		[
 			['src/missing.mjs', 'file'],
 			['src/missing.mjs', 'summary'],
@@ -60,8 +60,8 @@ test('documentation requires descriptions, parameter tags, and return tags in se
 	);
 	assert.deepEqual(
 		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, multilineTsdoc: true } } }))
-			.filter(({ name }) => name === '<TSDoc layout>')
-			.map(({ file, reason }) => [file, reason]),
+			.filter(({ name: n }) => n === '<TSDoc layout>')
+			.map(({ file: f, reason: r }) => [f, r]),
 		[
 			['src/after-return.ts', 'put every @param tag before @return'],
 			['src/no-gaps.ts', 'separate the description and @param group with a blank * line'],
@@ -79,8 +79,8 @@ test('nested Quality roots accept only their own or containing Git repository pa
 	fixtureFile(root, 'projects/app/src/wrong.mjs', '/**\n * app/src/wrong.mjs\n */\nexport const value = 1;\n');
 	assert.deepEqual(
 		docFindings(createQualityCfg({ root: `${root}/projects/app`, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { functions: false, fileHeader: true } } }))
-			.filter(({ kind }) => kind === 'file')
-			.map(({ file }) => file),
+			.filter(({ kind: k }) => k === 'file')
+			.map(({ file: f }) => f),
 		['src/wrong.mjs'],
 	);
 });
@@ -92,8 +92,8 @@ test('documentation can require an IMPORTS heading before import declarations', 
 	fixtureFile(root, 'src/no-imports.tsx', 'export const noImports = true;\n');
 	assert.deepEqual(
 		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], documentation: { required: { functions: false, importSection: true } } }))
-			.filter(({ name }) => name === 'IMPORTS')
-			.map(({ file, kind, line }) => [file, kind, line]),
+			.filter(({ name: n }) => n === 'IMPORTS')
+			.map(({ file: f, kind: k, line: l }) => [f, k, l]),
 		[['src/missing.tsx', 'section', 1]],
 	);
 });
@@ -115,8 +115,8 @@ test('documentation places every import in one populated section and ignores ban
 	fixtureFile(root, 'src/front-missing.astro', "---\nimport thing from 'thing';\nconst value = thing;\n---\n<div>{value}</div>\n");
 	assert.deepEqual(
 		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.astro'], documentation: { required: { functions: false, importSection: true } } }))
-			.filter(({ kind }) => kind === 'section')
-			.map(({ file, name, line, reason }) => [file, name, line, reason]),
+			.filter(({ kind: k }) => k === 'section')
+			.map(({ file: f, name: n, line: l, reason: r }) => [f, n, l, r]),
 		[
 			['src/directive.ts', 'IMPORTS', 2, 'add a blank line before this comment section'],
 			['src/directive.ts', 'IMPORTS', 2, 'add a blank line after this comment section'],
@@ -152,9 +152,7 @@ test('documentation treats import groups separately and counts code after TSDoc 
 		"/*/////\nIMPORTS\n/////*/\n\n// COMPONENTS\nimport Widget from 'widget';\n\n/*/////\nCOMPONENTS\n/////*/\n\n/** Returns `null` when the widget is unavailable. */\nexport const value = Widget;\nvoid value;\n",
 	);
 	assert.deepEqual(
-		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } })).filter(
-			({ kind }) => kind === 'section',
-		),
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } })).filter(({ kind: k }) => k === 'section'),
 		[],
 	);
 });
@@ -165,8 +163,8 @@ test('file headers require a description below their repository-relative path', 
 	fixtureFile(root, 'src/valid.ts', '/**\n * src/valid.ts\n * Holds the shared value.\n */\nexport const value = 1;\n');
 	assert.deepEqual(
 		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, fileHeader: true } } }))
-			.filter(({ kind }) => kind === 'file')
-			.map(({ file, reason }) => [file, reason]),
+			.filter(({ kind: k }) => k === 'file')
+			.map(({ file: f, reason: r }) => [f, r]),
 		[['src/missing.ts', 'add a meaningful file description after src/missing.ts']],
 	);
 });
@@ -177,8 +175,8 @@ test('single-line comment groups have whitespace before but not after the group'
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } });
 	assert.deepEqual(
 		docFindings(cfg)
-			.filter(({ reason }) => reason.startsWith('add a blank line'))
-			.map(({ file: name, line }) => [name, line]),
+			.filter(({ reason: r }) => r.startsWith('add a blank line'))
+			.map(({ file: n, line: l }) => [n, l]),
 		[['src/main.ts', 2]],
 	);
 	assert.equal(docSrcFile(cfg, file), true);
@@ -192,8 +190,8 @@ test('banner sections have whitespace before and after the full banner', () => {
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } });
 	assert.deepEqual(
 		docFindings(cfg)
-			.filter(({ reason }) => reason.startsWith('add a blank line'))
-			.map(({ reason }) => reason),
+			.filter(({ reason: r }) => r.startsWith('add a blank line'))
+			.map(({ reason: r }) => r),
 		['add a blank line before this comment section', 'add a blank line after this comment section'],
 	);
 	assert.equal(docSrcFile(cfg, file), true);
@@ -279,9 +277,7 @@ int empty_result(void);
 `,
 	);
 	fixtureFile(root, 'src/c/login/session.c', `/** Starts a login session.\n * @author kai\n */\nvoid login_session(void);\n`);
-	const findings = docFindings(
-		createQualityCfg({ root, sourceRoots: ['src/c'], extensions: [], documentation: { cAuthors: { 'src/c/encryption': 'marceline', 'src/c/login': 'marceline' } } }),
-	);
+	const findings = docFindings(createQualityCfg({ root, sourceRoots: ['src/c'], extensions: [], documentation: { cAuthors: { 'src/c/encryption': 'marceline', 'src/c/login': 'marceline' } } }));
 	assert.ok(findings.some(({ name: n, reason: r }) => n === '<summary>' && r.includes('summary')));
 	assert.ok(findings.some(({ name: n, reason: r }) => n === '@param order' && r.includes('order')));
 	assert.ok(findings.some(({ name: n, reason: r }) => n === '@param output' && r.includes('description')));
@@ -490,7 +486,7 @@ test('documentation policy skips the explicit generated regex-dedup registry mar
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'] });
 	assert.deepEqual(
-		docFindings(cfg).map(({ file, name }) => [file, name]),
+		docFindings(cfg).map(({ file: f, name: n }) => [f, n]),
 		[
 			['src/handwritten.mjs', 'handwritten'],
 			['src/spoof.mjs', 'before'],
@@ -518,7 +514,7 @@ void fakeRepository;
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		docFindings(cfg, createQualityAnalysis(cfg)).map(({ kind: findingKind, name }) => [findingKind, name]),
+		docFindings(cfg, createQualityAnalysis(cfg)).map(({ kind: f, name: n }) => [f, n]),
 		[['function', 'loadCourse']],
 	);
 });
@@ -615,7 +611,7 @@ test('documentation recognizes standalone JSDoc typedef declarations and audits 
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], documentation: { required: { types: true } } });
 	assert.deepEqual(
-		docFindings(cfg).map(({ kind: findingKind, name }) => [findingKind, name]),
+		docFindings(cfg).map(({ kind: f, name: n }) => [f, n]),
 		[['summary', '<TSDoc summary>']],
 	);
 });
@@ -635,7 +631,7 @@ export function normalizeTitle(title: string): string { return title.trim(); }
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
 	assert.deepEqual(
-		docFindings(cfg).map(({ kind: findingKind, name, severity }) => [findingKind, name, severity]),
+		docFindings(cfg).map(({ kind: f, name: n, severity: s }) => [f, n, s]),
 		[['orphan', '<detached TSDoc>', 'error']],
 	);
 });
@@ -779,7 +775,7 @@ export function check(value: string): string { return value; }
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } });
 	assert.deepEqual(
-		docFindings(cfg).map(({ kind: checkKind, name }) => [checkKind, name]),
+		docFindings(cfg).map(({ kind: c, name: n }) => [c, n]),
 		[
 			['param', '@param value'],
 			['return', '@return'],
@@ -802,9 +798,7 @@ export const keepDeepPath = (curr: string, n: string): string => n;
 `,
 	);
 	assert.deepEqual(
-		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } })).map(
-			({ kind: findingKind, name, reason }) => [findingKind, name, reason],
-		),
+		docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { exportedFunctions: true } } })).map(({ kind: f, name: n, reason: r }) => [f, n, r]),
 		[
 			['param', '@param curr', 'add a meaningful description for @param curr'],
 			['return', '@return', 'add a meaningful description for @return'],

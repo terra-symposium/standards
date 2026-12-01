@@ -76,7 +76,7 @@ const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
  *
  * @return Cell values from the first column through the row's last populated cell.
  */
-const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, i) => row.getCell(i + 1).value);
+const valsForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, i) => row.getCell(i + 1).value);
 /**
  * Chooses the worst timing grade recorded for one test result.
  *
@@ -263,7 +263,7 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 /**
  * A report workbook and its repository label for an aggregate evidence workbook.
  */
-export type SpreadsheetSource = { label: string; file: string };
+export type SpreadsheetSrc = { label: string; file: string };
 
 // AGGREGATE WORKBOOK
 /**
@@ -307,7 +307,7 @@ const copyWorksheet = (src: ExcelJS.Worksheet, tgt: ExcelJS.Worksheet, srcBook: 
  *
  * @return A promise that resolves after summaries, detailed rows, and screenshot images are copied.
  */
-export const mergeSpreadsheets = async (file: string, srcs: readonly SpreadsheetSource[]): Promise<void> => {
+export const mergeSpreadsheets = async (file: string, srcs: readonly SpreadsheetSrc[]): Promise<void> => {
 	if (!srcs.length) throw new Error('At least one Reporting workbook is required to create an aggregate spreadsheet.');
 	const aggregate = new ExcelJS.Workbook();
 	aggregate.creator = 'Test evidence reporter';
@@ -323,7 +323,7 @@ export const mergeSpreadsheets = async (file: string, srcs: readonly Spreadsheet
 		await srcBook.xlsx.readFile(srcFile);
 		const srcSummary = srcBook.getWorksheet('Summary');
 		if (!srcSummary) throw new Error(`Reporting workbook has no Summary worksheet: ${srcFile}`);
-		const header = valuesForRow(srcSummary.getRow(1)) as ExcelJS.CellValue[];
+		const header = valsForRow(srcSummary.getRow(1)) as ExcelJS.CellValue[];
 		if (!summaryHeader) {
 			summaryHeader = ['Repository', ...header];
 			summary.addRow(summaryHeader);
@@ -334,7 +334,7 @@ export const mergeSpreadsheets = async (file: string, srcs: readonly Spreadsheet
 			const row = srcSummary.getRow(rowNum);
 			if (!row.hasValues) continue;
 			// hygiene-ignore single-use -- Keep this new row so each copied cell style targets the same aggregate row.
-			const aggregateRow = summary.addRow([label, ...valuesForRow(row)]);
+			const aggregateRow = summary.addRow([label, ...valsForRow(row)]);
 			row.eachCell({ includeEmpty: true }, (s, c) => {
 				aggregateRow.getCell(c + 1).style = structuredClone(s.style);
 			});

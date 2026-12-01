@@ -26,19 +26,19 @@ TYPES
 /**
  * Tool executable and the minimum version a profile has been checked against.
  */
-export type LanguageProfileTool = { command: string; versionArgs: string[]; minimumVersion: [number, number, number]; install: string };
+export type LangProfileTool = { command: string; versionArgs: string[]; minimumVersion: [number, number, number]; install: string };
 
 /**
  * One native command supplied by a language profile.
  */
-export type LanguageProfileCheck = {
+export type LangProfileCheck = {
 	name: string;
 	phase: 'Format' | 'Static quality' | 'Tests' | 'Framework / type checks' | 'Build' | 'Repository health';
 	command: string;
 	args: string[];
 	qualityChecks: QualityCheckName[];
 	autofix?: { name: LangAutofixName; command: string; args: string[] };
-	tool?: LanguageProfileTool;
+	tool?: LangProfileTool;
 	fileExtensions?: string[];
 	requiredFile?: string;
 	requiresCompiledClasses?: boolean;
@@ -47,7 +47,7 @@ export type LanguageProfileCheck = {
 /**
  * Fixed aggregate phase that owns a profile check.
  */
-export type LanguageQualityPhase = LanguageProfileCheck['phase'];
+export type LangQualityPhase = LangProfileCheck['phase'];
 
 /**
  * Autofixes available to language profiles; authored TSDoc remains a manual documentation check.
@@ -57,12 +57,12 @@ type LangAutofixName = Exclude<QualityAutofixName, 'document'>;
 /**
  * A profile check omitted because its source or optional project configuration is absent.
  */
-export type SkippedLanguageCheck = { name: string; profileId: string; reason: string };
+export type SkippedLangCheck = { name: string; profileId: string; reason: string };
 
 /**
  * Resolved native checks and skip explanations for the selected profiles.
  */
-export type LanguageProfileResolution = { checks: (LanguageProfileCheck & { profileId: LanguageProfileId; files: string[] })[]; skipped: SkippedLanguageCheck[]; failed: SkippedLanguageCheck[] };
+export type LangProfileResolution = { checks: (LangProfileCheck & { profileId: LangProfileId; files: string[] })[]; skipped: SkippedLangCheck[]; failed: SkippedLangCheck[] };
 
 /**
  * Built-in check names that every language must explicitly support or explain as inapplicable.
@@ -117,7 +117,7 @@ export const QUALITY_CAPABILITY_AUTOFIXES: readonly LangAutofixName[] = [
 /**
  * Support status and explanation for one quality capability in a language profile.
  */
-export type LanguageCapability = { status: 'supported' | 'not-applicable'; provider: string; reason?: string };
+export type LangCapability = { status: 'supported' | 'not-applicable'; provider: string; reason?: string };
 
 /**
  * Creates a capability entry implemented by shared runner behavior.
@@ -126,7 +126,7 @@ export type LanguageCapability = { status: 'supported' | 'not-applicable'; provi
  *
  * @return A supported capability record.
  */
-const shared = (provider = 'Terra Quality shared runner'): LanguageCapability => ({ status: 'supported', provider });
+const shared = (provider = 'Terra Quality shared runner'): LangCapability => ({ status: 'supported', provider });
 /**
  * Creates a capability entry implemented by a language-native tool.
  *
@@ -134,7 +134,7 @@ const shared = (provider = 'Terra Quality shared runner'): LanguageCapability =>
  *
  * @return A supported capability record.
  */
-const native = (provider: string): LanguageCapability => ({ status: 'supported', provider });
+const native = (provider: string): LangCapability => ({ status: 'supported', provider });
 /**
  * Creates an explicit capability entry for a check outside the language's scope.
  *
@@ -142,7 +142,7 @@ const native = (provider: string): LanguageCapability => ({ status: 'supported',
  *
  * @return A not-applicable capability record.
  */
-const notApplicable = (reason: string): LanguageCapability => ({ status: 'not-applicable', provider: 'none', reason });
+const notApplicable = (reason: string): LangCapability => ({ status: 'not-applicable', provider: 'none', reason });
 const NO_NATIVE_FIX = 'No safe language-native autofix is provided for this check.';
 const COMMON_SHARED_CHECKS: QualityCheckName[] = ['documented-cmds', 'recommend', 'command', 'diff', 'github'];
 const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<QualityCheckName, string>> = {
@@ -158,10 +158,10 @@ const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<QualityCheckName, string>> = 
 	'ui-recommendations': 'UI recommendations analyze JavaScript and TypeScript UI components.',
 };
 // hygiene-ignore single-use -- Resolve the Checkstyle configuration path once from this module URL.
-const CHECKSTYLE_CONFIG = fileURLToPath(new URL('../../quality-configs/checkstyle.xml', import.meta.url));
+const CHECKSTYLE_CFG = fileURLToPath(new URL('../../quality-configs/checkstyle.xml', import.meta.url));
 // hygiene-ignore single-use -- Resolve the PMD configuration path once from this module URL.
-const PMD_CONFIG = fileURLToPath(new URL('../../quality-configs/pmd-rules.xml', import.meta.url));
-const NATIVE_CHECKS: Record<LanguageProfileId, Partial<Record<QualityCheckName, string>>> = {
+const PMD_CFG = fileURLToPath(new URL('../../quality-configs/pmd-rules.xml', import.meta.url));
+const NATIVE_CHECKS: Record<LangProfileId, Partial<Record<QualityCheckName, string>>> = {
 	c: {
 		document: 'Clang AST comment analysis',
 		format: 'clang-format',
@@ -196,7 +196,7 @@ const NATIVE_CHECKS: Record<LanguageProfileId, Partial<Record<QualityCheckName, 
 		security: 'Bandit and Ruff security rules',
 	},
 };
-const NATIVE_AUTOFIXES: Record<LanguageProfileId, Partial<Record<LangAutofixName, string>>> = {
+const NATIVE_AUTOFIXES: Record<LangProfileId, Partial<Record<LangAutofixName, string>>> = {
 	c: { format: 'clang-format -i' },
 	java: { format: 'google-java-format --replace' },
 	python: { format: 'Ruff formatter and Ruff --fix' },
@@ -205,16 +205,13 @@ const NATIVE_AUTOFIXES: Record<LanguageProfileId, Partial<Record<LangAutofixName
 /**
  * Full check and autofix disposition for every built-in language.
  */
-export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks: Record<QualityCheckName, LanguageCapability>; autofixes: Record<LangAutofixName, LanguageCapability> }> = {
+export const LANG_CAPABILITIES: Record<'js-ts' | LangProfileId, { checks: Record<QualityCheckName, LangCapability>; autofixes: Record<LangAutofixName, LangCapability> }> = {
 	'js-ts': {
 		checks: Object.fromEntries(QUALITY_CAPABILITY_CHECKS.map(n => [n, shared(n === 'document' ? 'Terra Quality JS/TS documentation analyzer' : 'Terra Quality JS/TS analyzer')])) as Record<
 			QualityCheckName,
-			LanguageCapability
+			LangCapability
 		>,
-		autofixes: Object.fromEntries(QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : shared('Terra Quality JS/TS fixer')])) as Record<
-			LangAutofixName,
-			LanguageCapability
-		>,
+		autofixes: Object.fromEntries(QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : shared('Terra Quality JS/TS fixer')])) as Record<LangAutofixName, LangCapability>,
 	},
 	c: {
 		checks: Object.fromEntries(
@@ -226,10 +223,10 @@ export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks
 						? native(NATIVE_CHECKS.c[n]!)
 						: notApplicable(NOT_APPLICABLE_CHECK_REASONS[n] ?? 'No C-native equivalent is supplied for this JavaScript and TypeScript source check.'),
 			]),
-		) as Record<QualityCheckName, LanguageCapability>,
+		) as Record<QualityCheckName, LangCapability>,
 		autofixes: Object.fromEntries(
 			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.c[n] ? native(NATIVE_AUTOFIXES.c[n]!) : notApplicable(NO_NATIVE_FIX)]),
-		) as Record<LangAutofixName, LanguageCapability>,
+		) as Record<LangAutofixName, LangCapability>,
 	},
 	java: {
 		checks: Object.fromEntries(
@@ -241,10 +238,10 @@ export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks
 						? native(NATIVE_CHECKS.java[n]!)
 						: notApplicable(NOT_APPLICABLE_CHECK_REASONS[n] ?? 'No Java-native equivalent is supplied for this JavaScript and TypeScript source check.'),
 			]),
-		) as Record<QualityCheckName, LanguageCapability>,
+		) as Record<QualityCheckName, LangCapability>,
 		autofixes: Object.fromEntries(
 			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.java[n] ? native(NATIVE_AUTOFIXES.java[n]!) : notApplicable(NO_NATIVE_FIX)]),
-		) as Record<LangAutofixName, LanguageCapability>,
+		) as Record<LangAutofixName, LangCapability>,
 	},
 	python: {
 		checks: Object.fromEntries(
@@ -256,10 +253,10 @@ export const LANGUAGE_CAPABILITIES: Record<'js-ts' | LanguageProfileId, { checks
 						? native(NATIVE_CHECKS.python[n]!)
 						: notApplicable(NOT_APPLICABLE_CHECK_REASONS[n] ?? 'No Python-native equivalent is supplied for this JavaScript and TypeScript source check.'),
 			]),
-		) as Record<QualityCheckName, LanguageCapability>,
+		) as Record<QualityCheckName, LangCapability>,
 		autofixes: Object.fromEntries(
 			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.python[n] ? native(NATIVE_AUTOFIXES.python[n]!) : notApplicable(NO_NATIVE_FIX)]),
-		) as Record<LangAutofixName, LanguageCapability>,
+		) as Record<LangAutofixName, LangCapability>,
 	},
 };
 
@@ -270,20 +267,20 @@ DATA
 /**
  * Installed profile identifiers accepted by `quality.json`.
  */
-export const LANGUAGE_PROFILE_IDS = ['c', 'java', 'python'] as const;
+export const LANG_PROFILE_IDS = ['c', 'java', 'python'] as const;
 /**
  * Union of the profile identifiers distributed by this package.
  */
-export type LanguageProfileId = (typeof LANGUAGE_PROFILE_IDS)[number];
+export type LangProfileId = (typeof LANG_PROFILE_IDS)[number];
 /**
  * Profile command after source discovery and placeholder expansion.
  */
-export type ResolvedLanguageCheck = LanguageProfileCheck & { profileId: LanguageProfileId; files: string[] };
+export type ResolvedLangCheck = LangProfileCheck & { profileId: LangProfileId; files: string[] };
 
 /**
  * Opinionated starter checks and install guidance, kept as data for easy extension.
  */
-export const LANGUAGE_PROFILES: readonly { id: LanguageProfileId; sourceExtensions: string[]; checks: LanguageProfileCheck[] }[] = [
+export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: string[]; checks: LangProfileCheck[] }[] = [
 	{
 		id: 'c',
 		sourceExtensions: ['.c', '.h'],
@@ -365,7 +362,7 @@ export const LANGUAGE_PROFILES: readonly { id: LanguageProfileId; sourceExtensio
 				name: 'java-checkstyle',
 				phase: 'Static quality',
 				command: 'checkstyle',
-				args: ['-c', CHECKSTYLE_CONFIG, '{files}'],
+				args: ['-c', CHECKSTYLE_CFG, '{files}'],
 				qualityChecks: ['document', 'import', 'name', 'lint'],
 				tool: {
 					command: 'checkstyle',
@@ -378,7 +375,7 @@ export const LANGUAGE_PROFILES: readonly { id: LanguageProfileId; sourceExtensio
 				name: 'java-pmd',
 				phase: 'Static quality',
 				command: 'pmd',
-				args: ['check', '-d', '{files}', '-R', PMD_CONFIG, '-f', 'text'],
+				args: ['check', '-d', '{files}', '-R', PMD_CFG, '-f', 'text'],
 				qualityChecks: ['import', 'name', 'performance-patterns', 'lint', 'dead-code', 'security'],
 				tool: { command: 'pmd', versionArgs: ['--version'], minimumVersion: [7, 0, 0], install: 'Install PMD 7 or add the PMD Maven/Gradle plugin to the repository.' },
 			},
@@ -492,8 +489,8 @@ HELPERS
  *
  * @return `true` when the identifier is a built-in profile.
  */
-export function isLanguageProfileId(id: string): id is LanguageProfileId {
-	return LANGUAGE_PROFILE_IDS.includes(id as LanguageProfileId);
+export function isLangProfileId(id: string): id is LangProfileId {
+	return LANG_PROFILE_IDS.includes(id as LangProfileId);
 }
 
 /**
@@ -503,10 +500,10 @@ export function isLanguageProfileId(id: string): id is LanguageProfileId {
  *
  * @return Native commands that have source files, plus explicit skip reasons.
  */
-export function resolveLanguageProfiles(cfg: QualityCfg): LanguageProfileResolution {
-	const result: LanguageProfileResolution = { checks: [], skipped: [], failed: [] };
+export function resLangProfiles(cfg: QualityCfg): LangProfileResolution {
+	const result: LangProfileResolution = { checks: [], skipped: [], failed: [] };
 	for (const profileId of cfg.languageProfiles ?? []) {
-		const profile = LANGUAGE_PROFILES.find(c => c.id === profileId);
+		const profile = LANG_PROFILES.find(c => c.id === profileId);
 		if (!profile) continue;
 		const candidateFiles = srcFiles({
 			...cfg,
@@ -523,7 +520,7 @@ export function resolveLanguageProfiles(cfg: QualityCfg): LanguageProfileResolut
 				result.failed.push({ name: check.name, profileId, reason: `required configuration ${check.requiredFile} is absent` });
 				continue;
 			}
-			const files = check.fileExtensions ? candidateFiles.filter(f => check.fileExtensions!.some(ext => f.endsWith(ext))) : candidateFiles;
+			const files = check.fileExtensions ? candidateFiles.filter(f => check.fileExtensions!.some(e => f.endsWith(e))) : candidateFiles;
 			if (check.args.includes('{files}') && !files.length) {
 				result.skipped.push({ name: check.name, profileId, reason: 'no files matched this check' });
 				continue;
@@ -533,9 +530,9 @@ export function resolveLanguageProfiles(cfg: QualityCfg): LanguageProfileResolut
 	}
 	// A configured source extension opts into that language's documentation checks; languageProfiles selects the full suite.
 	if (profileQualityCheckEnabled(cfg, 'document')) {
-		for (const profile of LANGUAGE_PROFILES) {
+		for (const profile of LANG_PROFILES) {
 			if (cfg.languageProfiles?.includes(profile.id)) continue;
-			const exts = profile.sourceExtensions.filter(ext => cfg.extensions.includes(ext));
+			const exts = profile.sourceExtensions.filter(e => cfg.extensions.includes(e));
 			if (!exts.length) continue;
 			const files = srcFiles({ ...cfg, extensions: exts, skippedDirectories: [...(cfg.skippedDirectories ?? []), 'generated', 'vendor', 'target', 'out'] });
 			if (!files.length) continue;
@@ -544,7 +541,7 @@ export function resolveLanguageProfiles(cfg: QualityCfg): LanguageProfileResolut
 					result.failed.push({ name: check.name, profileId: profile.id, reason: `required configuration ${check.requiredFile} is absent` });
 					continue;
 				}
-				const checkFiles = check.fileExtensions ? files.filter(f => check.fileExtensions!.some(ext => f.endsWith(ext))) : files;
+				const checkFiles = check.fileExtensions ? files.filter(f => check.fileExtensions!.some(e => f.endsWith(e))) : files;
 				result.checks.push({
 					...check,
 					args: check.args.flatMap(a => (a === '{files}' ? checkFiles : a === '{files-comma}' ? [checkFiles.join(',')] : [a])),
@@ -578,7 +575,7 @@ function profileQualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): b
  *
  * @return Detected version on success, or an actionable prerequisite failure.
  */
-export function inspectLanguageProfileTool(tool: LanguageProfileTool, cwd: string): { version?: string; error?: string } {
+export function inspectLangProfileTool(tool: LangProfileTool, cwd: string): { version?: string; error?: string } {
 	const result = spawnSync(tool.command, tool.versionArgs, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 	if (result.error) return { error: `Required tool "${tool.command}" is unavailable. ${tool.install}` };
 	if (result.status !== 0) return { error: `Could not read the version of "${tool.command}". ${tool.install}` };

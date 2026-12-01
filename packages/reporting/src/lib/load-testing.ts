@@ -16,7 +16,7 @@ import { performance } from 'node:perf_hooks';
 import { LOAD_GRADES } from './core.js';
 
 // TYPES
-import type { LoadBudget, LoadBudgetOverride, LoadGrade, LoadMeasurement, LoadMeasurementInput, LoadTestingConfig } from './core.js';
+import type { LoadBudget, LoadBudgetOverride, LoadGrade, LoadMeasurement, LoadMeasurementInput, LoadTestingCfg } from './core.js';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -34,7 +34,7 @@ TYPES
 /**
  * Fully normalized load testing settings.
  */
-export type NormalizedLoadTestingConfig = {
+export type NormLoadTestingCfg = {
 	enabled: boolean;
 	defaultBudget: LoadBudget;
 	testBudgets: Readonly<Record<string, LoadBudgetOverride>>;
@@ -44,7 +44,7 @@ export type NormalizedLoadTestingConfig = {
 /**
  * Optional inputs that have higher precedence than quality.json values.
  */
-export type LoadTestingOverrides = LoadTestingConfig;
+export type LoadTestingOverrides = LoadTestingCfg;
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -58,7 +58,7 @@ HELPERS
  *
  * @return `true` when the value is a non-array object.
  */
-const isRec = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof val === 'object' && !Array.isArray(val);
 /**
  * Validates one partial budget and returns a fresh object.
  *
@@ -67,13 +67,13 @@ const isRec = (value: unknown): value is Record<string, unknown> => !!value && t
  *
  * @return A validated partial budget.
  */
-const budgetOverride = (value: unknown, label: string): LoadBudgetOverride => {
-	if (!isRec(value)) throw new Error(`${label} must be an object with optional warnMs and failMs numbers.`);
+const budgetOverride = (val: unknown, label: string): LoadBudgetOverride => {
+	if (!isRec(val)) throw new Error(`${label} must be an object with optional warnMs and failMs numbers.`);
 	const output: LoadBudgetOverride = {};
 	for (const key of ['warnMs', 'failMs'] as const) {
-		if (value[key] === undefined) continue;
-		if (typeof value[key] !== 'number' || !Number.isFinite(value[key]) || value[key] < 0) throw new Error(`${label}.${key} must be a finite non-negative number.`);
-		output[key] = value[key];
+		if (val[key] === undefined) continue;
+		if (typeof val[key] !== 'number' || !Number.isFinite(val[key]) || val[key] < 0) throw new Error(`${label}.${key} must be a finite non-negative number.`);
+		output[key] = val[key];
 	}
 	return output;
 };
@@ -84,8 +84,8 @@ const budgetOverride = (value: unknown, label: string): LoadBudgetOverride => {
  *
  * @return A validated partial budget.
  */
-export const validateLoadBudgetOverride = (value: LoadBudgetOverride): LoadBudgetOverride => {
-	const result = budgetOverride(value, 'load budget override');
+export const validLoadBudgetOverride = (val: LoadBudgetOverride): LoadBudgetOverride => {
+	const result = budgetOverride(val, 'load budget override');
 	if (result.warnMs !== undefined && result.failMs !== undefined && result.failMs <= result.warnMs) throw new Error('load budget override.failMs must be greater than warnMs.');
 	return result;
 };
@@ -97,10 +97,10 @@ export const validateLoadBudgetOverride = (value: LoadBudgetOverride): LoadBudge
  *
  * @return A validated map keyed by test identity or measurement name.
  */
-const budgetMap = (value: unknown, label: string): Record<string, LoadBudgetOverride> => {
-	if (value === undefined) return {};
-	if (!isRec(value)) throw new Error(`${label} must be an object keyed by test identity or measurement name.`);
-	return Object.fromEntries(Object.entries(value).map(([key, budget]) => [key, budgetOverride(budget, `${label}.${key}`)]));
+const budgetMap = (val: unknown, label: string): Record<string, LoadBudgetOverride> => {
+	if (val === undefined) return {};
+	if (!isRec(val)) throw new Error(`${label} must be an object keyed by test identity or measurement name.`);
+	return Object.fromEntries(Object.entries(val).map(([k, b]) => [k, budgetOverride(b, `${label}.${k}`)]));
 };
 /**
  * Checks that a complete budget has an ordered warning/failure boundary.
@@ -110,9 +110,9 @@ const budgetMap = (value: unknown, label: string): Record<string, LoadBudgetOver
  *
  * @return The validated budget.
  */
-const completeBudget = (value: LoadBudget, label: string): LoadBudget => {
-	if (value.failMs <= value.warnMs) throw new Error(`${label}.failMs must be greater than warnMs.`);
-	return value;
+const completeBudget = (val: LoadBudget, label: string): LoadBudget => {
+	if (val.failMs <= val.warnMs) throw new Error(`${label}.failMs must be greater than warnMs.`);
+	return val;
 };
 
 // CONFIGURATION NORMALIZATION
@@ -124,7 +124,7 @@ const completeBudget = (value: LoadBudget, label: string): LoadBudget => {
  *
  * @return Validated settings with defaults applied.
  */
-export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, overrides: LoadTestingOverrides = {}): NormalizedLoadTestingConfig => {
+export const normLoadTestingCfg = (raw: LoadTestingCfg = {}, overrides: LoadTestingOverrides = {}): NormLoadTestingCfg => {
 	const rawDefault = budgetOverride(raw.defaultBudget ?? {}, 'loadTesting.defaultBudget');
 	const optDefault = budgetOverride(overrides.defaultBudget ?? {}, 'loadTesting options.defaultBudget');
 	const defaultBudget = completeBudget(
@@ -163,10 +163,10 @@ export const normalizeLoadTestingConfig = (raw: LoadTestingConfig = {}, override
  *
  * @return Validated and normalized settings.
  */
-export const readLoadTestingConfig = (file: string | undefined = undefined, overrides: LoadTestingOverrides = {}): NormalizedLoadTestingConfig => {
-	const rootConfig = path.resolve(process.cwd(), 'quality.json');
-	const cfgFile = path.resolve(file ?? (fs.existsSync(rootConfig) ? rootConfig : path.resolve(process.cwd(), 'config/quality.json')));
-	if (!fs.existsSync(cfgFile)) return { ...normalizeLoadTestingConfig({}, overrides), root: process.cwd() };
+export const readLoadTestingCfg = (file: string | undefined = undefined, overrides: LoadTestingOverrides = {}): NormLoadTestingCfg => {
+	const rootCfg = path.resolve(process.cwd(), 'quality.json');
+	const cfgFile = path.resolve(file ?? (fs.existsSync(rootCfg) ? rootCfg : path.resolve(process.cwd(), 'config/quality.json')));
+	if (!fs.existsSync(cfgFile)) return { ...normLoadTestingCfg({}, overrides), root: process.cwd() };
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
@@ -175,11 +175,11 @@ export const readLoadTestingConfig = (file: string | undefined = undefined, over
 	}
 	if (!isRec(parsed)) throw new Error(`Quality configuration at ${cfgFile} must contain a JSON object.`);
 	const root = typeof parsed.root === 'string' ? path.resolve(path.dirname(cfgFile), parsed.root) : path.dirname(cfgFile);
-	if (parsed.loadTesting === undefined) return { ...normalizeLoadTestingConfig({}, overrides), root };
+	if (parsed.loadTesting === undefined) return { ...normLoadTestingCfg({}, overrides), root };
 	if (!isRec(parsed.loadTesting)) throw new Error(`loadTesting in ${cfgFile} must be an object.`);
-	const raw = parsed.loadTesting as LoadTestingConfig;
+	const raw = parsed.loadTesting as LoadTestingCfg;
 	if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') throw new Error(`loadTesting.enabled in ${cfgFile} must be a boolean.`);
-	return { ...normalizeLoadTestingConfig(raw, overrides), root };
+	return { ...normLoadTestingCfg(raw, overrides), root };
 };
 
 // MEASUREMENT IDENTITY AND GRADING
@@ -218,7 +218,7 @@ export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => 
  *
  * @return A normalized measurement ready for artifacts.
  */
-export const gradeLoadMeasurement = (input: LoadMeasurementInput, cfg: NormalizedLoadTestingConfig, testId: string, testOverride?: LoadBudgetOverride): LoadMeasurement => {
+export const gradeLoadMeasurement = (input: LoadMeasurementInput, cfg: NormLoadTestingCfg, testId: string, testOverride?: LoadBudgetOverride): LoadMeasurement => {
 	const configuredBudget = input.kind === 'test' ? cfg.testBudgets[testId] : cfg.operationBudgets[input.name];
 	const budget = completeBudget(
 		{
@@ -253,9 +253,9 @@ export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'gr
  *
  * @return The operation result, or its original rejection after recording elapsed time.
  */
-export const timeLoadOperation = async <T>(name: string, op: () => T | Promise<T>, rec: (measurement: LoadMeasurementInput) => void, budget?: LoadBudgetOverride): Promise<T> => {
+export const timeLoadOp = async <T>(name: string, op: () => T | Promise<T>, rec: (measurement: LoadMeasurementInput) => void, budget?: LoadBudgetOverride): Promise<T> => {
 	if (!name.trim()) throw new Error('A named load measurement is required.');
-	const valid = budget ? validateLoadBudgetOverride(budget) : undefined;
+	const valid = budget ? validLoadBudgetOverride(budget) : undefined;
 	return await (async start => {
 		try {
 			return await op();

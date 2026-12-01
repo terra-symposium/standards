@@ -84,7 +84,7 @@ test('language profiles resolve only matching source files and optional project 
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], languageProfiles: ['c', 'java', 'python'] });
 	const resolved = resolveLanguageProfiles(cfg);
 	assert.deepEqual(
-		resolved.checks.map(({ name }) => name),
+		resolved.checks.map(({ name: n }) => n),
 		[
 			'c-format',
 			'c-static-analysis',
@@ -103,23 +103,23 @@ test('language profiles resolve only matching source files and optional project 
 		],
 	);
 	assert.deepEqual(
-		resolved.checks.find(({ name }) => name === 'c-format')?.files.map(path => path.slice(root.length + 1)),
+		resolved.checks.find(({ name: n }) => n === 'c-format')?.files.map(p => p.slice(root.length + 1)),
 		['src/image.c', 'src/image.h'],
 	);
 	assert.deepEqual(
-		resolved.checks.find(({ name }) => name === 'c-static-analysis')?.files.map(path => path.slice(root.length + 1)),
+		resolved.checks.find(({ name: n }) => n === 'c-static-analysis')?.files.map(p => p.slice(root.length + 1)),
 		['src/image.c'],
 	);
 	assert.deepEqual(
-		resolved.checks.find(({ name }) => name === 'python-lint')?.files.map(path => path.slice(root.length + 1)),
+		resolved.checks.find(({ name: n }) => n === 'python-lint')?.files.map(p => p.slice(root.length + 1)),
 		['src/types.pyi', 'src/worker.py'],
 	);
-	assert.deepEqual(resolved.checks.find(({ name }) => name === 'python-docstring-coverage')?.args.slice(0, 2), ['--style=google', '--fail-under=100']);
-	const pmdArgs = resolved.checks.find(({ name }) => name === 'java-pmd')?.args ?? [];
+	assert.deepEqual(resolved.checks.find(({ name: n }) => n === 'python-docstring-coverage')?.args.slice(0, 2), ['--style=google', '--fail-under=100']);
+	const pmdArgs = resolved.checks.find(({ name: n }) => n === 'java-pmd')?.args ?? [];
 	assert.equal(pmdArgs[0], 'check');
 	assert.equal(pmdArgs[1], '-d');
 	assert.deepEqual(
-		pmdArgs.slice(2, 4).map(path => path.slice(root.length + 1)),
+		pmdArgs.slice(2, 4).map(p => p.slice(root.length + 1)),
 		['src/App.java', 'src/Second.java'],
 	);
 	assert.deepEqual(resolved.skipped, []);
@@ -132,14 +132,14 @@ test('selected profiles with no matching sources are reported as skipped', () =>
 	const resolved = resolveLanguageProfiles(cfg);
 	assert.deepEqual(resolved.checks, []);
 	assert.deepEqual(
-		resolved.skipped.map(({ name }) => name),
+		resolved.skipped.map(({ name: n }) => n),
 		['java-format', 'java-checkstyle', 'java-pmd', 'java-spotbugs'],
 	);
-	assert.ok(resolved.skipped.every(({ reason }) => reason === 'no java source files were found'));
+	assert.ok(resolved.skipped.every(({ reason: r }) => r === 'no java source files were found'));
 	runQualityCli(cfg, ['quality', '--all', '--report-json', 'profile-report.json', '--fix']);
 	const report = JSON.parse(fixtureText(root, 'profile-report.json'));
-	assert.equal(report.checks.find(({ name }) => name === 'command:java-format')?.status, 'skipped');
-	assert.equal(report.checks.find(({ name }) => name === 'command:java-checkstyle')?.status, 'skipped');
+	assert.equal(report.checks.find(({ name: n }) => n === 'command:java-format')?.status, 'skipped');
+	assert.equal(report.checks.find(({ name: n }) => n === 'command:java-checkstyle')?.status, 'skipped');
 });
 test('configuration rejects duplicate and unknown language profile identifiers', () => {
 	const base = { root: fixtureRoot('hygiene-language-profile-validation-'), sourceRoots: [], extensions: [] };
@@ -165,11 +165,11 @@ test('language documentation commands follow configured extensions when a full p
 	assert.deepEqual(unconfigured.failed, []);
 	const configured = resolveLanguageProfiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.py'] }));
 	assert.deepEqual(
-		configured.checks.map(({ name }) => name),
+		configured.checks.map(({ name: n }) => n),
 		['python-docstring-coverage', 'python-docstring-signatures'],
 	);
 	assert.deepEqual(
-		configured.checks.flatMap(({ files }) => files.map(path => path.slice(root.length + 1))),
+		configured.checks.flatMap(({ files: f }) => f.map(p => p.slice(root.length + 1))),
 		['src/private.py', 'src/private.py'],
 	);
 });
@@ -178,7 +178,7 @@ test('C documentation is a built-in source check and does not require a Doxyfile
 	fixtureFile(root, 'src/main.c', 'static int helper(void) { return 1; }\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.c'], enabledChecks: { ...DISABLED_SRC_CHECKS, document: true } });
 	assert.deepEqual(resolveLanguageProfiles(cfg).failed, []);
-	assert.ok(docFindings(cfg).some(({ name, reason }) => name === 'helper' && reason.includes('missing documentation block')));
+	assert.ok(docFindings(cfg).some(({ name: n, reason: r }) => n === 'helper' && r.includes('missing documentation block')));
 });
 test('profile tool checks enforce their minimum version and include installation guidance', () => {
 	const root = fixtureRoot('hygiene-language-tool-version-');
@@ -202,19 +202,19 @@ test('selected profiles fail clearly when a required tool is missing', () => {
 	const errs = [];
 	const gitExecutable = prevPath
 		?.split(delimiter)
-		.map(directory => join(directory, process.platform === 'win32' ? 'git.exe' : 'git'))
+		.map(d => join(d, process.platform === 'win32' ? 'git.exe' : 'git'))
 		.find(existsSync);
 	assert.ok(gitExecutable, 'git must be available to verify Quality source discovery');
 	const isolatedPath = join(root, 'empty-bin');
 	mkdirSync(isolatedPath, { recursive: true });
 	symlinkSync(gitExecutable, join(isolatedPath, process.platform === 'win32' ? 'git.exe' : 'git'));
 	process.env.PATH = isolatedPath;
-	console.error = (...values) => errs.push(values.join(' '));
+	console.error = (...vals) => errs.push(vals.join(' '));
 	try {
 		runQualityCli(cfg, ['quality', '--all', '--fix']);
 		assert.equal(process.exitCode, 1);
-		assert.ok(errs.some(line => line.includes('Required tool "ruff" is unavailable')));
-		assert.ok(errs.some(line => line.includes('uv add --dev ruff')));
+		assert.ok(errs.some(l => l.includes('Required tool "ruff" is unavailable')));
+		assert.ok(errs.some(l => l.includes('uv add --dev ruff')));
 	} finally {
 		if (prevPath === undefined) delete process.env.PATH;
 		else process.env.PATH = prevPath;
@@ -261,8 +261,8 @@ test('C, Java, and Python profiles invoke their native checks in phase order', (
 			readFileSync(marker, 'utf8')
 				.trim()
 				.split('\n')
-				.map(line => JSON.parse(line))
-				.map(({ name }) => name),
+				.map(l => JSON.parse(l))
+				.map(({ name: n }) => n),
 			['clang-format', 'google-java-format', 'ruff', 'clang', 'clang-tidy', 'checkstyle', 'pmd', 'ruff', 'bandit', 'vulture', 'interrogate', 'pydoclint', 'mypy', 'spotbugs'],
 		);
 		resetExitCode();
@@ -318,11 +318,11 @@ test('profile safe fixes run only in fix mode and use their native formatter/lin
 		const calls = readFileSync(marker, 'utf8')
 			.trim()
 			.split('\n')
-			.map(line => JSON.parse(line));
+			.map(l => JSON.parse(l));
 		assert.equal(calls[0]?.args[0], 'format');
 		assert.ok(calls[0]?.args[1]?.endsWith('/src/app.py'));
 		assert.deepEqual(
-			calls.slice(1).map(({ args }) => args.slice(0, 2)),
+			calls.slice(1).map(({ args: a }) => a.slice(0, 2)),
 			[
 				['check', '--fix'],
 				['format', '--check'],
@@ -336,8 +336,8 @@ test('profile safe fixes run only in fix mode and use their native formatter/lin
 			readFileSync(marker, 'utf8')
 				.trim()
 				.split('\n')
-				.map(line => JSON.parse(line))
-				.map(({ args }) => args[0]),
+				.map(l => JSON.parse(l))
+				.map(({ args: a }) => a[0]),
 			['format', 'check'],
 		);
 		resetExitCode();

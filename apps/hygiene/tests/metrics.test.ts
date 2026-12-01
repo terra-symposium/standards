@@ -1,6 +1,7 @@
 /**
  * apps/hygiene/tests/metrics.test.ts
  */
+
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
@@ -8,17 +9,18 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acceptDelivery, repositoryOwner, verifySignature } from '../netlify/functions/webhook.mts';
+import { acceptDelivery, repoOwner, verifySignature } from '../netlify/functions/webhook.mts';
 import { buildReportCounts, buildRunId } from '../src/lib/server/ingest.js';
 import { createHmac } from 'node:crypto';
 import { hashReportToken, matchesReportToken } from '../src/lib/server/report-auth.js';
-import { parseBuildReport, parseHistoryReport, reportTargetsTrackedBranch } from '../src/lib/server/history.js';
+import { parseBuildReport, parseHistoryReport, reportTgtsTrackedBranch } from '../src/lib/server/history.js';
 import { parseJUnit, parseQualityReport, score } from '../src/lib/server/metrics.js';
-import { repositoryAdmin } from '../src/lib/server/github.js';
+import { repoAdmin } from '../src/lib/server/github.js';
 
 /*//////////////////////////////////////////////////
 REGEX
 //////////////////////////////////////////////////*/
+
 const UNSUPPORTED_REGEX = /Unsupported/;
 
 /*//////////////////////////////////////////////////
@@ -124,7 +126,7 @@ test('build reports reject unknown versions, mismatched history heads, and anoth
 	assert.throws(() => parseBuildReport({ ...report, history: otherHistory }), /does not match/);
 	assert.throws(() => parseHistoryReport({ ...otherHistory, commits: [] }), /at least one commit/);
 	assert.equal(
-		reportTargetsTrackedBranch(
+		reportTgtsTrackedBranch(
 			{
 				schemaVersion: 1,
 				mode: 'snapshot',
@@ -175,9 +177,9 @@ test('history reports reject unknown versions and are scoped to enabled reposito
 	};
 	assert.equal(parseHistoryReport(report).headSha, 'a'.repeat(40));
 	assert.throws(() => parseHistoryReport({ ...report, schemaVersion: 2 }), UNSUPPORTED_REGEX);
-	assert.equal(reportTargetsTrackedBranch(parseHistoryReport(report), 'terra/repo', ['main']), true);
-	assert.equal(reportTargetsTrackedBranch(parseHistoryReport(report), 'terra/repo', ['development']), false);
-	assert.equal(reportTargetsTrackedBranch(parseHistoryReport(report), 'other/repo', ['main']), false);
+	assert.equal(reportTgtsTrackedBranch(parseHistoryReport(report), 'terra/repo', ['main']), true);
+	assert.equal(reportTgtsTrackedBranch(parseHistoryReport(report), 'terra/repo', ['development']), false);
+	assert.equal(reportTgtsTrackedBranch(parseHistoryReport(report), 'other/repo', ['main']), false);
 });
 
 // WEBHOOK AUTHENTICATION AND DELIVERY
@@ -218,8 +220,8 @@ test('concurrent duplicate webhook deliveries are claimed once', async () => {
 	};
 	const process = async (): Promise<void> => {
 		processCalls++;
-		await new Promise<void>(resolve => {
-			finishProcessing = resolve;
+		await new Promise<void>(res => {
+			finishProcessing = res;
 		});
 	};
 	// hygiene-ignore single-use -- Start the first delivery before asserting that a concurrent duplicate is rejected.
@@ -227,6 +229,7 @@ test('concurrent duplicate webhook deliveries are claimed once', async () => {
 		claimed = false;
 	});
 	await Promise.resolve();
+
 	// VERIFY THE DUPLICATE IS REJECTED WHILE THE FIRST HANDLER IS ACTIVE
 	assert.equal(
 		await acceptDelivery('delivery-1', claim, process, async () => {
@@ -234,6 +237,7 @@ test('concurrent duplicate webhook deliveries are claimed once', async () => {
 		}),
 		false,
 	);
+
 	// COMPLETE THE FIRST HANDLER AND CHECK ONLY ONE PROCESSOR RAN
 	finishProcessing?.();
 	assert.equal(await first, true);
@@ -261,10 +265,10 @@ test('failed webhook processing releases its claim for GitHub retry', async () =
 	assert.equal(processCalls, 2);
 });
 test('installation repository payloads can omit the owner object', () => {
-	assert.equal(repositoryOwner({ id: 1, name: 'repo', private: true, full_name: 'Terra-Symposium/repo' }), 'Terra-Symposium');
-	assert.equal(repositoryOwner({ id: 1, name: 'repo', private: true }, 'Terra-Symposium'), 'Terra-Symposium');
-	assert.equal(repositoryOwner({ id: 1, name: 'repo', private: true, owner: { login: 'owner' } }), 'owner');
-	assert.throws(() => repositoryOwner({ id: 1, name: 'repo', private: true }), /missing an owner/);
+	assert.equal(repoOwner({ id: 1, name: 'repo', private: true, full_name: 'Terra-Symposium/repo' }), 'Terra-Symposium');
+	assert.equal(repoOwner({ id: 1, name: 'repo', private: true }, 'Terra-Symposium'), 'Terra-Symposium');
+	assert.equal(repoOwner({ id: 1, name: 'repo', private: true, owner: { login: 'owner' } }), 'owner');
+	assert.throws(() => repoOwner({ id: 1, name: 'repo', private: true }), /missing an owner/);
 });
 test('repository build tokens are stored and compared as repository-scoped hashes', () => {
 	const token = 'netlify-build-token';
@@ -279,8 +283,8 @@ test('repository admin check denies another repository administrator', async () 
 	const prev = globalThis.fetch;
 	globalThis.fetch = async input => new Response(JSON.stringify({ permission: String(input).includes('/repos/owner/own/') ? 'admin' : 'read' }), { status: 200 });
 	try {
-		assert.equal(await repositoryAdmin('owner', 'own', 'alice', 'token'), true);
-		assert.equal(await repositoryAdmin('other', 'private', 'alice', 'token'), false);
+		assert.equal(await repoAdmin('owner', 'own', 'alice', 'token'), true);
+		assert.equal(await repoAdmin('other', 'private', 'alice', 'token'), false);
 	} finally {
 		globalThis.fetch = prev;
 	}

@@ -20,11 +20,11 @@ const append = (queue = '', stash = '', enclose = false) => {
 	queue = [].concat(queue);
 	stash = [].concat(stash);
 	if (!stash.length) return queue;
-	if (!queue.length) return enclose ? flatten(stash).map(ele => `{${ele}}`) : stash;
+	if (!queue.length) return enclose ? flatten(stash).map(e => `{${e}}`) : stash;
 	for (const item of queue) {
 		if (Array.isArray(item)) {
-			for (const value of item) {
-				result.push(append(value, stash, enclose));
+			for (const val of item) {
+				result.push(append(val, stash, enclose));
 			}
 		} else {
 			for (let ele of stash) {
@@ -43,8 +43,8 @@ const append = (queue = '', stash = '', enclose = false) => {
  *
  * @return Every expanded alternative in source order.
  */
-const expand = (ast, options = {}) => {
-	const walk = (node, parent = {}, rangeLimit = options.rangeLimit === undefined ? 1000 : options.rangeLimit) => {
+const expand = (ast, opts = {}) => {
+	const walk = (node, parent = {}, rangeLimit = opts.rangeLimit === undefined ? 1000 : opts.rangeLimit) => {
 		node.queue = [];
 		let p = parent;
 		let q = parent.queue;
@@ -53,7 +53,7 @@ const expand = (ast, options = {}) => {
 			q = p.queue;
 		}
 		if (node.invalid || node.dollar) {
-			q.push(append(q.pop(), stringify(node, options)));
+			q.push(append(q.pop(), stringify(node, opts)));
 			return;
 		}
 		if (node.type === 'brace' && node.invalid !== true && node.nodes.length === 2) {
@@ -62,12 +62,12 @@ const expand = (ast, options = {}) => {
 		}
 		if (node.nodes && node.ranges > 0) {
 			const args = reduce(node.nodes);
-			if (exceedsLimit(...args, options.step, rangeLimit)) {
+			if (exceedsLimit(...args, opts.step, rangeLimit)) {
 				throw new RangeError('expanded array length exceeds range limit. Use options.rangeLimit to increase or disable the limit.');
 			}
-			let range = fill(...args, options);
+			let range = fill(...args, opts);
 			if (range.length === 0) {
-				range = stringify(node, options);
+				range = stringify(node, opts);
 			}
 			q.push(append(q.pop(), range));
 			node.nodes = [];

@@ -112,7 +112,7 @@ test('ui-recommendations reports errors and fails when findings remain', async (
 	// hygiene-ignore single-use -- Snapshot console.error before replacing it so cleanup restores the original logger.
 	const origErr = console.error;
 	const output = [];
-	console.error = (...values) => output.push(values.join(' '));
+	console.error = (...vals) => output.push(vals.join(' '));
 	process.exitCode = 0;
 	try {
 		await runQualityCli(cfg, ['ui-recommendations', '--all']);

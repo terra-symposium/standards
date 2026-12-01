@@ -37,19 +37,19 @@ function applyErrBoundaries(): void {
 /**
  * Reads a development-server port from either supported CLI option form.
  *
- * @param values Arguments to scan for `--port value` or `--port=value`.
+ * @param vals Arguments to scan for `--port value` or `--port=value`.
  *
  * @return The parsed port, or `undefined` when neither option is present.
  */
-function readPortOption(values: string[]): number | undefined {
-	for (let index = 0; index < values.length; index += 1) {
-		const value = values[index];
-		if (value === '--port') {
-			const n = values[index + 1];
+function readPortOpt(vals: string[]): number | undefined {
+	for (let index = 0; index < vals.length; index += 1) {
+		const val = vals[index];
+		if (val === '--port') {
+			const n = vals[index + 1];
 			if (!n || n.startsWith('--')) throw new Error('Expected a value after --port.');
 			return Number(n);
 		}
-		if (value.startsWith('--port=')) return Number(value.slice('--port='.length));
+		if (val.startsWith('--port=')) return Number(val.slice('--port='.length));
 	}
 	return undefined;
 }
@@ -75,7 +75,7 @@ function defaultPort(cmdName: string): number {
  * @param executableArgs Arguments passed to the development server.
  */
 function run(executable: string, executableArgs: string[]): Promise<void> {
-	return new Promise(resolve => {
+	return new Promise(res => {
 		const child = spawn(executable, executableArgs, { cwd: process.cwd(), env: process.env, stdio: 'inherit' });
 		let finished = false;
 		const finish = (code: number | null, signal: NodeJS.Signals | null) => {
@@ -84,7 +84,7 @@ function run(executable: string, executableArgs: string[]): Promise<void> {
 			process.removeListener('SIGINT', forwardInterrupt);
 			process.removeListener('SIGTERM', forwardTerminate);
 			process.exitCode = code ?? (signal ? 1 : 0);
-			resolve();
+			res();
 		};
 		const forwardInterrupt = () => child.kill('SIGINT');
 		const forwardTerminate = () => child.kill('SIGTERM');
@@ -110,8 +110,8 @@ async function main(): Promise<void> {
 	const cmd = args[separator + 1];
 	const cmdArgs = args.slice(separator + 2);
 	// hygiene-ignore single-use -- Parse the wrapper port before the child port so validation keeps its error order.
-	const wrapperPort = readPortOption(args.slice(0, separator));
-	const childPort = readPortOption(cmdArgs);
+	const wrapperPort = readPortOpt(args.slice(0, separator));
+	const childPort = readPortOpt(cmdArgs);
 	const configuredPort = process.env.DOCS_DEV_PORT ?? process.env.TERRA_DEV_PORT ?? process.env.PORT;
 	const port = configuredPort !== undefined ? Number(configuredPort) : (wrapperPort ?? childPort ?? defaultPort(cmd));
 	if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Development port must be an integer between 1 and 65535.');

@@ -4,11 +4,11 @@
 
 'use strict';
 const { isInvalidBrace, isOpenOrClose } = require('./utils');
-module.exports = (ast, options = {}) => {
+module.exports = (ast, opts = {}) => {
 	const stringify = (node, parent = {}) => {
 		let output = '';
 		if (node.value) {
-			if (((options.escapeInvalid && isInvalidBrace(parent)) || (node.invalid === true && options.escapeInvalid === true)) && isOpenOrClose(node)) {
+			if (((opts.escapeInvalid && isInvalidBrace(parent)) || (node.invalid === true && opts.escapeInvalid === true)) && isOpenOrClose(node)) {
 				return '\\' + node.value;
 			}
 			return node.value;

@@ -156,7 +156,6 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	};
 
 	// ANALYSE
-
 	const visit = (n: ts.Node): void => {
 		const span = candidateSpan(n, orig);
 		if (span) {
@@ -175,7 +174,7 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	if (JSON.stringify(srcTokens(orig, parsed.languageVariant)) !== JSON.stringify(srcTokens(n, parsed.languageVariant))) return false;
 	const diagnostics = (file: typeof parsed): string[] => file.parseDiagnostics.map(d => `${d.code}:${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 	const prior = diagnostics(parsed);
-	if (diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, sourceKind(fileName)) as typeof parsed).some(msg => !prior.includes(msg))) return false;
+	if (diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, sourceKind(fileName)) as typeof parsed).some(m => !prior.includes(m))) return false;
 	writeFileSync(fileName, n);
 	return true;
 }

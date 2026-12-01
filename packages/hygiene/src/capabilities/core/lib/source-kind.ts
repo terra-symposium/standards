@@ -21,7 +21,7 @@ HELPERS
  *
  * @return TypeScript compiler script kind for the filename.
  */
-export function sourceKind(fileName: string): ts.ScriptKind {
+export function srcKind(fileName: string): ts.ScriptKind {
 	if (/\.[cm]?tsx$/.test(fileName)) return ts.ScriptKind.TSX;
 	if (/\.[cm]?jsx$/.test(fileName)) return ts.ScriptKind.JSX;
 	if (/\.[cm]?js$/.test(fileName)) return ts.ScriptKind.JS;

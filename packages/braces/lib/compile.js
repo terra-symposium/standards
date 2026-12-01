@@ -13,10 +13,10 @@ const { isInvalidBrace, reduce } = require('./utils');
  *
  * @return Regular-expression source for the parsed brace expression.
  */
-const compile = (ast, options = {}) => {
+const compile = (ast, opts = {}) => {
 	const walk = (node, parent = {}) => {
-		const invalid = isInvalidBrace(parent) === true || (node.invalid === true && options.escapeInvalid === true);
-		const prefix = options.escapeInvalid === true ? '\\' : '';
+		const invalid = isInvalidBrace(parent) === true || (node.invalid === true && opts.escapeInvalid === true);
+		const prefix = opts.escapeInvalid === true ? '\\' : '';
 		let output = '';
 		if (node.isOpen === true) return prefix + node.value;
 		if (node.isClose === true) {
@@ -29,7 +29,7 @@ const compile = (ast, options = {}) => {
 		if (node.value) return node.value;
 		if (node.nodes && node.ranges > 0) {
 			const args = reduce(node.nodes);
-			const range = fill(...args, { ...options, wrap: false, toRegex: true, strictZeros: true });
+			const range = fill(...args, { ...opts, wrap: false, toRegex: true, strictZeros: true });
 			if (range.length !== 0) {
 				return args.length > 1 && range.length > 1 ? `(${range})` : range;
 			}

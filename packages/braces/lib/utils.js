@@ -61,10 +61,10 @@ exports.isOpenOrClose = node => {
 // Collects text values and normalizes range nodes in place.
 
 exports.reduce = nodes =>
-	nodes.reduce((acc, node) => {
-		if (node.type === 'text') acc.push(node.value);
-		if (node.type === 'range') node.type = 'text';
-		return acc;
+	nodes.reduce((a, n) => {
+		if (n.type === 'text') a.push(n.value);
+		if (n.type === 'range') n.type = 'text';
+		return a;
 	}, []);
 
 // Recursively flattens nested arrays into one array.

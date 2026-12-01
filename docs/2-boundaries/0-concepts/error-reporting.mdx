@@ -41,8 +41,19 @@ The event path below is specific to the Terra Website, not behavior implemented 
 
 <Nodes
 	direction='LR'
-	nodes={[{"id":"boundary","type":"origin","data":{"title":"React boundary"}},{"id":"callback","type":"process","data":{"title":"Application onError"}},{"id":"sanitize","type":"process","data":{"title":"Map and sanitize event"}},{"id":"collector","type":"process","data":{"title":"Validate and rate-limit"}},{"id":"dashboard","type":"terminal","data":{"title":"Review metadata"}}]}
-	edges={[{"id":"boundary-callback","source":"boundary","target":"callback"},{"id":"callback-sanitize","source":"callback","target":"sanitize"},{"id":"sanitize-collector","source":"sanitize","target":"collector"},{"id":"collector-dashboard","source":"collector","target":"dashboard"}]}
+	nodes={[
+		{ id: 'boundary', type: 'origin', data: { title: 'React boundary' } },
+		{ id: 'callback', type: 'process', data: { title: 'Application onError' } },
+		{ id: 'sanitize', type: 'process', data: { title: 'Map and sanitize event' } },
+		{ id: 'collector', type: 'process', data: { title: 'Validate and rate-limit' } },
+		{ id: 'dashboard', type: 'terminal', data: { title: 'Review metadata' } },
+	]}
+	edges={[
+		{ id: 'boundary-callback', source: 'boundary', target: 'callback' },
+		{ id: 'callback-sanitize', source: 'callback', target: 'sanitize' },
+		{ id: 'sanitize-collector', source: 'sanitize', target: 'collector' },
+		{ id: 'collector-dashboard', source: 'collector', target: 'dashboard' },
+	]}
 	height={230}
 />
 

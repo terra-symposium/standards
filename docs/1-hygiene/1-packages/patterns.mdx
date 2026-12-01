@@ -24,50 +24,50 @@ Change type: Automatic fix when safe.
 
 **Before**
 
-~~~tsx
+```tsx
 <div className="flex items-center gap-2" />
 <div className="flex items-center gap-2" />
-~~~
+```
 
 **After**
 
-~~~tsx
+```tsx
 const CLASSES = { compact: "flex items-center gap-2" };
 
 <div className={CLASSES.compact} />
 <div className={CLASSES.compact} />
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
-| Tailwind | Install a compatible Tailwind package and configure its stylesheet for canonical-class checks. |
+| Tailwind       | Install a compatible Tailwind package and configure its stylesheet for canonical-class checks.         |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Repeated classes | <code>repeatedClasses.minimumCount</code> and <code>extensions</code>. |
+| Setting             | Purpose                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Repeated classes    | <code>repeatedClasses.minimumCount</code> and <code>extensions</code>.                                                              |
 | Regular expressions | <code>regexDedup.minimumCount</code>, <code>extensions</code>, <code>skippedDirectories</code>, optional <code>sharedModule</code>. |
-| Tailwind | <code>tailwindCanonical.stylesheet</code> and optional <code>sourceRoots</code>. |
-| Other patterns | <code>performancePatterns</code> and <code>uiPatterns.forbidden</code>. |
+| Tailwind            | <code>tailwindCanonical.stylesheet</code> and optional <code>sourceRoots</code>.                                                    |
+| Other patterns      | <code>performancePatterns</code> and <code>uiPatterns.forbidden</code>.                                                             |
 
-~~~json
+```json
 {
-  "repeatedClasses": { "minimumCount": 2, "extensions": [".tsx"] },
-  "regexDedup": { "minimumCount": 2 },
-  "tailwindCanonical": { "stylesheet": "src/styles/global.css" }
+	"repeatedClasses": { "minimumCount": 2, "extensions": [".tsx"] },
+	"regexDedup": { "minimumCount": 2 },
+	"tailwindCanonical": { "stylesheet": "src/styles/global.css" }
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -75,11 +75,11 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec patterns | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec patterns --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec patterns                     | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec patterns --all --warn        | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
@@ -88,12 +88,12 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | @terra-symposium/hygiene/patterns | <code>performancePatternFindings</code>, <code>repeatedClassFindings</code>, <code>fixRepeatedClasses</code>, <code>regexFindings</code>, <code>runTailwindCanonical</code>, and <code>uiPatternFindings</code>. |
 | @terra-symposium/hygiene/patterns/cli | CLI export; installed command: <code>patterns</code>. |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { repeatedClassFindings } from '@terra-symposium/hygiene/patterns';
 
 const findings = repeatedClassFindings(loadQualityConfig());
-~~~
+```
 
 ## Checks and fixes
 

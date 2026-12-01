@@ -12,7 +12,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { discoverTypecheckTargets, runTypecheckTargets } from '../../../../config/scripts/typecheck.mjs';
+import { discoverTypecheckTgts, runTypecheckTgts } from '../../../../config/scripts/typecheck.mjs';
 
 test('typecheck discovery finds configured package and app projects and rejects missing scripts', () => {
 	const root = mkdtempSync(join(tmpdir(), 'typecheck-discovery-'));
@@ -27,11 +27,11 @@ test('typecheck discovery finds configured package and app projects and rejects 
 		}
 		writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: 'typed', scripts: { typecheck: 'tsc --noEmit -p config/tsconfig.json' } }));
 		writeFileSync(join(appDir, 'package.json'), JSON.stringify({ name: 'site', scripts: { build: 'astro build' } }));
-		assert.throws(() => discoverTypecheckTargets(root), /apps\/site.*no package\.json typecheck script/u);
+		assert.throws(() => discoverTypecheckTgts(root), /apps\/site.*no package\.json typecheck script/u);
 
 		writeFileSync(join(appDir, 'package.json'), JSON.stringify({ name: 'site', scripts: { typecheck: 'astro check' } }));
 		assert.deepEqual(
-			discoverTypecheckTargets(root).map(({ name, script }) => ({ name, script })),
+			discoverTypecheckTgts(root).map(({ name: n, script: s }) => ({ name: n, script: s })),
 			[
 				{ name: 'site', script: 'typecheck' },
 				{ name: 'typed', script: 'typecheck' },
@@ -51,8 +51,8 @@ test('typecheck runner stops at and returns the first failing workspace command'
 	];
 	const invocations = [];
 	// hygiene-ignore single-use -- Capture the command exit status before asserting its output and side effects.
-	const status = runTypecheckTargets(tgts, root, (command, args, options) => {
-		invocations.push({ command, args, cwd: options.cwd });
+	const status = runTypecheckTgts(tgts, root, (cmd, args, opts) => {
+		invocations.push({ command: cmd, args, cwd: opts.cwd });
 		return { status: 2 };
 	});
 	assert.equal(status, 2);

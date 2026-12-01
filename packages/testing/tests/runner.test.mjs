@@ -13,7 +13,7 @@ import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { readTestPlan, runTestPlan, validateTestPlan } from '../src/index.mjs';
+import { readTestPlan, runTestPlan, validTestPlan } from '../src/index.mjs';
 import { tmpdir } from 'node:os';
 
 /*//////////////////////////////////////////////////
@@ -113,16 +113,16 @@ test('missing consumer manifests produce an empty test plan', () => {
 test('default discovery prefers config/tests.json and preserves explicit manifest selection', () => {
 	const root = fixtureRoot();
 	try {
-		const configPlan = { version: 1, suites: [{ name: 'config-plan', command: 'node', args: [], owns: ['tests/plan.test.mjs'] }] };
+		const cfgPlan = { version: 1, suites: [{ name: 'config-plan', command: 'node', args: [], owns: ['tests/plan.test.mjs'] }] };
 		const testsPlan = { version: 1, suites: [{ name: 'tests-plan', command: 'node', args: [], owns: ['tests/plan.test.mjs'] }] };
 		mkdirTest(root, 'tests/plan.test.mjs');
 		mkdirSync(join(root, 'config'), { recursive: true });
 		mkdirSync(join(root, 'tests'), { recursive: true });
-		writeFileSync(join(root, 'config/tests.json'), JSON.stringify(configPlan));
+		writeFileSync(join(root, 'config/tests.json'), JSON.stringify(cfgPlan));
 		writeFileSync(join(root, 'config/terra-tests.json'), JSON.stringify({ version: 1, suites: [] }));
 		writeFileSync(join(root, 'tests/tests.json'), JSON.stringify(testsPlan));
 
-		assert.deepEqual(readTestPlan(root), configPlan);
+		assert.deepEqual(readTestPlan(root), cfgPlan);
 		assert.deepEqual(readTestPlan(root, 'tests/tests.json'), testsPlan);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
@@ -145,7 +145,7 @@ test('manifest validation rejects duplicate commands, overlapping file ownership
 		mkdirTest(root, 'tests/unit/one.test.mjs');
 		assert.throws(
 			() =>
-				validateTestPlan(
+				validTestPlan(
 					{
 						version: 1,
 						suites: [
@@ -159,7 +159,7 @@ test('manifest validation rejects duplicate commands, overlapping file ownership
 		);
 		assert.throws(
 			() =>
-				validateTestPlan(
+				validTestPlan(
 					{
 						version: 1,
 						suites: [
@@ -171,11 +171,8 @@ test('manifest validation rejects duplicate commands, overlapping file ownership
 				),
 			/Test file ownership overlaps/u,
 		);
-		assert.throws(() => validateTestPlan({ version: 1, suites: [{ name: 'first', command: 'node', args: ['test.mjs'], owns: ['tests/unit/*.spec.mjs'] }] }, root), /Test files are not owned/u);
-		assert.throws(
-			() => validateTestPlan({ version: 1, suites: [{ name: 'first', command: 'node', args: ['test.mjs'], cwd: '../outside' }] }, root),
-			/working directory must be inside the repository/u,
-		);
+		assert.throws(() => validTestPlan({ version: 1, suites: [{ name: 'first', command: 'node', args: ['test.mjs'], owns: ['tests/unit/*.spec.mjs'] }] }, root), /Test files are not owned/u);
+		assert.throws(() => validTestPlan({ version: 1, suites: [{ name: 'first', command: 'node', args: ['test.mjs'], cwd: '../outside' }] }, root), /working directory must be inside the repository/u);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -185,15 +182,15 @@ test('manifest validation rejects a legacy test directory before it can be owned
 	try {
 		mkdirTest(root, 'docs/testing/0-getting-started/test/SKILL.md');
 		mkdirTest(root, 'docs/agents/packages/reporting/skills/test/ordering/SKILL.md');
-		assert.doesNotThrow(() => validateTestPlan({ version: 1, suites: [] }, root));
+		assert.doesNotThrow(() => validTestPlan({ version: 1, suites: [] }, root));
 		mkdirTest(root, 'test/legacy.test.mjs');
 		assert.throws(
-			() => validateTestPlan({ version: 1, suites: [{ name: 'legacy', command: 'node', args: ['test.mjs'], owns: ['test/*.test.mjs'] }] }, root),
+			() => validTestPlan({ version: 1, suites: [{ name: 'legacy', command: 'node', args: ['test.mjs'], owns: ['test/*.test.mjs'] }] }, root),
 			/Legacy test directory test; move it to tests\/ and update its generator/u,
 		);
 		rmSync(join(root, 'test'), { recursive: true, force: true });
 		mkdirTest(root, 'dist/vendor/test/ignored.test.mjs');
-		assert.doesNotThrow(() => validateTestPlan({ version: 1, suites: [] }, root));
+		assert.doesNotThrow(() => validTestPlan({ version: 1, suites: [] }, root));
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -215,7 +212,7 @@ test('consumer-defined suites run once each in manifest order and aggregate into
 	mkdirSync(join(root, 'tests'), { recursive: true });
 	writeFileSync(scriptPath, `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(logPath)}, process.argv[2] + '\\n');\n`);
 	const names = ['contracts', 'unit', 'custom'];
-	writeFileSync(join(root, 'tests/tests.json'), JSON.stringify({ version: 1, suites: names.map(name => ({ name, command: process.execPath, args: [scriptPath, name], owns: [`tests/${name}`] })) }));
+	writeFileSync(join(root, 'tests/tests.json'), JSON.stringify({ version: 1, suites: names.map(n => ({ name: n, command: process.execPath, args: [scriptPath, n], owns: [`tests/${n}`] })) }));
 	const prevPath = process.env.GITHUB_EVENT_PATH;
 	const prevName = process.env.GITHUB_EVENT_NAME;
 	delete process.env.GITHUB_EVENT_PATH;

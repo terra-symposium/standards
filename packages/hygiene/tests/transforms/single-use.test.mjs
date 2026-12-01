@@ -51,7 +51,7 @@ test('single-use fixing keeps a DOM closest binding when earlier record fields c
 `;
 	fixtureFile(root, 'src/main.ts', original);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.ok(singleUseFindings(cfg).some(finding => finding.name === 'form' && finding.decision === 'REVIEW'));
+	assert.ok(singleUseFindings(cfg).some(f => f.name === 'form' && f.decision === 'REVIEW'));
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), original);
 });
@@ -71,7 +71,7 @@ test('single-use fixing keeps a closest binding with authored comments or non-DO
 	fixtureFile(root, 'src/commented.ts', commented);
 	fixtureFile(root, 'src/custom.ts', custom);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.equal(singleUseFindings(cfg).filter(finding => finding.name === 'form').length, 2);
+	assert.equal(singleUseFindings(cfg).filter(f => f.name === 'form').length, 2);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
 	assert.equal(fixtureText(root, 'src/commented.ts'), commented);
 	assert.equal(fixtureText(root, 'src/custom.ts'), custom);
@@ -103,7 +103,7 @@ test('single-use fixing keeps modified promise fallback chains for review', () =
 `;
 	fixtureFile(root, 'src/main.ts', original);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.ok(singleUseFindings(cfg).some(finding => finding.name === 'valid' && finding.decision === 'REVIEW'));
+	assert.ok(singleUseFindings(cfg).some(f => f.name === 'valid' && f.decision === 'REVIEW'));
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), original);
 });
@@ -180,7 +180,7 @@ void transformed;
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		singleUseFindings(cfg).map(({ name: n, decision }) => [n, decision]),
+		singleUseFindings(cfg).map(({ name: n, decision: d }) => [n, d]),
 		[
 			['readValue', 'REVIEW'],
 			['transformValue', 'REVIEW'],
@@ -238,7 +238,7 @@ void copyRuntime('/src');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	const findings = singleUseFindings(cfg);
 	assert.deepEqual(
-		findings.map(({ name }) => name),
+		findings.map(({ name: n }) => n),
 		['suffix'],
 	);
 	assert.equal(findings[0]?.autofixable, true);
@@ -260,28 +260,28 @@ export function View({ enabled }: { enabled: boolean }) {
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	const findings = singleUseFindings(cfg);
-	assert.ok(findings.some(finding => finding.name === 'memo' && finding.decision === 'REVIEW' && /hook order/.test(finding.reason)));
-	assert.ok(findings.some(finding => finding.name === 'property' && finding.decision === 'REVIEW'));
+	assert.ok(findings.some(f => f.name === 'memo' && f.decision === 'REVIEW' && /hook order/.test(f.reason)));
+	assert.ok(findings.some(f => f.name === 'property' && f.decision === 'REVIEW'));
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
 	assert.match(fixtureText(root, 'src/view.tsx'), /const memo = useMemo/);
 });
 test('single-use analysis preserves eager Vite glob registries at module scope', () => {
 	const root = fixtureRoot('hygiene-single-use-eager-glob-');
-	const source = `const eagerPages = import.meta.glob('./pages/**/index.md', { eager: true });
+	const src = `const eagerPages = import.meta.glob('./pages/**/index.md', { eager: true });
 const lazyPages = import.meta.glob('./pages/**/preview.md');
 function readPage(path: string) { return eagerPages[path]; }
 function loadPage(path: string) { return lazyPages[path]; }
 `;
-	fixtureFile(root, 'src/local-development.ts', source);
+	fixtureFile(root, 'src/local-development.ts', src);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	const findings = singleUseFindings(cfg);
 	assert.equal(
-		findings.some(finding => finding.name === 'eagerPages'),
+		findings.some(f => f.name === 'eagerPages'),
 		false,
 	);
-	assert.equal(findings.find(finding => finding.name === 'lazyPages')?.decision, 'REVIEW');
+	assert.equal(findings.find(f => f.name === 'lazyPages')?.decision, 'REVIEW');
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
-	assert.equal(fixtureText(root, 'src/local-development.ts'), source);
+	assert.equal(fixtureText(root, 'src/local-development.ts'), src);
 });
 test('single-use agent actions name the actual unsafe boundary without irrelevant React guidance', () => {
 	const root = fixtureRoot('hygiene-single-use-agent-actions-');
@@ -289,8 +289,8 @@ test('single-use agent actions name the actual unsafe boundary without irrelevan
 	fixtureFile(root, 'src/helpers.ts', `const offset = 1;\nexport function addOffset(value: number) { return value + offset; }\n`);
 	fixtureFile(root, 'src/consumer.ts', `import { addOffset } from './helpers';\nconsole.log(addOffset(1));\n`);
 	const findings = singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs', '.ts'] }));
-	const scriptAction = findings.find(finding => finding.name === 'setting')?.agentAction ?? '';
-	const crossFileAction = findings.find(finding => finding.name === 'addOffset')?.agentAction ?? '';
+	const scriptAction = findings.find(f => f.name === 'setting')?.agentAction ?? '';
+	const crossFileAction = findings.find(f => f.name === 'addOffset')?.agentAction ?? '';
 	assert.doesNotMatch(scriptAction, /hook order/i);
 	assert.match(scriptAction, /evaluation order and timing/);
 	assert.match(crossFileAction, /declaring module/);
@@ -504,7 +504,7 @@ test('single-use type fixing preserves exported declarations in grouped imports'
 			.getPreEmitDiagnostics(
 				ts.createProgram([`${root}/src/types.ts`, `${root}/src/consumer.ts`], { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, strict: true, noEmit: true }),
 			)
-			.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')),
+			.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')),
 		[],
 	);
 });
@@ -516,7 +516,7 @@ test('single-use type analysis distinguishes same-named declarations by resolved
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
 		singleUseFindings(cfg)
-			.filter(finding => finding.name === 'Payload')
+			.filter(f => f.name === 'Payload')
 			.map(({ file: f }) => f),
 		['src/second.ts'],
 	);
@@ -580,7 +580,7 @@ void { sharedItem, nested: { ...sharedItem } };
 	assert.equal(updated.includes('const pureArray ='), true);
 	assert.equal(updated.includes('const sharedItem ='), true);
 	assert.match(updated, /void \[first, second, \(true\), pureArray\]/);
-	assert.equal(singleUseFindings(cfg).find(finding => finding.name === 'pureArray')?.decision, 'REVIEW');
+	assert.equal(singleUseFindings(cfg).find(f => f.name === 'pureArray')?.decision, 'REVIEW');
 	assert.equal(fixSingleUseTypes(cfg), 0);
 	assert.equal(file.endsWith('src/main.ts'), true);
 });
@@ -646,7 +646,7 @@ consume(alias);
 `,
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	const findings = new Map(singleUseFindings(cfg).map(({ file, name, autofixable }) => [`${file}:${name}`, autofixable]));
+	const findings = new Map(singleUseFindings(cfg).map(({ file: f, name: n, autofixable: a }) => [`${f}:${n}`, a]));
 	assert.equal(findings.get('src/stable.ts:alias'), true);
 	assert.equal(findings.get('src/mutable.ts:alias'), false);
 	assert.equal(findings.get('src/shadowed.ts:alias'), false);
@@ -804,7 +804,7 @@ function build() {
 `,
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	const findings = new Map(singleUseFindings(cfg).map(({ file, name, autofixable }) => [`${file}:${name}`, autofixable]));
+	const findings = new Map(singleUseFindings(cfg).map(({ file: f, name: n, autofixable: a }) => [`${f}:${n}`, a]));
 	assert.equal(findings.get('src/direct.ts:snapshot'), true);
 	assert.equal(findings.get('src/nested.ts:nestedValue'), false);
 	assert.equal(findings.get('src/separated.ts:separatedValue'), false);
@@ -851,9 +851,9 @@ function registerLater() {
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	const findings = singleUseFindings(cfg);
-	assert.equal(findings.find(({ name }) => name === 'viewportOptions')?.autofixable, true);
-	assert.equal(findings.find(({ name }) => name === 'deferredOptions')?.decision, 'REVIEW');
-	assert.equal(findings.find(({ name }) => name === 'typedOptions')?.decision, 'REVIEW');
+	assert.equal(findings.find(({ name: n }) => n === 'viewportOptions')?.autofixable, true);
+	assert.equal(findings.find(({ name: n }) => n === 'deferredOptions')?.decision, 'REVIEW');
+	assert.equal(findings.find(({ name: n }) => n === 'typedOptions')?.decision, 'REVIEW');
 	assert.equal(fixSingleUseDeclarations(cfg), 1);
 	const updated = fixtureText(root, 'src/main.ts');
 	assert.doesNotMatch(updated, /const viewportOptions/u);
@@ -886,7 +886,7 @@ export default cfg;
 `,
 		);
 		const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'] });
-		assert.equal(singleUseFindings(cfg).find(({ name }) => name === 'cfg')?.autofixable, true);
+		assert.equal(singleUseFindings(cfg).find(({ name: n }) => n === 'cfg')?.autofixable, true);
 		assert.equal(fixer(cfg), 1);
 		const updated = fixtureText(root, 'src/config.mjs');
 		assert.doesNotMatch(updated, /const cfg\b/u);
@@ -906,7 +906,7 @@ test('single-use analysis rejects default-export inlining across execution or co
 	fixtureFile(root, 'src/gapped-comment.mjs', `const cfg = { enabled: true }; // preserve boundary note\nexport default cfg;\n`);
 	fixtureFile(root, 'src/named-and-default.mjs', `export const cfg = { enabled: true };\nexport default cfg;\n`);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'] });
-	const findings = new Map(singleUseFindings(cfg).map(({ file, name, autofixable }) => [`${file}:${name}`, autofixable]));
+	const findings = new Map(singleUseFindings(cfg).map(({ file: f, name: n, autofixable: a }) => [`${f}:${n}`, a]));
 	assert.equal(findings.size, 5);
 	for (const file of ['src/dynamic.mjs', 'src/separated.mjs', 'src/commented.mjs', 'src/gapped-comment.mjs', 'src/named-and-default.mjs']) {
 		assert.equal(findings.get(`${file}:cfg`), false, file);
@@ -929,7 +929,7 @@ export const status = [label, retryCount, available];
 `,
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.equal(singleUseFindings(cfg).filter(finding => finding.autofixable).length, 3);
+	assert.equal(singleUseFindings(cfg).filter(f => f.autofixable).length, 3);
 	assert.equal(fixSingleUseDeclarations(cfg), 1);
 	const updated = fixtureText(root, 'src/main.ts');
 	assert.doesNotMatch(updated, /const (?:label|retryCount|available)\b/u);
@@ -974,9 +974,9 @@ async function runInspection(page: Page) {
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	const findings = singleUseFindings(cfg);
-	assert.equal(findings.find(finding => finding.name === 'saveButton')?.autofixable, true);
-	assert.equal(findings.find(finding => finding.name === 'dynamic')?.autofixable, false);
-	assert.equal(findings.find(finding => finding.name === 'localButton')?.autofixable, false);
+	assert.equal(findings.find(f => f.name === 'saveButton')?.autofixable, true);
+	assert.equal(findings.find(f => f.name === 'dynamic')?.autofixable, false);
+	assert.equal(findings.find(f => f.name === 'localButton')?.autofixable, false);
 	assert.equal(fixSingleUseDeclarations(cfg), 1);
 	const updated = fixtureText(root, 'src/main.spec.ts');
 	assert.match(updated, /await \(?page\.getByRole\('button', \{ name: 'Save' \}\)\)?\.click\(\)/u);
@@ -1027,7 +1027,7 @@ test('single-use fixing preserves explicit annotations that select overloads', (
 
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
 	assert.match(fixtureText(root, 'src/main.ts'), /const value: string = 'ready'/);
-	assert.equal(singleUseFindings(cfg).find(finding => finding.name === 'value')?.reason, 'inlining could change overload or generic call resolution');
+	assert.equal(singleUseFindings(cfg).find(f => f.name === 'value')?.reason, 'inlining could change overload or generic call resolution');
 });
 test('single-use fixing leaves nested object identities behind for review', () => {
 	const root = fixtureRoot('hygiene-single-use-nested-');
@@ -1045,7 +1045,7 @@ test('single-use fixing leaves nested object identities behind for review', () =
 		singleUseFindings(cfg).map(f => f.name),
 		['improvementCards'],
 	);
-	assert.equal(singleUseFindings(cfg).find(finding => finding.name === 'improvementCards')?.decision, 'REVIEW');
+	assert.equal(singleUseFindings(cfg).find(f => f.name === 'improvementCards')?.decision, 'REVIEW');
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
 	assert.match(fixtureText(root, 'src/main.ts'), /const improvementCards/);
 });
@@ -1095,7 +1095,7 @@ test('single-use analysis preserves an aliased export consumed by Astro frontmat
 	fixtureFile(root, 'src/page.astro', `---\nimport { APP_LABEL as PageLabel } from './constants';\n---\n<h1>{PageLabel}</h1>\n`);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.astro'] });
 	assert.equal(
-		singleUseFindings(cfg).some(finding => finding.name === 'APP_LABEL'),
+		singleUseFindings(cfg).some(f => f.name === 'APP_LABEL'),
 		false,
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
@@ -1111,7 +1111,7 @@ test('single-use analysis preserves namespace exports consumed by Astro markup',
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.astro'] });
 	assert.equal(
-		singleUseFindings(cfg).some(finding => finding.name === 'CLASS_MX_AUTO_W_FULL_MAX_W_5XL_PX_5_PB_20_PT_28_SM_PX_8_LG_PX_12'),
+		singleUseFindings(cfg).some(f => f.name === 'CLASS_MX_AUTO_W_FULL_MAX_W_5XL_PX_5_PB_20_PT_28_SM_PX_8_LG_PX_12'),
 		false,
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
@@ -1123,7 +1123,7 @@ test('single-use analysis discovers Astro named imports outside the configured T
 	fixtureFile(root, 'src/page.astro', `---\nimport { SiteLayout as PageLayout } from './SiteLayout';\n---\n<PageLayout><p>Ready</p></PageLayout>\n`);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
 	assert.equal(
-		singleUseFindings(cfg).some(finding => finding.name === 'SiteLayout'),
+		singleUseFindings(cfg).some(f => f.name === 'SiteLayout'),
 		false,
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
@@ -1136,7 +1136,7 @@ test('single-use analysis recognizes default exports consumed by Astro frontmatt
 	fixtureFile(root, 'src/page.astro', `---\nimport Marquee from './Marquee';\n---\n<Marquee client:load />\n`);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
 	assert.equal(
-		singleUseFindings(cfg).some(finding => finding.name === 'Marquee'),
+		singleUseFindings(cfg).some(f => f.name === 'Marquee'),
 		false,
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
@@ -1147,7 +1147,7 @@ test('unused Astro import syntax is not a framework consumer', () => {
 	fixtureFile(root, 'src/admin.tsx', `export function AdminPage() { return null; }\nvoid AdminPage;\n`);
 	fixtureFile(root, 'src/index.astro', `---\nimport { AdminPage } from './admin';\n---\n<p>Ready</p>\n`);
 	assert.equal(
-		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx', '.astro'] })).some(finding => finding.name === 'AdminPage'),
+		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx', '.astro'] })).some(f => f.name === 'AdminPage'),
 		true,
 	);
 });
@@ -1156,7 +1156,7 @@ test('single-use analysis includes exports unless an external framework consumer
 	fixtureFile(root, 'src/main.ts', `export function parseReport() { return { ok: true }; }\nwrite(parseReport());\n`);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		singleUseFindings(cfg).map(({ name, decision }) => [name, decision]),
+		singleUseFindings(cfg).map(({ name: n, decision: d }) => [n, d]),
 		[['parseReport', 'REVIEW']],
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
@@ -1169,7 +1169,7 @@ test('package entry exports are preserved without exempting private declarations
 	fixtureFile(root, 'tsconfig.json', JSON.stringify({ compilerOptions: { rootDir: 'src', outDir: 'dist' }, include: ['src'] }));
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		singleUseFindings(cfg).map(({ name }) => name),
+		singleUseFindings(cfg).map(({ name: n }) => n),
 		['formatInternal'],
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
@@ -1183,7 +1183,7 @@ test('package entry barrels protect declarations re-exported from their source m
 	fixtureFile(root, 'tsconfig.json', JSON.stringify({ compilerOptions: { rootDir: 'src', outDir: 'dist' }, include: ['src'] }));
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.equal(
-		singleUseFindings(cfg).some(({ name }) => name === 'parseReport'),
+		singleUseFindings(cfg).some(({ name: n }) => n === 'parseReport'),
 		false,
 	);
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
@@ -1196,7 +1196,7 @@ test('package-local tsconfig remains preferred over the shared configRoot tsconf
 	fixtureFile(root, 'packages/widget/config/tsconfig.json', JSON.stringify({ compilerOptions: { rootDir: '../src', outDir: '../dist' }, include: ['../src'] }));
 	fixtureFile(root, 'tooling/tsconfig.json', JSON.stringify({ compilerOptions: { rootDir: '../packages/widget/src', outDir: '../packages/widget/lib' }, include: ['../packages/widget/src'] }));
 	assert.deepEqual(
-		singleUseFindings(createQualityCfg({ root, configRoot: 'tooling', sourceRoots: ['packages/widget/src'], extensions: ['.ts'] })).map(({ name }) => name),
+		singleUseFindings(createQualityCfg({ root, configRoot: 'tooling', sourceRoots: ['packages/widget/src'], extensions: ['.ts'] })).map(({ name: n }) => n),
 		['formatInternal'],
 	);
 });
@@ -1235,7 +1235,7 @@ test('single-use directory skips exclude candidates but retain their references'
 	fixtureFile(root, 'src/app.ts', "import { sharedValue } from './shared.js';\nvoid sharedValue;\n");
 	fixtureFile(root, 'src/generated/reference.ts', "import { sharedValue } from '../shared.js';\nvoid sharedValue;\n");
 	assert.equal(
-		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], singleUse: { skippedDirectories: ['src/generated'] } })).some(finding => finding.name === 'sharedValue'),
+		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], singleUse: { skippedDirectories: ['src/generated'] } })).some(f => f.name === 'sharedValue'),
 		false,
 	);
 });
@@ -1244,7 +1244,7 @@ test('single-use analysis includes candidates in every configured directory', ()
 	fixtureFile(root, 'src/hygiene/internal.ts', 'const internalOnly = 1;\nvoid internalOnly;\n');
 	fixtureFile(root, 'src/shared.ts', 'export const sharedValue = 1;\n');
 	fixtureFile(root, 'src/hygiene/consumer.ts', "import { sharedValue } from '../shared.js';\nvoid sharedValue;\n");
-	const names = singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).map(finding => finding.name);
+	const names = singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).map(f => f.name);
 	assert.ok(names.includes('internalOnly'));
 	assert.ok(names.includes('sharedValue'));
 });
@@ -1287,7 +1287,7 @@ void [updateInline, updateNamed];
 `,
 	);
 	assert.equal(
-		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).some(finding => ['inlineSnapshot', 'namedSnapshot'].includes(finding.name)),
+		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).some(f => ['inlineSnapshot', 'namedSnapshot'].includes(f.name)),
 		false,
 	);
 });
@@ -1299,7 +1299,7 @@ test('single-use analysis keeps cross-file closures and write-target values inta
 	assert.deepEqual(
 		singleUseFindings(cfg)
 			.filter(f => ['addOffset', 'position'].includes(f.name))
-			.map(({ name, decision }) => [name, decision]),
+			.map(({ name: n, decision: d }) => [n, d]),
 		[
 			['addOffset', 'REVIEW'],
 			['position', 'REVIEW'],
@@ -1321,7 +1321,7 @@ void onChange;
 `,
 	);
 	assert.equal(
-		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).some(finding => finding.name === 'value'),
+		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).some(f => f.name === 'value'),
 		false,
 	);
 });
@@ -1341,7 +1341,7 @@ void onChange;
 `,
 	);
 	assert.equal(
-		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).some(finding => finding.name === 'value'),
+		singleUseFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).some(f => f.name === 'value'),
 		false,
 	);
 });
@@ -1361,14 +1361,14 @@ test('single-use fixing leaves documented type declarations and their comments i
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.equal(fixSingleUseDeclarations(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), orig);
-	const finding = singleUseFindings(cfg).find(candidate => candidate.name === 'ImportGroup');
+	const finding = singleUseFindings(cfg).find(c => c.name === 'ImportGroup');
 	assert.equal(finding?.decision, 'REVIEW');
 	assert.equal(finding?.autofixable, false);
 	assert.match(finding?.reason ?? '', /authored documentation and requires agent review/);
-	const contextFinding = singleUseFindings(cfg).find(candidate => candidate.name === 'FlowMenuContext');
-	assert.equal(contextFinding?.decision, 'REVIEW');
-	assert.equal(contextFinding?.autofixable, false);
-	assert.match(contextFinding?.reason ?? '', /authored documentation and requires agent review/);
+	const ctxFinding = singleUseFindings(cfg).find(c => c.name === 'FlowMenuContext');
+	assert.equal(ctxFinding?.decision, 'REVIEW');
+	assert.equal(ctxFinding?.autofixable, false);
+	assert.match(ctxFinding?.reason ?? '', /authored documentation and requires agent review/);
 });
 test('single-use fixer reports functions in call, JSX, and type-query positions for review', () => {
 	const root = fixtureRoot('hygiene-single-use-context-');
@@ -1487,12 +1487,12 @@ test('malformed, detached, and stale single-use exceptions remain findings', () 
 test('autofix removes only attached stale or duplicate single-use markers', () => {
 	const root = fixtureRoot('hygiene-single-use-ignore-autofix-');
 	// hygiene-ignore single-use -- Keep the multi-marker fixture text intact for post-fix assertions.
-	const source = `function unused() { return 1; } // hygiene-ignore single-use -- No in-scope consumer remains.\nfunction active() { return 2; } // hygiene-ignore single-use -- Preserve the named boundary.\nexport const result = active();\nconst malformed = 3; // hygiene-ignore single-use --\nexport const malformedResult = malformed;\n`;
-	fixtureFile(root, 'src/main.ts', source);
+	const src = `function unused() { return 1; } // hygiene-ignore single-use -- No in-scope consumer remains.\nfunction active() { return 2; } // hygiene-ignore single-use -- Preserve the named boundary.\nexport const result = active();\nconst malformed = 3; // hygiene-ignore single-use --\nexport const malformedResult = malformed;\n`;
+	fixtureFile(root, 'src/main.ts', src);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	const initial = singleUseFindings(cfg);
-	assert.equal(initial.filter(finding => finding.name === 'single-use-ignore').length, 2);
-	assert.equal(initial.filter(finding => finding.name === 'single-use-ignore' && finding.autofixable).length, 1);
+	assert.equal(initial.filter(f => f.name === 'single-use-ignore').length, 2);
+	assert.equal(initial.filter(f => f.name === 'single-use-ignore' && f.autofixable).length, 1);
 	assert.equal(fixSingleUseDeclarations(cfg), 1);
 	const updated = fixtureText(root, 'src/main.ts');
 	assert.doesNotMatch(updated, /unused\(\).*hygiene-ignore/);
@@ -1503,10 +1503,10 @@ test('autofix removes only attached stale or duplicate single-use markers', () =
 test('autofix removes a duplicate trailing marker while retaining the active marker', () => {
 	const root = fixtureRoot('hygiene-single-use-ignore-duplicate-');
 	// hygiene-ignore single-use -- Keep the duplicate-marker fixture text intact for post-fix assertions.
-	const source = `// hygiene-ignore single-use -- Preserve this named boundary.\nfunction boundary() { return 1; } // hygiene-ignore single-use -- Duplicate marker.\nexport const result = boundary();\n`;
-	fixtureFile(root, 'src/main.ts', source);
+	const src = `// hygiene-ignore single-use -- Preserve this named boundary.\nfunction boundary() { return 1; } // hygiene-ignore single-use -- Duplicate marker.\nexport const result = boundary();\n`;
+	fixtureFile(root, 'src/main.ts', src);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.ok(singleUseFindings(cfg).some(finding => finding.name === 'single-use-ignore' && finding.autofixable));
+	assert.ok(singleUseFindings(cfg).some(f => f.name === 'single-use-ignore' && f.autofixable));
 	assert.equal(fixSingleUseDeclarations(cfg), 1);
 	const updated = fixtureText(root, 'src/main.ts');
 	assert.match(updated, /hygiene-ignore single-use -- Preserve this named boundary/);

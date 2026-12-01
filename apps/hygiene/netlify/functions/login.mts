@@ -7,7 +7,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { cookieSecurityAttribute } from '../../src/lib/server/auth.js';
+import { cookieSecurityAttr } from '../../src/lib/server/auth.js';
 import { randomBytes } from 'node:crypto';
 
 /*//////////////////////////////////////////////////
@@ -30,6 +30,6 @@ export default async function handler(): Promise<Response> {
 	url.searchParams.set('state', state);
 	return new Response(null, {
 		status: 302,
-		headers: { Location: url.toString(), 'Set-Cookie': `terra_hygiene_state=${state}; Path=/api/callback; HttpOnly${cookieSecurityAttribute(origin)}; SameSite=Lax; Max-Age=600` },
+		headers: { Location: url.toString(), 'Set-Cookie': `terra_hygiene_state=${state}; Path=/api/callback; HttpOnly${cookieSecurityAttr(origin)}; SameSite=Lax; Max-Age=600` },
 	});
 }

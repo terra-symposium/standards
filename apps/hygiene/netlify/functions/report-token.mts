@@ -7,7 +7,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { canReadRepository, session } from '../../src/lib/server/auth.js';
+import { canReadRepo, session } from '../../src/lib/server/auth.js';
 import { db } from '../../src/lib/server/db.js';
 import { hashReportToken } from '../../src/lib/server/report-auth.js';
 import { randomBytes } from 'node:crypto';
@@ -34,7 +34,7 @@ export default async function handler(request: Request): Promise<Response> {
 	const sql = db();
 	const repo = (await sql`SELECT id, owner, name, installation_id FROM repositories WHERE id = ${id} AND active`)[0] as
 		{ id: number; owner: string; name: string; installation_id: number } | undefined;
-	if (!repo || !(await canReadRepository(user, repo))) return new Response('Repository not found', { status: 404 });
+	if (!repo || !(await canReadRepo(user, repo))) return new Response('Repository not found', { status: 404 });
 	const token = randomBytes(32).toString('base64url');
 	await sql`UPDATE repositories SET report_token_hash = ${hashReportToken(token)}, updated_at = now() WHERE id = ${id}`;
 	return Response.json({ token }, { headers: { 'Cache-Control': 'no-store' } });

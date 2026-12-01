@@ -76,7 +76,7 @@ test('Node reporter reports nested cases once and ignores suite and child output
 	]);
 	assert.equal(rendered.output, '  [SKIP] nested skip\n[FAIL] top failure — failure\nNode tests: 2 passed, 1 failed, 1 skipped\n');
 	assert.deepEqual(
-		[...rendered.progress.matchAll(D_D_GU_REGEX())].map(([, count]) => count),
+		[...rendered.progress.matchAll(D_D_GU_REGEX())].map(([, c]) => c),
 		['1/4', '2/4', '3/4', '4/4'],
 	);
 	assert.doesNotMatch(rendered.output, /captured child|group/);
@@ -110,7 +110,7 @@ test('Node reporter tracks concurrent, late-discovered cases and file-scoped ids
 	]);
 	assert.equal(rendered.output, '[FAIL] slow case — failed after running concurrently\nNode tests: 2 passed, 1 failed, 0 skipped\n');
 	assert.deepEqual(
-		[...rendered.progress.matchAll(D_D_GU_REGEX())].map(([, count]) => count),
+		[...rendered.progress.matchAll(D_D_GU_REGEX())].map(([, c]) => c),
 		['1/2', '2/3', '3/3'],
 	);
 	assert.equal((rendered.progress.match(/\n/gu) ?? []).length, 1);

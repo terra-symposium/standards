@@ -24,49 +24,49 @@ Change type: Configuration.
 
 **Before**
 
-~~~ts
+```ts
 {
   "sourceRoots": ["src"]
 }
-~~~
+```
 
 **After**
 
-~~~ts
+```ts
 {
   "sourceRoots": ["src"],
   "languageProfiles": ["python"]
 }
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
-| Native tools | Pin and install profile tools in the consuming repository or CI image. |
+| Native tools   | Pin and install profile tools in the consuming repository or CI image.                                 |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Profiles | <code>languageProfiles</code> accepts <code>c</code>, <code>java</code>, and <code>python</code>. |
-| Scope | Profiles use shared roots, extensions, and exclusions. |
-| Executables | <code>tools</code> selects supported native tool locations. |
+| Setting     | Purpose                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| Profiles    | <code>languageProfiles</code> accepts <code>c</code>, <code>java</code>, and <code>python</code>. |
+| Scope       | Profiles use shared roots, extensions, and exclusions.                                            |
+| Executables | <code>tools</code> selects supported native tool locations.                                       |
 
-~~~json
+```json
 {
-  "languageProfiles": ["python"],
-  "sourceRoots": ["src"]
+	"languageProfiles": ["python"],
+	"sourceRoots": ["src"]
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -74,11 +74,11 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec language-checks | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec language-checks --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec language-checks              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec language-checks --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
@@ -87,12 +87,12 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | @terra-symposium/hygiene/languages | <code>runLanguageChecks</code>, <code>resolveLanguageProfiles</code>, <code>inspectLanguageProfileTool</code>, profile IDs, definitions, and capability maps. |
 | @terra-symposium/hygiene/languages/cli | CLI export; installed command: <code>language-checks</code>. |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { runLanguageChecks } from '@terra-symposium/hygiene/languages';
 
 runLanguageChecks(loadQualityConfig(), { fix: false });
-~~~
+```
 
 ## Checks and fixes
 

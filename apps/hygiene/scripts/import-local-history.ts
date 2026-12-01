@@ -34,11 +34,11 @@ HELPERS
  *
  * @returns The option value after validation.
  */
-function option(name: string): string {
+function opt(name: string): string {
 	const index = args.indexOf(name);
-	const value = args[index + 1];
-	if (index < 0 || !value || value.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
-	return value;
+	const val = args[index + 1];
+	if (index < 0 || !val || val.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
+	return val;
 }
 
 /**
@@ -63,9 +63,9 @@ function git(root: string, args: string[]): string {
 void (async (): Promise<void> => {
 	const localEnv = resolve(fileURLToPath(new URL('..', import.meta.url)), '.env.local');
 	if (existsSync(localEnv)) process.loadEnvFile(localEnv);
-	const repo = option('--repository');
-	const checkout = resolve(option('--checkout'));
-	const branch = option('--branch');
+	const repo = opt('--repository');
+	const checkout = resolve(opt('--checkout'));
+	const branch = opt('--branch');
 	if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error('Repository must use owner/name format.');
 	if (!/^[A-Za-z0-9._/-]{1,100}$/.test(branch) || branch.includes('..') || branch.startsWith('/')) throw new Error('Invalid branch name.');
 	if (/(?:github\.com[:/])([^/]+\/[^/]+?)(?:\.git)?$/i.exec(git(checkout, ['remote', 'get-url', 'origin']))?.[1]?.toLowerCase() !== repo.toLowerCase())

@@ -5,9 +5,7 @@ description: Find canonical agent workflows across the Desktop repositories.
 
 # Agent skill catalog
 
-This inventory is generated from repository Docs pages marked `skill: true`.
-Edit the owning Docs page, then run `pnpm run skills:catalog` from Standards to refresh the central inventory and Standards-local list. Use `python3 scripts/skills_catalog.py --all-repositories` only when refreshing every repository-local list is intended.
-Shared Standards skills are also packaged in the Terra skills plugin.
+This inventory is generated from repository Docs pages marked `skill: true`. Edit the owning Docs page, then run `pnpm run skills:catalog` from Standards to refresh the central inventory and Standards-local list. Use `python3 scripts/skills_catalog.py --all-repositories` only when refreshing every repository-local list is intended. Shared Standards skills are also packaged in the Terra skills plugin.
 
 ## Install shared skills locally
 
@@ -18,9 +16,7 @@ codex plugin marketplace add /absolute/path/to/standards
 codex plugin add terra-skills@terra-skills-local
 ```
 
-The versioned plugin is built from Docs-authored generated `.agents/skills/` files into `dist/`.
-The local marketplace uses that generated bundle. Rebuild and refresh it after edits.
-Cloud availability requires publishing the plugin to a workspace or reachable marketplace.
+The versioned plugin is built from Docs-authored generated `.agents/skills/` files into `dist/`. The local marketplace uses that generated bundle. Rebuild and refresh it after edits. Cloud availability requires publishing the plugin to a workspace or reachable marketplace.
 
 | Repository | Skill | Use it for | Canonical source | Availability |
 | --- | --- | --- | --- | --- |

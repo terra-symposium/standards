@@ -20,6 +20,8 @@ import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core'
 CONFIG
 //////////////////////////////////////////////////*/
 
+const TSX_JSX_U_REGEX = /\.(?:tsx|jsx)$/u;
+
 // REGEX
 const R_U_REGEX = /\r$/u;
 const C_M_JS_JSX_TS_TSX_U_REGEX = /\.(?:astro|(?:c|m)?(?:js|jsx|ts|tsx))$/u;
@@ -149,14 +151,8 @@ const aliasTgt = (n: ts.Expression): ts.Identifier | ts.PropertyAccessExpression
  */
 function isStableLocalBinding(symbol: ts.Symbol): boolean {
 	if (symbol.flags & ts.SymbolFlags.Alias) return false;
-	const declaration = symbol.valueDeclaration;
-	const list = (
-		declaration && ts.isVariableDeclaration(declaration)
-			? declaration
-			: declaration && ts.isBindingElement(declaration) && ts.isVariableDeclaration(declaration.parent.parent)
-				? declaration.parent.parent
-				: undefined
-	)?.parent;
+	const dec = symbol.valueDeclaration;
+	const list = (dec && ts.isVariableDeclaration(dec) ? dec : dec && ts.isBindingElement(dec) && ts.isVariableDeclaration(dec.parent.parent) ? dec.parent.parent : undefined)?.parent;
 	return Boolean(list && ts.isVariableDeclarationList(list) && (list.flags & ts.NodeFlags.Const) !== 0);
 }
 
@@ -221,7 +217,7 @@ export function callbackAlias(name: string, reserved: string[] = [], collection 
 	const preferred = CALLBACK_ALIASES[name.toLowerCase() as keyof typeof CALLBACK_ALIASES];
 	if (preferred && !reserved.includes(preferred)) return preferred;
 	if (!collection) return name;
-	return [...name.toLowerCase()].find(char => /[a-z]/u.test(char) && !reserved.includes(char)) ?? name;
+	return [...name.toLowerCase()].find(c => /[a-z]/u.test(c) && !reserved.includes(c)) ?? name;
 }
 
 /**
@@ -346,39 +342,39 @@ function callbackKind(n: ts.Identifier): RenameKind | undefined {
 			break;
 		}
 	}
-	const declarations: ts.Identifier[] = [];
+	const decs: ts.Identifier[] = [];
 
 	const collectBinding = (name: ts.BindingName): void => {
-		if (ts.isIdentifier(name)) declarations.push(name);
+		if (ts.isIdentifier(name)) decs.push(name);
 		else for (const el of name.elements) if (ts.isBindingElement(el)) collectBinding(el.name);
 	};
 	for (const p of callback.parameters) collectBinding(p.name);
 	// hygiene-ignore single-use -- Build declaration names once before the recursive reserved-name visitor runs.
-	const declarationNames = new Set(declarations.map(d => d.text));
+	const decNames = new Set(decs.map(d => d.text));
 	const reserved = new Set<string>();
 
 	const collect = (child: ts.Node): void => {
-		if (ts.isIdentifier(child) && !declarationNames.has(child.text)) reserved.add(child.text);
+		if (ts.isIdentifier(child) && !decNames.has(child.text)) reserved.add(child.text);
 		ts.forEachChild(child, collect);
 	};
 	collect(callback);
-	const paramIndex = (declaration: ts.Identifier): boolean => {
-		const declarationParam = ts.findAncestor(declaration, ts.isParameter);
-		return !!declarationParam && callback.parameters.indexOf(declarationParam) === 1 && declaration.text === 'index';
+	const paramIndex = (dec: ts.Identifier): boolean => {
+		const decParam = ts.findAncestor(dec, ts.isParameter);
+		return !!decParam && callback.parameters.indexOf(decParam) === 1 && dec.text === 'index';
 	};
-	const initialAlias = (declaration: ts.Identifier): string => renameId(declaration.text, { callback: true, collection, numericIndex: paramIndex(declaration) });
+	const initialAlias = (dec: ts.Identifier): string => renameId(dec.text, { callback: true, collection, numericIndex: paramIndex(dec) });
 	// Keep unshortened names and names already used in the callback body available
 	// before assigning initials, so collisions are resolved consistently by order.
-	const fixedDeclarations = new Set(declarations.filter(d => initialAlias(d) === d.text));
-	for (const declaration of fixedDeclarations) reserved.add(declaration.text);
-	for (const declaration of declarations) {
+	const fixedDecs = new Set(decs.filter(d => initialAlias(d) === d.text));
+	for (const declaration of fixedDecs) reserved.add(declaration.text);
+	for (const declaration of decs) {
 		const numericIndex = paramIndex(declaration);
 		if (declaration === n) {
 			const tgtReserved = new Set(reserved);
-			if (fixedDeclarations.has(declaration)) tgtReserved.delete(declaration.text);
+			if (fixedDecs.has(declaration)) tgtReserved.delete(declaration.text);
 			return { callback: true, collection, numericIndex, reserved: [...tgtReserved] };
 		}
-		if (!fixedDeclarations.has(declaration)) reserved.add(renameId(declaration.text, { callback: true, collection, numericIndex, reserved: [...reserved] }));
+		if (!fixedDecs.has(declaration)) reserved.add(renameId(declaration.text, { callback: true, collection, numericIndex, reserved: [...reserved] }));
 	}
 	return undefined;
 }
@@ -390,7 +386,7 @@ function callbackKind(n: ts.Identifier): RenameKind | undefined {
  *
  * @return `true` when the declaration is a supported callback parameter.
  */
-export function isCallbackDeclaration(node: ts.Identifier): boolean {
+export function isCallbackDec(node: ts.Identifier): boolean {
 	return callbackKind(node) !== undefined;
 }
 
@@ -401,7 +397,7 @@ export function isCallbackDeclaration(node: ts.Identifier): boolean {
  *
  * @return Concise name appropriate for the declaration's scope and callback role.
  */
-export function renameDeclaration(n: ts.Identifier): string {
+export function renameDec(n: ts.Identifier): string {
 	if (n.text === 'event' && ts.isVariableDeclaration(n.parent) && ts.isVariableDeclarationList(n.parent.parent) && ts.isForOfStatement(n.parent.parent.parent)) return 'e';
 	return renameId(n.text, callbackKind(n));
 }
@@ -409,18 +405,18 @@ export function renameDeclaration(n: ts.Identifier): string {
 /**
  * Checks whether a parameter rename would capture a free reference in its default initializer.
  *
- * @param declaration Parameter identifier being considered for renaming.
+ * @param dec Parameter identifier being considered for renaming.
  * @param suggestion Proposed parameter name.
  * @param checker TypeScript checker used to distinguish outer references from initializer-local bindings.
  *
  * @return Whether the initializer contains a reference that the proposed parameter would shadow.
  */
-export function parameterRenameCapturesDefault(declaration: ts.Identifier, suggestion: string, checker: ts.TypeChecker): boolean {
-	if (!ts.isParameter(declaration.parent) || !declaration.parent.initializer) return false;
-	const init = declaration.parent.initializer;
+export function parameterRenameCapturesDefault(dec: ts.Identifier, suggestion: string, checker: ts.TypeChecker): boolean {
+	if (!ts.isParameter(dec.parent) || !dec.parent.initializer) return false;
+	const init = dec.parent.initializer;
 	const withinInit = (node: ts.Node): boolean => {
-		for (let current: ts.Node | undefined = node; current; current = current.parent) {
-			if (current === init) return true;
+		for (let curr: ts.Node | undefined = node; curr; curr = curr.parent) {
+			if (curr === init) return true;
 		}
 		return false;
 	};
@@ -436,8 +432,8 @@ export function parameterRenameCapturesDefault(declaration: ts.Identifier, sugge
 		if (captures) return;
 		if (ts.isIdentifier(node) && node.text === suggestion && !isPropName(node) && !ts.findAncestor(node.parent, ts.isTypeNode)) {
 			const symbol = ts.isShorthandPropertyAssignment(node.parent) ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node);
-			const declarations = symbol?.declarations ?? [];
-			if (!symbol || !declarations.length || declarations.some(srcDeclaration => !withinInit(srcDeclaration))) captures = true;
+			const decs = symbol?.declarations ?? [];
+			if (!symbol || !decs.length || decs.some(s => !withinInit(s))) captures = true;
 		}
 		ts.forEachChild(node, visit);
 	};
@@ -448,27 +444,27 @@ export function parameterRenameCapturesDefault(declaration: ts.Identifier, sugge
 /**
  * Checks whether a local rename would shadow an outer binding already referenced in its scope.
  *
- * @param declaration Identifier declaration being renamed.
+ * @param dec Identifier declaration being renamed.
  * @param suggestion Proposed local identifier.
  * @param checker TypeScript checker used to resolve existing references.
  *
  * @return Whether the new binding would capture a reference to an outer symbol.
  */
-function renameCapturesOuterReference(declaration: ts.Identifier, suggestion: string, checker: ts.TypeChecker): boolean {
-	const scope = declarationScope(declaration);
+function renameCapturesOuterReference(dec: ts.Identifier, suggestion: string, checker: ts.TypeChecker): boolean {
+	const scope = decScope(dec);
 	const scopeContains = (outer: ts.Node, inner: ts.Node): boolean => {
-		for (let current: ts.Node | undefined = inner; current; current = current.parent) if (current === outer) return true;
+		for (let curr: ts.Node | undefined = inner; curr; curr = curr.parent) if (curr === outer) return true;
 		return false;
 	};
 	const symbolScope = (symbol: ts.Symbol): ts.Node | undefined => {
-		for (const symbolDeclaration of symbol.declarations ?? []) {
-			const candidate = (symbolDeclaration as ts.NamedDeclaration).name;
+		for (const symbolDec of symbol.declarations ?? []) {
+			const candidate = (symbolDec as ts.NamedDeclaration).name;
 			const name = candidate && ts.isIdentifier(candidate) ? candidate : undefined;
-			if (name) return declarationScope(name);
+			if (name) return decScope(name);
 		}
 		return undefined;
 	};
-	const declSymbol = checker.getSymbolAtLocation(declaration);
+	const declSymbol = checker.getSymbolAtLocation(dec);
 	let captures = false;
 	const visit = (node: ts.Node): void => {
 		if (captures) return;
@@ -479,8 +475,8 @@ function renameCapturesOuterReference(declaration: ts.Identifier, suggestion: st
 				((ts.isPropertyAssignment(node.parent) || ts.isMethodDeclaration(node.parent) || ts.isMethodSignature(node.parent) || ts.isPropertyDeclaration(node.parent)) && node.parent.name === node)
 			)) {
 				const symbol = ts.isShorthandPropertyAssignment(node.parent) ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node);
-				const targetScope = symbol && symbol !== declSymbol ? symbolScope(symbol) : undefined;
-				if (targetScope && targetScope !== scope && scopeContains(targetScope, scope)) captures = true;
+				const tgtScope = symbol && symbol !== declSymbol ? symbolScope(symbol) : undefined;
+				if (tgtScope && tgtScope !== scope && scopeContains(tgtScope, scope)) captures = true;
 			}
 		}
 		ts.forEachChild(node, visit);
@@ -497,7 +493,7 @@ function renameCapturesOuterReference(declaration: ts.Identifier, suggestion: st
  * @return `true` when at least one token has a configured concise form.
  */
 export function hasReplacement(name: string): boolean {
-	return identifierTokens(name).some(token => Object.hasOwn(REPLACEMENTS, token.toLowerCase()));
+	return identifierTokens(name).some(t => Object.hasOwn(REPLACEMENTS, t.toLowerCase()));
 }
 
 /**
@@ -545,17 +541,17 @@ export function isApprovedId(name: string, kind: RenameKind = {}): boolean {
  *
  * @return `true` when all references can be updated as a repository-local rename.
  */
-export function isRenamableDeclaration(n: ts.Identifier): boolean {
+export function isRenamableDec(n: ts.Identifier): boolean {
 	if (
 		ts.isParameter(n.parent) &&
 		n.parent.modifiers?.some(m => [ts.SyntaxKind.PublicKeyword, ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.ProtectedKeyword, ts.SyntaxKind.ReadonlyKeyword].includes(m.kind))
 	)
 		return false;
-	const declaration = ts.findAncestor(n.parent, (a): a is ts.VariableDeclaration | ts.ParameterDeclaration => ts.isVariableDeclaration(a) || ts.isParameter(a));
+	const dec = ts.findAncestor(n.parent, (a): a is ts.VariableDeclaration | ts.ParameterDeclaration => ts.isVariableDeclaration(a) || ts.isParameter(a));
 	return (
 		(ts.isVariableDeclaration(n.parent) && n.parent.name === n) ||
 		(ts.isParameter(n.parent) && n.parent.name === n) ||
-		(ts.isBindingElement(n.parent) && n.parent.name === n && !!declaration) ||
+		(ts.isBindingElement(n.parent) && n.parent.name === n && !!dec) ||
 		(ts.isFunctionDeclaration(n.parent) && n.parent.name === n) ||
 		(ts.isFunctionExpression(n.parent) && n.parent.name === n) ||
 		(ts.isClassDeclaration(n.parent) && n.parent.name === n) ||
@@ -572,7 +568,7 @@ export function isRenamableDeclaration(n: ts.Identifier): boolean {
  *
  * @return The nearest function-like scope, or the source file when no function owns it.
  */
-export function declarationScope(n: ts.Identifier): ts.Node {
+export function decScope(n: ts.Identifier): ts.Node {
 	let scope: ts.Node =
 		(ts.isFunctionDeclaration(n.parent) || ts.isClassDeclaration(n.parent) || ts.isInterfaceDeclaration(n.parent) || ts.isTypeAliasDeclaration(n.parent)) && n.parent.name === n
 			? n.parent.parent
@@ -610,11 +606,11 @@ export function declarationScope(n: ts.Identifier): ts.Node {
 export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): NamingFinding[] {
 	const protectedNames = new Set([...PROTECTED_IDENTIFIERS, ...(cfg.protectedIdentifiers ?? [])]);
 	const findings: NamingFinding[] = [];
-	const files = (analysis?.files ?? srcFiles(cfg)).filter(file => C_M_JS_JSX_TS_TSX_U_REGEX.test(file));
+	const files = (analysis?.files ?? srcFiles(cfg)).filter(f => C_M_JS_JSX_TS_TSX_U_REGEX.test(f));
 	const program =
 		analysis?.program ??
 		ts.createProgram({
-			rootNames: files.filter(file => CODE_EXTS.has(file.slice(file.lastIndexOf('.')))),
+			rootNames: files.filter(f => CODE_EXTS.has(f.slice(f.lastIndexOf('.')))),
 			options: {
 				allowNonTsExtensions: true,
 				allowJs: true,
@@ -640,12 +636,12 @@ export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): Nam
 		const safetyByScope = new Map<ts.Node, { declared: Set<string>; proposals: Map<string, number> }>();
 
 		const collect = (n: ts.Node): void => {
-			if (ts.isIdentifier(n) && isRenamableDeclaration(n)) {
-				const scope = declarationScope(n);
+			if (ts.isIdentifier(n) && isRenamableDec(n)) {
+				const scope = decScope(n);
 				const safety = safetyByScope.get(scope) ?? { declared: new Set<string>(), proposals: new Map<string, number>() };
 				safety.declared.add(n.text);
-				const suggestion = renameDeclaration(n);
-				if (!n.text.startsWith('_') && suggestion !== n.text && !isCallbackDeclaration(n)) safety.proposals.set(suggestion, (safety.proposals.get(suggestion) ?? 0) + 1);
+				const suggestion = renameDec(n);
+				if (!n.text.startsWith('_') && suggestion !== n.text && !isCallbackDec(n)) safety.proposals.set(suggestion, (safety.proposals.get(suggestion) ?? 0) + 1);
 				safetyByScope.set(scope, safety);
 			}
 			ts.forEachChild(n, collect);
@@ -653,9 +649,9 @@ export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): Nam
 		collect(file);
 
 		const inspect = (n: ts.Node): void => {
-			if (ts.isIdentifier(n) && isRenamableDeclaration(n) && !n.text.startsWith('_') && !protectedNames.has(n.text)) {
-				const suggestion = renameDeclaration(n);
-				const safety = safetyByScope.get(declarationScope(n));
+			if (ts.isIdentifier(n) && isRenamableDec(n) && !n.text.startsWith('_') && !protectedNames.has(n.text)) {
+				const suggestion = renameDec(n);
+				const safety = safetyByScope.get(decScope(n));
 				if (suggestion !== n.text && parameterRenameCapturesDefault(n, suggestion, checker)) {
 					findings.push({
 						file: displayPath(cfg, f),
@@ -668,7 +664,7 @@ export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): Nam
 					});
 					return;
 				}
-				if (!isCallbackDeclaration(n) && (safety?.declared.has(suggestion) || (safety?.proposals.get(suggestion) ?? 0) > 1 || renameCapturesOuterReference(n, suggestion, checker))) return;
+				if (!isCallbackDec(n) && (safety?.declared.has(suggestion) || (safety?.proposals.get(suggestion) ?? 0) > 1 || renameCapturesOuterReference(n, suggestion, checker))) return;
 				if (suggestion !== n.text) findings.push({ file: displayPath(cfg, f), name: n.text, suggestion, severity: 'error', start: srcOffset + n.getStart(file) });
 			}
 			ts.forEachChild(n, inspect);
@@ -718,7 +714,7 @@ function isAstroCallbackFinding(file: string, src: string, start: number): boole
 	const ast = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 	let found = false;
 	const inspect = (node: ts.Node): void => {
-		if (ts.isIdentifier(node) && node.getStart(ast) === start && isCallbackDeclaration(node)) found = true;
+		if (ts.isIdentifier(node) && node.getStart(ast) === start && isCallbackDec(node)) found = true;
 		if (!found) ts.forEachChild(node, inspect);
 	};
 	inspect(ast);
@@ -759,15 +755,15 @@ export function fixNaming(cfg: QualityCfg): number {
 		if (keyed.size) edits.set(absoluteFile, keyed);
 	}
 	if (!findings.length && !edits.size) return 0;
-	const virtualSrcs = new Map([...virtualFiles].map(([file, entry]) => [file, entry.source]));
+	const virtualSrcs = new Map([...virtualFiles].map(([f, e]) => [f, e.source]));
 	const fileNames = new Set(
-		files.map(file => {
-			const absoluteFile = resolve(cfg.root, file);
+		files.map(f => {
+			const absoluteFile = resolve(cfg.root, f);
 			return astroByFile.get(absoluteFile)?.virtualFile ?? absoluteFile;
 		}),
 	);
 	// hygiene-ignore single-use -- Keep one compiler-options object for every language-service host callback.
-	const options: ts.CompilerOptions = {
+	const opts: ts.CompilerOptions = {
 		allowJs: true,
 		checkJs: false,
 		jsx: ts.JsxEmit.Preserve,
@@ -779,7 +775,7 @@ export function fixNaming(cfg: QualityCfg): number {
 	const service = findings.length
 		? ts.createLanguageService(
 				{
-					getCompilationSettings: () => options,
+					getCompilationSettings: () => opts,
 					getScriptFileNames: () => [...fileNames],
 					getScriptVersion: () => '0',
 					getScriptSnapshot: f => {
@@ -817,7 +813,7 @@ export function fixNaming(cfg: QualityCfg): number {
 					virtual?.source ?? readFileSync(file, 'utf8'),
 					ts.ScriptTarget.Latest,
 					true,
-					/\.(?:tsx|jsx)$/u.test(locationFile) ? ts.ScriptKind.TSX : /\.(?:mjs|cjs|js)$/u.test(locationFile) ? ts.ScriptKind.JS : ts.ScriptKind.TS,
+					TSX_JSX_U_REGEX.test(locationFile) ? ts.ScriptKind.TSX : /\.(?:mjs|cjs|js)$/u.test(locationFile) ? ts.ScriptKind.JS : ts.ScriptKind.TS,
 				);
 				const collectIdentifiers = (node: ts.Node): void => {
 					if (ts.isJSDoc(node)) return;
@@ -866,7 +862,7 @@ export function fixNaming(cfg: QualityCfg): number {
  */
 function parameterTagEdits(file: string, virtual: { offset: number; source: string } | undefined, findings: NamingFinding[]): Array<{ start: number; length: number; text: string }> {
 	const text = virtual?.source ?? readFileSync(file, 'utf8');
-	const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, /\.(?:tsx|jsx)$/u.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+	const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, TSX_JSX_U_REGEX.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 	const findingByStart = new Map(findings.map(f => [f.start - (virtual?.offset ?? 0), f.suggestion]));
 	const seen = new Set<number>();
 	const edits: Array<{ start: number; length: number; text: string }> = [];
@@ -887,11 +883,11 @@ function parameterTagEdits(file: string, virtual: { offset: number; source: stri
 				if (seen.has(tagStart)) continue;
 				seen.add(tagStart);
 				const name = tag.name.text;
-				const bound = ids.find(id => id.text === name || (ts.isBindingElement(id.parent) && id.parent.propertyName && ts.isIdentifier(id.parent.propertyName) && id.parent.propertyName.text === name));
+				const bound = ids.find(i => i.text === name || (ts.isBindingElement(i.parent) && i.parent.propertyName && ts.isIdentifier(i.parent.propertyName) && i.parent.propertyName.text === name));
 				const suggestion = bound ? findingByStart.get(bound.getStart(src)) : undefined;
 				const alias = bound && ts.isBindingElement(bound.parent) && bound.parent.propertyName && ts.isIdentifier(bound.parent.propertyName) ? bound.text : undefined;
 				const replacement = suggestion ?? alias ?? (bound ? name : renameId(name, { numericIndex: numericIndex && name === 'index' }));
-				if (replacement === name || (!suggestion && !ids.some(id => id.text === replacement))) continue;
+				if (replacement === name || (!suggestion && !ids.some(i => i.text === replacement))) continue;
 				const start = tagStart + (virtual?.offset ?? 0);
 				edits.push({ start, length: tag.name.end - tagStart, text: replacement });
 			}
@@ -953,9 +949,9 @@ export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | 
 				node.declarationList.declarations.length === 1 &&
 				ts.isIdentifier(node.declarationList.declarations[0].name)
 			) {
-				const declaration = node.declarationList.declarations[0];
-				const name = declaration.name as ts.Identifier;
-				const tgt = declaration.initializer && aliasTgt(declaration.initializer);
+				const dec = node.declarationList.declarations[0];
+				const name = dec.name as ts.Identifier;
+				const tgt = dec.initializer && aliasTgt(dec.initializer);
 				const symbol = tgt && checker.getSymbolAtLocation(name);
 				const targetSymbol = tgt
 					? (checker.getSymbolAtLocation(tgt) ??

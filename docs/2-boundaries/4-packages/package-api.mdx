@@ -25,33 +25,33 @@ Change type: API usage.
 
 **Before**
 
-~~~tsx
+```tsx
 <Report />
-~~~
+```
 
 **After**
 
-~~~tsx
+```tsx
 import { ErrorBoundary } from '@terra-symposium/boundaries/react';
 
-<ErrorBoundary fallback={error => <p role="alert">{error.message}</p>}>
-  <Report />
-</ErrorBoundary>
-~~~
+<ErrorBoundary fallback={error => <p role='alert'>{error.message}</p>}>
+	<Report />
+</ErrorBoundary>;
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add @terra-symposium/boundaries
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| React peers | React and React DOM 18 or newer for the React entry point. |
+| Requirement     | Value                                                                               |
+| --------------- | ----------------------------------------------------------------------------------- |
+| React peers     | React and React DOM 18 or newer for the React entry point.                          |
 | Framework peers | Install Astro or Next.js in the consuming application for their respective helpers. |
-| CLI | None. The package exposes runtime components and functions. |
+| CLI             | None. The package exposes runtime components and functions.                         |
 
 ## Configuration
 
@@ -75,27 +75,23 @@ No package-wide configuration file is required.
 
 ### API and exports
 
-| Entry point | Representative exports |
-| --- | --- |
-| <code>@terra-symposium/boundaries</code> | Package root re-exports the library APIs. |
-| <code>/react</code> | <code>ErrorBoundary</code>, <code>ErrorBoundaryProps</code>, <code>ErrorBoundaryState</code>, <code>ErrorReporter</code>, <code>withErrorBoundary</code>. |
-| <code>/astro</code> | <code>ErrorStatus</code>, <code>ErrorStatusCopy</code>, <code>ERROR_STATUS_COPY</code>, <code>errorStatusCopy</code>. |
-| <code>/astro-integration</code> | <code>terraErrorBoundaryIntegration()</code>. |
-| <code>/report</code> | <code>reportBoundaryError()</code>. |
-| <code>/astro-boundary</code> | <code>AstroErrorBoundary.astro</code>, for Astro component usage. |
-| <code>/next</code> | <code>NextRouteError</code>, <code>NextRouteErrorProps</code>, <code>errorDigest</code>. |
+| Entry point                              | Representative exports                                                                                                                                    |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <code>@terra-symposium/boundaries</code> | Package root re-exports the library APIs.                                                                                                                 |
+| <code>/react</code>                      | <code>ErrorBoundary</code>, <code>ErrorBoundaryProps</code>, <code>ErrorBoundaryState</code>, <code>ErrorReporter</code>, <code>withErrorBoundary</code>. |
+| <code>/astro</code>                      | <code>ErrorStatus</code>, <code>ErrorStatusCopy</code>, <code>ERROR_STATUS_COPY</code>, <code>errorStatusCopy</code>.                                     |
+| <code>/astro-integration</code>          | <code>terraErrorBoundaryIntegration()</code>.                                                                                                             |
+| <code>/report</code>                     | <code>reportBoundaryError()</code>.                                                                                                                       |
+| <code>/astro-boundary</code>             | <code>AstroErrorBoundary.astro</code>, for Astro component usage.                                                                                         |
+| <code>/next</code>                       | <code>NextRouteError</code>, <code>NextRouteErrorProps</code>, <code>errorDigest</code>.                                                                  |
 
-~~~tsx
+```tsx
 import { ErrorBoundary } from '@terra-symposium/boundaries/react';
 
-<ErrorBoundary
-  name="Report"
-  onError={(error, details) => console.error(error, details)}
-  fallback={() => <p role="alert">This report is unavailable.</p>}
->
-  <Report />
-</ErrorBoundary>
-~~~
+<ErrorBoundary name='Report' onError={(error, details) => console.error(error, details)} fallback={() => <p role='alert'>This report is unavailable.</p>}>
+	<Report />
+</ErrorBoundary>;
+```
 
 ## Checks and fixes
 

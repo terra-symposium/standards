@@ -24,43 +24,43 @@ Change type: API usage.
 
 **Before**
 
-~~~ts
+```ts
 const cfg = JSON.parse(readFileSync('quality.json', 'utf8'));
-~~~
+```
 
 **After**
 
-~~~ts
+```ts
 const cfg = loadQualityConfig();
 const files = workingSrcFiles(cfg);
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
-| CLI | None; Core is API-only. |
+| Requirement | Value                   |
+| ----------- | ----------------------- |
+| Runtime     | Node.js >=18.18         |
+| CLI         | None; Core is API-only. |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Source scope | <code>sourceRoots</code>, <code>includeRoots</code>, <code>extensions</code>, <code>skippedDirectories</code>, and <code>skippedFiles</code>. |
-| Config discovery | Loads root <code>quality.json</code>; falls back to <code>config/quality.json</code>. |
+| Setting          | Purpose                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source scope     | <code>sourceRoots</code>, <code>includeRoots</code>, <code>extensions</code>, <code>skippedDirectories</code>, and <code>skippedFiles</code>. |
+| Config discovery | Loads root <code>quality.json</code>; falls back to <code>config/quality.json</code>.                                                         |
 
-~~~json
+```json
 {
-  "sourceRoots": ["src"],
-  "extensions": [".ts", ".tsx"]
+	"sourceRoots": ["src"],
+	"extensions": [".ts", ".tsx"]
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -68,10 +68,10 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Focused checks | — | Core has no CLI. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context        | Command                                | Scope and effect                                                                                                    |
+| -------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Focused checks | —                                      | Core has no CLI.                                                                                                    |
+| Aggregate CI   | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
@@ -79,18 +79,18 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | --- | --- |
 | @terra-symposium/hygiene/core | <code>loadQualityConfig</code>, <code>qualityScope</code>, <code>createQualityAnalysis</code>, <code>srcFiles</code>, <code>workingSrcFiles</code>, and shared types. |
 
-~~~ts
+```ts
 import { loadQualityConfig, workingSrcFiles } from '@terra-symposium/hygiene/core';
 
 const cfg = loadQualityConfig();
 const files = workingSrcFiles(cfg);
-~~~
+```
 
 ## Checks and fixes
 
-| Check | Configuration | Finding | Fix mode | Read-only mode |
-| --- | --- | --- | --- | --- |
-| Standalone checks | None | Shared utilities only. | None. | No-op; no Core CLI. |
+| Check             | Configuration | Finding                | Fix mode | Read-only mode      |
+| ----------------- | ------------- | ---------------------- | -------- | ------------------- |
+| Standalone checks | None          | Shared utilities only. | None.    | No-op; no Core CLI. |
 
 === [Agent workflow: `quality/SKILL.md`]
 

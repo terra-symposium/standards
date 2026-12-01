@@ -9,7 +9,7 @@ IMPORTS
 
 // COMPONENTS
 import React, { Component } from 'react';
-import { reportBoundaryError } from '../lib/report.js';
+import { reportBoundaryErr } from '../lib/report.js';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -18,15 +18,15 @@ CONFIG
 /**
  * Receives a render error and boundary metadata for application-owned logging.
  */
-export type ErrorReporter = (err: Error, report: { name: string; componentStack: string | null }) => void;
+export type ErrReporter = (err: Error, report: { name: string; componentStack: string | null }) => void;
 /**
  * Configuration and child content accepted by the reusable React error boundary.
  */
-export type ErrorBoundaryProps = { children?: React.ReactNode; fallback?: (err: Error) => React.ReactNode; name?: string; resetKey?: string; onError?: ErrorReporter };
+export type ErrBoundaryProps = { children?: React.ReactNode; fallback?: (err: Error) => React.ReactNode; name?: string; resetKey?: string; onError?: ErrReporter };
 /**
  * Internal React state containing the current descendant render error, if any.
  */
-export type ErrorBoundaryState = { error: Error | null };
+export type ErrBoundaryState = { error: Error | null };
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -41,7 +41,7 @@ HELPERS
  *
  * @return A component with the same props that renders through an error boundary.
  */
-export function withErrorBoundary<P extends object>(CompToWrap: React.ComponentType<P>, name: string, onErr?: ErrorReporter): React.ComponentType<P> {
+export function withErrBoundary<P extends object>(CompToWrap: React.ComponentType<P>, name: string, onErr?: ErrReporter): React.ComponentType<P> {
 	/**
 	 * Renders the wrapped component inside the configured boundary.
 	 *
@@ -51,9 +51,9 @@ export function withErrorBoundary<P extends object>(CompToWrap: React.ComponentT
 	 */
 	function BoundedComp(props: P): React.JSX.Element {
 		return (
-			<ErrorBoundary name={name} onError={onErr}>
+			<ErrBoundary name={name} onError={onErr}>
 				<CompToWrap {...props} />
-			</ErrorBoundary>
+			</ErrBoundary>
 		);
 	}
 	BoundedComp.displayName = `withErrorBoundary(${CompToWrap.displayName || CompToWrap.name || 'Component'})`;
@@ -63,8 +63,8 @@ export function withErrorBoundary<P extends object>(CompToWrap: React.ComponentT
 /**
  * Catches render failures while keeping error reporting and fallback UI injectable.
  */
-export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-	state: ErrorBoundaryState = { error: null };
+export class ErrBoundary extends Component<ErrBoundaryProps, ErrBoundaryState> {
+	state: ErrBoundaryState = { error: null };
 	/**
 	 * Stores a descendant render error so the boundary switches to its fallback.
 	 *
@@ -72,7 +72,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 	 *
 	 * @return State containing the captured error.
 	 */
-	static getDerivedStateFromError(err: Error): ErrorBoundaryState {
+	static getDerivedStateFromError(err: Error): ErrBoundaryState {
 		return { error: err };
 	}
 	/**
@@ -87,14 +87,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 		} catch (reporterErr) {
 			console.error('[Terra error boundary] application reporter failed', reporterErr);
 		}
-		void reportBoundaryError(err, this.props.name ?? 'Component');
+		void reportBoundaryErr(err, this.props.name ?? 'Component');
 	}
 	/**
 	 * Clears the captured error when the boundary receives a new reset key.
 	 *
 	 * @param prev Props from the previous render, used to detect reset-key changes.
 	 */
-	componentDidUpdate(prev: ErrorBoundaryProps): void {
+	componentDidUpdate(prev: ErrBoundaryProps): void {
 		if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null });
 	}
 	/**

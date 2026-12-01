@@ -18,7 +18,7 @@ HELPERS
  *
  * @throws {Error} If the permission request fails for a reason other than a missing resource.
  */
-export async function repositoryAdmin(owner: string, name: string, login: string, token: string): Promise<boolean> {
+export async function repoAdmin(owner: string, name: string, login: string, token: string): Promise<boolean> {
 	try {
 		return (
 			(
@@ -39,4 +39,4 @@ export async function repositoryAdmin(owner: string, name: string, login: string
 /**
  * GitHub repository fields used by the dashboard's installation and repository sync.
  */
-export type GithubRepository = { id: number; name: string; private: boolean; owner?: { login: string }; full_name?: string };
+export type GithubRepo = { id: number; name: string; private: boolean; owner?: { login: string }; full_name?: string };

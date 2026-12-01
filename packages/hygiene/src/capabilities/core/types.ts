@@ -63,7 +63,7 @@ export type QualityAutofixName =
 /**
  * Options shared by an independently runnable quality capability API and CLI.
  */
-export type CapabilityOptions = { fix: boolean; all: boolean; files?: string[]; configPath?: string; args?: string[] };
+export type CapabilityOpts = { fix: boolean; all: boolean; files?: string[]; configPath?: string; args?: string[] };
 /**
  * Shared normalized configuration shape retained by the aggregate quality runner.
  */
@@ -153,4 +153,4 @@ export type QualityScope = Pick<QualityCfg, 'root' | 'sourceRoots' | 'includeRoo
 /**
  * Runner switches that control strictness, external commands, and recommendation phases.
  */
-export type QualityOptions = { fix: boolean; all: boolean; strict: boolean; skipCommands?: boolean; skipRecommendations?: boolean };
+export type QualityOpts = { fix: boolean; all: boolean; strict: boolean; skipCommands?: boolean; skipRecommendations?: boolean };

@@ -101,7 +101,7 @@ function isArrayLookupReceiver(checker: ts.TypeChecker, expr: ts.Expression): bo
 	const type = checker.getTypeAtLocation(expr);
 	if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return false;
 	const members = type.isUnionOrIntersection() ? type.types : [type];
-	return members.length > 0 && members.every(member => checker.isArrayType(member) || checker.isTupleType(member));
+	return members.length > 0 && members.every(m => checker.isArrayType(m) || checker.isTupleType(m));
 }
 
 /**
@@ -112,10 +112,10 @@ function isArrayLookupReceiver(checker: ts.TypeChecker, expr: ts.Expression): bo
  * @return The nearest collection call whose callback contains the node, if any.
  */
 function collectionCallback(node: ts.Node): ts.CallExpression | undefined {
-	for (let current: ts.Node | undefined = node.parent; current; current = current.parent) {
-		if (!ts.isFunctionLike(current)) continue;
-		const call = current.parent;
-		if (!ts.isCallExpression(call) || !call.arguments.includes(current as ts.Expression)) continue;
+	for (let curr: ts.Node | undefined = node.parent; curr; curr = curr.parent) {
+		if (!ts.isFunctionLike(curr)) continue;
+		const call = curr.parent;
+		if (!ts.isCallExpression(call) || !call.arguments.includes(curr as ts.Expression)) continue;
 		const callee = call.expression;
 		if (ts.isPropertyAccessExpression(callee) && COLLECTION_CALLBACKS.has(callee.name.text)) return call;
 	}
@@ -207,7 +207,7 @@ export function repeatedClassFindings(cfg: QualityCfg, analysis?: QualityAnalysi
  * @return Static class values with their source offsets.
  */
 function repeatedClassAttrs(src: string, file: string): { value: string; offset: number; text: string }[] {
-	if (file.endsWith('.html')) return [...src.matchAll(/\b(class|className)(\s*=\s*)(['"])([^'"\n]+)\3/g)].map(match => ({ value: match[4]!, offset: match.index!, text: match[0] }));
+	if (file.endsWith('.html')) return [...src.matchAll(/\b(class|className)(\s*=\s*)(['"])([^'"\n]+)\3/g)].map(m => ({ value: m[4]!, offset: m.index!, text: m[0] }));
 	const source = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 	const attrs: { value: string; offset: number; text: string }[] = [];
 	const visit = (node: ts.Node): void => {
@@ -269,13 +269,13 @@ function isInsideTemplateLiteral(src: string, offset: number): boolean {
  * Inserts generated declarations at a CONFIG boundary or after the import group.
  *
  * @param src Source text to update.
- * @param declarations Constant declarations to insert.
+ * @param decs Constant declarations to insert.
  * @param file Optional source filename used to preserve its syntax and formatting conventions.
  *
  * @return Source text containing the declarations, or the original source when insertion is unsupported.
  */
-function insertGenDeclarations(src: string, declarations: string[], file?: string): string {
-	if (!declarations.length) return src;
+function insertGenDecs(src: string, decs: string[], file?: string): string {
+	if (!decs.length) return src;
 	const cfgPattern = /\/\*\/{10,}\r?\n[ \t]*CONFIG[ \t]*\r?\n[ \t]*\/{10,}\*\//g;
 	let cfg: RegExpExecArray | null = null;
 	for (let match = cfgPattern.exec(src); match; match = cfgPattern.exec(src)) {
@@ -285,7 +285,7 @@ function insertGenDeclarations(src: string, declarations: string[], file?: strin
 		}
 	}
 	const eol = src.includes('\r\n') ? '\r\n' : '\n';
-	const gen = declarations.join(eol);
+	const gen = decs.join(eol);
 	if (cfg) {
 		const at = cfg.index + cfg[0].length;
 		return `${src.slice(0, at)}${eol}${gen}${eol}${src.slice(at)}`;
@@ -347,10 +347,10 @@ export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis):
 		if (!exts.has(file.slice(file.lastIndexOf('.')))) continue;
 		if (file.endsWith('.html')) continue;
 		const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
-		const matches = repeatedClassAttrs(src, file).flatMap(({ value, offset, text }) => {
-			const match = /^(class|className)(\s*=\s*)(['"])([^\n]*)\3$/.exec(text);
-			if (!match || match[4] !== value) return [];
-			return [{ match: Object.assign(match, { index: offset }), value: value.replace(S_G_REGEX(), ' ').trim() }];
+		const matches = repeatedClassAttrs(src, file).flatMap(({ value: v, offset: o, text: t }) => {
+			const match = /^(class|className)(\s*=\s*)(['"])([^\n]*)\3$/.exec(t);
+			if (!match || match[4] !== v) return [];
+			return [{ match: Object.assign(match, { index: o }), value: v.replace(S_G_REGEX(), ' ').trim() }];
 		});
 		const groups = new Map<string, typeof matches>();
 		for (const entry of matches) if (!entry.value.includes('{') && entry.value.split(' ').length >= 2) groups.set(entry.value, [...(groups.get(entry.value) ?? []), entry]);
@@ -359,19 +359,19 @@ export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis):
 		const used = new Set<string>();
 		(analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)).forEachChild(n => {
 			if (!ts.isVariableStatement(n)) return;
-			for (const declaration of n.declarationList.declarations) if (ts.isIdentifier(declaration.name)) used.add(declaration.name.text);
+			for (const dec of n.declarationList.declarations) if (ts.isIdentifier(dec.name)) used.add(dec.name.text);
 		});
-		const declarations: string[] = [];
+		const decs: string[] = [];
 		const edits: Array<{ start: number; end: number; replacement: string }> = [];
 		for (const [val, entries] of candidates) {
 			const name = classConstName(val, used);
-			declarations.push(`const ${name} = '${val.replace(G_CLASS_2(), '\\\\').replace(/'/g, "\\'")}';`);
+			decs.push(`const ${name} = '${val.replace(G_CLASS_2(), '\\\\').replace(/'/g, "\\'")}';`);
 			for (const { match } of entries) edits.push({ start: match.index!, end: match.index! + match[0].length, replacement: `${match[1]}${match[2]}{${name}}` });
 			fixed += entries.length;
 		}
 		let updated = src;
 		for (const edit of edits.sort((a, b) => b.start - a.start)) updated = `${updated.slice(0, edit.start)}${edit.replacement}${updated.slice(edit.end)}`;
-		const withGroup = insertGenDeclarations(updated, declarations, file);
+		const withGroup = insertGenDecs(updated, decs, file);
 		const candidateCount = candidates.reduce((n, [, e]) => n + e.length, 0);
 		if (withGroup === updated) {
 			fixed -= candidateCount;
@@ -419,7 +419,7 @@ TAILWIND
  *
  * @return Absolute path to Tailwind's Node runtime entry.
  */
-function resolveTailwindNodeImport(consumerRequire: NodeRequire, root: string, stylesheetPath: string): string {
+function resTailwindNodeImport(consumerRequire: NodeRequire, root: string, stylesheetPath: string): string {
 	const stylesheetDir = dirname(stylesheetPath);
 	const paths = [root, resolve(root, 'astro'), stylesheetDir, resolve(stylesheetDir, '..')];
 	try {
@@ -459,15 +459,15 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 	let tailwind: {
 		__unstable__loadDesignSystem?: (
 			css: string,
-			options: { base: string; from: string; loadStylesheet: (id: string, base: string) => Promise<{ base: string; content: string; path: string }> },
+			opts: { base: string; from: string; loadStylesheet: (id: string, base: string) => Promise<{ base: string; content: string; path: string }> },
 		) => Promise<{
 			canonicalizeCandidates: (candidates: string[]) => string[];
 			candidatesToAst?: (candidates: string[]) => unknown[];
-			resolveThemeValue?: (key: string, value?: string) => string | undefined;
+			resolveThemeValue?: (key: string, val?: string) => string | undefined;
 		}>;
 	};
 	try {
-		tailwind = (await import(pathToFileURL(resolveTailwindNodeImport(consumerRequire, cfg.root, stylesheetPath)).href)) as typeof tailwind;
+		tailwind = (await import(pathToFileURL(resTailwindNodeImport(consumerRequire, cfg.root, stylesheetPath)).href)) as typeof tailwind;
 	} catch {
 		throw new Error('Tailwind canonical check could not load the consumer repository Tailwind v4 Node runtime.');
 	}
@@ -491,8 +491,8 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 			return { base: dirname(importedPath), content: readFileSync(importedPath, 'utf8'), path: importedPath };
 		},
 	});
-	const lengthInPixels = (value: string): number | undefined => {
-		const match = /^(-?\d+(?:\.\d+)?)(px|rem)$/.exec(value);
+	const lengthInPixels = (val: string): number | undefined => {
+		const match = /^(-?\d+(?:\.\d+)?)(px|rem)$/.exec(val);
 		if (!match) return undefined;
 		const amount = Number(match[1]);
 		return match[2] === 'rem' ? amount * 16 : amount;
@@ -503,14 +503,14 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 	const spacingSuggestion = (orig: string): string | undefined => {
 		if (spacingSuggestions.has(orig)) return spacingSuggestions.get(orig);
 		const arbitrary = /^(?<utility>.+)-\[(?<value>-?\d+(?:\.\d+)?(?:px|rem))\](?<important>!)?$/.exec(orig);
-		const valueInPixels = arbitrary?.groups?.value ? lengthInPixels(arbitrary.groups.value) : undefined;
-		const ratio = valueInPixels !== undefined && spacingInPixels ? valueInPixels / spacingInPixels : undefined;
-		if (!arbitrary?.groups?.utility || valueInPixels === undefined || valueInPixels <= 0 || !spacingInPixels || !ratio || !Number.isInteger(ratio) || !designSystem.candidatesToAst) {
+		const valInPixels = arbitrary?.groups?.value ? lengthInPixels(arbitrary.groups.value) : undefined;
+		const ratio = valInPixels !== undefined && spacingInPixels ? valInPixels / spacingInPixels : undefined;
+		if (!arbitrary?.groups?.utility || valInPixels === undefined || valInPixels <= 0 || !spacingInPixels || !ratio || !Number.isInteger(ratio) || !designSystem.candidatesToAst) {
 			spacingSuggestions.set(orig, undefined);
 			return undefined;
 		}
 		const proposal = `${arbitrary.groups.utility}-${ratio}${arbitrary.groups.important ?? ''}`;
-		const declarations = (candidate: string): { property: string; value: string; important: boolean }[] => {
+		const decs = (candidate: string): { property: string; value: string; important: boolean }[] => {
 			const found: { property: string; value: string; important: boolean }[] = [];
 			const collect = (node: unknown): void => {
 				if (Array.isArray(node)) {
@@ -528,8 +528,8 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 			collect(designSystem.candidatesToAst?.([candidate]));
 			return found;
 		};
-		const before = declarations(orig);
-		const after = declarations(proposal);
+		const before = decs(orig);
+		const after = decs(proposal);
 		const replacement =
 			before.length > 0 &&
 			before.length === after.length &&
@@ -620,7 +620,7 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 	return 0;
 }
 const REGEX_REGISTRY_MARKER = '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.';
-const REGEX_DECLARATION_MARKER = '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.';
+const REGEX_DEC_MARKER = '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.';
 
 /**
  * Checks whether a generated-file marker appears before any source content.
@@ -760,15 +760,15 @@ function isInlineTestRegex(cfg: QualityCfg, file: string, node: ts.RegularExpres
  * @return Whether the literal initializes a generated local regex constant.
  */
 function isGenLocalRegex(node: ts.RegularExpressionLiteral): boolean {
-	let declaration: ts.VariableDeclaration | undefined;
+	let dec: ts.VariableDeclaration | undefined;
 	for (let curr: ts.Node | undefined = node; curr && !ts.isSourceFile(curr); curr = curr.parent) {
 		if (ts.isVariableDeclaration(curr)) {
-			declaration = curr;
+			dec = curr;
 			break;
 		}
 	}
-	if (!declaration || !declaration.initializer || !ts.isIdentifier(declaration.name) || !declaration.name.text.endsWith('_REGEX')) return false;
-	return declaration.initializer === node || (ts.isArrowFunction(declaration.initializer) && declaration.initializer.body === node);
+	if (!dec || !dec.initializer || !ts.isIdentifier(dec.name) || !dec.name.text.endsWith('_REGEX')) return false;
+	return dec.initializer === node || (ts.isArrowFunction(dec.initializer) && dec.initializer.body === node);
 }
 /**
  * Detects bindings that shadow the global `RegExp` constructor.
@@ -877,24 +877,24 @@ function isEsmConsumer(cfg: QualityCfg, file: string): boolean {
  * Reads the generated shared-regex registry when both files are owned by this tool.
  *
  * @param modulePath Shared ECMAScript module path.
- * @param declarationPath TypeScript declaration path paired with the module.
+ * @param decPath TypeScript declaration path paired with the module.
  *
  * @return Parsed registry state, or `null` when an existing file is user-owned.
  */
-function readRegexRegistry(modulePath: string, declarationPath: string): { module: string; declaration: string; names: Set<string>; keys: Map<string, string>; owned: boolean } | null {
+function readRegexRegistry(modulePath: string, decPath: string): { module: string; declaration: string; names: Set<string>; keys: Map<string, string>; owned: boolean } | null {
 	const moduleExists = existsSync(modulePath);
-	const declarationExists = existsSync(declarationPath);
+	const decExists = existsSync(decPath);
 	const module = moduleExists ? readFileSync(modulePath, 'utf8') : `${REGEX_REGISTRY_MARKER}\n`;
-	const declaration = declarationExists ? readFileSync(declarationPath, 'utf8') : `${REGEX_DECLARATION_MARKER}\n`;
-	const owned = hasLeadingGenMarker(module, REGEX_REGISTRY_MARKER) && hasLeadingGenMarker(declaration, REGEX_DECLARATION_MARKER);
-	if ((moduleExists || declarationExists) && !owned) return null;
+	const dec = decExists ? readFileSync(decPath, 'utf8') : `${REGEX_DEC_MARKER}\n`;
+	const owned = hasLeadingGenMarker(module, REGEX_REGISTRY_MARKER) && hasLeadingGenMarker(dec, REGEX_DEC_MARKER);
+	if ((moduleExists || decExists) && !owned) return null;
 	const keys = new Map<string, string>();
 	const ast = ts.createSourceFile(modulePath, module, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 	for (const statement of ast.statements) {
 		const entry = regexRegistryEntry(module, statement);
 		if (entry) keys.set(entry.key, entry.name);
 	}
-	return { module, declaration, names: new Set([...module.matchAll(EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX())].map(m => m[1]!)), keys, owned };
+	return { module, declaration: dec, names: new Set([...module.matchAll(EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX())].map(m => m[1]!)), keys, owned };
 }
 
 /**
@@ -907,13 +907,13 @@ function readRegexRegistry(modulePath: string, declarationPath: string): { modul
  */
 function regexRegistryEntry(src: string, s: ts.Statement): { key: string; name: string; annotationStart: number } | undefined {
 	if (!ts.isVariableStatement(s) || !s.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) || s.declarationList.declarations.length !== 1) return;
-	const declaration = s.declarationList.declarations[0]!;
-	if (!ts.isIdentifier(declaration.name)) return;
+	const dec = s.declarationList.declarations[0]!;
+	if (!ts.isIdentifier(dec.name)) return;
 	const annotation = [...src.slice(s.getFullStart(), s.getStart()).matchAll(/^\/\/ @hygiene-regex-key (.+)$/gm)].at(-1);
 	if (annotation?.index === undefined) return;
 	try {
 		const key = JSON.parse(annotation[1]!) as unknown;
-		return typeof key === 'string' ? { key, name: declaration.name.text, annotationStart: s.getFullStart() + annotation.index } : undefined;
+		return typeof key === 'string' ? { key, name: dec.name.text, annotationStart: s.getFullStart() + annotation.index } : undefined;
 	} catch {
 		return;
 	}
@@ -929,10 +929,10 @@ function regexRegistryEntry(src: string, s: ts.Statement): { key: string; name: 
  *
  * @return Whether the import resolves to the shared regex module.
  */
-function resolvesRegexModule(cfg: QualityCfg, importer: string, specifier: string, modulePath: string): boolean {
+function resRegexModule(cfg: QualityCfg, importer: string, specifier: string, modulePath: string): boolean {
 	const alias = Object.entries(cfg.aliases ?? {})
-		.sort(([left], [right]) => right.length - left.length)
-		.find(([prefix]) => specifier.startsWith(prefix));
+		.sort(([l], [r]) => r.length - l.length)
+		.find(([p]) => specifier.startsWith(p));
 	const importedPath = alias ? resolve(cfg.root, alias[1], specifier.slice(alias[0].length)) : specifier.startsWith('.') ? resolve(dirname(importer), specifier) : undefined;
 	if (!importedPath) return false;
 	const normImport = resolve(importedPath);
@@ -965,12 +965,7 @@ function referencedRegexExports(cfg: QualityCfg, modulePath: string, names: Set<
 			ts.createSourceFile(file, analysis?.texts.get(discoveredFile) ?? analysis?.texts.get(file) ?? readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, regexScriptKind(file));
 		const namespaces = new Set<string>();
 		for (const s of ast.statements) {
-			if (
-				!(ts.isImportDeclaration(s) || ts.isExportDeclaration(s)) ||
-				!s.moduleSpecifier ||
-				!ts.isStringLiteral(s.moduleSpecifier) ||
-				!resolvesRegexModule(cfg, file, s.moduleSpecifier.text, modulePath)
-			)
+			if (!(ts.isImportDeclaration(s) || ts.isExportDeclaration(s)) || !s.moduleSpecifier || !ts.isStringLiteral(s.moduleSpecifier) || !resRegexModule(cfg, file, s.moduleSpecifier.text, modulePath))
 				continue;
 			if (ts.isExportDeclaration(s)) for (const name of names) referenced.add(name);
 			else if (s.importClause?.namedBindings && ts.isNamespaceImport(s.importClause.namedBindings)) namespaces.add(s.importClause.namedBindings.name.text);
@@ -986,7 +981,7 @@ function referencedRegexExports(cfg: QualityCfg, modulePath: string, names: Set<
 				(node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
 				node.arguments[0] &&
 				ts.isStringLiteralLike(node.arguments[0]) &&
-				resolvesRegexModule(cfg, file, node.arguments[0].text, modulePath)
+				resRegexModule(cfg, file, node.arguments[0].text, modulePath)
 			)
 				for (const name of names) referenced.add(name);
 			if (ts.isIdentifier(node) && namespaces.has(node.text) && !ts.isImportClause(node.parent) && !ts.isNamespaceImport(node.parent)) {
@@ -1037,47 +1032,47 @@ function pruneUnusedRegexExports(src: string, unusedNames: Set<string>): string 
  */
 function pruneUnusedRegexBindings(src: string, referencedNames: Set<string>): string {
 	const ast = ts.createSourceFile('regex.mjs', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-	const declarations = new Map<string, { statement: ts.VariableStatement; initializer: ts.Expression; start: number; exported: boolean }[]>();
+	const decs = new Map<string, { statement: ts.VariableStatement; initializer: ts.Expression; start: number; exported: boolean }[]>();
 	for (const statement of ast.statements) {
 		if (!ts.isVariableStatement(statement)) continue;
-		for (const declaration of statement.declarationList.declarations) {
-			if (!ts.isIdentifier(declaration.name) || !/^REGEX_.*_REGEX(?:_\d+)?$/u.test(declaration.name.text) || !declaration.initializer) continue;
+		for (const dec of statement.declarationList.declarations) {
+			if (!ts.isIdentifier(dec.name) || !/^REGEX_.*_REGEX(?:_\d+)?$/u.test(dec.name.text) || !dec.initializer) continue;
 			const leading = src.slice(statement.getFullStart(), statement.getStart(ast));
 			const metadataStart = [...leading.matchAll(/^\/\/ @hygiene-regex-key .+$/gm)].at(-1)?.index;
 			const documentationStart = [...leading.matchAll(S_S_G_REGEX())].at(-1)?.index;
 			const markerIndex = leading.indexOf(REGEX_REGISTRY_MARKER);
-			declarations.set(declaration.name.text, [
-				...(declarations.get(declaration.name.text) ?? []),
+			decs.set(dec.name.text, [
+				...(decs.get(dec.name.text) ?? []),
 				{
 					statement,
-					initializer: declaration.initializer,
+					initializer: dec.initializer,
 					start:
 						metadataStart !== undefined
 							? statement.getFullStart() + metadataStart
 							: documentationStart !== undefined && statement.getFullStart() + documentationStart >= (markerIndex < 0 ? -1 : markerIndex + REGEX_REGISTRY_MARKER.length)
 								? statement.getFullStart() + documentationStart
 								: statement.getStart(ast),
-					exported: Boolean(statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)),
+					exported: Boolean(statement.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)),
 				},
 			]);
 		}
 	}
-	if (!declarations.size) return src;
-	const live = new Set([...referencedNames].filter(name => declarations.has(name)));
+	if (!decs.size) return src;
+	const live = new Set([...referencedNames].filter(n => decs.has(n)));
 	const dependencies = new Map<string, Set<string>>();
-	for (const [name, entries] of declarations) {
+	for (const [name, entries] of decs) {
 		const used = new Set<string>();
 		const visit = (node: ts.Node): void => {
-			if (ts.isIdentifier(node) && declarations.has(node.text)) used.add(node.text);
+			if (ts.isIdentifier(node) && decs.has(node.text)) used.add(node.text);
 			ts.forEachChild(node, visit);
 		};
 		for (const { initializer: init } of entries) visit(init);
 		dependencies.set(name, used);
 	}
 	for (const statement of ast.statements) {
-		if (ts.isVariableStatement(statement) && statement.declarationList.declarations.every(declaration => ts.isIdentifier(declaration.name) && declarations.has(declaration.name.text))) continue;
+		if (ts.isVariableStatement(statement) && statement.declarationList.declarations.every(d => ts.isIdentifier(d.name) && decs.has(d.name.text))) continue;
 		const visit = (node: ts.Node): void => {
-			if (ts.isIdentifier(node) && declarations.has(node.text)) live.add(node.text);
+			if (ts.isIdentifier(node) && decs.has(node.text)) live.add(node.text);
 			ts.forEachChild(node, visit);
 		};
 		visit(statement);
@@ -1091,11 +1086,9 @@ function pruneUnusedRegexBindings(src: string, referencedNames: Set<string>): st
 			pending.push(dependency);
 		}
 	}
-	const removals = [...declarations].flatMap(([name, entries]) =>
-		entries.flatMap(entry => ((entries.some(candidate => candidate.exported) && !entry.exported) || !live.has(name) ? [{ start: entry.start, end: entry.statement.end }] : [])),
-	);
+	const removals = [...decs].flatMap(([n, e]) => e.flatMap(e => ((e.some(c => c.exported) && !e.exported) || !live.has(n) ? [{ start: e.start, end: e.statement.end }] : [])));
 	let updated = src;
-	for (const removal of removals.sort((left, right) => right.start - left.start)) updated = `${updated.slice(0, removal.start)}${updated.slice(removal.end)}`;
+	for (const removal of removals.sort((l, r) => r.start - l.start)) updated = `${updated.slice(0, removal.start)}${updated.slice(removal.end)}`;
 	return updated;
 }
 
@@ -1139,9 +1132,7 @@ function regexCandidateDocumentation(candidate: RegexCandidate): string | undefi
 	const srcText = candidate.ast.text;
 	const directlyAttached = (node: ts.Node): string | undefined => {
 		const start = node.getStart(candidate.ast);
-		const match = [...(ts.getLeadingCommentRanges(srcText, node.getFullStart()) ?? [])]
-			.reverse()
-			.find(range => srcText.slice(range.pos, range.end).startsWith('/**') && srcText.slice(range.end, start).trim() === '');
+		const match = [...(ts.getLeadingCommentRanges(srcText, node.getFullStart()) ?? [])].reverse().find(r => srcText.slice(r.pos, r.end).startsWith('/**') && srcText.slice(r.end, start).trim() === '');
 		return match ? srcText.slice(match.pos, match.end) : undefined;
 	};
 	return (statement ? directlyAttached(statement) : undefined) ?? directlyAttached(candidate.node);
@@ -1155,19 +1146,19 @@ function regexCandidateDocumentation(candidate: RegexCandidate): string | undefi
  *
  * @return Original declaration statements, including their leading comments.
  */
-function regexExportDeclarations(src: string): Map<string, string> {
+function regexExportDecs(src: string): Map<string, string> {
 	const ast = ts.createSourceFile('regex.d.mts', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-	const declarations = new Map<string, string>();
+	const decs = new Map<string, string>();
 	for (const s of ast.statements) {
 		if (!ts.isVariableStatement(s) || !s.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) || s.declarationList.declarations.length !== 1) continue;
-		const declaration = s.declarationList.declarations[0]!;
-		if (!ts.isIdentifier(declaration.name)) continue;
-		const headerDocumentation = [...src.slice(0, src.indexOf(REGEX_DECLARATION_MARKER)).matchAll(S_S_G_REGEX())].map(match => match[0]);
-		let statement = src.slice(s.getFullStart(), s.end).replace(REGEX_DECLARATION_MARKER, '');
+		const dec = s.declarationList.declarations[0]!;
+		if (!ts.isIdentifier(dec.name)) continue;
+		const headerDocumentation = [...src.slice(0, src.indexOf(REGEX_DEC_MARKER)).matchAll(S_S_G_REGEX())].map(m => m[0]);
+		let statement = src.slice(s.getFullStart(), s.end).replace(REGEX_DEC_MARKER, '');
 		for (const comment of headerDocumentation) statement = statement.replaceAll(comment, '');
-		declarations.set(declaration.name.text, removeEmptyRegexDocs(removeTemplateRegexReturnDocs(statement.trim())));
+		decs.set(dec.name.text, removeEmptyRegexDocs(removeTemplateRegexReturnDocs(statement.trim())));
 	}
-	return declarations;
+	return decs;
 }
 
 // hygiene-ignore single-use -- Keep the documented regexExportDocumentation declaration so its parameter and return contract remains attached.
@@ -1198,13 +1189,13 @@ function regexExportDocumentation(src: string): Map<string, string> {
 /**
  * Uses runtime TSDoc as the declaration source of truth, preserving declaration-only docs when absent at runtime.
  *
- * @param declarationDocumentation Existing declaration TSDoc, if present.
+ * @param decDocumentation Existing declaration TSDoc, if present.
  * @param moduleDocumentation TSDoc attached to the corresponding runtime factory.
  *
  * @return Existing declaration TSDoc or the runtime TSDoc when the declaration has none.
  */
-function regexDeclarationDocumentation(declarationDocumentation: string | undefined, moduleDocumentation: string | undefined): string | undefined {
-	return moduleDocumentation ?? declarationDocumentation;
+function regexDecDocumentation(decDocumentation: string | undefined, moduleDocumentation: string | undefined): string | undefined {
+	return moduleDocumentation ?? decDocumentation;
 }
 
 /**
@@ -1388,13 +1379,13 @@ export function fixRegexDedup(cfg: QualityCfg, analysis?: QualityAnalysis): Patt
 		for (const candidate of candidates) localGroups.set(candidate.source, [...(localGroups.get(candidate.source) ?? []), candidate]);
 		const matches = [...localGroups].filter(([, n]) => n.length >= min);
 		const used = identifierNames(candidates[0]!.ast);
-		const declarations: string[] = [];
+		const decs: string[] = [];
 		const edits: Array<{ start: number; end: number; replacement: string }> = [];
 		for (const [, nodes] of matches) {
 			const name = classConstName(nodes[0]!.expression.replace(/\W+/g, '_'), used).replace(/_CLASS$/, '_REGEX');
 			const flags = nodes[0]!.expression.slice(nodes[0]!.expression.lastIndexOf('/') + 1);
 			const stateful = flags.includes('g') || flags.includes('y');
-			declarations.push(`const ${name} = ${stateful ? `() => ${nodes[0]!.expression}` : nodes[0]!.expression};`);
+			decs.push(`const ${name} = ${stateful ? `() => ${nodes[0]!.expression}` : nodes[0]!.expression};`);
 			for (const candidate of nodes) edits.push({ start: candidate.node.getStart(candidate.ast), end: candidate.node.end, replacement: stateful ? `${name}()` : name });
 			fixed += nodes.length;
 		}
@@ -1402,7 +1393,7 @@ export function fixRegexDedup(cfg: QualityCfg, analysis?: QualityAnalysis): Patt
 		if (!edits.length) continue;
 		let updated = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 		for (const edit of edits.sort((l, r) => r.start - l.start)) updated = `${updated.slice(0, edit.start)}${edit.replacement}${updated.slice(edit.end)}`;
-		const withGroup = insertGenDeclarations(updated, declarations, file);
+		const withGroup = insertGenDecs(updated, decs, file);
 		if (withGroup === updated || !writePatternSrc(file, withGroup)) {
 			fixed -= matchingCount;
 			skipped += matchingCount;
@@ -1425,17 +1416,13 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 	const modulePath = resolve(cfg.root, sharedModule);
 	const moduleRelative = relative(cfg.root, modulePath);
 	if (moduleRelative === '..' || moduleRelative.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`)) throw new Error('regexDedup.sharedModule must stay inside the repository root.');
-	const declarationPath = modulePath.replace(/\.mjs$/, '.d.mts');
+	const decPath = modulePath.replace(/\.mjs$/, '.d.mts');
 	const min = cfg.regexDedup?.minimumCount ?? 2;
 	const groups = [...regexGroups(cfg, analysis)].filter(([, c]) => c.length >= min);
-	const registry = readRegexRegistry(modulePath, declarationPath);
+	const registry = readRegexRegistry(modulePath, decPath);
 	if (!registry) return { fixed: 0, skipped: groups.reduce((c, [, v]) => c + v.length, 0) };
-	const rewritable = groups.filter(([, candidates]) =>
-		candidates.every(candidate => candidate.rewritable && isEsmConsumer(cfg, candidate.file) && sharesPackageBoundary(candidate.file, modulePath, cfg.root)),
-	);
-	let skipped = groups
-		.filter(([, candidates]) => !candidates.every(candidate => candidate.rewritable && isEsmConsumer(cfg, candidate.file) && sharesPackageBoundary(candidate.file, modulePath, cfg.root)))
-		.reduce((count, [, candidates]) => count + candidates.length, 0);
+	const rewritable = groups.filter(([, c]) => c.every(c => c.rewritable && isEsmConsumer(cfg, c.file) && sharesPackageBoundary(c.file, modulePath, cfg.root)));
+	let skipped = groups.filter(([, c]) => !c.every(c => c.rewritable && isEsmConsumer(cfg, c.file) && sharesPackageBoundary(c.file, modulePath, cfg.root))).reduce((c, [, a]) => c + a.length, 0);
 	const usedExports = new Set(registry.names);
 	const namesByKey = new Map(registry.keys);
 	const newEntries: Array<{ key: string; name: string; expression: string; documentation?: string }> = [];
@@ -1452,7 +1439,7 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 				return name;
 			})(key, usedExports);
 			namesByKey.set(key, name);
-			newEntries.push({ key, name, expression: candidates[0]!.expression, documentation: candidates.map(regexCandidateDocumentation).find(comment => Boolean(comment)) });
+			newEntries.push({ key, name, expression: candidates[0]!.expression, documentation: candidates.map(regexCandidateDocumentation).find(c => Boolean(c)) });
 		}
 		groupNames.set(key, name);
 	}
@@ -1465,24 +1452,24 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 	moduleBase = moduleBase.replace(/\n{3,}/gu, '\n\n');
 	const moduleAdditions = newEntries
 		.map(
-			({ key: k, name: n, expression: e, documentation }) =>
-				`// @hygiene-regex-key ${JSON.stringify(k)}\n${documentation ? `${documentation}\n` : ''}export const ${n} = () => (\n${e
+			({ key: k, name: n, expression: e, documentation: d }) =>
+				`// @hygiene-regex-key ${JSON.stringify(k)}\n${d ? `${d}\n` : ''}export const ${n} = () => (\n${e
 					.split('\n')
 					.map(l => `\t${l}`)
 					.join('\n')}\n);`,
 		)
 		.join(`${eol}${eol}`);
 	const moduleSrc = moduleAdditions ? `${moduleBase.replace(/\s*$/, '')}${eol}${eol}${moduleAdditions}${eol}` : moduleBase;
-	const declarationSrc = (function declarationFor(module: string): string {
+	const decSrc = (function decFor(module: string): string {
 		const names = [...new Set([...module.matchAll(EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX())].map(m => m[1]!))].sort();
-		const existingDeclarations = regexExportDeclarations(registry.declaration);
+		const existingDecs = regexExportDecs(registry.declaration);
 		const moduleDocumentation = regexExportDocumentation(module);
-		return `${genFilePrefix(registry.declaration, REGEX_DECLARATION_MARKER)}${names
+		return `${genFilePrefix(registry.declaration, REGEX_DEC_MARKER)}${names
 			.map(n => {
-				const existing = existingDeclarations.get(n);
+				const existing = existingDecs.get(n);
 				if (existing) {
 					const existingDocumentation = /^\/\*\*[\s\S]*?\*\//.exec(existing)?.[0];
-					const completedDocumentation = regexDeclarationDocumentation(existingDocumentation, moduleDocumentation.get(n));
+					const completedDocumentation = regexDecDocumentation(existingDocumentation, moduleDocumentation.get(n));
 					if (existingDocumentation && completedDocumentation !== existingDocumentation) return `${existing.replace(existingDocumentation, completedDocumentation!)}`;
 					if (!existingDocumentation && completedDocumentation) return `${completedDocumentation}\n${existing}`;
 					return existing;
@@ -1526,12 +1513,12 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 		}
 		updatedSrcs.set(file, updated);
 	}
-	if ([...updatedSrcs].length !== srcEdits.size || !validRegexOutput(modulePath, moduleSrc) || !validRegexOutput(declarationPath, declarationSrc))
+	if ([...updatedSrcs].length !== srcEdits.size || !validRegexOutput(modulePath, moduleSrc) || !validRegexOutput(decPath, decSrc))
 		return { fixed: 0, skipped: groups.filter(([, c]) => c.every(c => c.rewritable && isEsmConsumer(cfg, c.file))).reduce((c, [, v]) => c + v.length, 0) + skipped };
-	if (!(moduleSrc !== registry.module || declarationSrc !== registry.declaration || newEntries.length > 0) && !srcEdits.size) return { fixed, skipped };
+	if (!(moduleSrc !== registry.module || decSrc !== registry.declaration || newEntries.length > 0) && !srcEdits.size) return { fixed, skipped };
 	mkdirSync(dirname(modulePath), { recursive: true });
 	if (moduleSrc !== registry.module || newEntries.length) writeFileSync(modulePath, moduleSrc);
-	if (declarationSrc !== registry.declaration || newEntries.length) writeFileSync(declarationPath, declarationSrc);
+	if (decSrc !== registry.declaration || newEntries.length) writeFileSync(decPath, decSrc);
 	for (const [file, source] of updatedSrcs) writeFileSync(file, source);
 	return { fixed, skipped };
 }

@@ -14,7 +14,7 @@ FUNCTIONS
  *
  * @return An Astro integration that handles each failed island without replacing the page.
  */
-export function terraErrorBoundaryIntegration(reporting?: { endpoint: string; site: string; delivery?: 'http' | 'email' }) {
+export function terraErrBoundaryIntegration(reporting?: { endpoint: string; site: string; delivery?: 'http' | 'email' }) {
 	if (reporting && (!reporting.endpoint || !reporting.site)) throw new Error('Error boundary reporting requires an endpoint and site.');
 	return {
 		name: '@terra-symposium/boundaries',

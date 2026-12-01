@@ -25,49 +25,53 @@ Change type: Automatic fix when supported.
 
 **Before**
 
-~~~tsx
-<button title="Save"><SaveIcon /></button>
-~~~
+```tsx
+<button title='Save'>
+	<SaveIcon />
+</button>
+```
 
 **After**
 
-~~~tsx
-<button title="Save" aria-label="Save"><SaveIcon /></button>
-~~~
+```tsx
+<button title='Save' aria-label='Save'>
+	<SaveIcon />
+</button>
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
-| Peer package | <code>@terra-symposium/boundaries</code> is required for static boundary analysis. |
+| Peer package   | <code>@terra-symposium/boundaries</code> is required for static boundary analysis.                     |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Accessibility and names | <code>enabledChecks.accessibility</code>, <code>enabledChecks.display-name</code>, and their autofix fields. |
-| Boundaries | <code>enabledChecks.error-boundaries</code> is mandatory; <code>autofix.errorBoundaries</code> controls supported edits. |
-| Recommendations | <code>uiRecommendations.rules</code>, extensions, ignored files/directories; enable <code>ui-recommendations</code>. |
-| Forbidden UI strings | Owned by [Patterns](/1-hygiene/1-packages/patterns/). |
+| Setting                 | Purpose                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Accessibility and names | <code>enabledChecks.accessibility</code>, <code>enabledChecks.display-name</code>, and their autofix fields.             |
+| Boundaries              | <code>enabledChecks.error-boundaries</code> is mandatory; <code>autofix.errorBoundaries</code> controls supported edits. |
+| Recommendations         | <code>uiRecommendations.rules</code>, extensions, ignored files/directories; enable <code>ui-recommendations</code>.     |
+| Forbidden UI strings    | Owned by [Patterns](/1-hygiene/1-packages/patterns/).                                                                    |
 
-~~~json
+```json
 {
-  "enabledChecks": {
-    "accessibility": true,
-    "display-name": true,
-    "ui-recommendations": true
-  },
-  "autofix": { "accessibility": true, "displayName": true }
+	"enabledChecks": {
+		"accessibility": true,
+		"display-name": true,
+		"ui-recommendations": true
+	},
+	"autofix": { "accessibility": true, "displayName": true }
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -75,27 +79,27 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec ui-quality | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec ui-quality --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
-| CI, recommendations | pnpm exec hygiene ui-recommendations --all --warn | Read-only configured component recommendations. |
+| Context              | Command                                           | Scope and effect                                                                                                    |
+| -------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec ui-quality                              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec ui-quality --all --warn                 | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn            | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| CI, recommendations  | pnpm exec hygiene ui-recommendations --all --warn | Read-only configured component recommendations.                                                                     |
 
 ### API and exports
 
-| Entry point | Representative exports |
-| --- | --- |
-| @terra-symposium/hygiene/ui | <code>accessibilityFindings</code>, <code>displayNameFindings</code>, <code>errorBoundaryFindings</code>, and <code>uiComponentRecommendations</code>. |
-| @terra-symposium/hygiene/ui/cli | CLI export; installed command: <code>ui-quality</code>. |
-| Peer | <code>@terra-symposium/boundaries</code> supplies runtime implementations. |
+| Entry point                     | Representative exports                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| @terra-symposium/hygiene/ui     | <code>accessibilityFindings</code>, <code>displayNameFindings</code>, <code>errorBoundaryFindings</code>, and <code>uiComponentRecommendations</code>. |
+| @terra-symposium/hygiene/ui/cli | CLI export; installed command: <code>ui-quality</code>.                                                                                                |
+| Peer                            | <code>@terra-symposium/boundaries</code> supplies runtime implementations.                                                                             |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { accessibilityFindings } from '@terra-symposium/hygiene/ui';
 
 const findings = accessibilityFindings(loadQualityConfig());
-~~~
+```
 
 ## Checks and fixes
 

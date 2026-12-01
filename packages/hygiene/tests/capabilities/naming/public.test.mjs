@@ -55,7 +55,7 @@ test('naming checks ignore Markdown prose in a full-repository source scope', ()
 		writeFileSync(code, 'const repository = "ok";\nvoid repository;\n');
 		const cfg = { root, sourceRoots: [root], extensions: ['.c', '.h', '.md', '.json', '.rs', '.ts'] };
 		assert.deepEqual(
-			api.namingFindings(cfg).map(({ file, name, suggestion }) => ({ file, name, suggestion })),
+			api.namingFindings(cfg).map(({ file: f, name: n, suggestion: s }) => ({ file: f, name: n, suggestion: s })),
 			[{ file: 'src/main.ts', name: 'repository', suggestion: 'repo' }],
 		);
 		assert.equal(api.fixNaming(cfg), 1);
@@ -76,8 +76,8 @@ test('parameter shortening preserves free identifiers in default initializers', 
 		writeFileSync(safeFile, "const settings = { lang: 'fr' };\nconst read = (language = settings.lang) => language;\nvoid read;\n");
 		const cfg = { root, sourceRoots: [join(root, 'src')], extensions: ['.ts'] };
 		const findings = api.namingFindings(cfg);
-		const capturing = findings.find(finding => finding.file.endsWith('main.ts'));
-		const safe = findings.find(finding => finding.file.endsWith('safe.ts'));
+		const capturing = findings.find(f => f.file.endsWith('main.ts'));
+		const safe = findings.find(f => f.file.endsWith('safe.ts'));
 		assert.equal(capturing?.name, 'language');
 		assert.equal(capturing?.suggestion, 'lang');
 		assert.equal(capturing?.safe, false);

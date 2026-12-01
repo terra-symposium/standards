@@ -41,13 +41,13 @@ export function parseJUnit(xml: string): TestCounts {
 	// hygiene-ignore single-use -- Parse the XML before creating counters and walking the resulting tree.
 	const root = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', allowBooleanAttributes: true }).parse(xml) as XmlNode;
 	const counts: TestCounts = { passed: 0, failed: 0, skipped: 0 };
-	(function visit(value: unknown): void {
-		if (Array.isArray(value)) {
-			for (const item of value) visit(item);
+	(function visit(val: unknown): void {
+		if (Array.isArray(val)) {
+			for (const item of val) visit(item);
 			return;
 		}
-		if (!value || typeof value !== 'object') return;
-		const node = value as XmlNode;
+		if (!val || typeof val !== 'object') return;
+		const node = val as XmlNode;
 		if ('testcase' in node) {
 			for (const test of [node.testcase].flat() as XmlNode[]) {
 				if ('failure' in test || 'error' in test) counts.failed++;
@@ -78,9 +78,9 @@ export function parseQualityReport(input: unknown): QualityCounts {
 	let enabled = 0;
 	let c = 0;
 	let findings = 0;
-	for (const value of report.checks) {
-		if (!value || typeof value !== 'object') throw new Error('Invalid quality check');
-		const check = value as Record<string, unknown>;
+	for (const val of report.checks) {
+		if (!val || typeof val !== 'object') throw new Error('Invalid quality check');
+		const check = val as Record<string, unknown>;
 		if (
 			typeof check.name !== 'string' ||
 			names.has(check.name) ||

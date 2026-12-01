@@ -54,7 +54,6 @@ Quality may apply safe fixes. `--warn` prevents writes but can return zero even 
 
 Follow the user's requested execution environment, branch, commit, and push policy. Do not commit or publish solely because a Quality run succeeds. Report commands, scope, exit codes, findings, repairs, verification, and any access or environment blockers separately.
 
-
 ## Implementation standards
 
 Find the canonical owner before editing. Reuse established types, helpers, components, and conventions. Prefer a concise, strictly typed implementation that makes the smallest complete change; avoid `any`, speculative abstractions, and duplicated behavior. Keep application logic in its owning package and shared tooling in this repository.
@@ -66,7 +65,6 @@ Comments should preserve intent, constraints, compatibility, or non-obvious trad
 For explicit requests to measure or improve command, build, report, or repository workflow runtime, use the [workflow efficiency reference](references/workflow-efficiency.md).
 
 ### Delegated work
-
 
 Model preferences are suggestions: select the lowest-cost available model that is capable of the delegated task, name the selected model explicitly when delegating, and do not choose a costlier model when a cheaper capable model is sufficient.
 

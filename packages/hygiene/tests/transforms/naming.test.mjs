@@ -211,7 +211,7 @@ test('naming protections apply only when the consumer configures them', () => {
 	const base = { root, sourceRoots: ['src'], extensions: ['.ts'] };
 	assert.equal(namingFindings(createQualityCfg(base)).length, 2);
 	assert.deepEqual(
-		namingFindings(createQualityCfg({ ...base, protectedFilenames: ['page.ts'], protectedPathParts: ['src/route.ts'] })).map(({ file }) => file),
+		namingFindings(createQualityCfg({ ...base, protectedFilenames: ['page.ts'], protectedPathParts: ['src/route.ts'] })).map(({ file: f }) => f),
 		[],
 	);
 });
@@ -233,7 +233,7 @@ test('generated headers stay in source scope but do not receive source naming re
 	// hygiene-ignore single-use -- Keep this source fixture path named so the test can identify the exact file under inspection.
 	const file = fixtureFile(root, 'src/sanity.types.ts', src);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
-	assert.ok(namingFindings(cfg).some(({ file: path, name }) => path.endsWith('sanity.types.ts') && name === 'organization'));
+	assert.ok(namingFindings(cfg).some(({ file: p, name: n }) => p.endsWith('sanity.types.ts') && n === 'organization'));
 	assert.equal(fixNaming(cfg), 0);
 	assert.equal(fixtureText(root, 'src/sanity.types.ts'), src);
 	assert.equal(file.endsWith('sanity.types.ts'), true);
@@ -600,7 +600,7 @@ test('for-of event bindings use the concise loop alias', () => {
 	fixtureFile(root, 'src/main.ts', 'for (const event of events) console.log(event.type);\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(
-		namingFindings(cfg).map(({ name, suggestion }) => [name, suggestion]),
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
 		[['event', 'e']],
 	);
 	assert.equal(fixNaming(cfg), 1);
@@ -613,7 +613,7 @@ test('safe naming fixes rename only Astro frontmatter callbacks and preserve tem
 	fixtureFile(root, 'src/index.astro', orig);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.astro'] });
 	assert.deepEqual(
-		namingFindings(cfg).map(({ name, suggestion }) => [name, suggestion]),
+		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
 		[
 			['organization', 'o'],
 			['organization', 'o'],
@@ -633,7 +633,7 @@ test('Astro naming findings inspect frontmatter only and keep offsets in the sou
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.astro'] });
 	const findings = namingFindings(cfg);
 	assert.deepEqual(
-		findings.map(({ name, suggestion }) => [name, suggestion]),
+		findings.map(({ name: n, suggestion: s }) => [n, s]),
 		[['organization', 'o']],
 	);
 	assert.equal(findings[0]?.start, orig.indexOf('organization'));
