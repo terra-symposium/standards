@@ -39,18 +39,18 @@ type Presentation = {
 	title: string;
 	theme: Record<string, string>;
 	ShapeType: { line: string; roundRect: string };
-	addTable: (rows: unknown[][], options: Record<string, unknown>) => void;
+	addTable: (rows: unknown[][], opts: Record<string, unknown>) => void;
 	/**
 	 * Minimal slide surface used by the writer's runtime-compatible adapter.
 	 */
 	addSlide: () => {
 		background: { color: string };
-		addText: (text: string, options: Record<string, unknown>) => void;
-		addShape: (shape: string, options: Record<string, unknown>) => void;
-		addImage: (options: Record<string, unknown>) => void;
+		addText: (text: string, opts: Record<string, unknown>) => void;
+		addShape: (shape: string, opts: Record<string, unknown>) => void;
+		addImage: (opts: Record<string, unknown>) => void;
 		addNotes: (notes: string) => void;
 	};
-	writeFile: (options: { fileName: string }) => Promise<string>;
+	writeFile: (opts: { fileName: string }) => Promise<string>;
 };
 /**
  * Styling tokens translated to the format expected by the PowerPoint writer.
@@ -69,7 +69,7 @@ type ImgReview = { cues: string[]; height: number; width: number };
 /**
  * Optional visible and metadata overrides for a slideshow artifact.
  */
-export type SlideshowOptions = { title?: string; author?: string; company?: string; subject?: string; loadTestingEnabled?: boolean };
+export type SlideshowOpts = { title?: string; author?: string; company?: string; subject?: string; loadTestingEnabled?: boolean };
 
 /**
  * A named screenshot collected by the shared Playwright visual-capture fixture.
@@ -124,7 +124,7 @@ export type ScreenshotCapture = {
 /**
  * Presentation metadata and optional logical-run selection for screenshot-only captures.
  */
-export type ScreenshotSlideshowOptions = {
+export type ScreenshotSlideshowOpts = {
 	title?: string;
 	author?: string;
 	company?: string;
@@ -142,7 +142,7 @@ export type ScreenshotSlideshowOptions = {
 /**
  * One repository's durable screenshot directory and optional exact Playwright run.
  */
-export type ScreenshotDirectorySource = { label: string; directory: string; runId?: string };
+export type ScreenshotDirSrc = { label: string; directory: string; runId?: string };
 
 /**
  * One test result paired with a graded timing measurement for the report.
@@ -160,7 +160,7 @@ HELPERS
  *
  * @return Uppercase hexadecimal digits without the leading `#`.
  */
-const officeColor = (value: string): string => value.replace(/^#/, '').toUpperCase();
+const officeColor = (val: string): string => val.replace(/^#/, '').toUpperCase();
 /**
  * Converts space-separated RGB channels into a padded CSS hex color.
  *
@@ -180,9 +180,9 @@ const hexColor = (channels: string): string =>
  */
 const createDocBrand = (): TerraDocBrand => {
 	const hue = Math.random() * 300;
-	const options = { accentChroma: 0.04 };
-	const [primary] = terraColors(hue, options);
-	const [secondary] = terraColors(invert(hue), options);
+	const opts = { accentChroma: 0.04 };
+	const [primary] = terraColors(hue, opts);
+	const [secondary] = terraColors(invert(hue), opts);
 	return {
 		colors: {
 			ink: hexColor(primary.light[11]),
@@ -388,12 +388,12 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
  *
  * @return Valid captures with resolved image paths and current, historical, or incomplete provenance.
  */
-export const readScreenshotCapturesFromDirectory = (dir: string, currentRunId?: string | readonly string[]): ScreenshotCapture[] => {
+export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | readonly string[]): ScreenshotCapture[] => {
 	if (!fs.existsSync(dir)) return [];
 	let markerRunId: string | undefined;
 	let collectionFinished: boolean | undefined;
-	const currentRunIds = new Set(typeof currentRunId === 'string' ? [currentRunId] : currentRunId || []);
-	let currentCaptureGroups: Map<string, Set<string>> | undefined;
+	const currRunIds = new Set(typeof currRunId === 'string' ? [currRunId] : currRunId || []);
+	let currCaptureGroups: Map<string, Set<string>> | undefined;
 	try {
 		const run = JSON.parse(fs.readFileSync(path.join(dir, '.terra-playwright-run.json'), 'utf8')) as {
 			runId: string;
@@ -402,11 +402,11 @@ export const readScreenshotCapturesFromDirectory = (dir: string, currentRunId?: 
 		};
 		markerRunId = run.runId;
 		collectionFinished = run.collectionFinished;
-		if (!currentRunIds.size) currentRunIds.add(run.runId);
-		if (currentRunIds.has(run.runId) && Array.isArray(run.expectedCaptureGroups))
-			currentCaptureGroups = new Map(
+		if (!currRunIds.size) currRunIds.add(run.runId);
+		if (currRunIds.has(run.runId) && Array.isArray(run.expectedCaptureGroups))
+			currCaptureGroups = new Map(
 				run.expectedCaptureGroups
-					.filter(i => i && typeof i.group === 'string' && Array.isArray(i.viewports) && i.viewports.every(viewport => typeof viewport === 'string'))
+					.filter(i => i && typeof i.group === 'string' && Array.isArray(i.viewports) && i.viewports.every(v => typeof v === 'string'))
 					.map(({ group: g, viewports: v }) => [g, new Set(v)]),
 			);
 	} catch {
@@ -429,15 +429,13 @@ export const readScreenshotCapturesFromDirectory = (dir: string, currentRunId?: 
 				return [];
 			const group = capture.group;
 			const viewport = capture.viewport;
-			const screenshot = path.isAbsolute(capture.screenshot)
-				? capture.screenshot
-				: [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(candidate => fs.existsSync(candidate));
+			const screenshot = path.isAbsolute(capture.screenshot) ? capture.screenshot : [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c));
 			if (!screenshot || !fs.existsSync(screenshot)) return [];
 			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
-			const currentTest =
-				currentCaptureGroups?.size && captureRunId === markerRunId
-					? [...currentCaptureGroups].some(([expectedGroup, viewports]) => group.startsWith(`${expectedGroup}\u0000`) && viewports.has(viewport))
-					: currentCaptureGroups && captureRunId === markerRunId
+			const currTest =
+				currCaptureGroups?.size && captureRunId === markerRunId
+					? [...currCaptureGroups].some(([e, v]) => group.startsWith(`${e}\u0000`) && v.has(viewport))
+					: currCaptureGroups && captureRunId === markerRunId
 						? false
 						: true;
 			return [
@@ -451,8 +449,8 @@ export const readScreenshotCapturesFromDirectory = (dir: string, currentRunId?: 
 					retry: typeof capture.retry === 'number' ? capture.retry : 0,
 					runId: typeof capture.runId === 'string' ? capture.runId : undefined,
 					capturedAt: typeof capture.capturedAt === 'string' ? capture.capturedAt : undefined,
-					historical: !captureRunId || !currentRunIds.has(captureRunId) || !currentTest,
-					incomplete: typeof captureRunId === 'string' && captureRunId === markerRunId && currentRunIds.has(captureRunId) && collectionFinished === false && currentTest,
+					historical: !captureRunId || !currRunIds.has(captureRunId) || !currTest,
+					incomplete: typeof captureRunId === 'string' && captureRunId === markerRunId && currRunIds.has(captureRunId) && collectionFinished === false && currTest,
 				},
 			];
 		} catch {
@@ -469,7 +467,7 @@ export const readScreenshotCapturesFromDirectory = (dir: string, currentRunId?: 
  * @param colors Palette used for the summary slide's background and text.
  */
 const addLoadSummarySlide = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): void => {
-	const measurements: LoadRow[] = results.flatMap(r => (r.loadMeasurements || []).map(measurement => ({ result: r, measurement })));
+	const measurements: LoadRow[] = results.flatMap(r => (r.loadMeasurements || []).map(m => ({ result: r, measurement: m })));
 	const counts = loadGradeCounts(measurements.map(({ measurement: m }) => m));
 	const slowest = [...measurements].sort((a, b) => b.measurement.durationMs - a.measurement.durationMs).slice(0, 6);
 	const slide = presentation.addSlide();
@@ -503,7 +501,7 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
  * @return Number of detail slides added.
  */
 const addLoadDetailSlides = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): number => {
-	const measurements: LoadRow[] = results.flatMap(r => (r.loadMeasurements || []).map(measurement => ({ result: r, measurement })));
+	const measurements: LoadRow[] = results.flatMap(r => (r.loadMeasurements || []).map(m => ({ result: r, measurement: m })));
 	const pageSize = 12;
 	const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
 	for (let page = 0; page < pages; page += 1) {
@@ -541,7 +539,7 @@ const addLoadDetailSlides = (presentation: Presentation, results: readonly Visua
  *
  * @return A promise that resolves after the slideshow has been written.
  */
-export const writeSlideshow = async (file: string, results: readonly VisualResult[], opts: SlideshowOptions = {}): Promise<void> => {
+export const writeSlideshow = async (file: string, results: readonly VisualResult[], opts: SlideshowOpts = {}): Promise<void> => {
 	const loadEnabled = opts.loadTestingEnabled ?? results.some(r => !!r.loadMeasurements?.length);
 	const brand = createDocBrand();
 	const colors = reportColors(brand);
@@ -600,7 +598,7 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
  *
  * @return A promise that resolves after the screenshot-backed slideshow has been written.
  */
-export const writeScreenshotSlideshow = async (file: string, captures: readonly ScreenshotCapture[], opts: ScreenshotSlideshowOptions = {}): Promise<void> => {
+export const writeScreenshotSlideshow = async (file: string, captures: readonly ScreenshotCapture[], opts: ScreenshotSlideshowOpts = {}): Promise<void> => {
 	if (!captures.length) throw new Error('No keyed Playwright screenshots were captured for the screenshot slideshow.');
 	const brand = createDocBrand();
 	const colors = reportColors(brand);
@@ -681,7 +679,7 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
  *
  * @return Valid captures found in the tree, with their group and title prefixed by the top-level source folder.
  */
-const readScreenshotCapturesFromDirTree = (root: string, opts: ScreenshotSlideshowOptions): ScreenshotCapture[] => {
+const readScreenshotCapturesFromDirTree = (root: string, opts: ScreenshotSlideshowOpts): ScreenshotCapture[] => {
 	const visited = new Set<string>();
 	const read = (dir: string, isRoot = false): ScreenshotCapture[] => {
 		let realDir: string;
@@ -702,7 +700,7 @@ const readScreenshotCapturesFromDirTree = (root: string, opts: ScreenshotSlidesh
 		const srcName = srcPath ? srcPath.split(path.sep)[0] : '';
 		const prefix = srcName ? `${srcName} · ` : '';
 		return [
-			...readScreenshotCapturesFromDirectory(dir, isRoot ? opts.currentRunId : opts.currentRunIdsBySource?.[srcName]).map(c => ({
+			...readScreenshotCapturesFromDir(dir, isRoot ? opts.currentRunId : opts.currentRunIdsBySource?.[srcName]).map(c => ({
 				...c,
 				group: `${prefix}${c.group}`,
 				key: srcName ? `${srcName}:${c.key}` : c.key,
@@ -731,11 +729,11 @@ const readScreenshotCapturesFromDirTree = (root: string, opts: ScreenshotSlidesh
  * @param file Destination PowerPoint file path.
  * @param opts Presentation metadata and optional run selection.
  */
-export const writeScreenshotSlideshowFromDirectory = async (dir: string, file: string, opts: ScreenshotSlideshowOptions = {}): Promise<void> => {
+export const writeScreenshotSlideshowFromDir = async (dir: string, file: string, opts: ScreenshotSlideshowOpts = {}): Promise<void> => {
 	const captures = readScreenshotCapturesFromDirTree(dir, opts).filter(c => {
 		if (opts.currentRunId) return c.runId === opts.currentRunId && !c.historical;
-		const currentRunIds = opts.currentRunIdsBySource?.[c.group.includes(' · ') ? c.group.slice(0, c.group.indexOf(' · ')) : ''];
-		const selectedRunIds = typeof currentRunIds === 'string' ? [currentRunIds] : currentRunIds;
+		const currRunIds = opts.currentRunIdsBySource?.[c.group.includes(' · ') ? c.group.slice(0, c.group.indexOf(' · ')) : ''];
+		const selectedRunIds = typeof currRunIds === 'string' ? [currRunIds] : currRunIds;
 		return !selectedRunIds?.length || (c.runId !== undefined && selectedRunIds.includes(c.runId) && !c.historical);
 	});
 	if (captures.length) await writeScreenshotSlideshow(file, captures, opts);
@@ -747,13 +745,13 @@ export const writeScreenshotSlideshowFromDirectory = async (dir: string, file: s
  * @param srcs Repository labels, capture directories, and optional run IDs to include.
  * @param opts Presentation metadata applied to the aggregate deck.
  */
-export const writeScreenshotSlideshowFromDirectories = async (file: string, srcs: readonly ScreenshotDirectorySource[], opts: ScreenshotSlideshowOptions = {}): Promise<void> => {
+export const writeScreenshotSlideshowFromDirs = async (file: string, srcs: readonly ScreenshotDirSrc[], opts: ScreenshotSlideshowOpts = {}): Promise<void> => {
 	await writeScreenshotSlideshow(
 		file,
 		srcs.flatMap(({ label: l, directory: d, runId: r }) =>
-			readScreenshotCapturesFromDirectory(d, r)
-				.filter(capture => !r || capture.runId === r)
-				.map(capture => ({ ...capture, group: `${l}/${capture.group}`, key: `${l}/${capture.key}`, title: `${l} · ${capture.title}` })),
+			readScreenshotCapturesFromDir(d, r)
+				.filter(c => !r || c.runId === r)
+				.map(c => ({ ...c, group: `${l}/${c.group}`, key: `${l}/${c.key}`, title: `${l} · ${c.title}` })),
 		),
 		opts,
 	);

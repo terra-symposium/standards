@@ -50,7 +50,7 @@ export type GitHubResourceReport = { state: GitHubResourceState; count: number |
 /**
  * Metrics, settings, endpoint status, and findings for one repository.
  */
-export type GitHubRepositoryReport = {
+export type GitHubRepoReport = {
 	repository: string;
 	url: string;
 	metrics: {
@@ -69,7 +69,7 @@ export type GitHubRepositoryReport = {
 /**
  * Agent-safe, read-only snapshot for one or more GitHub repositories.
  */
-export type GitHubReport = { schemaVersion: 1; generatedAt: string; state: 'complete' | 'partial' | 'skipped'; detail?: string; repositories: GitHubRepositoryReport[] };
+export type GitHubReport = { schemaVersion: 1; generatedAt: string; state: 'complete' | 'partial' | 'skipped'; detail?: string; repositories: GitHubRepoReport[] };
 
 /**
  * Normalized success or failure from a GitHub REST request.
@@ -419,7 +419,7 @@ function secretScanningFindings(repo: string, vals: unknown[]): GitHubFinding[] 
  * @return A normalized report with safe agent remediation instructions.
  */
 export function buildGitHubReport(repos: readonly string[], requiredFeatures: readonly GitHubFeature[] = [], api: GitHubApi = ghApi): GitHubReport {
-	const reports: GitHubRepositoryReport[] = [];
+	const reports: GitHubRepoReport[] = [];
 	let partial = false;
 	for (const repo of [...new Set(repos)]) {
 		if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error(`Invalid GitHub repository slug: ${repo}`);
@@ -564,7 +564,7 @@ export function hasGitHubAuth(): boolean {
  *
  * @return One summary line per repository.
  */
-export function formatGitHubReport(report: GitHubReport): string[] {
+export function fmtGitHubReport(report: GitHubReport): string[] {
 	if (report.state === 'skipped') return [report.detail ?? 'GitHub reporting was skipped.'];
 	return report.repositories.flatMap(r => {
 		const { metrics } = r;
@@ -572,9 +572,9 @@ export function formatGitHubReport(report: GitHubReport): string[] {
 		const summary = `${r.repository}: ${metrics.openIssues ?? '?'} issues, ${metrics.openPullRequests ?? '?'} PRs, ${metrics.dependabotAlerts ?? '?'} Dependabot, ${metrics.malwareAlerts ?? '?'} malware, ${metrics.codeScanningAlerts ?? '?'} code scanning, ${metrics.secretScanningAlerts ?? '?'} secret scanning`;
 		const counts = new Map<string, number>();
 		for (const finding of r.findings) counts.set(finding.category, (counts.get(finding.category) ?? 0) + 1);
-		const findingSummary = [...counts].map(([cat, count]) => `${count} ${cat}`).join(', ');
+		const findingSummary = [...counts].map(([c, o]) => `${o} ${c}`).join(', ');
 		// hygiene-ignore single-use -- Keep setting details grouped before adding them to the repository summary.
-		const settingFindings = r.findings.filter(finding => finding.category === 'setting' || finding.category === 'access').map(finding => `  - ${finding.category}: ${finding.title}`);
+		const settingFindings = r.findings.filter(f => f.category === 'setting' || f.category === 'access').map(f => `  - ${f.category}: ${f.title}`);
 		return [summary, ...(findingSummary ? [`  Findings: ${findingSummary}`, ...settingFindings] : [])];
 	});
 }

@@ -77,34 +77,34 @@ HELPERS
 /**
  * Formats a rate as a whole percentage for the KPI cards.
  *
- * @param value Fractional rate between zero and one, or `null` when unavailable.
+ * @param val Fractional rate between zero and one, or `null` when unavailable.
  *
  * @returns The rounded percentage string, or an em dash when no rate is available.
  */
-function percent(value: number | null): string {
-	return value === null ? '—' : `${Math.round(value * 100)}%`;
+function percent(val: number | null): string {
+	return val === null ? '—' : `${Math.round(val * 100)}%`;
 }
 
 /**
  * Formats an ISO timestamp using the user's locale and a short month name.
  *
- * @param value Timestamp to display.
+ * @param val Timestamp to display.
  *
  * @returns A localized calendar date.
  */
-function date(value: string): string {
-	return new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+function date(val: string): string {
+	return new Date(val).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /**
  * Extracts the UTC calendar year from a timestamp for year-based grouping.
  *
- * @param value Timestamp whose UTC year should be displayed.
+ * @param val Timestamp whose UTC year should be displayed.
  *
  * @returns The four-digit year as a string.
  */
-function year(value: string): string {
-	return new Date(value).getUTCFullYear().toString();
+function year(val: string): string {
+	return new Date(val).getUTCFullYear().toString();
 }
 
 /**
@@ -116,17 +116,17 @@ function year(value: string): string {
  *
  * @returns An empty-state message when there is no data, otherwise an SVG line chart.
  */
-function LineChart({ values, color, label }: { values: number[]; color: string; label: string }) {
-	if (!values.length) return <div className='empty'>No data yet</div>;
+function LineChart({ values: vals, color, label }: { values: number[]; color: string; label: string }) {
+	if (!vals.length) return <div className='empty'>No data yet</div>;
 	const width = 700;
 	const height = 180;
-	const max = Math.max(...values);
-	const min = Math.min(...values);
+	const max = Math.max(...vals);
+	const min = Math.min(...vals);
 	return (
 		<svg viewBox={`0 0 ${width} ${height}`} role='img' aria-label={label} preserveAspectRatio='none'>
 			<line x1='0' y1='168' x2='700' y2='168' stroke='#27423c' />
 			<polyline
-				points={values.map((value, i) => `${(i / Math.max(1, values.length - 1)) * width},${height - ((value - min) / Math.max(1, max - min)) * (height - 24) - 12}`).join(' ')}
+				points={vals.map((v, i) => `${(i / Math.max(1, vals.length - 1)) * width},${height - ((v - min) / Math.max(1, max - min)) * (height - 24) - 12}`).join(' ')}
 				fill='none'
 				stroke={color}
 				strokeWidth='3'
@@ -195,7 +195,7 @@ export default function Dashboard() {
 	}, [selected, branch, commitPage, refreshKey]);
 	const latest = detail?.runs[0];
 	const latestCommit = detail?.latestCommit;
-	const currentBranch = detail?.branches.find(i => i.name === branch);
+	const currBranch = detail?.branches.find(i => i.name === branch);
 	const pageCount = Math.max(1, Math.ceil((detail?.commitTotal ?? 0) / (detail?.commitPageSize ?? 25)));
 
 	// hygiene-ignore single-use -- Build the complete KPI card set before rendering its mapped elements.
@@ -257,20 +257,20 @@ export default function Dashboard() {
 					◉ <span>Overview</span>
 				</div>
 				<div className='side-label repos-label'>CONNECTED REPOSITORIES</div>
-				{repos.map(repo => (
+				{repos.map(r => (
 					<button
-						className={`repo-button ${selected === repo.id ? 'selected' : ''}`}
-						key={repo.id}
+						className={`repo-button ${selected === r.id ? 'selected' : ''}`}
+						key={r.id}
 						onClick={() => {
 							setDetail(null);
-							setSelected(repo.id);
+							setSelected(r.id);
 							setBranch('main');
 							setCommitPage(1);
 							setSetupOpen(false);
 						}}
 					>
 						<span className='repo-dot' />
-						{repo.name}
+						{r.name}
 					</button>
 				))}
 				<div className='side-bottom'>
@@ -334,7 +334,7 @@ export default function Dashboard() {
 								</div>
 								<div className='heading-actions'>
 									<span className='privacy'>● {detail?.repository.private ? 'Private' : 'Public'} repository</span>
-									<button className='github-link refresh-button' onClick={() => setRefreshKey(value => value + 1)}>
+									<button className='github-link refresh-button' onClick={() => setRefreshKey(val => val + 1)}>
 										Refresh data
 									</button>
 									<button className='github-link refresh-button' onClick={() => setSetupOpen(open => !open)}>
@@ -429,11 +429,11 @@ export default function Dashboard() {
 							</div>
 							{err && <div className='error'>{err}</div>}
 							<section className='kpis'>
-								{kpis.map(({ key, className, label, value, detail }) => (
-									<div className={className} key={key}>
-										<div className='kpi-label'>{label}</div>
-										<div className='kpi-value'>{value}</div>
-										<p>{detail}</p>
+								{kpis.map(({ key: k, className: c, label: l, value: v, detail: d }) => (
+									<div className={c} key={k}>
+										<div className='kpi-label'>{l}</div>
+										<div className='kpi-value'>{v}</div>
+										<p>{d}</p>
 									</div>
 								))}
 							</section>
@@ -444,7 +444,7 @@ export default function Dashboard() {
 											<div className='eyebrow'>EVOLUTION</div>
 											<h2>Source lines over time</h2>
 										</div>
-										<span>{currentBranch?.history_status === 'complete' ? `${currentBranch.history_count.toLocaleString()} commits indexed` : 'Awaiting full history report'}</span>
+										<span>{currBranch?.history_status === 'complete' ? `${currBranch.history_count.toLocaleString()} commits indexed` : 'Awaiting full history report'}</span>
 									</div>
 									<LineChart values={detail?.lineHistory.map(i => i.source_lines) ?? []} color='#87dcac' label='Source lines per commit' />
 									<div className='chart-foot'>
@@ -486,12 +486,12 @@ export default function Dashboard() {
 										<div className='eyebrow'>COMMIT HISTORY</div>
 										<h2>Code changes</h2>
 									</div>
-									<span>{currentBranch?.history_status === 'complete' ? `${currentBranch.history_count.toLocaleString()} commits` : 'No history report yet'}</span>
+									<span>{currBranch?.history_status === 'complete' ? `${currBranch.history_count.toLocaleString()} commits` : 'No history report yet'}</span>
 								</div>
-								{currentBranch && (
+								{currBranch && (
 									<p className='history-note' role='status'>
-										{currentBranch.history_status === 'complete' ? (
-											`${currentBranch.history_count.toLocaleString()} reachable branch commits are indexed.`
+										{currBranch.history_status === 'complete' ? (
+											`${currBranch.history_count.toLocaleString()} reachable branch commits are indexed.`
 										) : (
 											<>
 												History for {branch} has not been imported. Run <code>history:import</code> from a local checkout to import the branch history.
@@ -512,22 +512,22 @@ export default function Dashboard() {
 											</tr>
 										</thead>
 										<tbody>
-											{detail?.commits.map(commit => (
-												<tr key={commit.sha}>
+											{detail?.commits.map(c => (
+												<tr key={c.sha}>
 													<td>
-														<a href={`https://github.com/${detail.repository.owner}/${detail.repository.name}/commit/${commit.sha}`} target='_blank' rel='noreferrer'>
-															{commit.sha.slice(0, 9)} ↗
+														<a href={`https://github.com/${detail.repository.owner}/${detail.repository.name}/commit/${c.sha}`} target='_blank' rel='noreferrer'>
+															{c.sha.slice(0, 9)} ↗
 														</a>
 													</td>
-													<td>{date(commit.committed_at)}</td>
-													<td className='added'>+{commit.additions}</td>
-													<td className='removed'>−{commit.deletions}</td>
-													<td>{commit.source_lines.toLocaleString()}</td>
+													<td>{date(c.committed_at)}</td>
+													<td className='added'>+{c.additions}</td>
+													<td className='removed'>−{c.deletions}</td>
+													<td>{c.source_lines.toLocaleString()}</td>
 												</tr>
 											))}
 										</tbody>
 									</table>
-									{detail && !detail.commitTotal && currentBranch?.history_status === 'complete' && <div className='empty'>This branch has no reachable commits.</div>}
+									{detail && !detail.commitTotal && currBranch?.history_status === 'complete' && <div className='empty'>This branch has no reachable commits.</div>}
 								</div>
 								<div className='pagination'>
 									<span>

@@ -13,17 +13,17 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { baseVisualProjectName, projectViewportName, viewportSizeLabel } from './viewports.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { diagnosticCount, normalizeVisualStatus } from './core.js';
-import { gradeLoadMeasurement, loadGradeCounts, loadTestId, readLoadTestingConfig, timeLoadOperation, validateLoadBudgetOverride } from './load-testing.js';
+import { diagnosticCount, normVisualStatus } from './core.js';
+import { gradeLoadMeasurement, loadGradeCounts, loadTestId, readLoadTestingCfg, timeLoadOp, validLoadBudgetOverride } from './load-testing.js';
 import { test as base } from '@playwright/test';
-import { writeScreenshotSlideshowFromDirectory, writeSlideshow } from './slideshow.js';
+import { writeScreenshotSlideshowFromDir, writeSlideshow } from './slideshow.js';
 import { writeSpreadsheet } from './spreadsheet.js';
 
 // DATA
 import { VISUAL_VIEWPORTS } from './viewports.js';
 
 // TYPES
-import type { LoadBudgetOverride, LoadMeasurement, LoadMeasurementInput, LoadTestingConfig, ProjectDefinition, VisualResult } from './core.js';
+import type { LoadBudgetOverride, LoadMeasurement, LoadMeasurementInput, LoadTestingCfg, ProjectDefinition, VisualResult } from './core.js';
 import type { Page } from '@playwright/test';
 import type { ScreenshotCapture } from './slideshow.js';
 import type { ViewportCatalog } from './viewports.js';
@@ -110,7 +110,7 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
 	load: [
 		async ({ page, context: ctx }, use, info): Promise<void> => {
 			const cfgdEnabled = (info.config as unknown as { metadata?: Record<string, unknown> }).metadata?.terraLoadTestingEnabled;
-			const enabled = typeof cfgdEnabled === 'boolean' ? cfgdEnabled : readLoadTestingConfig().enabled;
+			const enabled = typeof cfgdEnabled === 'boolean' ? cfgdEnabled : readLoadTestingCfg().enabled;
 			const measurements: LoadMeasurementInput[] = [];
 			const pending: Promise<void>[] = [];
 			let testBudget: LoadBudgetOverride | undefined;
@@ -141,11 +141,11 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
 			try {
 				await use({
 					setTestBudget: budget => {
-						testBudget = validateLoadBudgetOverride(budget);
+						testBudget = validLoadBudgetOverride(budget);
 					},
 					measure: async <T>(name: string, op: () => T | Promise<T>, budget?: LoadBudgetOverride): Promise<T> => {
 						if (!enabled) return op();
-						return timeLoadOperation(
+						return timeLoadOp(
 							name,
 							op,
 							measurement => {
@@ -174,7 +174,7 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
 /**
  * Screenshot settings accepted by the reusable visual-capture fixture.
  */
-export type VisualCaptureOptions = {
+export type VisualCaptureOpts = {
 	/**
 	 * Optional label recorded with the capture; it is not printed on screenshot-only slides.
 	 */
@@ -192,7 +192,7 @@ export type VisualCaptureController = {
 	/**
 	 * Captures the current page and associates it with a stable key across projects/viewports.
 	 */
-	capture: (key: string, options?: VisualCaptureOptions) => Promise<void>;
+	capture: (key: string, opts?: VisualCaptureOpts) => Promise<void>;
 };
 
 /**
@@ -204,25 +204,25 @@ export const visualTest = loadTest.extend<{ visuals: VisualCaptureController }>(
 		const captures: Array<{ attachmentName: string; contentType: string; key: string; title: string }> = [];
 		const keys = new Set<string>();
 		await u({
-			capture: async (key, options = {}): Promise<void> => {
+			capture: async (key, opts = {}): Promise<void> => {
 				const normKey = key.trim();
 				if (!normKey) throw new Error('A visual capture key is required.');
 				if (keys.has(normKey)) throw new Error(`Duplicate visual capture key: ${normKey}`);
 				keys.add(normKey);
 				const attachmentName = `visual-capture-${String(captures.length + 1).padStart(5, '0')}`;
-				const screenshotOptions: NonNullable<Parameters<Page['screenshot']>[0]> = {
+				const screenshotOpts: NonNullable<Parameters<Page['screenshot']>[0]> = {
 					type: 'jpeg',
 					quality: 65,
 					fullPage: false,
 					animations: 'disabled' as const,
 					caret: 'hide' as const,
-					...options.screenshot,
+					...opts.screenshot,
 				};
-				const contentType = screenshotOptions.type === 'png' ? 'image/png' : 'image/jpeg';
-				const screenshotPath = i.outputPath(`${attachmentName}.${screenshotOptions.type === 'png' ? 'png' : 'jpg'}`);
-				await fs.promises.writeFile(screenshotPath, await p.screenshot(screenshotOptions));
+				const contentType = screenshotOpts.type === 'png' ? 'image/png' : 'image/jpeg';
+				const screenshotPath = i.outputPath(`${attachmentName}.${screenshotOpts.type === 'png' ? 'png' : 'jpg'}`);
+				await fs.promises.writeFile(screenshotPath, await p.screenshot(screenshotOpts));
 				await i.attach(attachmentName, { path: screenshotPath, contentType });
-				captures.push({ attachmentName, contentType, key: normKey, title: options.title?.trim() || normKey });
+				captures.push({ attachmentName, contentType, key: normKey, title: opts.title?.trim() || normKey });
 			},
 		});
 		if (captures.length) {
@@ -238,7 +238,7 @@ export const visualTest = loadTest.extend<{ visuals: VisualCaptureController }>(
 /**
  * Application-specific paths and catalog settings for the shared reporter.
  */
-export type ReportingOptions = {
+export type ReportingOpts = {
 	featureFiles?: readonly string[];
 	projects?: readonly ProjectDefinition[];
 	viewportCatalog?: ViewportCatalog;
@@ -251,7 +251,7 @@ export type ReportingOptions = {
 	slideshowFile?: string;
 	supplementalResultsFile?: string;
 	qualityConfigFile?: string;
-	loadTesting?: LoadTestingConfig;
+	loadTesting?: LoadTestingCfg;
 	/**
 	 * Write report.pptx using only keyed screenshots, with no text or diagnostic slides.
 	 */
@@ -387,7 +387,7 @@ const persistScreenshotCapture = (dir: string, capture: ScreenshotCapture): Scre
  */
 const hasVisualContent = async (file: string): Promise<boolean> => {
 	const { channels } = await sharp(file).stats();
-	return channels.slice(0, 3).some(channel => channel.stdev > 0);
+	return channels.slice(0, 3).some(c => c.stdev > 0);
 };
 const screenshotRunFile = '.terra-playwright-run.json';
 /**
@@ -419,25 +419,25 @@ const readScreenshotRun = (dir: string): ScreenshotRun | undefined => {
 	try {
 		const run: unknown = JSON.parse(fs.readFileSync(path.join(dir, screenshotRunFile), 'utf8'));
 		if (!run || typeof run !== 'object') return undefined;
-		const value = run as Record<string, unknown>;
-		if (typeof value.runId !== 'string' || typeof value.startedAt !== 'string' || typeof value.expectedTestCount !== 'number' || typeof value.completedTestCount !== 'number') return undefined;
+		const val = run as Record<string, unknown>;
+		if (typeof val.runId !== 'string' || typeof val.startedAt !== 'string' || typeof val.expectedTestCount !== 'number' || typeof val.completedTestCount !== 'number') return undefined;
 		return {
-			runId: value.runId,
-			startedAt: value.startedAt,
-			expectedTestCount: value.expectedTestCount,
-			completedTestCount: value.completedTestCount,
-			expectedTestIds: Array.isArray(value.expectedTestIds) ? value.expectedTestIds.filter((i): i is string => typeof i === 'string') : undefined,
-			completedTestIds: Array.isArray(value.completedTestIds) ? value.completedTestIds.filter((i): i is string => typeof i === 'string') : undefined,
-			expectedCaptureGroups: Array.isArray(value.expectedCaptureGroups)
-				? value.expectedCaptureGroups.flatMap((i): ExpectedScreenshotGroup[] => {
+			runId: val.runId,
+			startedAt: val.startedAt,
+			expectedTestCount: val.expectedTestCount,
+			completedTestCount: val.completedTestCount,
+			expectedTestIds: Array.isArray(val.expectedTestIds) ? val.expectedTestIds.filter((i): i is string => typeof i === 'string') : undefined,
+			completedTestIds: Array.isArray(val.completedTestIds) ? val.completedTestIds.filter((i): i is string => typeof i === 'string') : undefined,
+			expectedCaptureGroups: Array.isArray(val.expectedCaptureGroups)
+				? val.expectedCaptureGroups.flatMap((i): ExpectedScreenshotGroup[] => {
 						if (!i || typeof i !== 'object') return [];
 						const row = i as Record<string, unknown>;
 						if (typeof row.group !== 'string' || !Array.isArray(row.viewports)) return [];
-						return [{ group: row.group, viewports: row.viewports.filter((viewport): viewport is string => typeof viewport === 'string') }];
+						return [{ group: row.group, viewports: row.viewports.filter((v): v is string => typeof v === 'string') }];
 					})
 				: undefined,
-			finishedAt: typeof value.finishedAt === 'string' ? value.finishedAt : undefined,
-			collectionFinished: value.collectionFinished === true,
+			finishedAt: typeof val.finishedAt === 'string' ? val.finishedAt : undefined,
+			collectionFinished: val.collectionFinished === true,
 		};
 	} catch {
 		return undefined;
@@ -502,11 +502,11 @@ const loadAttachment = (attachments: readonly ReporterAttachment[]): { measureme
 					if (typeof row.name !== 'string' || !row.name.trim() || !['page', 'operation'].includes(String(row.kind))) return [];
 					if (typeof row.durationMs !== 'number' || !Number.isFinite(row.durationMs) || row.durationMs < 0) return [];
 					let budget: LoadBudgetOverride | undefined;
-					if (row.budget && typeof row.budget === 'object') budget = validateLoadBudgetOverride(row.budget as LoadBudgetOverride);
+					if (row.budget && typeof row.budget === 'object') budget = validLoadBudgetOverride(row.budget as LoadBudgetOverride);
 					return [{ name: redactEvidence(row.name), kind: row.kind as LoadMeasurementInput['kind'], durationMs: row.durationMs, ...(budget ? { budget } : {}) }];
 				})
 			: [];
-		const testBudget = parsed.testBudget && typeof parsed.testBudget === 'object' ? validateLoadBudgetOverride(parsed.testBudget as LoadBudgetOverride) : undefined;
+		const testBudget = parsed.testBudget && typeof parsed.testBudget === 'object' ? validLoadBudgetOverride(parsed.testBudget as LoadBudgetOverride) : undefined;
 		return { measurements, ...(testBudget ? { testBudget } : {}) };
 	} catch {
 		return { measurements: [] };
@@ -529,7 +529,7 @@ const addLoadMeasurements = (
 	id: string,
 	inputs: readonly LoadMeasurementInput[],
 	testBudget: LoadBudgetOverride | undefined,
-	cfg: ReturnType<typeof readLoadTestingConfig>,
+	cfg: ReturnType<typeof readLoadTestingCfg>,
 ): VisualResult => {
 	if (!cfg.enabled) return result;
 	// hygiene-ignore single-use -- Grade measurements before copying result fields into the returned record.
@@ -624,8 +624,8 @@ const redactEvidence = (val: unknown): string => {
  * Creates the reusable Playwright reporter with application-specific output configuration.
  */
 export default class ProgressReporter {
-	private readonly options: Required<Pick<ReportingOptions, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile' | 'screenshotsDirectory'>> &
-		Pick<ReportingOptions, 'supplementalResultsFile'> & { loadTesting: ReturnType<typeof readLoadTestingConfig>; screenshotOnlySlideshow: boolean };
+	private readonly options: Required<Pick<ReportingOpts, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile' | 'screenshotsDirectory'>> &
+		Pick<ReportingOpts, 'supplementalResultsFile'> & { loadTesting: ReturnType<typeof readLoadTestingCfg>; screenshotOnlySlideshow: boolean };
 	private readonly results: VisualResult[] = [];
 	private readonly screenshotCaptures: ScreenshotCapture[] = [];
 	private readonly terminalDiagnostics = new Map<object, string[]>();
@@ -642,7 +642,7 @@ export default class ProgressReporter {
 	 *
 	 * @param opts Application-specific reporter configuration.
 	 */
-	constructor(opts: ReportingOptions = {}) {
+	constructor(opts: ReportingOpts = {}) {
 		this.options = {
 			featureFiles: opts.featureFiles || [],
 			projects: opts.projects || [],
@@ -652,7 +652,7 @@ export default class ProgressReporter {
 			reportFile: opts.reportFile || 'report.xlsx',
 			slideshowFile: opts.slideshowFile || 'report.pptx',
 			supplementalResultsFile: opts.supplementalResultsFile,
-			loadTesting: readLoadTestingConfig(opts.qualityConfigFile, opts.loadTesting),
+			loadTesting: readLoadTestingCfg(opts.qualityConfigFile, opts.loadTesting),
 			screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
 		};
 	}
@@ -788,7 +788,7 @@ export default class ProgressReporter {
 			error: redactEvidence(result.error?.message?.split('\n')[0] || ''),
 			retry: result.retry,
 			screenshot,
-			status: normalizeVisualStatus(result.status),
+			status: normVisualStatus(result.status),
 			terminalErrors: redactEvidence(this.terminalDiagnostics.get(result)?.join('\n') || ''),
 			visual: screenshot ? 'Embedded' : result.attachments.some(v => v.name === 'visual-error') ? 'Capture failed' : 'No visual surface',
 		};
@@ -934,20 +934,20 @@ export default class ProgressReporter {
 		const runDir = path.resolve(this.options.outputRoot, new Date().toISOString().replace(/[:.]/g, '-'));
 		fs.mkdirSync(runDir, { recursive: true });
 		fs.mkdirSync(path.join(runDir, 'images'), { recursive: true });
-		const browserResults = this.results.map((result, i) => {
-			if (!result.screenshot || !fs.existsSync(result.screenshot)) return result;
+		const browserResults = this.results.map((r, i) => {
+			if (!r.screenshot || !fs.existsSync(r.screenshot)) return r;
 			const dest = path.join(
 				runDir,
 				'images',
 				`${String(i + 1).padStart(4, '0')}-${
-					`${result.project}-${result.file}-${result.title}-${result.viewport}`
+					`${r.project}-${r.file}-${r.title}-${r.viewport}`
 						.replace(/[^a-z0-9_-]+/gi, '-')
 						.replace(/^-+|-+$/g, '')
 						.toLowerCase() || 'screenshot'
 				}.png`,
 			);
-			fs.copyFileSync(result.screenshot, dest);
-			return { ...result, screenshot: dest };
+			fs.copyFileSync(r.screenshot, dest);
+			return { ...r, screenshot: dest };
 		});
 		const supplemental: { results: VisualResult[]; diagnostics: string[] } = { results: [], diagnostics: [] };
 		if (this.options.supplementalResultsFile) {
@@ -973,8 +973,8 @@ export default class ProgressReporter {
 			} else {
 				try {
 					const payload = JSON.parse(fs.readFileSync(supplementalFile, 'utf8')) as { complete?: unknown; results?: unknown; runDiagnostics?: unknown };
-					supplemental.results = (Array.isArray(payload.results) ? payload.results : []).map((value): VisualResult => {
-						const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+					supplemental.results = (Array.isArray(payload.results) ? payload.results : []).map((v): VisualResult => {
+						const row = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
 						const rawDuration = Number(row.duration ?? row.duration_ms ?? 0);
 						const result: VisualResult = {
 							browserErrors: '',
@@ -985,7 +985,7 @@ export default class ProgressReporter {
 							project: redactEvidence(row.project || 'supplemental'),
 							retry: Number(row.retry ?? 0) || 0,
 							screenshot: '',
-							status: normalizeVisualStatus(String(row.status || 'failed')),
+							status: normVisualStatus(String(row.status || 'failed')),
 							terminalErrors: '',
 							title: redactEvidence(row.title || 'Untitled supplemental result'),
 							visual: 'No visual surface',
@@ -1000,26 +1000,26 @@ export default class ProgressReporter {
 									row.testId ||
 									loadTestId(
 										String(row.file || path.basename(supplementalFile)),
-										[String(row.groups || ''), String(row.title || 'Untitled supplemental result')].filter(Boolean).flatMap(part => part.split(' › ')),
+										[String(row.groups || ''), String(row.title || 'Untitled supplemental result')].filter(Boolean).flatMap(p => p.split(' › ')),
 										this.options.loadTesting.root,
 									),
 							),
 							Array.isArray(row.loadMeasurements)
-								? row.loadMeasurements.flatMap((measurementValue): LoadMeasurementInput[] => {
-										if (!measurementValue || typeof measurementValue !== 'object') return [];
-										const measurement = measurementValue as Record<string, unknown>;
+								? row.loadMeasurements.flatMap((m): LoadMeasurementInput[] => {
+										if (!m || typeof m !== 'object') return [];
+										const measurement = m as Record<string, unknown>;
 										if (typeof measurement.name !== 'string' || !measurement.name.trim() || !['page', 'operation'].includes(String(measurement.kind))) return [];
 										if (typeof measurement.durationMs !== 'number' || !Number.isFinite(measurement.durationMs) || measurement.durationMs < 0) return [];
 										let budget: LoadBudgetOverride | undefined;
 										try {
-											if (measurement.budget && typeof measurement.budget === 'object') budget = validateLoadBudgetOverride(measurement.budget as LoadBudgetOverride);
+											if (measurement.budget && typeof measurement.budget === 'object') budget = validLoadBudgetOverride(measurement.budget as LoadBudgetOverride);
 										} catch {
 											return [];
 										}
 										return [{ name: redactEvidence(measurement.name), kind: measurement.kind as LoadMeasurementInput['kind'], durationMs: measurement.durationMs, ...(budget ? { budget } : {}) }];
 									})
 								: [],
-							row.testBudget && typeof row.testBudget === 'object' ? validateLoadBudgetOverride(row.testBudget as LoadBudgetOverride) : undefined,
+							row.testBudget && typeof row.testBudget === 'object' ? validLoadBudgetOverride(row.testBudget as LoadBudgetOverride) : undefined,
 							this.options.loadTesting,
 						);
 					});
@@ -1052,7 +1052,7 @@ export default class ProgressReporter {
 		});
 		if (this.options.screenshotOnlySlideshow && !this.finalizeScreenshotRun) process.stdout.write('Screenshot slideshow deferred until the logical run is finalized.\n');
 		else {
-			if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshowFromDirectory(path.resolve(this.options.screenshotsDirectory), slideshow, { currentRunId: this.screenshotRunId });
+			if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshowFromDir(path.resolve(this.options.screenshotsDirectory), slideshow, { currentRunId: this.screenshotRunId });
 			else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? [...browserResults, ...supplemental.results] : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
 			process.stdout.write(`Test slideshow: ${slideshow}\n`);
 		}

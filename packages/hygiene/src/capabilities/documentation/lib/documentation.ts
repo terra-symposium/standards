@@ -9,7 +9,7 @@ IMPORTS
 
 // API
 import ts from 'typescript';
-import { hasBlankLineAfterGroup, needsBlankLineAfterSection, needsBlankLineBeforeSection, normalizeSectionCommentSpacing, sectionCommentRanges } from '../../../lib/comment-spacing.js';
+import { hasBlankLineAfterGroup, needsBlankLineAfterSection, needsBlankLineBeforeSection, normSectionCommentSpacing, sectionCommentRanges } from '../../../lib/comment-spacing.js';
 import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { dirname, extname, relative, resolve, sep } from 'node:path';
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -168,7 +168,7 @@ HELPERS
  *
  * @return Nothing; throws before replacing the source when parsing fails.
  */
-function writeValidatedSrc(fileName: string, src: string): boolean {
+function writeValidSrc(fileName: string, src: string): boolean {
 	try {
 		if (/\.d\.[cm]?ts$/.test(fileName)) {
 			if ((ts.createSourceFile(fileName, src, ts.ScriptTarget.Latest, true, srcKind(fileName)) as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics.length) return false;
@@ -252,26 +252,24 @@ export function duplicateImportFindings(files: string[]): DuplicateImportFinding
 		if (!src) continue;
 		const parsed = ts.createSourceFile(file, src.text, ts.ScriptTarget.Latest, true, srcKind(file));
 		const seen = new Set<string>();
-		for (const declaration of parsed.statements.filter(ts.isImportDeclaration)) {
-			if (!declaration.importClause || !ts.isStringLiteral(declaration.moduleSpecifier)) continue;
+		for (const dec of parsed.statements.filter(ts.isImportDeclaration)) {
+			if (!dec.importClause || !ts.isStringLiteral(dec.moduleSpecifier)) continue;
 			const keys: string[] = [];
-			if (declaration.importClause.name)
+			if (dec.importClause.name)
+				keys.push(`${dec.moduleSpecifier.text}|${importGroup(dec.importClause.name.text)}|${dec.importClause.isTypeOnly ? 'type' : 'value'}|default:${dec.importClause.name.text}`);
+			if (dec.importClause.namedBindings && ts.isNamespaceImport(dec.importClause.namedBindings))
 				keys.push(
-					`${declaration.moduleSpecifier.text}|${importGroup(declaration.importClause.name.text)}|${declaration.importClause.isTypeOnly ? 'type' : 'value'}|default:${declaration.importClause.name.text}`,
+					`${dec.moduleSpecifier.text}|${importGroup(dec.importClause.namedBindings.name.text)}|${dec.importClause.isTypeOnly ? 'type' : 'value'}|namespace:${dec.importClause.namedBindings.name.text}`,
 				);
-			if (declaration.importClause.namedBindings && ts.isNamespaceImport(declaration.importClause.namedBindings))
-				keys.push(
-					`${declaration.moduleSpecifier.text}|${importGroup(declaration.importClause.namedBindings.name.text)}|${declaration.importClause.isTypeOnly ? 'type' : 'value'}|namespace:${declaration.importClause.namedBindings.name.text}`,
-				);
-			if (declaration.importClause.namedBindings && ts.isNamedImports(declaration.importClause.namedBindings)) {
-				for (const el of declaration.importClause.namedBindings.elements) {
-					const typeOnly = declaration.importClause.isTypeOnly || el.isTypeOnly;
-					keys.push(`${declaration.moduleSpecifier.text}|${typeOnly ? 'TYPES' : importGroup(el.name.text)}|${typeOnly ? 'type' : 'value'}|${el.getText(parsed).replace(TYPE_S_REGEX, '')}`);
+			if (dec.importClause.namedBindings && ts.isNamedImports(dec.importClause.namedBindings)) {
+				for (const el of dec.importClause.namedBindings.elements) {
+					const typeOnly = dec.importClause.isTypeOnly || el.isTypeOnly;
+					keys.push(`${dec.moduleSpecifier.text}|${typeOnly ? 'TYPES' : importGroup(el.name.text)}|${typeOnly ? 'type' : 'value'}|${el.getText(parsed).replace(TYPE_S_REGEX, '')}`);
 				}
 			}
 			if (keys.some(k => seen.has(k))) {
-				const { line } = parsed.getLineAndCharacterOfPosition(declaration.getStart(parsed));
-				findings.push({ file, line: line + src.lineOffset + 1, module: declaration.moduleSpecifier.text });
+				const { line } = parsed.getLineAndCharacterOfPosition(dec.getStart(parsed));
+				findings.push({ file, line: line + src.lineOffset + 1, module: dec.moduleSpecifier.text });
 			}
 			for (const key of keys) seen.add(key);
 		}
@@ -296,21 +294,21 @@ export function fixDuplicateImports(files: string[]): number {
 		const parsed = ts.createSourceFile(file, src.text, ts.ScriptTarget.Latest, true, srcKind(file));
 		const seen = new Set<string>();
 		const edits: { start: number; end: number }[] = [];
-		for (const declaration of parsed.statements.filter(ts.isImportDeclaration)) {
-			if (!declaration.importClause || !ts.isStringLiteral(declaration.moduleSpecifier) || declaration.attributes) continue;
-			const signature = declaration.getText(parsed);
+		for (const dec of parsed.statements.filter(ts.isImportDeclaration)) {
+			if (!dec.importClause || !ts.isStringLiteral(dec.moduleSpecifier) || dec.attributes) continue;
+			const signature = dec.getText(parsed);
 			if (!seen.has(signature)) {
 				seen.add(signature);
 				continue;
 			}
-			if (ts.getLeadingCommentRanges(src.text, declaration.getFullStart())?.length || ts.getTrailingCommentRanges(src.text, declaration.end)?.length) continue;
-			const lineStart = src.text.lastIndexOf('\n', declaration.getStart(parsed) - 1) + 1;
-			const newlineStart = src.text.indexOf('\n', declaration.end);
-			if (src.text.slice(lineStart, declaration.getStart(parsed)).trim() || src.text.slice(declaration.end, newlineStart < 0 ? src.text.length : newlineStart).trim()) continue;
+			if (ts.getLeadingCommentRanges(src.text, dec.getFullStart())?.length || ts.getTrailingCommentRanges(src.text, dec.end)?.length) continue;
+			const lineStart = src.text.lastIndexOf('\n', dec.getStart(parsed) - 1) + 1;
+			const newlineStart = src.text.indexOf('\n', dec.end);
+			if (src.text.slice(lineStart, dec.getStart(parsed)).trim() || src.text.slice(dec.end, newlineStart < 0 ? src.text.length : newlineStart).trim()) continue;
 			edits.push({ start: src.offset + lineStart, end: src.offset + (newlineStart < 0 ? src.text.length : newlineStart + 1) });
 		}
 		if (!edits.length) continue;
-		const updated = edits.sort((left, right) => right.start - left.start).reduce((src, edit) => `${src.slice(0, edit.start)}${src.slice(edit.end)}`, text);
+		const updated = edits.sort((l, r) => r.start - l.start).reduce((s, e) => `${s.slice(0, e.start)}${s.slice(e.end)}`, text);
 		if (updated === text) continue;
 		writeFileSync(file, updated);
 		removed += edits.length;
@@ -373,7 +371,7 @@ export function protectLongImports(fileName: string, printWidth = 200): boolean 
 		const nLine = orig.indexOf('\n', offset);
 		next = `${next.slice(0, offset)}${orig.slice(offset, nLine < 0 ? orig.length : nLine).match(S_REGEX)?.[0] ?? ''}// prettier-ignore${eol}${next.slice(offset)}`;
 	}
-	return writeValidatedSrc(fileName, next);
+	return writeValidSrc(fileName, next);
 }
 
 // hygiene-ignore single-use -- Keep the docScriptKind declaration so its parameter and return contract remains attached.
@@ -445,11 +443,11 @@ function cDocFindings(cfg: QualityCfg, file: string, src: string, docSignatures 
 				severity: 'error',
 			},
 		];
-	const declarations: { name: string; signature: string; line: number; params: string[]; returnsValue: boolean; comment?: CNode }[] = [];
+	const decs: { name: string; signature: string; line: number; params: string[]; returnsValue: boolean; comment?: CNode }[] = [];
 	const walk = (node: CNode): void => {
 		if (node.kind === 'FunctionDecl' && node.name && node.loc?.offset !== undefined && !node.loc.includedFrom && (!node.loc.file || resolve(node.loc.file) === resolve(file))) {
 			const children = node.inner ?? [];
-			declarations.push({
+			decs.push({
 				name: node.name,
 				signature: `${node.name}|${node.type?.qualType ?? ''}`,
 				line: node.loc.line ?? src.slice(0, node.loc.offset).split('\n').length,
@@ -466,8 +464,8 @@ function cDocFindings(cfg: QualityCfg, file: string, src: string, docSignatures 
 		.filter(([p]) => rel.startsWith(p.replace(/\/$/, '') + '/'))
 		.sort(([l], [r]) => r.length - l.length)[0]?.[1];
 	const findings: DocFinding[] = [];
-	const deduplicated = new Map<string, (typeof declarations)[number]>();
-	for (const declaration of declarations) {
+	const deduplicated = new Map<string, (typeof decs)[number]>();
+	for (const declaration of decs) {
 		const prev = deduplicated.get(declaration.signature);
 		if (!prev || (!prev.comment && declaration.comment)) deduplicated.set(declaration.signature, declaration);
 	}
@@ -475,15 +473,15 @@ function cDocFindings(cfg: QualityCfg, file: string, src: string, docSignatures 
 		const comment = declaration.comment
 			? (function parseCComment(node: CNode): { summary: string; params: { name: string; description: string }[]; returns?: string; authors: string[] } {
 					const result = { summary: '', params: [] as { name: string; description: string }[], authors: [] as string[], returns: undefined as string | undefined };
-					const text = (current: CNode): string => (current.text ?? '') + (current.inner ?? []).map(text).join('');
+					const text = (curr: CNode): string => (curr.text ?? '') + (curr.inner ?? []).map(text).join('');
 					for (const child of node.inner ?? []) {
 						if (child.kind === 'ParagraphComment') result.summary += text(child);
 						if (child.kind === 'ParamCommandComment') result.params.push({ name: child.param ?? '', description: text(child).trim() });
 						if (child.kind === 'BlockCommandComment') {
-							const value = text(child).trim();
-							if (/^brief$/i.test(child.name ?? '')) result.summary += value;
-							if (/^returns?$/i.test(child.name ?? '')) result.returns = value;
-							if (/^author$/i.test(child.name ?? '')) result.authors.push(value);
+							const val = text(child).trim();
+							if (/^brief$/i.test(child.name ?? '')) result.summary += val;
+							if (/^returns?$/i.test(child.name ?? '')) result.returns = val;
+							if (/^author$/i.test(child.name ?? '')) result.authors.push(val);
 						}
 					}
 					return result;
@@ -571,7 +569,7 @@ function exported(node: ts.Node): boolean {
  */
 function bindingParamNames(name: ts.BindingName): string[] {
 	if (ts.isIdentifier(name)) return [name.text];
-	return name.elements.flatMap(el => (ts.isOmittedExpression(el) ? [] : bindingParamNames(el.name)));
+	return name.elements.flatMap(e => (ts.isOmittedExpression(e) ? [] : bindingParamNames(e.name)));
 }
 
 /**
@@ -599,8 +597,8 @@ function docNodeName(node: ts.Node): string {
 	if (ts.isConstructorDeclaration(node)) return 'constructor';
 	const tgt = docTgt(node);
 	if (tgt !== node && ts.isVariableStatement(tgt)) {
-		const declaration = tgt.declarationList.declarations.find(c => containsNode(c, node));
-		if (declaration) return declaration.name.getText();
+		const dec = tgt.declarationList.declarations.find(c => containsNode(c, node));
+		if (dec) return dec.name.getText();
 	}
 	const candidate = (node as unknown as { name?: ts.Node }).name ?? node;
 	return ts.isIdentifier(candidate) ? candidate.text : ts.isStringLiteral(candidate) || ts.isNumericLiteral(candidate) ? candidate.text : candidate === node ? '<anonymous>' : candidate.getText();
@@ -683,7 +681,7 @@ function tsdocBlocks(src: string, parsed: ts.SourceFile): TSDocBlock[] {
 		const start = scanner.getTokenPos();
 		const end = scanner.getTextPos();
 		const text = src.slice(start, end);
-		if (text.startsWith('/**') && !literals.some(literal => literal.start <= start && end <= literal.end)) blocks.push({ start, end, text });
+		if (text.startsWith('/**') && !literals.some(l => l.start <= start && end <= l.end)) blocks.push({ start, end, text });
 	}
 	return blocks;
 }
@@ -772,17 +770,17 @@ function tsdocTagEntries(lines: TSDocLine[]): { tag: string; subject: string; de
  */
 function tsdocLayoutFindings(cfg: QualityCfg, file: string, parsed: ts.SourceFile, lines: TSDocLine[]): DocFinding[] {
 	const findings: DocFinding[] = [];
-	const params = lines.flatMap((line, idx) => (/^@param\b/iu.test(line.text) ? [idx] : []));
+	const params = lines.flatMap((l, i) => (/^@param\b/iu.test(l.text) ? [i] : []));
 	const report = (idx: number, reason: string): void => {
 		findings.push(docCommentReport(file, parsed, lines[idx]!.offset, '<TSDoc layout>', 'tag', reason, cfg));
 	};
 	const firstParam = params[0];
-	const firstReturn = lines.flatMap((line, idx) => (/^@returns?\b/iu.test(line.text) ? [idx] : []))[0];
+	const firstReturn = lines.flatMap((l, i) => (/^@returns?\b/iu.test(l.text) ? [i] : []))[0];
 	if (firstParam !== undefined && (firstReturn === undefined || firstParam < firstReturn) && firstParam > 0 && lines[firstParam - 1]!.text !== '')
 		report(firstParam, 'separate the description and @param group with a blank * line');
 	for (const idx of params.slice(1)) if (idx > 0 && lines[idx - 1]!.text === '') report(idx, 'keep @param tags together without blank lines');
 	if (firstReturn !== undefined) {
-		for (const idx of params.filter(idx => idx > firstReturn)) report(idx, 'put every @param tag before @return');
+		for (const idx of params.filter(i => i > firstReturn)) report(idx, 'put every @param tag before @return');
 		if (firstReturn > 0 && lines[firstReturn - 1]!.text !== '')
 			report(firstReturn, firstParam === undefined ? 'separate the description and @return with a blank * line' : 'separate the @param group and @return with a blank * line');
 	}
@@ -855,13 +853,12 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
 		}
 		const lines = header
 			? tsdocLines(header)
-					.map(line => line.text)
+					.map(l => l.text)
 					.filter(Boolean)
 			: [];
 		if (!header || ![expected, existsSync(resolve(repoRoot, '.git')) ? relative(repoRoot, file).replaceAll('\\', '/') : expected].includes(lines[0] ?? ''))
 			findings.push(docCommentReport(file, parsed, header?.start ?? 0, expected, 'file', `start the file with a TSDoc header whose first content line is ${expected}`, cfg));
-		else if (!lines[1] || lines[1]!.startsWith('@'))
-			findings.push(docCommentReport(file, parsed, header.start, expected, 'file', `add a meaningful file description after ${expected}`, cfg));
+		else if (!lines[1] || lines[1]!.startsWith('@')) findings.push(docCommentReport(file, parsed, header.start, expected, 'file', `add a meaningful file description after ${expected}`, cfg));
 	}
 	if (cfg.documentation?.required?.multilineTsdoc)
 		for (const block of blocks)
@@ -902,9 +899,9 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
 		ts.forEachChild(node, markAttached);
 	};
 	markAttached(parsed);
-	for (const block of blocks) if (inlineContainers.some(node => node.pos <= block.start && block.end <= node.end)) attached.add(block.start);
+	for (const block of blocks) if (inlineContainers.some(n => n.pos <= block.start && block.end <= n.end)) attached.add(block.start);
 	for (const block of blocks) {
-		if (!tsdocTagEntries(tsdocLines(block)).some(entry => entry.tag.toLowerCase() === 'typedef')) continue;
+		if (!tsdocTagEntries(tsdocLines(block)).some(e => e.tag.toLowerCase() === 'typedef')) continue;
 		attached.add(block.start);
 		if (requirements.types) requiredAttached.add(block.start);
 	}
@@ -995,10 +992,10 @@ function docReport(file: string, parsed: ts.SourceFile, node: ts.Node, name: str
  * @return Missing, misplaced, duplicate, and empty section findings.
  */
 function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile, lineOffset = 0): DocFinding[] {
-	const sections = sectionCommentRanges(src).flatMap(range => {
-		const text = src.slice(range.start, range.end);
-		const match = range.kind === 'banner' ? /^\/\*\/{3,}[ \t]*\r?\n[ \t]*([A-Z][A-Z0-9 &/_-]*)[ \t]*\r?\n\/{3,}\*\/$/u.exec(text) : /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u.exec(text);
-		return match ? [{ ...range, label: match[1]!.trim(), banner: range.kind === 'banner' }] : [];
+	const sections = sectionCommentRanges(src).flatMap(r => {
+		const text = src.slice(r.start, r.end);
+		const match = r.kind === 'banner' ? /^\/\*\/{3,}[ \t]*\r?\n[ \t]*([A-Z][A-Z0-9 &/_-]*)[ \t]*\r?\n\/{3,}\*\/$/u.exec(text) : /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u.exec(text);
+		return match ? [{ ...r, label: match[1]!.trim(), banner: r.kind === 'banner' }] : [];
 	});
 	const code: number[] = [];
 	const collectCode = (node: ts.Node): void => {
@@ -1008,26 +1005,26 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
 	};
 	collectCode(parsed);
 	const findings: DocFinding[] = [];
-	const sectionRanges = new Map(sections.map(section => [section.start, section]));
+	const sectionRanges = new Map(sections.map(s => [s.start, s]));
 	const report = (offset: number, label: string, reason: string): void => {
 		const pos = parsed.getLineAndCharacterOfPosition(offset);
 		findings.push({ file: displayPath(cfg, file), line: pos.line + lineOffset + 1, column: pos.character + 1, name: label, kind: 'section', reason, severity: 'error' });
 	};
 	const seen = new Set<string>();
-	const importSection = sections.find(section => section.label === 'IMPORTS' && section.banner);
+	const importSection = sections.find(s => s.label === 'IMPORTS' && s.banner);
 	for (const [index, section] of sections.entries()) {
 		const importGroup = Boolean(
-			importSection && !section.banner && section.start > importSection.end && section.start < (sections.find(next => next.banner && next.start > importSection.start)?.start ?? src.length),
+			importSection && !section.banner && section.start > importSection.end && section.start < (sections.find(n => n.banner && n.start > importSection.start)?.start ?? src.length),
 		);
 		if (sectionRanges.has(section.start) && needsBlankLineBeforeSection(src, section.start)) report(section.start, section.label, 'add a blank line before this comment section');
 		if (section.banner && needsBlankLineAfterSection(src, section.end)) report(section.start, section.label, 'add a blank line after this comment section');
 		if (!section.banner && hasBlankLineAfterGroup(src, section.end)) report(section.start, section.label, 'remove the blank line after this comment group');
 		if (!importGroup && seen.has(section.label)) report(section.start, section.label, 'merge duplicate section headings');
 		if (!importGroup) seen.add(section.label);
-		if (!importGroup && !code.some(offset => offset >= section.end && offset < (sections.slice(index + 1).find(next => next.banner)?.start ?? src.length)))
+		if (!importGroup && !code.some(o => o >= section.end && o < (sections.slice(index + 1).find(n => n.banner)?.start ?? src.length)))
 			report(section.start, section.label, 'remove the empty section heading or add its source content');
 	}
-	const imports = parsed.statements.filter((statement): statement is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(statement) || ts.isImportEqualsDeclaration(statement));
+	const imports = parsed.statements.filter((s): s is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(s) || ts.isImportEqualsDeclaration(s));
 	const directives: { start: number; end: number }[] = [];
 	for (const statement of parsed.statements) {
 		if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression) || !new Set(['use client', 'use server', 'use strict']).has(statement.expression.text)) break;
@@ -1036,11 +1033,10 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
 	if (imports.length && !importSection) report(imports[0]!.getStart(parsed), 'IMPORTS', 'add an IMPORTS section heading before static imports');
 	if (!imports.length && importSection) report(importSection.start, 'IMPORTS', 'remove the IMPORTS heading from a file without static imports');
 	if (importSection) {
-		if (code.some(offset => offset < importSection.start && !directives.some(directive => offset >= directive.start && offset < directive.end)))
-			report(importSection.start, 'IMPORTS', 'move the IMPORTS section before source code');
-		const nextBanner = sections.find(section => section.banner && section.start > importSection.start)?.start ?? src.length;
-		for (const declaration of imports) {
-			const offset = declaration.getStart(parsed);
+		if (code.some(o => o < importSection.start && !directives.some(d => o >= d.start && o < d.end))) report(importSection.start, 'IMPORTS', 'move the IMPORTS section before source code');
+		const nextBanner = sections.find(s => s.banner && s.start > importSection.start)?.start ?? src.length;
+		for (const dec of imports) {
+			const offset = dec.getStart(parsed);
 			if (offset < importSection.end || offset >= nextBanner) report(offset, 'IMPORTS', 'move this static import inside the IMPORTS section');
 		}
 	}
@@ -1089,14 +1085,13 @@ function docFindingsForFile(
 					if (block) {
 						const entries = tsdocTagEntries(tsdocLines(block));
 						const docParams = new Set(entries.filter(e => e.tag.toLowerCase() === 'param').map(e => e.subject));
-						const declaredParams = new Set(node.parameters.flatMap((param, i) => fnParamNames(param, i)));
+						const declaredParams = new Set(node.parameters.flatMap((p, i) => fnParamNames(p, i)));
 						for (const [idx, param] of node.parameters.entries()) {
-							for (const name of fnParamNames(param, idx))
-								if (!docParams.has(name)) findings.push(docReport(file, parsed, node, `@param ${name}`, 'param', `document the ${name} parameter`, cfg));
+							for (const name of fnParamNames(param, idx)) if (!docParams.has(name)) findings.push(docReport(file, parsed, node, `@param ${name}`, 'param', `document the ${name} parameter`, cfg));
 						}
-						for (const entry of entries.filter(item => {
-							if (item.tag.toLowerCase() !== 'param' || !item.subject || declaredParams.has(item.subject)) return false;
-							return !declaredParams.has(item.subject.split('.')[0]!);
+						for (const entry of entries.filter(i => {
+							if (i.tag.toLowerCase() !== 'param' || !i.subject || declaredParams.has(i.subject)) return false;
+							return !declaredParams.has(i.subject.split('.')[0]!);
 						})) {
 							findings.push(docCommentReport(file, parsed, entry.offset, `@param ${entry.subject}`, 'param', `remove stale @param ${entry.subject}`, cfg));
 						}
@@ -1184,7 +1179,7 @@ export function docSrcFile(cfg: QualityCfg, file: string): boolean {
 	}
 	let updated = src;
 	for (const edit of edits.reverse()) updated = `${updated.slice(0, edit.start)}${edit.text}${updated.slice(edit.end)}`;
-	updated = normalizeSectionCommentSpacing(updated);
+	updated = normSectionCommentSpacing(updated);
 	if (updated === src) return false;
 	writeFileSync(file, updated);
 	return true;

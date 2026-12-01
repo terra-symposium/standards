@@ -11,7 +11,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { db } from '../../src/lib/server/db.js';
 
 // TYPES
-import type { GithubRepository } from '../../src/lib/server/github.js';
+import type { GithubRepo } from '../../src/lib/server/github.js';
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -25,7 +25,7 @@ HELPERS
  *
  * @return The repository owner's login; throws when no owner can be resolved.
  */
-export function repositoryOwner(repo: GithubRepository, installationOwner?: string): string {
+export function repoOwner(repo: GithubRepo, installationOwner?: string): string {
 	const fullNameOwner = repo.full_name?.split('/');
 	const owner = repo.owner?.login ?? (fullNameOwner?.length === 2 ? fullNameOwner[0] : undefined) ?? installationOwner;
 	if (!owner) throw new Error(`Repository ${repo.id} is missing an owner`);
@@ -83,9 +83,9 @@ export default async function handler(request: Request): Promise<Response> {
 	const event = JSON.parse(body) as {
 		action?: string;
 		installation?: { id: number; account?: { login?: string } };
-		repositories?: GithubRepository[];
-		repositories_added?: GithubRepository[];
-		repositories_removed?: GithubRepository[];
+		repositories?: GithubRepo[];
+		repositories_added?: GithubRepo[];
+		repositories_removed?: GithubRepo[];
 	};
 	const kind = request.headers.get('x-github-event');
 	const installationId = event.installation?.id;
@@ -102,7 +102,7 @@ export default async function handler(request: Request): Promise<Response> {
 		async () => {
 			if (kind === 'installation' || kind === 'installation_repositories') {
 				for (const repo of event.repositories ?? event.repositories_added ?? []) {
-					await sql`INSERT INTO repositories (id, installation_id, owner, name, private, active) VALUES (${repo.id}, ${installationId}, ${repositoryOwner(repo, event.installation?.account?.login)}, ${repo.name}, ${repo.private}, true)
+					await sql`INSERT INTO repositories (id, installation_id, owner, name, private, active) VALUES (${repo.id}, ${installationId}, ${repoOwner(repo, event.installation?.account?.login)}, ${repo.name}, ${repo.private}, true)
             ON CONFLICT (id) DO UPDATE SET installation_id = excluded.installation_id, owner = excluded.owner, name = excluded.name, private = excluded.private, active = true, updated_at = now()`;
 					for (const branch of ['main', 'development']) await sql`INSERT INTO branches (repository_id, name) VALUES (${repo.id}, ${branch}) ON CONFLICT DO NOTHING`;
 				}

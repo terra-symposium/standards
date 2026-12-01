@@ -31,7 +31,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { buildGitHubReport, formatGitHubReport, hasGitHubAuth, qualityNodeReporterOptions, writeHistoryReport } from '@terra-symposium/hygiene/reports';
 import { checkImports, duplicateImportFindings, fixDuplicateImports } from '@terra-symposium/hygiene/imports';
 import { collapseInlineIfs, collapseTypesAndObjects } from '@terra-symposium/hygiene/formatting';
-import { normalizeSectionCommentSpacing } from './comment-spacing.js';
+import { normSectionCommentSpacing } from './comment-spacing.js';
 // prettier-ignore
 import {
 	createQualityAnalysis,
@@ -132,18 +132,18 @@ const CLI_FLAGS = new Set([
 	'--repository',
 ]);
 const TOOL_OUTPUT_MAX_BUFFER = 64 * 1024 * 1024;
-const ESLINT_CONFIG_NAMES = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts', 'eslint.config.cts'];
+const ESLINT_CFG_NAMES = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts', 'eslint.config.cts'];
 
 /**
  * Finds the repository ESLint config, preferring the centralized config directory.
  *
  * @param root Repository root to search first.
- * @param configRoot Directory containing centralized tool configuration.
+ * @param cfgRoot Directory containing centralized tool configuration.
  *
  * @return Absolute config path or undefined when no flat config exists.
  */
-function findEslintConfig(root: string, configRoot = resolve(root, 'config')): string | undefined {
-	return [...ESLINT_CONFIG_NAMES.map(n => resolve(configRoot, n)), ...ESLINT_CONFIG_NAMES.map(n => resolve(root, n))].find(p => existsSync(p));
+function findEslintCfg(root: string, cfgRoot = resolve(root, 'config')): string | undefined {
+	return [...ESLINT_CFG_NAMES.map(n => resolve(cfgRoot, n)), ...ESLINT_CFG_NAMES.map(n => resolve(root, n))].find(p => existsSync(p));
 }
 
 /**
@@ -179,7 +179,7 @@ function isCommonJsSrc(root: string, file: string): boolean {
  * @return Exact escaped ESLint pattern for the source file.
  */
 function eslintFilePattern(root: string, file: string): string {
-	return [...relative(root, file).split(sep).join('/')].map(character => (ESLINT_GLOB_SPECIALS.has(character) ? `\\${character}` : character)).join('');
+	return [...relative(root, file).split(sep).join('/')].map(c => (ESLINT_GLOB_SPECIALS.has(c) ? `\\${c}` : c)).join('');
 }
 
 /**
@@ -318,13 +318,13 @@ export function qualityRecommendationEnabled(cfg: QualityCfg, name: string): boo
  * @return Normalized quality configuration with absolute repository paths.
  */
 export function loadQualityCfg(file?: string): QualityCfg {
-	const defaultConfig = resolve(process.cwd(), 'quality.json');
-	const path = resolve(file ?? (existsSync(defaultConfig) ? defaultConfig : resolve(process.cwd(), 'config/quality.json')));
+	const defaultCfg = resolve(process.cwd(), 'quality.json');
+	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/quality.json')));
 	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<QualityCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
-	const configDir = dirname(path);
-	const implicitConfigRoot = basename(configDir) === 'config' ? dirname(configDir) : configDir;
-	const root = raw.root ? resolve(implicitConfigRoot, raw.root) : implicitConfigRoot;
-	return createQualityCfg({ ...raw, root, configRoot: raw.configRoot ? resolve(root, raw.configRoot) : configDir === implicitConfigRoot ? resolve(root, 'config') : configDir });
+	const cfgDir = dirname(path);
+	const implicitCfgRoot = basename(cfgDir) === 'config' ? dirname(cfgDir) : cfgDir;
+	const root = raw.root ? resolve(implicitCfgRoot, raw.root) : implicitCfgRoot;
+	return createQualityCfg({ ...raw, root, configRoot: raw.configRoot ? resolve(root, raw.configRoot) : cfgDir === implicitCfgRoot ? resolve(root, 'config') : cfgDir });
 }
 
 /**
@@ -336,7 +336,7 @@ export function loadQualityCfg(file?: string): QualityCfg {
  */
 export function createQualityCfg(cfg: QualityCfg): QualityCfg {
 	const root = resolve(cfg.root);
-	const unknownChecks = Object.keys(cfg.enabledChecks ?? {}).filter(check => !QUALITY_CHECK_NAMES.includes(check as QualityCheckName));
+	const unknownChecks = Object.keys(cfg.enabledChecks ?? {}).filter(c => !QUALITY_CHECK_NAMES.includes(c as QualityCheckName));
 	if (unknownChecks.length) throw new Error(`Unknown quality check${unknownChecks.length === 1 ? '' : 's'}: ${unknownChecks.join(', ')}. Available checks: ${QUALITY_CHECK_NAMES.join(', ')}.`);
 	const langProfiles = cfg.languageProfiles ?? [];
 	if (!Array.isArray(langProfiles)) throw new Error('languageProfiles must be an array of profile names.');
@@ -1184,7 +1184,7 @@ function scopedCfg(cfg: QualityCfg, all: boolean): QualityCfg {
  * @return Nothing; failures are reflected in the process exit code.
  */
 function runLint(cfg: QualityCfg, opts: QualityOptions, exhaustive = false, deadCodeCoordinated = false): void {
-	const files = filesFor(cfg, opts.all).filter(file => /\.(?:astro|cjs|js|jsx|mjs|ts|tsx)$/.test(file) && !hasGeneratedSourceHeader(readFileSync(file, 'utf8')));
+	const files = filesFor(cfg, opts.all).filter(f => /\.(?:astro|cjs|js|jsx|mjs|ts|tsx)$/.test(f) && !hasGeneratedSourceHeader(readFileSync(f, 'utf8')));
 	if (!files.length) return;
 	qualityHeader('lint', `${opts.fix ? 'Fixing' : 'Checking'} ${files.length} source files with ESLint`);
 	const flags = [
@@ -1211,7 +1211,7 @@ function runLint(cfg: QualityCfg, opts: QualityOptions, exhaustive = false, dead
 				return `
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-const options = ${JSON.stringify({ root: cfg.root, files, commonJsFiles: files.filter(file => isCommonJsSrc(cfg.root, file)).map(file => ({ file, pattern: eslintFilePattern(cfg.root, file) })), fix: opts.fix, exhaustive, deadCodeCoordinated, eslintConfig: findEslintConfig(cfg.root, cfg.configRoot) })};
+const options = ${JSON.stringify({ root: cfg.root, files, commonJsFiles: files.filter(f => isCommonJsSrc(cfg.root, f)).map(f => ({ file: f, pattern: eslintFilePattern(cfg.root, f) })), fix: opts.fix, exhaustive, deadCodeCoordinated, eslintConfig: findEslintCfg(cfg.root, cfg.configRoot) })};
 const qualityProgress = () => {};
 let ESLint;
 let engine;
@@ -1298,9 +1298,9 @@ try {
 		}
 	}
 	if (apiUnavailable) {
-		const eslintConfig = findEslintConfig(cfg.root, cfg.configRoot);
+		const eslintCfg = findEslintCfg(cfg.root, cfg.configRoot);
 		for (const filesBatch of argBatches(files)) {
-			const status = run(cfg, toolPath(cfg, cfg.tools?.eslint, 'eslint'), [...flags, ...(eslintConfig ? ['--config', eslintConfig] : []), ...filesBatch], { quietSuccess: opts.fix });
+			const status = run(cfg, toolPath(cfg, cfg.tools?.eslint, 'eslint'), [...flags, ...(eslintCfg ? ['--config', eslintCfg] : []), ...filesBatch], { quietSuccess: opts.fix });
 			completed += filesBatch.length;
 			qualityProgress('ESLint', completed, files.length);
 			if (status) {
@@ -1327,7 +1327,7 @@ try {
  *
  * @return Number of unused function declarations removed.
  */
-function fixUnusedDeclarations(cfg: QualityCfg, reports: EslintReport[], changedFiles: Set<string>, importedConsumers = importedExportConsumers(cfg)): number {
+function fixUnusedDecs(cfg: QualityCfg, reports: EslintReport[], changedFiles: Set<string>, importedConsumers = importedExportConsumers(cfg)): number {
 	let fixed = 0;
 	for (const report of reports) {
 		const unusedMsgs = report.messages.filter(m => m.ruleId === 'unused-imports/no-unused-vars');
@@ -1351,7 +1351,7 @@ function fixUnusedDeclarations(cfg: QualityCfg, reports: EslintReport[], changed
 		 * @param node Current syntax-tree node being inspected.
 		 */
 		const visit = (node: ts.Node): void => {
-			let declaration: ts.Node | undefined;
+			let dec: ts.Node | undefined;
 			const name =
 				ts.isFunctionDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)
 					? node.name?.text
@@ -1378,18 +1378,12 @@ function fixUnusedDeclarations(cfg: QualityCfg, reports: EslintReport[], changed
 			 */
 			const isExported = (candidate: ts.Node): boolean => ts.canHaveModifiers(candidate) && Boolean(ts.getModifiers(candidate)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword));
 			const isExportedByList = (name: string): boolean =>
-				ast.statements.some(
-					statement =>
-						ts.isExportDeclaration(statement) &&
-						statement.exportClause &&
-						ts.isNamedExports(statement.exportClause) &&
-						statement.exportClause.elements.some(specifier => (specifier.propertyName?.text ?? specifier.name.text) === name),
-				);
+				ast.statements.some(s => ts.isExportDeclaration(s) && s.exportClause && ts.isNamedExports(s.exportClause) && s.exportClause.elements.some(s => (s.propertyName?.text ?? s.name.text) === name));
 			const hasSameFileReference = (candidate: ts.Node, name: string): boolean => {
 				let referenced = false;
-				const inspect = (current: ts.Node): void => {
-					if (current !== candidate && ts.isIdentifier(current) && current.text === name && current.parent !== candidate) referenced = true;
-					if (!referenced) ts.forEachChild(current, inspect);
+				const inspect = (curr: ts.Node): void => {
+					if (curr !== candidate && ts.isIdentifier(curr) && curr.text === name && curr.parent !== candidate) referenced = true;
+					if (!referenced) ts.forEachChild(curr, inspect);
 				};
 				inspect(ast);
 				return referenced;
@@ -1404,7 +1398,7 @@ function fixUnusedDeclarations(cfg: QualityCfg, reports: EslintReport[], changed
 				!externallyConsumed &&
 				!hasSameFileReference(node, node.name.text)
 			)
-				declaration = node;
+				dec = node;
 			if (
 				(ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) &&
 				starts.has(node.name.getStart(ast)) &&
@@ -1414,7 +1408,7 @@ function fixUnusedDeclarations(cfg: QualityCfg, reports: EslintReport[], changed
 				!externallyConsumed &&
 				!hasSameFileReference(node, node.name.text)
 			)
-				declaration = node;
+				dec = node;
 			if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && starts.has(node.name.getStart(ast)) && isTopLevel(node) && !externallyConsumed) {
 				if (
 					ts.isVariableDeclarationList(node.parent) &&
@@ -1425,20 +1419,20 @@ function fixUnusedDeclarations(cfg: QualityCfg, reports: EslintReport[], changed
 					node.initializer &&
 					isPureUnusedInit(node.initializer)
 				)
-					declaration = node.parent.parent;
+					dec = node.parent.parent;
 			}
-			if (declaration) {
-				let start = declaration.getStart(ast);
-				const leading = src.slice(declaration.getFullStart(), start);
+			if (dec) {
+				let start = dec.getStart(ast);
+				const leading = src.slice(dec.getFullStart(), start);
 				const section = /\/\*\/{3,}[ \t]*\r?\n[ \t]*[A-Z][A-Z0-9 &/_-]*[ \t]*\r?\n\/{3,}\*\//u.exec(leading);
 				if (section && !/\S/u.test(leading.slice(section.index + section[0].length))) {
 					// hygiene-ignore single-use -- Preserve the section start while removing its only declaration.
-					const sectionStart = declaration.getFullStart() + section.index;
+					const sectionStart = dec.getFullStart() + section.index;
 					start = sectionStart;
 				}
-				const attached = (ts.getLeadingCommentRanges(src, declaration.getFullStart()) ?? []).at(-1);
+				const attached = (ts.getLeadingCommentRanges(src, dec.getFullStart()) ?? []).at(-1);
 				if (attached?.kind === ts.SyntaxKind.MultiLineCommentTrivia && src.slice(attached.end, start).trim() === '' && src.slice(attached.pos, attached.pos + 3) === '/**') start = attached.pos;
-				let end = declaration.end;
+				let end = dec.end;
 				while (src[end] === ' ' || src[end] === '\t') end++;
 				if (src.slice(end, end + 2) === '\r\n') end += 2;
 				else if (src[end] === '\n') end++;
@@ -1508,13 +1502,13 @@ type KnipIssue = { file: string; [kind: string]: unknown };
  * Flattens Knip issue groups while preserving the named findings in each group.
  * Knip reports duplicate exports as arrays of arrays; other finding kinds are flat.
  *
- * @param value Knip's finding value for one issue kind.
+ * @param val Knip's finding value for one issue kind.
  *
  * @return The named finding records contained in the value.
  */
-function flattenKnipItems(value: unknown): unknown[] {
-	if (!Array.isArray(value)) throw new Error('finding kind is not an array');
-	return value.flatMap(i => (Array.isArray(i) ? flattenKnipItems(i) : [i]));
+function flattenKnipItems(val: unknown): unknown[] {
+	if (!Array.isArray(val)) throw new Error('finding kind is not an array');
+	return val.flatMap(i => (Array.isArray(i) ? flattenKnipItems(i) : [i]));
 }
 
 // hygiene-ignore single-use -- Keep the documented canUseFocusedEslint declaration so its parameter and return contract remains attached.
@@ -1551,7 +1545,7 @@ const root = ${JSON.stringify(cfg.root)};
 const configPath = ${JSON.stringify(flatCfg)};
 const sourceFiles = ${JSON.stringify(files)};
 const filePatterns = ${JSON.stringify(files.map(f => eslintFilePattern(cfg.root, f)))};
-const commonJsFiles = new Set(${JSON.stringify(files.filter(file => isCommonJsSrc(cfg.root, file)))});
+const commonJsFiles = new Set(${JSON.stringify(files.filter(f => isCommonJsSrc(cfg.root, f)))});
 try {
 	const requireFromRepo = createRequire(resolve(root, 'package.json'));
 	const { ESLint } = requireFromRepo('eslint');
@@ -1653,7 +1647,7 @@ function runFocusedEslint(cfg: QualityCfg, flatCfg: string, files: string[]): Re
 function collectEslintReports(cfg: QualityCfg, all: boolean, selectedFiles?: string[]): EslintReport[] {
 	const files = (selectedFiles ?? filesFor(cfg, all)).filter(f => CJS_JS_JSX_MJS_TS_TSX_REGEX.test(f));
 	const reports: EslintReport[] = [];
-	const flatCfg = findEslintConfig(cfg.root, cfg.configRoot);
+	const flatCfg = findEslintCfg(cfg.root, cfg.configRoot);
 	const eslintPath = toolPath(cfg, cfg.tools?.eslint, 'eslint');
 	const focusedEslint = canUseFocusedEslint(cfg, flatCfg);
 	let completed = 0;
@@ -1733,7 +1727,7 @@ function parseEslintReports(result: ReturnType<typeof spawnSync>, files: string[
  *
  * @return Findings with only unambiguous, side-effect-free function removals marked fixable.
  */
-function unusedDeclarationFindings(cfg: QualityCfg, reports: EslintReport[]): DeadCodeFinding[] {
+function unusedDecFindings(cfg: QualityCfg, reports: EslintReport[]): DeadCodeFinding[] {
 	const findings: DeadCodeFinding[] = [];
 	for (const report of reports) {
 		const src = readFileSync(report.filePath, 'utf8');
@@ -1752,7 +1746,7 @@ function unusedDeclarationFindings(cfg: QualityCfg, reports: EslintReport[]): De
 			const name = (lines[msg.line - 1]?.slice(Math.max(0, msg.column - 1)) ?? '').match(/^[A-Za-z_$][\w$]*/)?.[0] ?? msg.message?.match(/^'([^']+)'/)?.[1] ?? '<unknown>';
 			// hygiene-ignore single-use -- Compute the diagnostic offset once before recursively visiting AST nodes.
 			const pos = ast.getPositionOfLineAndCharacter(msg.line - 1, msg.column - 1);
-			let declaration: ts.Node | undefined;
+			let dec: ts.Node | undefined;
 			/**
 			 * Locates the unused declaration associated with an ESLint diagnostic.
 			 *
@@ -1764,38 +1758,37 @@ function unusedDeclarationFindings(cfg: QualityCfg, reports: EslintReport[]): De
 					ts.isIdentifier((node as ts.Node & { name?: ts.Node }).name as ts.Node) &&
 					((node as ts.Node & { name?: ts.Node }).name as ts.Node).getStart(ast) === pos
 				)
-					declaration = node;
+					dec = node;
 				ts.forEachChild(node, find);
 			};
 			find(ast);
 			let autofixable = false;
 			let reason = 'The ESLint location did not resolve to a supported private declaration.';
-			const declarationExported =
-				declaration &&
-				((ts.canHaveModifiers(declaration) && Boolean(ts.getModifiers(declaration as ts.HasModifiers)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))) ||
-					(ts.isVariableDeclaration(declaration) &&
-						ts.isVariableDeclarationList(declaration.parent) &&
-						ts.isVariableStatement(declaration.parent.parent) &&
-						Boolean(declaration.parent.parent.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))));
+			const decExported =
+				dec &&
+				((ts.canHaveModifiers(dec) && Boolean(ts.getModifiers(dec as ts.HasModifiers)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))) ||
+					(ts.isVariableDeclaration(dec) &&
+						ts.isVariableDeclarationList(dec.parent) &&
+						ts.isVariableStatement(dec.parent.parent) &&
+						Boolean(dec.parent.parent.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))));
 			if (
-				declaration &&
-				!declarationExported &&
-				(declaration.parent === ast ||
-					(ts.isVariableDeclaration(declaration) && ts.isVariableDeclarationList(declaration.parent) && ts.isVariableStatement(declaration.parent.parent) && declaration.parent.parent.parent === ast))
+				dec &&
+				!decExported &&
+				(dec.parent === ast || (ts.isVariableDeclaration(dec) && ts.isVariableDeclarationList(dec.parent) && ts.isVariableStatement(dec.parent.parent) && dec.parent.parent.parent === ast))
 			) {
-				if (ts.isFunctionDeclaration(declaration) || ts.isTypeAliasDeclaration(declaration) || ts.isInterfaceDeclaration(declaration)) {
+				if (ts.isFunctionDeclaration(dec) || ts.isTypeAliasDeclaration(dec) || ts.isInterfaceDeclaration(dec)) {
 					autofixable = true;
 					reason = 'ESLint confirms this private declaration is unused and removing it has no initializer effects.';
-				} else if (ts.isVariableDeclaration(declaration)) {
+				} else if (ts.isVariableDeclaration(dec)) {
 					autofixable =
-						ts.isVariableDeclarationList(declaration.parent) &&
-						(declaration.parent.flags & ts.NodeFlags.Const) !== 0 &&
-						declaration.parent.declarations.length === 1 &&
-						ts.isVariableStatement(declaration.parent.parent) &&
-						Boolean(declaration.initializer && isPureUnusedInit(declaration.initializer));
+						ts.isVariableDeclarationList(dec.parent) &&
+						(dec.parent.flags & ts.NodeFlags.Const) !== 0 &&
+						dec.parent.declarations.length === 1 &&
+						ts.isVariableStatement(dec.parent.parent) &&
+						Boolean(dec.initializer && isPureUnusedInit(dec.initializer));
 					reason = autofixable ? 'The unused const has a side-effect-free initializer.' : 'Removing this binding may change initializer evaluation or declaration semantics.';
 				}
-			} else if (declaration && !declarationExported) {
+			} else if (dec && !decExported) {
 				reason = 'This unused binding is nested inside another declaration; removing its enclosing function or component would change behavior.';
 			}
 			if (autofixable && hasGeneratedSourceHeader(src)) {
@@ -1914,8 +1907,8 @@ function repairMissingImports(cfg: QualityCfg, program: ts.Program, checker: ts.
 	const candidates = new Map<string, ts.SourceFile[]>();
 	const scopedSrcs = new Set(
 		srcFiles(cfg)
-			.filter(file => C_M_JS_TS_X_REGEX.test(file))
-			.map(file => resolve(file)),
+			.filter(f => C_M_JS_TS_X_REGEX.test(f))
+			.map(f => resolve(f)),
 	);
 	for (const source of program.getSourceFiles()) {
 		if (!scopedSrcs.has(resolve(source.fileName)) || !C_M_JS_TS_X_REGEX.test(source.fileName)) continue;
@@ -2026,39 +2019,39 @@ function repairMissingImports(cfg: QualityCfg, program: ts.Program, checker: ts.
 function readKnipIssues(cfg: QualityCfg): KnipIssue[] {
 	// hygiene-ignore single-use -- Resolve the Knip executable before loading or mutating its configuration.
 	const knip = toolPath(cfg, cfg.tools?.knip, 'knip');
-	const knipConfig = [resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'knip.json'), resolve(cfg.root, 'knip.json')].find(p => existsSync(p));
-	const config = loadKnipConfig(cfg, knipConfig);
-	const knipRoot = knipWorkingDir(cfg, knipConfig, config);
+	const knipCfg = [resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'knip.json'), resolve(cfg.root, 'knip.json')].find(p => existsSync(p));
+	const config = loadKnipCfg(cfg, knipCfg);
+	const knipRoot = knipWorkingDir(cfg, knipCfg, config);
 	// hygiene-ignore single-use -- Record configured tools in Knip before mapping dependencies and deciding whether a temporary config is needed.
-	const configuredToolUsage = addConfiguredToolsToKnipConfig(cfg, config);
+	const configuredToolUsage = addConfiguredToolsToKnipCfg(cfg, config);
 	const mappedDependencyUsage = mappedKnipDependencyUsage(cfg);
 	if (mappedDependencyUsage.length) config.ignoreDependencies = mergeKnipNames(config.ignoreDependencies, new Set(mappedDependencyUsage));
 	const excludedContent = nonProgramSrcFiles(cfg)
-		.map(path => relative(knipRoot, path).split(sep).join('/'))
-		.filter(path => path !== '..' && !path.startsWith('../') && !isAbsolute(path));
-	const tmpConfigRoot = excludedContent.length || configuredToolUsage || mappedDependencyUsage.length ? mkdtempSync(join(tmpdir(), 'hygiene-knip-')) : undefined;
-	let effectiveConfig = knipConfig;
-	if (tmpConfigRoot) {
+		.map(p => relative(knipRoot, p).split(sep).join('/'))
+		.filter(p => p !== '..' && !p.startsWith('../') && !isAbsolute(p));
+	const tmpCfgRoot = excludedContent.length || configuredToolUsage || mappedDependencyUsage.length ? mkdtempSync(join(tmpdir(), 'hygiene-knip-')) : undefined;
+	let effectiveCfg = knipCfg;
+	if (tmpCfgRoot) {
 		config.ignoreFiles = [
 			...new Set([
-				...(Array.isArray(config.ignoreFiles) ? config.ignoreFiles.filter((item): item is string => typeof item === 'string') : typeof config.ignoreFiles === 'string' ? [config.ignoreFiles] : []),
+				...(Array.isArray(config.ignoreFiles) ? config.ignoreFiles.filter((i): i is string => typeof i === 'string') : typeof config.ignoreFiles === 'string' ? [config.ignoreFiles] : []),
 				...excludedContent,
 			]),
 		];
-		const genConfig = join(tmpConfigRoot, 'knip.json');
-		effectiveConfig = genConfig;
-		writeFileSync(genConfig, JSON.stringify(config, null, '\t') + '\n');
+		const genCfg = join(tmpCfgRoot, 'knip.json');
+		effectiveCfg = genCfg;
+		writeFileSync(genCfg, JSON.stringify(config, null, '\t') + '\n');
 	}
 	let result: { error?: Error; status: number | null; stderr: string; stdout: string };
 	try {
-		result = spawnSync(knip, [...(effectiveConfig ? ['--config', effectiveConfig] : []), '--reporter', 'json', '--no-config-hints'], {
+		result = spawnSync(knip, [...(effectiveCfg ? ['--config', effectiveCfg] : []), '--reporter', 'json', '--no-config-hints'], {
 			cwd: knipRoot,
 			encoding: 'utf8' as const,
 			env: process.env,
 			maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
 		});
 	} finally {
-		if (tmpConfigRoot) rmSync(tmpConfigRoot, { recursive: true, force: true });
+		if (tmpCfgRoot) rmSync(tmpCfgRoot, { recursive: true, force: true });
 	}
 	if (result.error || (result.status !== 0 && result.status !== 1)) throw new Error(`Knip failed: ${result.error?.message ?? result.stderr ?? result.status}`);
 	let issues: KnipIssue[];
@@ -2120,12 +2113,12 @@ function mappedKnipDependencyUsage(cfg: QualityCfg): string[] {
 				for (const name of Object.keys(dependencies)) declaredDependencies.add(name);
 			}
 		}
-		const srcRoots = mapping.sourceRoots.map(srcRoot => resolve(cfg.root, srcRoot));
+		const srcRoots = mapping.sourceRoots.map(s => resolve(cfg.root, s));
 		for (const sourceRoot of srcRoots) {
 			const srcRelative = relative(cfg.root, sourceRoot);
 			if (srcRelative === '..' || srcRelative.startsWith(`..${sep}`) || isAbsolute(srcRelative)) throw new Error(`Knip source root is outside the repository: ${sourceRoot}`);
 		}
-		const mappedFiles = new Set(sourceFiles.filter(file => srcRoots.some(sourceRoot => file === sourceRoot || file.startsWith(`${sourceRoot}${sep}`))));
+		const mappedFiles = new Set(sourceFiles.filter(f => srcRoots.some(s => f === s || f.startsWith(`${s}${sep}`))));
 		for (const sourceRoot of srcRoots) {
 			if (existsSync(sourceRoot) && statSync(sourceRoot).isDirectory()) {
 				for (const stylesheet of stylesheetFiles(sourceRoot, cfg.skippedDirectories ?? [])) mappedFiles.add(stylesheet);
@@ -2155,9 +2148,9 @@ function stylesheetFiles(root: string, additionalSkips: string[]): string[] {
 	const files: string[] = [];
 	const pending = [root];
 	while (pending.length) {
-		const current = pending.pop()!;
-		for (const entry of readdirSync(current, { withFileTypes: true })) {
-			const path = join(current, entry.name);
+		const curr = pending.pop()!;
+		for (const entry of readdirSync(curr, { withFileTypes: true })) {
+			const path = join(curr, entry.name);
 			if (entry.isDirectory()) {
 				if (!skipped.has(entry.name)) pending.push(path);
 			} else if (entry.isFile() && stylesheetExts.has(extname(entry.name).toLowerCase())) files.push(path);
@@ -2229,45 +2222,45 @@ function packageNameFromSpecifier(specifier: string): string | undefined {
  * Loads Knip settings for the shared source-classification overlay.
  *
  * @param cfg Quality configuration defining the repository root.
- * @param knipConfig Existing Knip configuration file, when present.
+ * @param knipCfg Existing Knip configuration file, when present.
  *
  * @return Mutable Knip settings used for cwd selection and content-artifact patterns.
  */
-function loadKnipConfig(cfg: QualityCfg, knipConfig: string | undefined): Record<string, unknown> {
-	if (!knipConfig) {
-		const configPackage = resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'package.json');
-		const packagePath = existsSync(configPackage) ? configPackage : resolve(cfg.root, 'package.json');
+function loadKnipCfg(cfg: QualityCfg, knipCfg: string | undefined): Record<string, unknown> {
+	if (!knipCfg) {
+		const cfgPackage = resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'package.json');
+		const packagePath = existsSync(cfgPackage) ? cfgPackage : resolve(cfg.root, 'package.json');
 		if (!existsSync(packagePath)) return {};
 		const manifest = JSON.parse(readFileSync(packagePath, 'utf8')) as { knip?: unknown };
 		return manifest.knip && typeof manifest.knip === 'object' && !Array.isArray(manifest.knip) ? (manifest.knip as Record<string, unknown>) : {};
 	}
-	if (/\.jsonc?$/iu.test(knipConfig)) {
-		const parsed = ts.parseConfigFileTextToJson(knipConfig, readFileSync(knipConfig, 'utf8'));
-		if (parsed.error) throw new Error(`Could not parse Knip configuration ${knipConfig}: ${ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n')}`);
-		if (!parsed.config || typeof parsed.config !== 'object' || Array.isArray(parsed.config)) throw new Error(`Knip configuration must contain an object: ${knipConfig}`);
+	if (/\.jsonc?$/iu.test(knipCfg)) {
+		const parsed = ts.parseConfigFileTextToJson(knipCfg, readFileSync(knipCfg, 'utf8'));
+		if (parsed.error) throw new Error(`Could not parse Knip configuration ${knipCfg}: ${ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n')}`);
+		if (!parsed.config || typeof parsed.config !== 'object' || Array.isArray(parsed.config)) throw new Error(`Knip configuration must contain an object: ${knipCfg}`);
 		return parsed.config as Record<string, unknown>;
 	}
-	if (/\.[cm]?js$/iu.test(knipConfig)) {
+	if (/\.[cm]?js$/iu.test(knipCfg)) {
 		const loaded = spawnSync(
 			process.execPath,
 			[
 				'--input-type=module',
 				'-e',
 				"import { pathToFileURL } from 'node:url'; const loaded = await import(pathToFileURL(process.argv[1]).href); const config = loaded.default ?? loaded; process.stdout.write(JSON.stringify(config));",
-				knipConfig,
+				knipCfg,
 			],
 			{ cwd: cfg.root, encoding: 'utf8' as const, maxBuffer: TOOL_OUTPUT_MAX_BUFFER },
 		);
-		if (loaded.error || loaded.status !== 0) throw new Error(`Could not load Knip configuration ${knipConfig}: ${loaded.error?.message ?? loaded.stderr ?? loaded.status}`);
+		if (loaded.error || loaded.status !== 0) throw new Error(`Could not load Knip configuration ${knipCfg}: ${loaded.error?.message ?? loaded.stderr ?? loaded.status}`);
 		try {
 			const parsed = JSON.parse(loaded.stdout) as unknown;
 			if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('configuration must export an object');
 			return parsed as Record<string, unknown>;
 		} catch (err) {
-			throw new Error(`Could not read Knip configuration ${knipConfig}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+			throw new Error(`Could not read Knip configuration ${knipCfg}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
 		}
 	}
-	throw new Error(`Cannot apply shared source classification to Knip configuration ${knipConfig}; use a JSON, JSONC, or JavaScript config.`);
+	throw new Error(`Cannot apply shared source classification to Knip configuration ${knipCfg}; use a JSON, JSONC, or JavaScript config.`);
 }
 
 // hygiene-ignore single-use -- Keep the documented addConfiguredToolsToKnipConfig declaration so its parameter and return contract remains attached.
@@ -2279,7 +2272,7 @@ function loadKnipConfig(cfg: QualityCfg, knipConfig: string | undefined): Record
  *
  * @return Whether configured tool usage was added to the settings.
  */
-function addConfiguredToolsToKnipConfig(cfg: QualityCfg, config: Record<string, unknown>): boolean {
+function addConfiguredToolsToKnipCfg(cfg: QualityCfg, config: Record<string, unknown>): boolean {
 	const dependencyNames = new Set<string>();
 	const binaryNames = new Set<string>();
 	for (const configuredPath of Object.values(cfg.tools ?? {})) {
@@ -2328,8 +2321,8 @@ function toolDependencyOwner(cfg: QualityCfg, executablePath: string, dependency
 		if (existsSync(manifestPath)) {
 			const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
 			if (
-				['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].some(field => {
-					const deps = manifest[field];
+				['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].some(f => {
+					const deps = manifest[f];
 					return !!deps && typeof deps === 'object' && dependencyName in deps;
 				})
 			)
@@ -2352,7 +2345,7 @@ function toolDependencyOwner(cfg: QualityCfg, executablePath: string, dependency
  * @return Sorted unique names for the temporary Knip configuration.
  */
 function mergeKnipNames(existing: unknown, additions: Set<string>): string[] {
-	const names = new Set(Array.isArray(existing) ? existing.filter((name): name is string => typeof name === 'string') : typeof existing === 'string' ? [existing] : []);
+	const names = new Set(Array.isArray(existing) ? existing.filter((n): n is string => typeof n === 'string') : typeof existing === 'string' ? [existing] : []);
 	for (const name of additions) names.add(name);
 	return [...names].sort();
 }
@@ -2362,34 +2355,34 @@ function mergeKnipNames(existing: unknown, additions: Set<string>): string[] {
  * Selects the package root for Knip while preserving explicit repository workspaces.
  *
  * @param cfg Quality configuration defining the repository and optional config root.
- * @param knipConfig Existing Knip configuration file, when present.
+ * @param knipCfg Existing Knip configuration file, when present.
  * @param knipSettings Parsed Knip configuration used to detect root-relative workspaces.
  *
  * @return The directory Knip should use as its working root.
  */
-function knipWorkingDir(cfg: QualityCfg, knipConfig: string | undefined, knipSettings: Record<string, unknown>): string {
-	const configRoot = resolve(cfg.configRoot ?? resolve(cfg.root, 'config'));
-	const configPath = knipConfig ? relative(configRoot, knipConfig) : existsSync(join(configRoot, 'package.json')) ? '' : '..';
+function knipWorkingDir(cfg: QualityCfg, knipCfg: string | undefined, knipSettings: Record<string, unknown>): string {
+	const cfgRoot = resolve(cfg.configRoot ?? resolve(cfg.root, 'config'));
+	const cfgPath = knipCfg ? relative(cfgRoot, knipCfg) : existsSync(join(cfgRoot, 'package.json')) ? '' : '..';
 	const workspaces = knipSettings.workspaces;
 	if (!!workspaces && typeof workspaces === 'object' && Object.keys(workspaces).length > 0) {
-		const scored = [...new Set([configRoot, cfg.root])].map(root => ({ root, score: knipWorkspaceRootScore(cfg.root, root, workspaces as Record<string, unknown>) }));
-		scored.sort((left, right) => right.score - left.score);
+		const scored = [...new Set([cfgRoot, cfg.root])].map(r => ({ root: r, score: knipWorkspaceRootScore(cfg.root, r, workspaces as Record<string, unknown>) }));
+		scored.sort((l, r) => r.score - l.score);
 		if (scored[0]!.score >= 0 && (scored.length === 1 || scored[0]!.score > scored[1]!.score)) return scored[0]!.root;
-		if (existsSync(join(configRoot, 'package.json'))) return configRoot;
+		if (existsSync(join(cfgRoot, 'package.json'))) return cfgRoot;
 		return cfg.root;
 	}
-	let configMatches = 0;
+	let cfgMatches = 0;
 	let repoMatches = 0;
 	for (const pattern of [...(Array.isArray(knipSettings.entry) ? knipSettings.entry : []), ...(Array.isArray(knipSettings.project) ? knipSettings.project : [])]) {
 		if (typeof pattern !== 'string') continue;
 		const prefix = knipLiteralPrefix(pattern);
 		if (!prefix) continue;
-		if (existsSync(resolve(configRoot, prefix))) configMatches++;
+		if (existsSync(resolve(cfgRoot, prefix))) cfgMatches++;
 		if (existsSync(resolve(cfg.root, prefix))) repoMatches++;
 	}
-	if (repoMatches > configMatches) return cfg.root;
-	if (configMatches > repoMatches) return configRoot;
-	if (configPath !== '..' && !configPath.startsWith(`..${sep}`) && !isAbsolute(configPath) && existsSync(join(configRoot, 'package.json'))) return configRoot;
+	if (repoMatches > cfgMatches) return cfg.root;
+	if (cfgMatches > repoMatches) return cfgRoot;
+	if (cfgPath !== '..' && !cfgPath.startsWith(`..${sep}`) && !isAbsolute(cfgPath) && existsSync(join(cfgRoot, 'package.json'))) return cfgRoot;
 	return cfg.root;
 }
 
@@ -2413,8 +2406,7 @@ function knipWorkspaceRootScore(repoRoot: string, workingRoot: string, workspace
 		if (workspaceRelative === '..' || workspaceRelative.startsWith(`..${sep}`) || isAbsolute(workspaceRelative)) return -1;
 		if (existsSync(workspacePath)) score += 1;
 		if (existsSync(join(workspacePath, 'package.json'))) score += 3;
-		else if (existsSync(workspacePath) && readdirSync(workspacePath, { withFileTypes: true }).some(entry => entry.isDirectory() && existsSync(join(workspacePath, entry.name, 'package.json'))))
-			score += 2;
+		else if (existsSync(workspacePath) && readdirSync(workspacePath, { withFileTypes: true }).some(e => e.isDirectory() && existsSync(join(workspacePath, e.name, 'package.json')))) score += 2;
 		if (workspacePrefix !== workspace || !rawSettings || typeof rawSettings !== 'object' || Array.isArray(rawSettings)) continue;
 		const settings = rawSettings as { entry?: unknown; project?: unknown };
 		for (const pattern of [...(Array.isArray(settings.entry) ? settings.entry : []), ...(Array.isArray(settings.project) ? settings.project : [])]) {
@@ -2437,7 +2429,7 @@ function knipWorkspaceRootScore(repoRoot: string, workingRoot: string, workspace
  * @return The path before its first wildcard token.
  */
 function knipLiteralPrefix(pattern: string): string {
-	const wildcardIndexes = ['*', '?', '{', '['].map(token => pattern.indexOf(token)).filter(i => i >= 0);
+	const wildcardIndexes = ['*', '?', '{', '['].map(t => pattern.indexOf(t)).filter(i => i >= 0);
 	return pattern.slice(0, wildcardIndexes.length ? Math.min(...wildcardIndexes) : pattern.length).replace(/[\\/]+$/u, '');
 }
 
@@ -2526,8 +2518,8 @@ function knipExportCanBeMadePrivate(file: string, name: string): boolean {
 		if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
 			if (statement.exportClause.elements.some(e => e.name.text === name) && !SHARED_REGEX.test(srcText.slice(statement.exportClause.getStart(src), statement.exportClause.end))) return true;
 		} else if (ts.isVariableStatement(statement)) {
-			const declaration = statement.declarationList.declarations[0];
-			if (statement.declarationList.declarations.length === 1 && declaration && ts.isIdentifier(declaration.name) && declaration.name.text === name) return true;
+			const dec = statement.declarationList.declarations[0];
+			if (statement.declarationList.declarations.length === 1 && dec && ts.isIdentifier(dec.name) && dec.name.text === name) return true;
 		} else if ('name' in statement && statement.name && ts.isIdentifier(statement.name) && statement.name.text === name) return true;
 	}
 	return false;
@@ -2582,15 +2574,15 @@ function fixKnipExports(cfg: QualityCfg, changedFiles: Set<string>): void {
 		for (const finding of exports) {
 			if (!finding || typeof finding.name !== 'string' || !finding.name) throw new Error(`Knip returned malformed export findings for ${issue.file}`);
 			if (!removableNames.has(finding.name) || isFrameworkEntryExport(cfg, issue.file, finding.name) || handledNames.has(finding.name)) continue;
-			const declaration = ast.statements.find(s => {
+			const dec = ast.statements.find(s => {
 				if (!ts.canHaveModifiers(s) || !ts.getModifiers(s as ts.HasModifiers)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) return false;
 				if (ts.getModifiers(s as ts.HasModifiers)?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword)) return false;
 				if (ts.isVariableStatement(s))
 					return s.declarationList.declarations.length === 1 && ts.isIdentifier(s.declarationList.declarations[0]!.name) && s.declarationList.declarations[0]!.name.text === finding.name;
 				return 'name' in s && s.name && ts.isIdentifier(s.name) && s.name.text === finding.name;
 			});
-			if (!declaration || (finding.line && declaration.getStart(ast) > ast.getPositionOfLineAndCharacter(finding.line - 1, 0))) continue;
-			const modifier = ts.getModifiers(declaration as ts.HasModifiers)?.find(i => i.kind === ts.SyntaxKind.ExportKeyword);
+			if (!dec || (finding.line && dec.getStart(ast) > ast.getPositionOfLineAndCharacter(finding.line - 1, 0))) continue;
+			const modifier = ts.getModifiers(dec as ts.HasModifiers)?.find(i => i.kind === ts.SyntaxKind.ExportKeyword);
 			if (modifier) edits.push({ start: modifier.getStart(ast), end: src[modifier.end] === ' ' || src[modifier.end] === '\t' ? modifier.end + 1 : modifier.end });
 		}
 		const uniqueEdits = [...new Map(edits.map(e => [e.start, e])).values()].sort((l, r) => r.start - l.start);
@@ -2846,7 +2838,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 				if (!reportsToFix.some(r => r.messages.some(m => m.ruleId === 'unused-imports/no-unused-vars'))) break;
 				if (emit && !outputPhase) console.error(`  ESLint unused-declaration pass ${round + 1}/5...`);
 				const passChangedFiles = new Set<string>();
-				if (!fixUnusedDeclarations(cfg, reportsToFix, passChangedFiles, importedConsumersForRun)) break;
+				if (!fixUnusedDecs(cfg, reportsToFix, passChangedFiles, importedConsumersForRun)) break;
 				for (const file of passChangedFiles) changedFiles.add(file);
 				reportsToFix = scanDirtyEslintFiles();
 			}
@@ -2938,7 +2930,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 	}
 	if (qualityCheckEnabled(cfg, 'lint')) {
 		if (!fix) scanEslint();
-		findings.push(...unusedDeclarationFindings(cfg, [...eslintReportsByPath.values()]));
+		findings.push(...unusedDecFindings(cfg, [...eslintReportsByPath.values()]));
 	}
 	const finalSingleUseFindings = fix && !typeRejectedFiles.size ? singleUseVerificationFindings : singleUseFindings(cfg);
 	for (const single of finalSingleUseFindings) {
@@ -3247,7 +3239,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 	// reporting/import scope, but never apply symbol renames to it.
 	const allowed = new Set(
 		filesFor(cfg, all).filter(
-			file => !isProtectedPath(file, cfg.protectedPathParts) && !isProtectedFilename(file, cfg.protectedFilenames) && !file.endsWith('.astro') && !hasGeneratedSourceHeader(readFileSync(file, 'utf8')),
+			f => !isProtectedPath(f, cfg.protectedPathParts) && !isProtectedFilename(f, cfg.protectedFilenames) && !f.endsWith('.astro') && !hasGeneratedSourceHeader(readFileSync(f, 'utf8')),
 		),
 	);
 	let program = ts.createProgram({
@@ -3390,8 +3382,8 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 			if (found) return;
 			if (ts.isIdentifier(child) && !isPropName(child)) {
 				const symbol = checker.getSymbolAtLocation(child);
-				for (const declaration of symbol?.declarations ?? []) {
-					const name = 'name' in declaration && ts.isIdentifier(declaration.name as ts.Node) ? (declaration.name as ts.Identifier) : undefined;
+				for (const dec of symbol?.declarations ?? []) {
+					const name = 'name' in dec && ts.isIdentifier(dec.name as ts.Node) ? (dec.name as ts.Identifier) : undefined;
 					if (name && name !== n && renameDeclaration(name) === suggestion) {
 						found = true;
 						return;
@@ -3908,7 +3900,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 	}
 	outputPhase = undefined;
 	beginQualityPhase('Format');
-	if (qualityCheckEnabled(cfg, 'format')) continueAfterFailure('format', () => runFormatter(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
+	if (qualityCheckEnabled(cfg, 'format')) continueAfterFailure('format', () => runFmt(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
 	if (!opts.skipCommands) continueAfterFailure('format', () => void runConfiguredCmds('Format'));
 	beginQualityPhase('Static quality');
 	/**
@@ -3924,7 +3916,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 			if (deadCodeChangedFiles.length && qualityCheckEnabled(cfg, 'format')) {
 				// hygiene-ignore single-use -- Snapshot the earlier format failure before rerunning format after dead-code fixes.
 				const fmtFailedBeforeDeadCode = reportStages?.get('format')?.status === 'failed';
-				continueAfterFailure('format', () => runFormatter(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
+				continueAfterFailure('format', () => runFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
 				if (fmtFailedBeforeDeadCode) {
 					const fmtStage = reportStages?.get('format');
 					if (fmtStage) fmtStage.status = 'failed';
@@ -4043,12 +4035,12 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 	}
 	if (cmd === 'document' || cmd === 'maintain') {
 		runDocumentation(cfg, opts, args.includes('--quiet'));
-		if (qualityCheckEnabled(cfg, 'format')) runFormatter(cfg, { ...opts, fix: fix('format') }, args.slice(1));
+		if (qualityCheckEnabled(cfg, 'format')) runFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
 		return;
 	}
 	if (cmd === 'format') {
 		if (!qualityCheckEnabled(cfg, 'format')) return;
-		runFormatter(cfg, { ...opts, fix: fix('format') }, args.slice(1));
+		runFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
 		return;
 	}
 	if (cmd === 'naming') {
@@ -4099,7 +4091,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		printFindings(
 			findings as readonly GenericFinding[],
 			f =>
-			`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+				`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
 		);
 		if (findings.length) process.exitCode = 1;
 		return;
@@ -4194,7 +4186,7 @@ export function syntaxGuard(cfg: QualityCfg): () => void {
 	const exts = /\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/;
 	const before = snapshotFiles(
 		cfg,
-		srcFiles(cfg).filter(path => exts.test(path)),
+		srcFiles(cfg).filter(p => exts.test(p)),
 	);
 	const errs = (path: string, src: string): string[] => {
 		return (
@@ -4210,10 +4202,10 @@ export function syntaxGuard(cfg: QualityCfg): () => void {
 	return () => {
 		for (const [path, orig] of before) {
 			if (!existsSync(path)) continue;
-			const current = readFileSync(path, 'utf8');
-			if (current === orig) continue;
+			const curr = readFileSync(path, 'utf8');
+			if (curr === orig) continue;
 			const prior = errs(path, orig);
-			const introduced = errs(path, current).filter(msg => !prior.includes(msg));
+			const introduced = errs(path, curr).filter(m => !prior.includes(m));
 			if (!introduced.length) continue;
 			writeFileSync(path, orig);
 			process.exitCode = 1;
@@ -4248,7 +4240,7 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
 	}
 	const cfg = loadQualityCfg(file);
 	if (new Set(['quality', 'quality:all', 'quality:baseline', 'document', 'maintain', 'dead-code', 'knip', 'lint', 'naming', 'single-use']).has(cmd) && qualityCheckEnabled(cfg, 'lint')) {
-		if (!findEslintConfig(cfg.root, cfg.configRoot))
+		if (!findEslintCfg(cfg.root, cfg.configRoot))
 			throw new Error(
 				`ESLint flat config is required for ${cmd}. Add eslint.config.js, eslint.config.mjs, or eslint.config.ts at ${cfg.root} or ${cfg.configRoot ?? resolve(cfg.root, 'config')} before running Terra Quality.`,
 			);
@@ -4328,21 +4320,21 @@ function optVal(args: string[], flag: string): string | undefined {
  *
  * @return Nothing; formatter failures are reflected in the process exit code.
  */
-export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | string[] = { fix: true, all: false, strict: false }, args: string[] = []): void {
+export function runFmt(cfg: QualityCfg, optsOrArgs: QualityOptions | string[] = { fix: true, all: false, strict: false }, args: string[] = []): void {
 	const legacyArgs = Array.isArray(optsOrArgs);
 	const opts = legacyArgs ? { fix: optsOrArgs.includes('--write') || !optsOrArgs.includes('--check'), all: optsOrArgs.includes('--all'), strict: false } : optsOrArgs;
 	const suppliedArgs = (legacyArgs ? optsOrArgs : args).filter(a => !['--all', '--warn', '--fix', '--safe-fix', '--strict'].includes(a));
 	const suppliedTgts = suppliedArgs.filter((a, i) => a !== 'warn' || suppliedArgs[i - 1] !== '--log-level').filter(a => !a.startsWith('-'));
 	const authoredTgts = (tgts: string[]): string[] =>
-		tgts.filter(tgt => {
-			const file = resolve(cfg.root, tgt);
+		tgts.filter(t => {
+			const file = resolve(cfg.root, t);
 			return !existsSync(file) || !statSync(file).isFile() || !hasGeneratedSourceHeader(readFileSync(file, 'utf8'));
 		});
-	const fmtSuppliedTgts = suppliedTgts.flatMap(tgt => {
-		if (/[?*{}[\]!]/u.test(tgt)) return [tgt];
-		const absolute = resolve(cfg.root, tgt);
-		if (existsSync(absolute) && statSync(absolute).isDirectory()) return authoredTgts(filesFor(cfg, opts.all).filter(file => resolve(file).startsWith(`${absolute}${sep}`)));
-		return authoredTgts([tgt]);
+	const fmtSuppliedTgts = suppliedTgts.flatMap(t => {
+		if (/[?*{}[\]!]/u.test(t)) return [t];
+		const absolute = resolve(cfg.root, t);
+		if (existsSync(absolute) && statSync(absolute).isDirectory()) return authoredTgts(filesFor(cfg, opts.all).filter(f => resolve(f).startsWith(`${absolute}${sep}`)));
+		return authoredTgts([t]);
 	});
 	const tgts = authoredTgts(fmtSuppliedTgts.length > 0 || suppliedTgts.length > 0 ? fmtSuppliedTgts : authoredTgts(filesFor(cfg, opts.all)));
 	if (!tgts.length) return;
@@ -4350,7 +4342,7 @@ export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | strin
 		...(suppliedArgs.includes('--write') || suppliedArgs.includes('--check') ? [] : [opts.fix ? '--write' : '--check']),
 		...(suppliedArgs.some(a => a.startsWith('--ignore-unknown')) ? [] : ['--ignore-unknown']),
 		...(opts.fix && !(suppliedArgs.includes('--log-level') || suppliedArgs.some(a => a.startsWith('--log-level='))) ? ['--log-level=warn'] : []),
-		...suppliedArgs.filter(arg => !suppliedTgts.includes(arg)),
+		...suppliedArgs.filter(a => !suppliedTgts.includes(a)),
 		...tgts,
 	].filter(a => a.startsWith('-'));
 	qualityHeader('format', `${opts.fix ? 'Fixing' : 'Checking'} formatting in ${tgts.length} source files`);
@@ -4361,13 +4353,13 @@ export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | strin
 		// querying Git for a temporary/non-repository fixture when collapsing its
 		// structural sources before Prettier.
 		// Generated files stay out of Prettier and its structural rewrites.
-		const knownFiles = (fmtSuppliedTgts.length ? srcFiles(cfg) : filesFor(cfg, opts.all)).filter(file => !hasGeneratedSourceHeader(readFileSync(file, 'utf8')));
+		const knownFiles = (fmtSuppliedTgts.length ? srcFiles(cfg) : filesFor(cfg, opts.all)).filter(f => !hasGeneratedSourceHeader(readFileSync(f, 'utf8')));
 		const directTgts = fmtSuppliedTgts.map(t => resolve(cfg.root, t));
 		const collapseTgts = directTgts.length ? knownFiles.filter(f => directTgts.some(t => resolve(f) === t || resolve(f).startsWith(`${t}${sep}`))) : knownFiles;
 		for (const file of collapseTgts) {
-			const source = readFileSync(file, 'utf8');
-			const spaced = normalizeSectionCommentSpacing(source);
-			if (spaced !== source) writeFileSync(file, spaced);
+			const src = readFileSync(file, 'utf8');
+			const spaced = normSectionCommentSpacing(src);
+			if (spaced !== src) writeFileSync(file, spaced);
 			if (!C_M_JS_TS_REGEX.test(file)) continue;
 			collapseInlineIfs(file);
 			collapseTypesAndObjects(file);
@@ -4380,7 +4372,7 @@ export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | strin
 	let failed = false;
 	let completed = 0;
 	qualityProgress('Prettier', completed, tgts.length);
-	const prettierConfig = [
+	const prettierCfg = [
 		'.prettierrc',
 		'.prettierrc.json',
 		'.prettierrc.yml',
@@ -4394,13 +4386,13 @@ export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | strin
 		.flatMap(n => [resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), n), resolve(cfg.root, n)])
 		.find(p => existsSync(p));
 	const prettierIgnore = [resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), '.prettierignore'), resolve(cfg.root, '.prettierignore')].find(p => existsSync(p));
-	const configArgs = [
-		...(!flags.some(f => f === '--config' || f.startsWith('--config=')) && prettierConfig ? ['--config', prettierConfig] : []),
+	const cfgArgs = [
+		...(!flags.some(f => f === '--config' || f.startsWith('--config=')) && prettierCfg ? ['--config', prettierCfg] : []),
 		...(!flags.some(f => f === '--ignore-path' || f.startsWith('--ignore-path=')) && prettierIgnore ? ['--ignore-path', prettierIgnore] : []),
 	];
 	const tgtBatches = argBatches(tgts);
 	for (const tgtBatch of tgtBatches) {
-		const status = run(cfg, fmt, [...flags, ...configArgs, ...tgtBatch], { quietSuccess: true });
+		const status = run(cfg, fmt, [...flags, ...cfgArgs, ...tgtBatch], { quietSuccess: true });
 		completed += tgtBatch.length;
 		qualityProgress('Prettier', completed, tgts.length);
 		if (status) {
@@ -4409,13 +4401,13 @@ export function runFormatter(cfg: QualityCfg, optsOrArgs: QualityOptions | strin
 		}
 	}
 	if (opts.fix && !failed && !flags.includes('--check')) {
-		const checkFlags = [...flags.filter(flag => flag !== '--write'), '--check'];
+		const checkFlags = [...flags.filter(f => f !== '--write'), '--check'];
 		for (const tgtBatch of tgtBatches) {
-			const checkArgs = [...checkFlags, ...configArgs, ...tgtBatch];
+			const checkArgs = [...checkFlags, ...cfgArgs, ...tgtBatch];
 			const check = spawnSync(fmt, checkArgs, { cwd: cfg.root, stdio: 'ignore', env: process.env, maxBuffer: TOOL_OUTPUT_MAX_BUFFER });
 			if (!check.error && check.status === 0) continue;
 			// Some Prettier plugins need a second write after structural transforms before output is stable.
-			const retryStatus = run(cfg, fmt, [...flags, ...configArgs, ...tgtBatch], { quietSuccess: true });
+			const retryStatus = run(cfg, fmt, [...flags, ...cfgArgs, ...tgtBatch], { quietSuccess: true });
 			if (retryStatus) {
 				failed = true;
 				process.exitCode = retryStatus;

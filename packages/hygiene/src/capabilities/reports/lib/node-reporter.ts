@@ -46,7 +46,7 @@ OPTIONS
  *
  * @return Node options that retain unrelated flags and select one quality reporter.
  */
-export function qualityNodeReporterOptions(curr: string | undefined, reporterUrl: string): string {
+export function qualityNodeReporterOpts(curr: string | undefined, reporterUrl: string): string {
 	const opts = curr?.match(/(?:[^\s"'=]+=)?(?:"[^"]*"|'[^']*'|[^\s]+)/gu) ?? [];
 	const retained: string[] = [];
 	for (let idx = 0; idx < opts.length; idx++) {

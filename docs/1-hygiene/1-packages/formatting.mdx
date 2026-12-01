@@ -24,46 +24,46 @@ Change type: Automatic formatting.
 
 **Before**
 
-~~~ts
-const options={enabled:true};
-~~~
+```ts
+const options = { enabled: true };
+```
 
 **After**
 
-~~~ts
+```ts
 const options = { enabled: true };
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
-| Peer/tool | Install Prettier and any framework plugin in the consuming repository. |
+| Peer/tool      | Install Prettier and any framework plugin in the consuming repository.                                 |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Formatter | <code>tools.prettier</code> selects the executable. |
-| Layout | <code>prettierPrintWidth</code> and <code>oneLineImports</code>. |
+| Setting    | Purpose                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| Formatter  | <code>tools.prettier</code> selects the executable.                |
+| Layout     | <code>prettierPrintWidth</code> and <code>oneLineImports</code>.   |
 | Enable/fix | <code>enabledChecks.format</code> and <code>autofix.format</code>. |
 
-~~~json
+```json
 {
-  "enabledChecks": { "format": true },
-  "autofix": { "format": true },
-  "tools": { "prettier": "node_modules/.bin/prettier" },
-  "prettierPrintWidth": 120
+	"enabledChecks": { "format": true },
+	"autofix": { "format": true },
+	"tools": { "prettier": "node_modules/.bin/prettier" },
+	"prettierPrintWidth": 120
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -71,11 +71,11 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec formatting | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec formatting --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec formatting                   | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec formatting --all --warn      | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
@@ -84,12 +84,12 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | @terra-symposium/hygiene/formatting | <code>runFormatting</code>, <code>collapseInlineIfs</code>, and <code>collapseTypesAndObjects</code>; re-exports the single Documentation-owned <code>maintainSrcFile</code>, <code>protectLongImports</code>, and <code>removeNonCodeComments</code> implementations. |
 | @terra-symposium/hygiene/formatting/cli | CLI export; installed command: <code>formatting</code>. |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { runFormatting } from '@terra-symposium/hygiene/formatting';
 
 runFormatting(loadQualityConfig(), { fix: false });
-~~~
+```
 
 ## Checks and fixes
 

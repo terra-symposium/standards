@@ -38,7 +38,7 @@ type NameState = 'named' | 'empty' | 'unknown';
 /**
  * Static value discovered for an accessible-name source, or its resolution state.
  */
-type StaticValue = { state: 'static'; value: string; source: string } | { state: 'empty' } | { state: 'unknown' };
+type StaticVal = { state: 'static'; value: string; source: string } | { state: 'empty' } | { state: 'unknown' };
 
 /**
  * JSX element shapes supported by the accessibility source analysis.
@@ -47,7 +47,7 @@ type ElRef = ts.JsxElement | ts.JsxSelfClosingElement;
 /**
  * Candidate title value and source attribute used to name an interactive element.
  */
-type NameCandidate = { parsed: ts.SourceFile; opening: ts.JsxOpeningLikeElement; title: Extract<StaticValue, { state: 'static' }>; emptyAriaLabel?: ts.JsxAttribute };
+type NameCandidate = { parsed: ts.SourceFile; opening: ts.JsxOpeningLikeElement; title: Extract<StaticVal, { state: 'static' }>; emptyAriaLabel?: ts.JsxAttribute };
 /**
  * JSX icon candidate whose decorative status can be inferred from its attributes.
  */
@@ -155,7 +155,7 @@ function attrOf(el: ElRef, name: string): ts.JsxAttribute | undefined {
  *
  * @return Static value with source text when safe to copy, or an empty/unknown state.
  */
-function staticAttr(attr: ts.JsxAttribute | undefined): StaticValue {
+function staticAttr(attr: ts.JsxAttribute | undefined): StaticVal {
 	if (!attr?.initializer) return { state: 'empty' };
 	if (ts.isStringLiteral(attr.initializer)) {
 		const value = attr.initializer.text;
@@ -179,11 +179,11 @@ function staticAttr(attr: ts.JsxAttribute | undefined): StaticValue {
  *
  * @return Literal title with copyable source text, or an empty/unknown state.
  */
-function literalTitle(attr: ts.JsxAttribute | undefined): StaticValue {
+function literalTitle(attr: ts.JsxAttribute | undefined): StaticVal {
 	if (!attr?.initializer) return { state: 'empty' };
 	if (ts.isStringLiteral(attr.initializer)) {
-		const value = attr.initializer.text;
-		return meaningful(value) ? { state: 'static', value, source: attr.initializer.getText() } : { state: 'empty' };
+		const val = attr.initializer.text;
+		return meaningful(val) ? { state: 'static', value: val, source: attr.initializer.getText() } : { state: 'empty' };
 	}
 	if (!ts.isJsxExpression(attr.initializer) || !attr.initializer.expression) return { state: 'unknown' };
 	const expr = attr.initializer.expression;
@@ -194,12 +194,12 @@ function literalTitle(attr: ts.JsxAttribute | undefined): StaticValue {
 /**
  * Checks for meaningful text after trimming whitespace and zero-width padding.
  *
- * @param value Text to check for visible content after whitespace normalization.
+ * @param val Text to check for visible content after whitespace normalization.
  *
  * @return Whether at least one non-whitespace, non-zero-width character remains.
  */
-function meaningful(value: string): boolean {
-	return value.replace(/[\s\u00a0\u200b\ufeff]/g, '').replace(/&(?:nbsp|#0*160|#x0*a0);/gi, '').length > 0;
+function meaningful(val: string): boolean {
+	return val.replace(/[\s\u00a0\u200b\ufeff]/g, '').replace(/&(?:nbsp|#0*160|#x0*a0);/gi, '').length > 0;
 }
 
 // hygiene-ignore single-use -- Keep the documented hiddenAttrState declaration so its parameter and return contract remains attached.
@@ -246,7 +246,7 @@ function hiddenState(el: ElRef): NameState {
  *
  * @return Static input type, with HTML's default `text` type when no attribute exists.
  */
-function inputType(el: ElRef): StaticValue {
+function inputType(el: ElRef): StaticVal {
 	const type = attrOf(el, 'type');
 	return type ? staticAttr(type) : { state: 'static', value: 'text', source: '"text"' };
 }
@@ -411,8 +411,8 @@ function associatedLabels(src: ts.SourceFile): Map<string, NameState> {
 			}
 		}
 		// hygiene-ignore single-use -- Compute inherited hidden state once before visiting each child.
-		const currentHidden = hidden || ((ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) && hiddenState(node) !== 'empty');
-		ts.forEachChild(node, c => visit(c, currentHidden));
+		const currHidden = hidden || ((ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) && hiddenState(node) !== 'empty');
+		ts.forEachChild(node, c => visit(c, currHidden));
 	};
 	visit(src, false);
 	return labels;
@@ -434,7 +434,7 @@ function elNameState(
 	kind: { element: string; labelable: boolean },
 	labels: Map<string, NameState>,
 	nestedLabel: NameState,
-): { state: NameState; title?: StaticValue; emptyAriaLabel?: ts.JsxAttribute; iconOnly: boolean } {
+): { state: NameState; title?: StaticVal; emptyAriaLabel?: ts.JsxAttribute; iconOnly: boolean } {
 	const aria = ariaNameState(el);
 	if (aria !== 'empty') return { state: aria, iconOnly: false };
 	const id = kind.labelable ? staticAttr(attrOf(el, 'id')) : { state: 'empty' as const };
@@ -447,16 +447,16 @@ function elNameState(
 	if (tag === 'input') {
 		const type = inputType(el);
 		if (type.state === 'unknown') return { state: 'unknown', iconOnly: false };
-		const inputTypeValue = type.state === 'static' ? type.value.toLowerCase() : 'text';
-		if (inputTypeValue === 'image') {
+		const inputTypeVal = type.state === 'static' ? type.value.toLowerCase() : 'text';
+		if (inputTypeVal === 'image') {
 			const alt = staticAttr(attrOf(el, 'alt'));
 			if (alt.state === 'static') return { state: 'named', iconOnly: false };
 			if (alt.state === 'unknown') return { state: 'unknown', iconOnly: false };
-		} else if (INPUT_BUTTON_TYPES.has(inputTypeValue)) {
-			const value = staticAttr(attrOf(el, 'value'));
-			if (value.state === 'static') return { state: 'named', iconOnly: false };
-			if (value.state === 'unknown') return { state: 'unknown', iconOnly: false };
-			if ((inputTypeValue === 'submit' || inputTypeValue === 'reset') && !attrOf(el, 'value')) return { state: 'named', iconOnly: false };
+		} else if (INPUT_BUTTON_TYPES.has(inputTypeVal)) {
+			const val = staticAttr(attrOf(el, 'value'));
+			if (val.state === 'static') return { state: 'named', iconOnly: false };
+			if (val.state === 'unknown') return { state: 'unknown', iconOnly: false };
+			if ((inputTypeVal === 'submit' || inputTypeVal === 'reset') && !attrOf(el, 'value')) return { state: 'named', iconOnly: false };
 		}
 	}
 	if (tag === 'area') {
@@ -531,7 +531,7 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 		if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
 			// hygiene-ignore single-use -- Inspect this element even when an ancestor is already hidden.
 			const elHidden = hiddenState(node);
-			const currentHidden = hidden || elHidden !== 'empty';
+			const currHidden = hidden || elHidden !== 'empty';
 			let childLabel = nestedLabel;
 			if (tagOf(node) === 'label') childLabel = contentState(node, true);
 			const kind = (function tgtKind(el: ElRef): { element: string; labelable: boolean } | undefined {
@@ -549,14 +549,14 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 				if (role.state === 'static' && INTERACTIVE_ROLES.has(role.value.toLowerCase())) return { element: `<${tag}>[role="${role.value}"]`, labelable: false };
 				return undefined;
 			})(node);
-			if (!currentHidden && kind) {
+			if (!currHidden && kind) {
 				const ariaLabel = ariaNameState(node);
 				const ariaName =
 					ariaLabel === 'empty'
 						? (function labelledByState(el: ElRef, ids: Map<string, NameState>): NameState {
-								const value = staticAttr(attrOf(el, 'aria-labelledby'));
-								if (value.state !== 'static') return value.state;
-								const refs = value.value.trim().split(/\s+/).filter(Boolean);
+								const val = staticAttr(attrOf(el, 'aria-labelledby'));
+								if (val.state !== 'static') return val.state;
+								const refs = val.value.trim().split(/\s+/).filter(Boolean);
 								if (!refs.length) return 'empty';
 								return combine(refs.map(i => ids.get(i) ?? 'empty'));
 							})(node, ids)
@@ -593,7 +593,7 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 					}
 				}
 			}
-			ts.forEachChild(node, c => visit(c, currentHidden, childLabel));
+			ts.forEachChild(node, c => visit(c, currHidden, childLabel));
 			return;
 		}
 		ts.forEachChild(node, c => visit(c, hidden, nestedLabel));

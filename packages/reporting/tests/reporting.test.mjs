@@ -27,7 +27,7 @@ const PPT_SLIDES_SLIDE2_XML_REGEX = /ppt\/slides\/slide2\.xml/;
  * @return Global matcher for exported `p:pic` elements.
  */
 const P_PIC_G_REGEX = () => /<p:pic>/g;
-const CURRENT_RUN_REGEX = /CURRENT RUN/;
+const CURR_RUN_REGEX = /CURRENT RUN/;
 const HISTORICAL_CAPTURE_REGEX = /HISTORICAL CAPTURE/;
 const INCOMPLETE_RUN_REGEX = /INCOMPLETE RUN/;
 const PPT_SLIDES_SLIDE4_XML_REGEX = /ppt\/slides\/slide4\.xml/;
@@ -41,7 +41,7 @@ const LOAD_TIMING_SUMMARY_REGEX = /Load timing summary/;
 const execFileAsync = promisify(execFile);
 const { diagnosticCount, normalizeVisualStatus: normVisualStatus, orderedFiles, statusCounts } = await import('@terra-symposium/reporting/core');
 const { parseDiagnostics, stripAnsi, default: ProgressReporter } = await import('@terra-symposium/reporting/playwright');
-const { baseVisualProjectName, projectViewportName, resolveVisualViewports, visualProjectName, withResponsivePlaywright } = await import('@terra-symposium/reporting/viewports');
+const { baseVisualProjectName, projectViewportName, resolveVisualViewports: resVisualViewports, visualProjectName, withResponsivePlaywright } = await import('@terra-symposium/reporting/viewports');
 const {
 	DEFAULT_LOAD_BUDGET,
 	gradeLoad,
@@ -122,14 +122,14 @@ test('normalizes result summaries and viewport project names', () => {
 		]),
 		'root-example-xs',
 	);
-	assert.deepEqual(resolveVisualViewports('phone,desktop'), [
+	assert.deepEqual(resVisualViewports('phone,desktop'), [
 		{ name: 'xs', width: 390, height: 844 },
 		{ name: 'xl', width: 1280, height: 720 },
 	]);
 	const customCatalog = { mobile: { width: 390, height: 844 }, 'interaction-mobile': { width: 375, height: 812 }, desktop: { width: 1440, height: 900 } };
 	assert.equal(projectViewportName('salesphere-interactions-interaction-mobile', customCatalog), 'interaction-mobile');
 	assert.equal(baseVisualProjectName('salesphere-interactions-interaction-mobile', customCatalog), 'salesphere-interactions');
-	assert.deepEqual(resolveVisualViewports('phone,desktop', customCatalog), [
+	assert.deepEqual(resVisualViewports('phone,desktop', customCatalog), [
 		{ name: 'mobile', width: 390, height: 844 },
 		{ name: 'desktop', width: 1440, height: 900 },
 	]);
@@ -161,12 +161,12 @@ test('captures page navigation for tests that do not destructure the load fixtur
 			const details = err instanceof Error && 'stderr' in err ? `\nstdout: ${String(err.stdout || '')}\nstderr: ${String(err.stderr || '')}` : '';
 			throw new Error(`${err instanceof Error ? err.message : String(err)}${details}`, { cause: err });
 		}
-		const results = JSON.parse(await fs.readFile(reportFile, 'utf8')).suites.flatMap(suite => suite.specs.flatMap(spec => spec.tests.flatMap(e => e.results)));
+		const results = JSON.parse(await fs.readFile(reportFile, 'utf8')).suites.flatMap(s => s.specs.flatMap(s => s.tests.flatMap(e => e.results)));
 		const attachment = results.flatMap(r => r.attachments).find(e => e.name === 'load-testing');
 		assert.ok(attachment, 'the automatic fixture should attach load measurements');
 		const payload = JSON.parse(Buffer.from(attachment.body, 'base64').toString('utf8'));
 		assert.ok(
-			payload.measurements.some(measurement => measurement.kind === 'page' && measurement.durationMs > 0),
+			payload.measurements.some(m => m.kind === 'page' && m.durationMs > 0),
 			JSON.stringify(payload),
 		);
 		const capturesAttachment = results.flatMap(r => r.attachments).find(e => e.name === 'visual-captures');
@@ -214,7 +214,7 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	const orig = process.env.PW_VIEWPORTS;
 	delete process.env.PW_VIEWPORTS;
 	// hygiene-ignore single-use -- Keep the default viewport inventory named for responsive-report assertions.
-	const defaultViewports = resolveVisualViewports();
+	const defaultViewports = resVisualViewports();
 	assert.deepEqual(
 		defaultViewports.map(({ name: n }) => n),
 		['xs', 'sm', 'md', 'lg', 'xl', '2xl'],
@@ -247,7 +247,7 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	assert.equal(screenshotsOnly.reporter.find(r => Array.isArray(r) && r[0] === '@terra-symposium/reporting/playwright')[1].screenshotOnlySlideshow, true);
 	process.env.PW_VIEWPORTS = 'md,xl';
 	assert.deepEqual(
-		resolveVisualViewports().map(({ name: n }) => n),
+		resVisualViewports().map(({ name: n }) => n),
 		['md', 'xl'],
 	);
 	const focused = withResponsivePlaywright({ projects: [{ name: 'browser' }] });
@@ -262,14 +262,14 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 });
 test('collects only declared viewport scenarios and passes custom dimensions to reporting', () => {
 	const viewportCatalog = { compact: { width: 767, height: 900 }, expanded: { width: 768, height: 900 } };
-	const config = withResponsivePlaywright({ projects: [{ name: 'dashboard', testMatch: '**/dashboard.spec.ts' }] }, { viewportPolicy: 'declared', viewportCatalog, loadTesting: { enabled: false } });
+	const cfg = withResponsivePlaywright({ projects: [{ name: 'dashboard', testMatch: '**/dashboard.spec.ts' }] }, { viewportPolicy: 'declared', viewportCatalog, loadTesting: { enabled: false } });
 	assert.deepEqual(
-		config.projects.map(({ name }) => name),
+		cfg.projects.map(({ name: n }) => n),
 		['dashboard-compact', 'dashboard-expanded'],
 	);
-	assert.match('@viewport:compact', config.projects[0].grep);
-	assert.doesNotMatch('@viewport:expanded', config.projects[0].grep);
-	assert.deepEqual(config.reporter.find(entry => Array.isArray(entry) && entry[0] === '@terra-symposium/reporting/playwright')[1].viewportCatalog, viewportCatalog);
+	assert.match('@viewport:compact', cfg.projects[0].grep);
+	assert.doesNotMatch('@viewport:expanded', cfg.projects[0].grep);
+	assert.deepEqual(cfg.reporter.find(e => Array.isArray(e) && e[0] === '@terra-symposium/reporting/playwright')[1].viewportCatalog, viewportCatalog);
 	const filtered = withResponsivePlaywright({ projects: [{ name: 'dashboard', grep: /@sanity-studio/u }] }, { viewportPolicy: 'declared', viewportCatalog });
 	assert.match('@sanity-studio @viewport:compact', filtered.projects[0].grep);
 	assert.doesNotMatch('@sanity-studio @viewport:expanded', filtered.projects[0].grep);
@@ -302,29 +302,29 @@ test('rebuilds the default screenshot deck from accumulated captures', async () 
 		await run('browser-mobile');
 		const evidenceDir = path.join(outputRoot, 'screenshots');
 		const entries = await fs.readdir(evidenceDir);
-		assert.equal(entries.filter(name => name.endsWith('.png')).length, 2);
-		assert.equal(entries.filter(name => name.endsWith('.json') && name !== '.terra-playwright-run.json').length, 2);
+		assert.equal(entries.filter(n => n.endsWith('.png')).length, 2);
+		assert.equal(entries.filter(n => n.endsWith('.json') && n !== '.terra-playwright-run.json').length, 2);
 		const persisted = readScreenshotCapturesFromDir(evidenceDir);
-		const currentRun = JSON.parse(await fs.readFile(path.join(evidenceDir, '.terra-playwright-run.json'), 'utf8'));
-		assert.equal(currentRun.collectionFinished, true);
-		assert.equal(currentRun.expectedTestCount, 1);
-		assert.equal(currentRun.completedTestCount, 1);
-		assert.deepEqual(persisted.map(({ viewport, historical }) => [viewport, historical]).sort(), [
+		const currRun = JSON.parse(await fs.readFile(path.join(evidenceDir, '.terra-playwright-run.json'), 'utf8'));
+		assert.equal(currRun.collectionFinished, true);
+		assert.equal(currRun.expectedTestCount, 1);
+		assert.equal(currRun.completedTestCount, 1);
+		assert.deepEqual(persisted.map(({ viewport: v, historical: h }) => [v, h]).sort(), [
 			['xl', true],
 			['xs', false],
 		]);
-		assert.equal(persisted.find(({ viewport }) => viewport === 'xs').retry, 0, 'a fresh run replaces a previous run even when its retry number is lower');
+		assert.equal(persisted.find(({ viewport: v }) => v === 'xs').retry, 0, 'a fresh run replaces a previous run even when its retry number is lower');
 		await fs.writeFile(path.join(evidenceDir, 'interrupted-write.json'), '{');
 		const rebuilt = path.join(root, 'rebuilt.pptx');
 		await writeScreenshotSlideshowFromDir(evidenceDir, rebuilt);
 		const { stdout: archive } = await execFileAsync('unzip', ['-l', rebuilt]);
 		assert.match(archive, PPT_SLIDES_SLIDE2_XML_REGEX);
-		const { stdout: currentSlide } = await execFileAsync('unzip', ['-p', rebuilt, 'ppt/slides/slide1.xml']);
+		const { stdout: currSlide } = await execFileAsync('unzip', ['-p', rebuilt, 'ppt/slides/slide1.xml']);
 		const { stdout: historicalSlide } = await execFileAsync('unzip', ['-p', rebuilt, 'ppt/slides/slide2.xml']);
-		assert.equal((currentSlide.match(P_PIC_G_REGEX()) || []).length, 1);
+		assert.equal((currSlide.match(P_PIC_G_REGEX()) || []).length, 1);
 		assert.equal((historicalSlide.match(P_PIC_G_REGEX()) || []).length, 1);
-		assert.match(`${currentSlide}${historicalSlide}`, CURRENT_RUN_REGEX);
-		assert.match(`${currentSlide}${historicalSlide}`, HISTORICAL_CAPTURE_REGEX);
+		assert.match(`${currSlide}${historicalSlide}`, CURR_RUN_REGEX);
+		assert.match(`${currSlide}${historicalSlide}`, HISTORICAL_CAPTURE_REGEX);
 		const interruptedReporter = new ProgressReporter({ outputRoot, loadTesting: { enabled: false } });
 		interruptedReporter.onBegin({}, { allTests: () => [testCase] });
 		// hygiene-ignore single-use -- Keep the interrupted test-case object identity for the reporter event sequence.
@@ -335,17 +335,17 @@ test('rebuilds the default screenshot deck from accumulated captures', async () 
 		assert.equal(interruptedRun.collectionFinished, false);
 		const interruptedCaptures = readScreenshotCapturesFromDir(evidenceDir);
 		assert.ok(
-			interruptedCaptures.some(({ incomplete }) => incomplete),
-			JSON.stringify(interruptedCaptures.map(({ group, viewport, runId, historical, incomplete }) => ({ group, viewport, runId, historical, incomplete }))),
+			interruptedCaptures.some(({ incomplete: i }) => i),
+			JSON.stringify(interruptedCaptures.map(({ group: g, viewport: v, runId: r, historical: h, incomplete: i }) => ({ group: g, viewport: v, runId: r, historical: h, incomplete: i }))),
 		);
 		const interruptedDeck = path.join(root, 'interrupted-rebuilt.pptx');
 		await writeScreenshotSlideshowFromDir(evidenceDir, interruptedDeck);
 		const { stdout: interruptedArchive } = await execFileAsync('unzip', ['-Z1', interruptedDeck]);
 		// hygiene-ignore single-use -- Keep interrupted slide paths named while checking presentation archive contents.
-		const interruptedSlidePaths = interruptedArchive.split('\n').filter(file => /^ppt\/slides\/slide\d+\.xml$/u.test(file));
-		const interruptedSlides = await Promise.all(interruptedSlidePaths.map(async file => (await execFileAsync('unzip', ['-p', interruptedDeck, file])).stdout));
+		const interruptedSlidePaths = interruptedArchive.split('\n').filter(f => /^ppt\/slides\/slide\d+\.xml$/u.test(f));
+		const interruptedSlides = await Promise.all(interruptedSlidePaths.map(async f => (await execFileAsync('unzip', ['-p', interruptedDeck, f])).stdout));
 		assert.match(interruptedSlides.join(''), INCOMPLETE_RUN_REGEX);
-		assert.doesNotMatch(interruptedSlides.join(''), CURRENT_RUN_REGEX);
+		assert.doesNotMatch(interruptedSlides.join(''), CURR_RUN_REGEX);
 		const legacyDir = path.join(root, 'legacy-screenshots');
 		await fs.mkdir(legacyDir, { recursive: true });
 		await fs.copyFile(screenshot, path.join(legacyDir, 'legacy.png'));
@@ -456,15 +456,15 @@ test('writes one slide per current capture when a run ID is supplied', async () 
 			}),
 		);
 		const captures = readScreenshotCapturesFromDir(evidenceDir);
-		assert.equal(captures.filter(({ historical }) => !historical).length, 65);
-		assert.equal(captures.filter(({ historical }) => historical).length, 3);
-		const currentDeck = path.join(root, 'current.pptx');
-		await writeScreenshotSlideshowFromDir(evidenceDir, currentDeck, { currentRunId: runId });
-		const { stdout: currentArchive } = await execFileAsync('unzip', ['-l', currentDeck]);
-		assert.match(currentArchive, /ppt\/slides\/slide65\.xml/);
-		assert.doesNotMatch(currentArchive, /ppt\/slides\/slide66\.xml/);
-		const { stdout: currentSlide } = await execFileAsync('unzip', ['-p', currentDeck, 'ppt/slides/slide1.xml']);
-		assert.match(currentSlide, CURRENT_RUN_REGEX);
+		assert.equal(captures.filter(({ historical: h }) => !h).length, 65);
+		assert.equal(captures.filter(({ historical: h }) => h).length, 3);
+		const currDeck = path.join(root, 'current.pptx');
+		await writeScreenshotSlideshowFromDir(evidenceDir, currDeck, { currentRunId: runId });
+		const { stdout: currArchive } = await execFileAsync('unzip', ['-l', currDeck]);
+		assert.match(currArchive, /ppt\/slides\/slide65\.xml/);
+		assert.doesNotMatch(currArchive, /ppt\/slides\/slide66\.xml/);
+		const { stdout: currSlide } = await execFileAsync('unzip', ['-p', currDeck, 'ppt/slides/slide1.xml']);
+		assert.match(currSlide, CURR_RUN_REGEX);
 		const accumulatedDeck = path.join(root, 'accumulated.pptx');
 		await writeScreenshotSlideshowFromDir(evidenceDir, accumulatedDeck);
 		const { stdout: accumulatedArchive } = await execFileAsync('unzip', ['-l', accumulatedDeck]);
@@ -488,8 +488,8 @@ test('aggregates shared screenshot runs across viewport subprocesses and restart
 		const latestArtifacts = async () => {
 			// hygiene-ignore single-use -- Read available run directories before choosing the presentation artifact to assert.
 			const runs = (await fs.readdir(outputRoot, { withFileTypes: true }))
-				.filter(entry => entry.isDirectory() && entry.name !== 'screenshots')
-				.map(entry => entry.name)
+				.filter(e => e.isDirectory() && e.name !== 'screenshots')
+				.map(e => e.name)
 				.sort();
 			return fs.readdir(path.join(outputRoot, runs.at(-1)));
 		};
@@ -560,7 +560,7 @@ test('aggregates shared screenshot runs across viewport subprocesses and restart
 		assert.ok((await latestArtifacts()).includes('report.pptx'), 'final viewport process builds the accumulated deck');
 		// hygiene-ignore single-use -- Keep screenshot capture metadata named while asserting its routes and files.
 		const captures = readScreenshotCapturesFromDir(evidenceDir);
-		assert.deepEqual(captures.map(({ viewport, runId: captureRunId, historical }) => [viewport, captureRunId, historical]).sort(), [
+		assert.deepEqual(captures.map(({ viewport: v, runId: c, historical: h }) => [v, c, h]).sort(), [
 			['xl', runId, false],
 			['xs', runId, false],
 		]);
@@ -579,22 +579,22 @@ test('aggregates shared screenshot runs across viewport subprocesses and restart
 		assert.ok(subsetArtifacts.includes('report.pptx'));
 		// hygiene-ignore single-use -- Read run directory names before selecting the latest generated deck.
 		const runDirs = (await fs.readdir(outputRoot, { withFileTypes: true }))
-			.filter(entry => entry.isDirectory() && entry.name !== 'screenshots')
-			.map(entry => entry.name)
+			.filter(e => e.isDirectory() && e.name !== 'screenshots')
+			.map(e => e.name)
 			.sort();
 		// hygiene-ignore single-use -- Keep the selected subset deck path for checking its archive members.
 		const subsetDeck = path.join(outputRoot, runDirs.at(-1), 'report.pptx');
 		const { stdout: subsetSlide } = await execFileAsync('unzip', ['-p', subsetDeck, 'ppt/slides/slide1.xml']);
 		assert.equal((subsetSlide.match(P_PIC_G_REGEX()) || []).length, 1);
-		assert.match(subsetSlide, CURRENT_RUN_REGEX);
+		assert.match(subsetSlide, CURR_RUN_REGEX);
 		assert.doesNotMatch(subsetSlide, HISTORICAL_CAPTURE_REGEX);
 		const accumulatedDeck = path.join(root, 'accumulated.pptx');
 		await writeScreenshotSlideshowFromDir(evidenceDir, accumulatedDeck);
 		const { stdout: accumulatedArchive } = await execFileAsync('unzip', ['-l', accumulatedDeck]);
 		assert.match(accumulatedArchive, PPT_SLIDES_SLIDE2_XML_REGEX);
-		const { stdout: accumulatedCurrent } = await execFileAsync('unzip', ['-p', accumulatedDeck, 'ppt/slides/slide1.xml']);
+		const { stdout: accumulatedCurr } = await execFileAsync('unzip', ['-p', accumulatedDeck, 'ppt/slides/slide1.xml']);
 		const { stdout: accumulatedHistorical } = await execFileAsync('unzip', ['-p', accumulatedDeck, 'ppt/slides/slide2.xml']);
-		assert.match(accumulatedCurrent, CURRENT_RUN_REGEX);
+		assert.match(accumulatedCurr, CURR_RUN_REGEX);
 		assert.match(accumulatedHistorical, HISTORICAL_CAPTURE_REGEX);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
@@ -624,9 +624,9 @@ test('loads and grades per-test and operation timing budgets', async () => {
 	await fs.writeFile(cfgFile, JSON.stringify({ loadTesting: { enabled: false, defaultBudget: { warnMs: 3000, failMs: 7000 } } }));
 	assert.equal(readLoadTestingCfg(cfgFile).enabled, false);
 	assert.deepEqual(readLoadTestingCfg(cfgFile, { enabled: true }).defaultBudget, { warnMs: 3000, failMs: 7000 });
-	const configDir = path.join(root, 'config');
-	await fs.mkdir(configDir);
-	await fs.writeFile(path.join(configDir, 'quality.json'), JSON.stringify({ loadTesting: { enabled: false } }));
+	const cfgDir = path.join(root, 'config');
+	await fs.mkdir(cfgDir);
+	await fs.writeFile(path.join(cfgDir, 'quality.json'), JSON.stringify({ loadTesting: { enabled: false } }));
 	// hygiene-ignore single-use -- Snapshot the working directory before changing it so cleanup restores the exact path.
 	const prevCwd = process.cwd();
 	process.chdir(root);
@@ -763,27 +763,27 @@ test('writes responsive screenshot-only slides', async () => {
 		const slideshow = path.join(root, 'screenshots.pptx');
 		await writeScreenshotSlideshow(
 			slideshow,
-			viewports.map(([viewport, viewportSize]) => ({ group: 'example route', key: '/example', title: 'Example route', viewport, viewportSize, screenshot })),
+			viewports.map(([v, i]) => ({ group: 'example route', key: '/example', title: 'Example route', viewport: v, viewportSize: i, screenshot })),
 		);
 		const { stdout: slide } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide1.xml']);
 		assert.equal((slide.match(P_PIC_G_REGEX()) || []).length, 6);
-		assert.match(slide, CURRENT_RUN_REGEX);
+		assert.match(slide, CURR_RUN_REGEX);
 		assert.doesNotMatch(slide, /mobile|desktop|Load timing/);
 		const { stdout: archive } = await execFileAsync('unzip', ['-l', slideshow]);
 		assert.doesNotMatch(archive, PPT_SLIDES_SLIDE2_XML_REGEX);
 		const reporter = new ProgressReporter({ outputRoot: path.join(root, 'reporter'), screenshotOnlySlideshow: true, loadTesting: { enabled: false } });
-		const reporterTests = viewports.map(([viewport]) => ({
-			id: `test-${viewport}`,
+		const reporterTests = viewports.map(([v]) => ({
+			id: `test-${v}`,
 			location: { file: path.join(root, 'routes.spec.ts') },
 			title: 'captures route screenshots',
 			titlePath: () => ['routes.spec.ts', 'captures route screenshots'],
-			parent: { project: () => ({ name: `root-routes-${viewport}` }) },
+			parent: { project: () => ({ name: `root-routes-${v}` }) },
 		}));
 		reporter.onBegin({}, { allTests: () => reporterTests });
 		for (const [viewport] of viewports) {
 			const captureName = 'visual-capture-00001';
 			reporter.onTestEnd(
-				reporterTests.find(({ id }) => id === `test-${viewport}`),
+				reporterTests.find(({ id: i }) => i === `test-${viewport}`),
 				{
 					attachments: [
 						{
@@ -807,7 +807,7 @@ test('writes responsive screenshot-only slides', async () => {
 		const reporterSlides = path.join(root, 'reporter', runDir, 'report.pptx');
 		const { stdout: reporterSlide } = await execFileAsync('unzip', ['-p', reporterSlides, 'ppt/slides/slide1.xml']);
 		assert.equal((reporterSlide.match(P_PIC_G_REGEX()) || []).length, 6);
-		assert.match(reporterSlide, CURRENT_RUN_REGEX);
+		assert.match(reporterSlide, CURR_RUN_REGEX);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}
@@ -886,15 +886,15 @@ test('builds one screenshot deck from nested repository folders and keeps partia
 		assert.match(slides.join(''), /docs · docs responsive test/);
 		assert.match(slides.join(''), HISTORICAL_CAPTURE_REGEX);
 		assert.match(slides.join(''), INCOMPLETE_RUN_REGEX);
-		const currentDeck = path.join(root, 'current-repository-runs.pptx');
-		await writeScreenshotSlideshowFromDir(root, currentDeck, { currentRunIdsBySource: { website: 'website-current', docs: ['docs-current', 'docs-consumer-current'] } });
-		const { stdout: currentArchive } = await execFileAsync('unzip', ['-l', currentDeck]);
-		assert.match(currentArchive, /ppt\/slides\/slide3\.xml/);
-		assert.doesNotMatch(currentArchive, PPT_SLIDES_SLIDE4_XML_REGEX);
-		const currentSlides = await Promise.all([1, 2, 3].map(async i => (await execFileAsync('unzip', ['-p', currentDeck, `ppt/slides/slide${i}.xml`])).stdout));
-		assert.match(currentSlides.join(''), INCOMPLETE_RUN_REGEX);
-		assert.match(currentSlides.join(''), /docs consumer test/);
-		assert.doesNotMatch(currentSlides.join(''), HISTORICAL_CAPTURE_REGEX);
+		const currDeck = path.join(root, 'current-repository-runs.pptx');
+		await writeScreenshotSlideshowFromDir(root, currDeck, { currentRunIdsBySource: { website: 'website-current', docs: ['docs-current', 'docs-consumer-current'] } });
+		const { stdout: currArchive } = await execFileAsync('unzip', ['-l', currDeck]);
+		assert.match(currArchive, /ppt\/slides\/slide3\.xml/);
+		assert.doesNotMatch(currArchive, PPT_SLIDES_SLIDE4_XML_REGEX);
+		const currSlides = await Promise.all([1, 2, 3].map(async i => (await execFileAsync('unzip', ['-p', currDeck, `ppt/slides/slide${i}.xml`])).stdout));
+		assert.match(currSlides.join(''), INCOMPLETE_RUN_REGEX);
+		assert.match(currSlides.join(''), /docs consumer test/);
+		assert.doesNotMatch(currSlides.join(''), HISTORICAL_CAPTURE_REGEX);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}
@@ -984,7 +984,7 @@ test('reports load timing details and fails only when enabled budgets are exceed
 	const optedOutRun = (await fs.readdir(path.join(root, 'opted-out')))[0];
 	await legacyWorkbook.xlsx.readFile(path.join(root, 'opted-out', optedOutRun, 'report.xlsx'));
 	assert.deepEqual(
-		legacyWorkbook.worksheets.map(sheet => sheet.name),
+		legacyWorkbook.worksheets.map(s => s.name),
 		['Summary', 'slow.spec.ts', 'Projects', 'Run diagnostics'],
 	);
 	// hygiene-ignore single-use -- Keep the opted-out slideshow path for asserting no deck was generated.
@@ -997,9 +997,9 @@ test('reports load timing details and fails only when enabled budgets are exceed
 test('declared viewport projects collect only their tagged scenarios', () => {
 	const catalog = { mobile: { width: 390, height: 844 }, 'md-before': { width: 767, height: 900 }, md: { width: 768, height: 900 }, xl: { width: 1280, height: 720 } };
 	const cfg = withResponsivePlaywright({ projects: [{ name: 'browser', testMatch: '**/*.spec.ts' }] }, { viewportPolicy: 'declared', viewportCatalog: catalog });
-	assert.deepEqual(cfg.reporter.find(([name]) => name.includes('/playwright'))[1].viewportCatalog, catalog);
+	assert.deepEqual(cfg.reporter.find(([n]) => n.includes('/playwright'))[1].viewportCatalog, catalog);
 	assert.deepEqual(
-		cfg.projects.map(project => project.name),
+		cfg.projects.map(p => p.name),
 		['browser-mobile', 'browser-md-before', 'browser-md', 'browser-xl'],
 	);
 	for (const project of cfg.projects) {

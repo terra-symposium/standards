@@ -24,17 +24,17 @@ HELPERS
  *
  * @return Parsed configuration with absolute root and source-root paths.
  */
-export function loadQualityConfig(file?: string): QualityCfg {
-	const defaultConfig = resolve(process.cwd(), 'quality.json');
-	const path = resolve(file ?? (existsSync(defaultConfig) ? defaultConfig : resolve(process.cwd(), 'config/quality.json')));
+export function loadQualityCfg(file?: string): QualityCfg {
+	const defaultCfg = resolve(process.cwd(), 'quality.json');
+	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/quality.json')));
 	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<QualityCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
-	const configDir = dirname(path);
-	const implicitRoot = basename(configDir) === 'config' ? dirname(configDir) : configDir;
+	const cfgDir = dirname(path);
+	const implicitRoot = basename(cfgDir) === 'config' ? dirname(cfgDir) : cfgDir;
 	const root = raw.root ? resolve(implicitRoot, raw.root) : implicitRoot;
 	return {
 		...raw,
 		root,
-		configRoot: raw.configRoot ? resolve(root, raw.configRoot) : configDir === implicitRoot ? resolve(root, 'config') : configDir,
+		configRoot: raw.configRoot ? resolve(root, raw.configRoot) : cfgDir === implicitRoot ? resolve(root, 'config') : cfgDir,
 		sourceRoots: (raw.sourceRoots ?? []).map(p => resolve(root, p)),
 		includeRoots: (raw.includeRoots ?? []).map(p => resolve(root, p)),
 		skippedDirectories: raw.skippedDirectories ?? [],
@@ -137,6 +137,6 @@ export function capabilityAutofixEnabled(
  *
  * @return Whether the selected command should run.
  */
-export function capabilityCommandEnabled(cfg: QualityCfg, name: string): boolean {
+export function capabilityCmdEnabled(cfg: QualityCfg, name: string): boolean {
 	return capabilityCheckEnabled(cfg, 'command') && cfg.enabledCommands?.[name] !== false;
 }

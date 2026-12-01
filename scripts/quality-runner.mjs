@@ -2,6 +2,7 @@
 /**
  * scripts/quality-runner.mjs
  */
+
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
@@ -18,13 +19,13 @@ const cwd = resolve(process.cwd());
 const packagePath = relative(root, cwd);
 if (packagePath.startsWith('..' + sep) || packagePath === '..') throw new Error(`Quality must run inside ${root}`);
 const repoPackage = packagePath === '' || packagePath === 'config';
-const baseConfig = [join(root, 'quality.json'), join(root, 'config/quality.json')].find(existsSync);
-if (!baseConfig) throw new Error(`Missing quality.json in ${root}`);
-const args = process.argv.slice(2).filter(arg => arg !== '--');
+const baseCfg = [join(root, 'quality.json'), join(root, 'config/quality.json')].find(existsSync);
+if (!baseCfg) throw new Error(`Missing quality.json in ${root}`);
+const args = process.argv.slice(2).filter(a => a !== '--');
 const repoName = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name === 'standards-workspace-adapter' ? 'standards' : basename(root);
 
 if (process.env.QUALITY_RUNNER_SCOPE_ONLY === '1') {
-	console.log(JSON.stringify({ root, repoName, package: packagePath || '.', scope: repoPackage ? 'repository' : 'package', config: baseConfig, args }));
+	console.log(JSON.stringify({ root, repoName, package: packagePath || '.', scope: repoPackage ? 'repository' : 'package', config: baseCfg, args }));
 	process.exit(0);
 }
 
@@ -41,7 +42,7 @@ if ((repoName === 'uni' || repoName === 'standards') && process.env.QUALITY_RUNN
 	process.exit(result.status ?? 1);
 }
 
-const raw = JSON.parse(readFileSync(baseConfig, 'utf8'));
+const raw = JSON.parse(readFileSync(baseCfg, 'utf8'));
 raw.root = root;
 raw.configRoot = existsSync(join(root, 'config')) ? join(root, 'config') : root;
 const genLinks = [];
@@ -52,7 +53,7 @@ while (scan.length) {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
 		const path = join(dir, entry.name);
 		if (entry.isSymbolicLink()) {
-			if (raw.extensions?.some(ext => entry.name.endsWith(ext)) && statSync(path, { throwIfNoEntry: false })?.isDirectory()) genLinks.push(relative(root, path));
+			if (raw.extensions?.some(e => entry.name.endsWith(e)) && statSync(path, { throwIfNoEntry: false })?.isDirectory()) genLinks.push(relative(root, path));
 		} else if (entry.isDirectory() && !pruned.has(entry.name)) scan.push(path);
 	}
 }
@@ -65,9 +66,9 @@ raw.skippedFiles = [...new Set([...(raw.skippedFiles ?? []), ...genLinks])];
  * @returns Whether the command would launch a build or test suite.
  */
 const isBuildOrTest = entry => {
-	return /(^|[^a-z])(build|test)([^a-z]|$)/.test(String(entry.name ?? '').toLowerCase()) || (entry.args ?? []).map(String).some(arg => /^(?:test(?::.*)?|build(?::.*)?|docs:build)$/.test(arg));
+	return /(^|[^a-z])(build|test)([^a-z]|$)/.test(String(entry.name ?? '').toLowerCase()) || (entry.args ?? []).map(String).some(a => /^(?:test(?::.*)?|build(?::.*)?|docs:build)$/.test(a));
 };
-raw.qualityCommands = (raw.qualityCommands ?? []).filter(entry => !isBuildOrTest(entry));
+raw.qualityCommands = (raw.qualityCommands ?? []).filter(e => !isBuildOrTest(e));
 if (!repoPackage) {
 	raw.sourceRoots = [packagePath];
 	raw.includeRoots = [];
@@ -86,8 +87,8 @@ if (!repoPackage) {
 const cacheRoot = join(root, 'dist/cache/quality-runner');
 mkdirSync(cacheRoot, { recursive: true });
 const tmpDir = mkdtempSync(join(cacheRoot, 'run-'));
-const configPath = join(tmpDir, 'quality.json');
-writeFileSync(configPath, JSON.stringify(raw));
+const cfgPath = join(tmpDir, 'quality.json');
+writeFileSync(cfgPath, JSON.stringify(raw));
 try {
 	let modulePath;
 	if (repoName === 'standards' && existsSync(join(root, 'packages/hygiene/dist/lib/runner.js'))) modulePath = join(root, 'packages/hygiene/dist/lib/runner.js');
@@ -106,7 +107,7 @@ try {
 	if (args[0] === 'quality' && !args.includes('--warn') && !args.includes('--fix') && !args.includes('--safe-fix') && readFileSync(modulePath, 'utf8').includes('Options: --all, --warn, --fix'))
 		args.push('--fix');
 	const { runQualityFromCfg } = await import(pathToFileURL(modulePath).href);
-	await runQualityFromCfg(configPath, args);
+	await runQualityFromCfg(cfgPath, args);
 } finally {
 	rmSync(tmpDir, { recursive: true, force: true });
 }

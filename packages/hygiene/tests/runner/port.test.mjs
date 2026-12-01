@@ -25,22 +25,22 @@ test('portOwners rejects non-integer and out-of-range ports before invoking lsof
 });
 test('acquirePort terminates an existing listener and releases the port', async () => {
 	const reservation = net.createServer();
-	await new Promise((resolve, reject) => reservation.listen(0, '127.0.0.1', resolve).once('error', reject));
+	await new Promise((res, reject) => reservation.listen(0, '127.0.0.1', res).once('error', reject));
 	const address = reservation.address();
 	assert.ok(address && typeof address !== 'string');
 	const port = address.port;
-	await new Promise((resolve, reject) => reservation.close(error => (error ? reject(error) : resolve())));
+	await new Promise((res, reject) => reservation.close(err => (err ? reject(err) : res())));
 	const child = spawn(
 		process.execPath,
 		['--input-type=module', '-e', `import net from 'node:net'; const server = net.createServer().listen(${port}, '127.0.0.1', () => { console.log('ready'); setInterval(() => {}, 1000); });`],
 		{ stdio: ['ignore', 'pipe', 'pipe'] },
 	);
 	try {
-		await new Promise((resolve, reject) => {
+		await new Promise((res, reject) => {
 			child.once('error', reject);
 			child.once('exit', code => reject(new Error(`Listener exited before readiness (${code})`)));
 			child.stdout.setEncoding('utf8').on('data', chunk => {
-				if (chunk.includes('ready')) resolve();
+				if (chunk.includes('ready')) res();
 			});
 		});
 		assert.ok(portOwners(port).includes(child.pid));

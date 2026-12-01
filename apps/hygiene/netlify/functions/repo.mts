@@ -7,7 +7,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { canReadRepository, session } from '../../src/lib/server/auth.js';
+import { canReadRepo, session } from '../../src/lib/server/auth.js';
 import { db } from '../../src/lib/server/db.js';
 import { score } from '../../src/lib/server/metrics.js';
 
@@ -37,7 +37,7 @@ export default async function handler(request: Request): Promise<Response> {
 	const sql = db();
 	const repo = (await sql`SELECT id, owner, name, private, installation_id FROM repositories WHERE id = ${id} AND active`)[0] as
 		{ id: number; owner: string; name: string; private: boolean; installation_id: number } | undefined;
-	if (!repo || !(await canReadRepository(user, repo))) return Response.json({ error: 'Repository not found' }, { status: 404 });
+	if (!repo || !(await canReadRepo(user, repo))) return Response.json({ error: 'Repository not found' }, { status: 404 });
 	if (request.method === 'POST') {
 		if (request.headers.get('origin') !== process.env.APP_ORIGIN || !request.headers.get('content-type')?.startsWith('application/json'))
 			return Response.json({ error: 'Invalid request origin' }, { status: 403 });

@@ -40,7 +40,7 @@ HELPERS
  *
  * @return The resolved file path, or `null` when no supported target exists.
  */
-function resolveImport(specifier: string, importer: string, cfg: QualityCfg): string | null {
+function resImport(specifier: string, importer: string, cfg: QualityCfg): string | null {
 	const alias = Object.entries(cfg.aliases ?? {}).find(([p]) => specifier.startsWith(p));
 	const raw = alias ? resolve(cfg.root, alias[1], specifier.slice(alias[0].length)) : specifier.startsWith('.') ? resolve(dirname(importer), specifier) : null;
 	if (!raw) return null;
@@ -59,13 +59,13 @@ function resolveImport(specifier: string, importer: string, cfg: QualityCfg): st
  *
  * @param specifier Bare module specifier written by the importing source file.
  * @param importer Absolute path of the file containing the import.
- * @param options Compiler options for this repository.
+ * @param opts Compiler options for this repository.
  *
  * @return The resolved module path, or `null` when no installed module exists.
  */
-function resolvePackageImport(specifier: string, importer: string, options: ts.CompilerOptions): string | null {
+function resPackageImport(specifier: string, importer: string, opts: ts.CompilerOptions): string | null {
 	if (isBuiltin(specifier) || /^[a-z][\w+.-]*:/i.test(specifier)) return specifier;
-	const resolved = ts.resolveModuleName(specifier, importer, options, ts.sys).resolvedModule?.resolvedFileName;
+	const resolved = ts.resolveModuleName(specifier, importer, opts, ts.sys).resolvedModule?.resolvedFileName;
 	if (resolved) return resolved;
 	try {
 		return createRequire(importer).resolve(specifier);
@@ -125,12 +125,12 @@ function specifiers(fileName: string): string[] {
  */
 export function checkImports(cfg: QualityCfg): ImportFailure[] {
 	const failures: ImportFailure[] = [];
-	const options: ts.CompilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
+	const opts: ts.CompilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
 	if (cfg.tsconfig) {
 		const tsconfigPath = resolve(cfg.root, cfg.tsconfig);
 		if (isFile(tsconfigPath)) {
 			const config = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
-			if (!config.error) Object.assign(options, ts.parseJsonConfigFileContent(config.config, ts.sys, dirname(tsconfigPath)).options);
+			if (!config.error) Object.assign(opts, ts.parseJsonConfigFileContent(config.config, ts.sys, dirname(tsconfigPath)).options);
 		}
 	}
 	for (const i of srcFiles(cfg)) {
@@ -138,7 +138,7 @@ export function checkImports(cfg: QualityCfg): ImportFailure[] {
 		for (const s of specifiers(importer)) {
 			if (cfg.externalPrefixes?.some(p => s.startsWith(p))) continue;
 			if (s.startsWith('.') && extname(s) && !MODULE_EXTS.includes(extname(s))) continue;
-			if (!(s.startsWith('.') || Object.keys(cfg.aliases ?? {}).some(p => s.startsWith(p)) ? resolveImport(s, importer, cfg) : resolvePackageImport(s, importer, options)))
+			if (!(s.startsWith('.') || Object.keys(cfg.aliases ?? {}).some(p => s.startsWith(p)) ? resImport(s, importer, cfg) : resPackageImport(s, importer, opts)))
 				failures.push({ importer: displayPath(cfg, importer), specifier: s });
 		}
 	}

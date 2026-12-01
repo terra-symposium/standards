@@ -8,7 +8,7 @@ export type BoundaryReport = { site: string; delivery?: 'email'; category: 'rend
 /**
  * Receiver address, site identifier, and optional delivery method for boundary reports.
  */
-export type BoundaryReportingConfig = { endpoint: string; site: string; delivery?: 'http' | 'email' };
+export type BoundaryReportingCfg = { endpoint: string; site: string; delivery?: 'http' | 'email' };
 
 declare global {
 	/**
@@ -18,7 +18,7 @@ declare global {
 		/**
 		 * Reporting configuration installed before hydration by the host application.
 		 */
-		__terraBoundaryReporting?: BoundaryReportingConfig;
+		__terraBoundaryReporting?: BoundaryReportingCfg;
 	}
 }
 
@@ -30,23 +30,23 @@ declare global {
  *
  * @return Whether the receiver accepted the report.
  */
-export async function reportBoundaryError(err: unknown, comp: string): Promise<boolean> {
+export async function reportBoundaryErr(err: unknown, comp: string): Promise<boolean> {
 	if (typeof window === 'undefined') return false;
-	const config = window.__terraBoundaryReporting;
-	if (!config?.endpoint || !config.site) return false;
+	const cfg = window.__terraBoundaryReporting;
+	if (!cfg?.endpoint || !cfg.site) return false;
 	const detail = err instanceof Error ? err : new Error(String(err ?? 'Unknown error'));
 	try {
 		return (
-			await fetch(config.endpoint, {
+			await fetch(cfg.endpoint, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
-					site: config.site,
+					site: cfg.site,
 					category: 'render',
 					component: comp,
 					route: window.location.pathname,
 					message: detail.message.slice(0, 500),
-					...(config.delivery === 'email' ? { delivery: 'email' as const } : {}),
+					...(cfg.delivery === 'email' ? { delivery: 'email' as const } : {}),
 					...(detail.stack ? { stack: detail.stack.slice(0, 4000) } : {}),
 				} satisfies BoundaryReport),
 				keepalive: true,

@@ -33,11 +33,11 @@ HELPERS
  *
  * @return The option value after validation.
  */
-function option(name: string): string {
+function opt(name: string): string {
 	const index = args.indexOf(name);
-	const value = args[index + 1];
-	if (index < 0 || !value || value.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
-	return value;
+	const val = args[index + 1];
+	if (index < 0 || !val || val.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
+	return val;
 }
 
 /**
@@ -75,15 +75,15 @@ function run(cmd: string, cmdArgs: string[], cwd: string): number {
 async function main(): Promise<void> {
 	const localEnv = resolve(fileURLToPath(new URL('..', import.meta.url)), '.env.local');
 	if (existsSync(localEnv)) process.loadEnvFile(localEnv);
-	const repo = option('--repository');
-	const checkout = resolve(option('--checkout'));
-	const branch = option('--branch');
-	const requestedCompletedAt = (function optionalOption(name: string): string | undefined {
+	const repo = opt('--repository');
+	const checkout = resolve(opt('--checkout'));
+	const branch = opt('--branch');
+	const requestedCompletedAt = (function optionalOpt(name: string): string | undefined {
 		const index = args.indexOf(name);
 		if (index < 0) return undefined;
-		const value = args[index + 1];
-		if (!value || value.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
-		return value;
+		const val = args[index + 1];
+		if (!val || val.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
+		return val;
 	})('--completed-at');
 	if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error('Repository must use owner/name format.');
 	if (!/^[A-Za-z0-9._/-]{1,100}$/.test(branch) || branch.includes('..') || branch.startsWith('/')) throw new Error('Invalid branch name.');
@@ -117,13 +117,13 @@ async function main(): Promise<void> {
 			if (!existsSync(dependencyPath)) throw new Error(`Install dependencies before importing reports; missing ${dir}.`);
 			symlinkSync(dependencyPath, join(worktree, dir), 'dir');
 		}
-		const qualityConfigPath = join(worktree, 'config/quality.json');
-		const qualityPolicyBranch = existsSync(qualityConfigPath) ? branch : 'development';
-		if (!existsSync(qualityConfigPath)) {
+		const qualityCfgPath = join(worktree, 'config/quality.json');
+		const qualityPolicyBranch = existsSync(qualityCfgPath) ? branch : 'development';
+		if (!existsSync(qualityCfgPath)) {
 			// hygiene-ignore single-use -- Read the branch policy before creating its destination directory.
 			const sharedPolicy = git(checkout, ['show', 'origin/development:config/quality.json']);
 			mkdirSync(join(worktree, 'config'), { recursive: true });
-			writeFileSync(qualityConfigPath, `${sharedPolicy}\n`);
+			writeFileSync(qualityCfgPath, `${sharedPolicy}\n`);
 		}
 		const testStatus = run(
 			'pnpm',

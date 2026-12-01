@@ -24,47 +24,47 @@ Change type: Automatic fix when unambiguous.
 
 **Before**
 
-~~~ts
+```ts
 import { readFile } from 'node:fs';
 import { writeFile } from 'node:fs';
 import { readFile as readAgain } from 'node:fs';
-~~~
+```
 
 **After**
 
-~~~ts
+```ts
 import { readFile, writeFile } from 'node:fs';
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Paths | <code>sourceRoots</code>, <code>includeRoots</code>, <code>extensions</code>, and skip fields. |
-| Aliases | <code>aliases</code> maps internal prefixes to repository paths. |
-| External namespaces | <code>externalPrefixes</code> marks genuine external modules. |
-| Fix policy | <code>autofix.duplicateImports</code>. |
+| Setting             | Purpose                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| Paths               | <code>sourceRoots</code>, <code>includeRoots</code>, <code>extensions</code>, and skip fields. |
+| Aliases             | <code>aliases</code> maps internal prefixes to repository paths.                               |
+| External namespaces | <code>externalPrefixes</code> marks genuine external modules.                                  |
+| Fix policy          | <code>autofix.duplicateImports</code>.                                                         |
 
-~~~json
+```json
 {
-  "aliases": { "@/": "src/" },
-  "externalPrefixes": ["@vendor/"],
-  "autofix": { "duplicateImports": true }
+	"aliases": { "@/": "src/" },
+	"externalPrefixes": ["@vendor/"],
+	"autofix": { "duplicateImports": true }
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -72,25 +72,25 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec imports | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec imports --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec imports                      | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec imports --all --warn         | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
-| Entry point | Representative exports |
-| --- | --- |
-| @terra-symposium/hygiene/imports | <code>checkImports</code>, <code>duplicateImportFindings</code>, and <code>fixDuplicateImports</code>. |
-| @terra-symposium/hygiene/imports/cli | CLI export; installed command: <code>imports</code>. |
+| Entry point                          | Representative exports                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| @terra-symposium/hygiene/imports     | <code>checkImports</code>, <code>duplicateImportFindings</code>, and <code>fixDuplicateImports</code>. |
+| @terra-symposium/hygiene/imports/cli | CLI export; installed command: <code>imports</code>.                                                   |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { checkImports } from '@terra-symposium/hygiene/imports';
 
 const findings = checkImports(loadQualityConfig());
-~~~
+```
 
 ## Checks and fixes
 

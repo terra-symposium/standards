@@ -28,7 +28,7 @@ HELPERS
  *
  * @return Fixture root and quality configuration targeting the view component.
  */
-function fixtureConfig(src) {
+function fixtureCfg(src) {
 	const root = fixtureRoot('hygiene-accessibility-');
 	fixtureFile(root, 'src/view.tsx', src);
 	return { root, cfg: createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }) };
@@ -120,14 +120,14 @@ export async function runQualityFromCfg(root, args) {
 		},
 	});
 	const beforeCourseData = readFileSync(courseDataPath, 'utf8');
-	const beforeDeclaration = readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8');
+	const beforeDec = readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8');
 	const beforeMinified = readFileSync(join(root, 'content/viewer/bundle.js'), 'utf8');
 	// hygiene-ignore single-use -- Snapshot the workflow file before automation rewrites it for the preservation assertion.
 	const origWorkflow = readFileSync(workflow, 'utf8');
 	runQualityCli(cfg, ['quality', '--warn', '--skip-commands', '--skip-recommendations']);
 	assert.equal(readFileSync(workflow, 'utf8'), origWorkflow, 'warning mode must not modify an untracked source');
 	assert.equal(readFileSync(courseDataPath, 'utf8'), beforeCourseData);
-	assert.equal(readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8'), beforeDeclaration);
+	assert.equal(readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8'), beforeDec);
 	assert.equal(readFileSync(join(root, 'content/viewer/bundle.js'), 'utf8'), beforeMinified);
 	runQualityCli(cfg, ['quality', '--safe-fix', '--skip-commands', '--skip-recommendations']);
 	const fixedWorkflow = readFileSync(workflow, 'utf8');
@@ -138,7 +138,7 @@ export async function runQualityFromCfg(root, args) {
 	assert.ok(fixedWorkflow.indexOf('node:fs') < fixedWorkflow.indexOf('quality-stub.mjs'));
 	assert.doesNotMatch(fixedWorkflow, /\/\/\s*(?:API|IMPORTS|HELPERS|CONFIG)\b/u);
 	assert.equal(readFileSync(courseDataPath, 'utf8'), beforeCourseData);
-	assert.equal(readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8'), beforeDeclaration);
+	assert.equal(readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8'), beforeDec);
 	assert.equal(readFileSync(join(root, 'content/viewer/bundle.js'), 'utf8'), beforeMinified);
 	assert.deepEqual(execFileSync('git', ['ls-files', 'scripts/run-quality.mjs'], { cwd: root, encoding: 'utf8' }).trim(), '');
 	const execution = spawnSync(process.execPath, [workflow, 'quality', '--warn', 'extra'], { cwd: root, encoding: 'utf8' });
@@ -153,7 +153,7 @@ TESTS
 //////////////////////////////////////////////////*/
 
 test('accessible names recognize ARIA, labels, static text, and image alternatives', () => {
-	const { cfg } = fixtureConfig(`
+	const { cfg } = fixtureCfg(`
 const view = <>
 	<button aria-label="Close" />
 	<button aria-labelledby="closeText" />
@@ -189,7 +189,7 @@ test('explicit safe fixes preserve untracked workflow semantics and leave captur
 	verifySafeFixSrcOwnership();
 });
 test('aria-labelledby requires a literal reference with source-evident content', () => {
-	const { cfg } = fixtureConfig(`
+	const { cfg } = fixtureCfg(`
 const view = <>
 	<button aria-labelledby="missing" />
 	<button aria-labelledby="empty" />
@@ -209,12 +209,12 @@ const view = <>
 </>;
 `);
 	assert.deepEqual(
-		accessibilityFindings(cfg).map(({ element }) => element),
+		accessibilityFindings(cfg).map(({ element: e }) => e),
 		['<button>', '<button>'],
 	);
 });
 test('findings are limited to unnamed visible native and explicitly role-based controls', () => {
-	const { cfg } = fixtureConfig(`
+	const { cfg } = fixtureCfg(`
 const view = <>
 	<button />
 	<input id="email" />
@@ -234,7 +234,7 @@ const view = <>
 `);
 	const findings = accessibilityFindings(cfg);
 	assert.deepEqual(
-		findings.map(({ element, fixable }) => [element, fixable]),
+		findings.map(({ element: e, fixable: f }) => [e, f]),
 		[
 			['<button>', false],
 			['<input>', false],
@@ -242,10 +242,10 @@ const view = <>
 			['<div>[role="switch"]', false],
 		],
 	);
-	assert.ok(findings.every(({ message }) => message.includes('add static text')));
+	assert.ok(findings.every(({ message: m }) => m.includes('add static text')));
 });
 test('progress values and aria-valuetext do not substitute for a progressbar accessible name', () => {
-	const { cfg } = fixtureConfig(`
+	const { cfg } = fixtureCfg(`
 const view = <>
 	<progress value={0.5}>50%</progress>
 	<div role="progressbar" aria-valuenow="50" aria-valuetext="Halfway" />
@@ -253,12 +253,12 @@ const view = <>
 </>;
 `);
 	assert.deepEqual(
-		accessibilityFindings(cfg).map(({ element }) => element),
+		accessibilityFindings(cfg).map(({ element: e }) => e),
 		['<progress>', '<div>[role="progressbar"]'],
 	);
 });
 test('title fixes copy only literal titles from controls with no visible or uncertain label', () => {
-	const { root, cfg } = fixtureConfig(`
+	const { root, cfg } = fixtureCfg(`
 const view = <>
 	<button title="Close" />
 	<button title={'Open panel'} aria-label="" />
@@ -271,7 +271,7 @@ const view = <>
 </>;
 `);
 	assert.deepEqual(
-		accessibilityFindings(cfg).map(({ fixable }) => fixable),
+		accessibilityFindings(cfg).map(({ fixable: f }) => f),
 		[true, true, true],
 	);
 	assert.deepEqual(fixAccessibleNames(cfg), { fixed: 3 });
@@ -285,7 +285,7 @@ const view = <>
 	assert.deepEqual(fixAccessibleNames(cfg), { fixed: 0 });
 });
 test('decorative SVG fixes require an already named control and leave informative icons alone', () => {
-	const { root, cfg } = fixtureConfig(`
+	const { root, cfg } = fixtureCfg(`
 const view = <>
 	<button aria-label="Close"><svg><path /></svg></button>
 	<button>Save <span><svg viewBox="0 0 10 10"><path /></svg></span></button>
@@ -293,7 +293,7 @@ const view = <>
 </>;
 `);
 	assert.deepEqual(
-		accessibilityFindings(cfg).map(({ element, fixable }) => [element, fixable]),
+		accessibilityFindings(cfg).map(({ element: e, fixable: f }) => [e, f]),
 		[
 			['<svg>', true],
 			['<svg>', true],
@@ -306,7 +306,7 @@ const view = <>
 	assert.deepEqual(fixAccessibleNames(cfg), { fixed: 0 });
 });
 test('malformed JSX is reported without edits', () => {
-	const { root, cfg } = fixtureConfig('<button title="Save" aria-label=>');
+	const { root, cfg } = fixtureCfg('<button title="Save" aria-label=>');
 	// hygiene-ignore single-use -- Snapshot source text before the tested fix so the later assertion compares original bytes.
 	const before = fixtureText(root, 'src/view.tsx');
 	assert.deepEqual(accessibilityFindings(cfg), []);
@@ -348,7 +348,7 @@ test('displayName assignments resolve within lexical scope when component names 
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.deepEqual(
-		displayNameFindings(cfg).map(({ component, line }) => ({ component, line })),
+		displayNameFindings(cfg).map(({ component: c, line: l }) => ({ component: c, line: l })),
 		[{ component: 'Button', line: 6 }],
 	);
 	assert.deepEqual(fixDisplayNames(cfg), { fixed: 1, skipped: 0 });

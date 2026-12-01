@@ -20,7 +20,7 @@ export type SectionCommentRange = { start: number; end: number; kind: 'banner' |
  * @returns Offsets of banner comments and uppercase single-line section labels.
  */
 export function sectionCommentRanges(src: string): SectionCommentRange[] {
-	const sourceFile = ts.createSourceFile('source.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+	const srcFile = ts.createSourceFile('source.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 	const comments = new Map<number, { start: number; end: number }>();
 	function collectComments(node: ts.Node): void {
 		for (const range of [...(ts.getLeadingCommentRanges(src, node.getFullStart()) ?? []), ...(ts.getTrailingCommentRanges(src, node.end) ?? [])]) {
@@ -28,16 +28,16 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
 		}
 		ts.forEachChild(node, collectComments);
 	}
-	collectComments(sourceFile);
+	collectComments(srcFile);
 	const ranges: SectionCommentRange[] = [];
-	for (const { start, end } of [...comments.values()].sort((left, right) => left.start - right.start)) {
+	for (const { start, end } of [...comments.values()].sort((l, r) => l.start - r.start)) {
 		const text = src.slice(start, end);
 		if (!(/^\/\/\s+[A-Z][A-Z0-9 &/_-]*\s*$/u.test(text) || /^\/\*\/{3,}[ \t]*\r?\n[ \t]*[A-Z][A-Z0-9 &/_-]*[ \t]*\r?\n\/{3,}\*\/$/u.test(text))) continue;
 		const lineStart = src.lastIndexOf('\n', start - 1) + 1;
 		if (src.slice(lineStart, start).trim()) continue;
-		const previousLineEnd = lineStart - 1;
-		const previousLineStart = src.lastIndexOf('\n', previousLineEnd - 1) + 1;
-		if (/^\/\//u.test(text) && src.slice(previousLineStart, previousLineEnd).trim().endsWith('(')) continue;
+		const prevLineEnd = lineStart - 1;
+		const prevLineStart = src.lastIndexOf('\n', prevLineEnd - 1) + 1;
+		if (/^\/\//u.test(text) && src.slice(prevLineStart, prevLineEnd).trim().endsWith('(')) continue;
 		ranges.push({ start, end, kind: text.startsWith('/*') ? 'banner' : 'group' });
 	}
 	return ranges;
@@ -53,12 +53,12 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
 export function needsBlankLineBeforeSection(src: string, start: number): boolean {
 	const lineStart = src.lastIndexOf('\n', start - 1) + 1;
 	if (lineStart === 0) return false;
-	const previousLineEnd = lineStart - 1;
-	const previousLineStart = src.lastIndexOf('\n', previousLineEnd - 1) + 1;
-	const previous = src.slice(previousLineStart, previousLineEnd).trim();
-	if (!previous || previous.endsWith('{') || previous.endsWith('(')) return false;
+	const prevLineEnd = lineStart - 1;
+	const prevLineStart = src.lastIndexOf('\n', prevLineEnd - 1) + 1;
+	const prev = src.slice(prevLineStart, prevLineEnd).trim();
+	if (!prev || prev.endsWith('{') || prev.endsWith('(')) return false;
 	const precedingSection = sectionCommentRanges(src)
-		.filter(range => range.end <= previousLineEnd)
+		.filter(r => r.end <= prevLineEnd)
 		.at(-1);
 	return !precedingSection || !!src.slice(precedingSection.end, lineStart).trim();
 }
@@ -99,29 +99,29 @@ export function hasBlankLineAfterGroup(src: string, end: number): boolean {
  * @param src Source text to format.
  * @returns Formatted source, or the original text when section spacing is already correct.
  */
-export function normalizeSectionCommentSpacing(src: string): string {
+export function normSectionCommentSpacing(src: string): string {
 	const newline = src.includes('\r\n') ? '\r\n' : '\n';
-	let formatted = src;
+	let fmt = src;
 	for (const { start, end, kind } of sectionCommentRanges(src).reverse()) {
-		if (kind === 'banner' && needsBlankLineAfterSection(formatted, end)) {
-			const lineEnd = formatted.indexOf('\n', end);
-			formatted = `${formatted.slice(0, lineEnd + 1)}${newline}${formatted.slice(lineEnd + 1)}`;
-		} else if (kind === 'group' && hasBlankLineAfterGroup(formatted, end)) {
-			let lineEnd = formatted.indexOf('\n', end);
+		if (kind === 'banner' && needsBlankLineAfterSection(fmt, end)) {
+			const lineEnd = fmt.indexOf('\n', end);
+			fmt = `${fmt.slice(0, lineEnd + 1)}${newline}${fmt.slice(lineEnd + 1)}`;
+		} else if (kind === 'group' && hasBlankLineAfterGroup(fmt, end)) {
+			let lineEnd = fmt.indexOf('\n', end);
 			let nextLineStart = lineEnd + 1;
-			while (nextLineStart < formatted.length) {
-				lineEnd = formatted.indexOf('\n', nextLineStart);
-				const nextLineEnd = lineEnd < 0 ? formatted.length : lineEnd;
-				if (formatted.slice(nextLineStart, nextLineEnd).trim()) break;
-				formatted = `${formatted.slice(0, nextLineStart)}${formatted.slice(lineEnd < 0 ? formatted.length : lineEnd + 1)}`;
-				lineEnd = formatted.indexOf('\n', end);
+			while (nextLineStart < fmt.length) {
+				lineEnd = fmt.indexOf('\n', nextLineStart);
+				const nextLineEnd = lineEnd < 0 ? fmt.length : lineEnd;
+				if (fmt.slice(nextLineStart, nextLineEnd).trim()) break;
+				fmt = `${fmt.slice(0, nextLineStart)}${fmt.slice(lineEnd < 0 ? fmt.length : lineEnd + 1)}`;
+				lineEnd = fmt.indexOf('\n', end);
 				nextLineStart = lineEnd + 1;
 			}
 		}
-		if (needsBlankLineBeforeSection(formatted, start)) {
-			const lineStart = formatted.lastIndexOf('\n', start - 1) + 1;
-			formatted = `${formatted.slice(0, lineStart)}${newline}${formatted.slice(lineStart)}`;
+		if (needsBlankLineBeforeSection(fmt, start)) {
+			const lineStart = fmt.lastIndexOf('\n', start - 1) + 1;
+			fmt = `${fmt.slice(0, lineStart)}${newline}${fmt.slice(lineStart)}`;
 		}
 	}
-	return formatted;
+	return fmt;
 }

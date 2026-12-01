@@ -24,48 +24,48 @@ Change type: API usage.
 
 **Before**
 
-~~~ts
+```ts
 const history = readFileSync('.git/logs/HEAD', 'utf8');
 const report = parseHistoryLines(history);
-~~~
+```
 
 **After**
 
-~~~ts
+```ts
 const report = createHistoryReport(process.cwd());
 writeHistoryReport(process.cwd(), 'dist/history.json');
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
-| GitHub access | Set GH_TOKEN, GITHUB_TOKEN, or GH_ENTERPRISE_TOKEN with the required read permissions. |
+| GitHub access  | Set GH_TOKEN, GITHUB_TOKEN, or GH_ENTERPRISE_TOKEN with the required read permissions.                 |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| GitHub targets | <code>github.repositories</code> and optional <code>github.requiredFeatures</code>. |
-| Output | The CLI writes JSON to stdout; <code>--report-json PATH</code> writes history JSON to the chosen file. |
-| Unavailable data | Unauthenticated or inaccessible data stays unknown/partial rather than becoming zero. |
+| Setting          | Purpose                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| GitHub targets   | <code>github.repositories</code> and optional <code>github.requiredFeatures</code>.                    |
+| Output           | The CLI writes JSON to stdout; <code>--report-json PATH</code> writes history JSON to the chosen file. |
+| Unavailable data | Unauthenticated or inaccessible data stays unknown/partial rather than becoming zero.                  |
 
-~~~json
+```json
 {
-  "github": {
-    "repositories": ["Terra-Symposium/standards"],
-    "requiredFeatures": ["dependencyGraph", "secretScanning"]
-  }
+	"github": {
+		"repositories": ["Terra-Symposium/standards"],
+		"requiredFeatures": ["dependencyGraph", "secretScanning"]
+	}
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -87,12 +87,12 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | Explicit subpaths | <code>/reports/github</code>, <code>/reports/history</code>, <code>/reports/node-reporter</code>, <code>/reports/playwright-reporter</code>, and <code>/reports/cli</code>. |
 | CLI | <code>hygiene-reports</code> with <code>github</code> and <code>history</code> commands. |
 
-~~~ts
+```ts
 import { createHistoryReport, writeHistoryReport } from '@terra-symposium/hygiene/reports';
 
 const report = createHistoryReport(process.cwd());
 writeHistoryReport(process.cwd(), 'dist/history.json');
-~~~
+```
 
 ## Checks and fixes
 

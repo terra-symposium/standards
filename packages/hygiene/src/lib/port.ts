@@ -61,10 +61,10 @@ export async function acquirePort(port: number): Promise<void> {
 			}
 		}
 		try {
-			await new Promise<void>((resolve, reject) => {
+			await new Promise<void>((res, reject) => {
 				const probe = net.createServer();
 				probe.once('error', reject);
-				probe.once('listening', () => probe.close(() => resolve()));
+				probe.once('listening', () => probe.close(() => res()));
 				probe.listen(port, '127.0.0.1');
 			});
 			return;

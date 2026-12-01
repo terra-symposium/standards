@@ -149,14 +149,14 @@ test('regex fixer deduplicates stateless literals and preserves fresh stateful i
 });
 test('regex fixer inserts declarations after a real CONFIG section, not one inside a template literal', () => {
 	const root = fixtureRoot('hygiene-regex-template-config-');
-	const configText = `/*//////////////////////////////////////////////////\nCONFIG\n//////////////////////////////////////////////////*/`;
-	fixtureFile(root, 'src/view.ts', `const generated = \`${configText}\`;\n${configText}\nconst first = /alpha/;\nconst second = /alpha/;\nvoid [generated, first, second];\n`);
+	const cfgText = `/*//////////////////////////////////////////////////\nCONFIG\n//////////////////////////////////////////////////*/`;
+	fixtureFile(root, 'src/view.ts', `const generated = \`${cfgText}\`;\n${cfgText}\nconst first = /alpha/;\nconst second = /alpha/;\nvoid [generated, first, second];\n`);
 	assert.deepEqual(fixRegexDedup(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: {} })), { fixed: 2, skipped: 0 });
 	const src = fixtureText(root, 'src/view.ts');
 	const genSection = src.indexOf('const generated');
-	const cfgSection = src.indexOf(configText, genSection + 1);
-	const genDeclaration = src.indexOf('const ALPHA_REGEX');
-	assert.ok(genSection < cfgSection && cfgSection < genDeclaration && genDeclaration < src.indexOf('const first'));
+	const cfgSection = src.indexOf(cfgText, genSection + 1);
+	const genDec = src.indexOf('const ALPHA_REGEX');
+	assert.ok(genSection < cfgSection && cfgSection < genDec && genDec < src.indexOf('const first'));
 	assert.doesNotMatch(src, /\/\*\/{10,}\r?\n[ \t]*REGEX[ \t]*\r?\n/u);
 	assert.match(src, /const first = ALPHA_REGEX;/);
 	assert.match(src, /const second = ALPHA_REGEX;/);
@@ -252,11 +252,11 @@ test('shared regex pruning preserves exports referenced through a configured nam
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.mjs'], aliases: { '@/': 'src/' }, regexDedup: { extensions: ['.ts', '.mjs'], sharedModule: 'src/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	const registry = fixtureText(root, 'src/regex.mjs');
-	const declarations = fixtureText(root, 'src/regex.d.mts');
+	const decs = fixtureText(root, 'src/regex.d.mts');
 	assert.match(registry, /export const REGEX_TIMEZONE_I_REGEX/u);
 	assert.match(registry, /export const REGEX_CITY_I_REGEX/u);
-	assert.match(declarations, /REGEX_TIMEZONE_I_REGEX/u);
-	assert.match(declarations, /REGEX_CITY_I_REGEX/u);
+	assert.match(decs, /REGEX_TIMEZONE_I_REGEX/u);
+	assert.match(decs, /REGEX_CITY_I_REGEX/u);
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 0 });
 });
 test('shared regex regeneration preserves authored registry TSDoc and carries it to declarations', () => {
@@ -278,17 +278,17 @@ test('shared regex regeneration preserves authored registry TSDoc and carries it
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	const registry = fixtureText(root, 'shared/regex.mjs');
-	const declarations = fixtureText(root, 'shared/regex.d.mts');
+	const decs = fixtureText(root, 'shared/regex.d.mts');
 	assert.equal((registry.match(/Matches an ASCII word boundary for course identifiers\./gu) ?? []).length, 1);
-	assert.equal((declarations.match(/Matches an ASCII word boundary for course identifiers\./gu) ?? []).length, 1);
+	assert.equal((decs.match(/Matches an ASCII word boundary for course identifiers\./gu) ?? []).length, 1);
 	assert.equal((registry.match(/@returns A matcher for ASCII word boundaries in course identifiers\./gu) ?? []).length, 1);
-	assert.equal((declarations.match(/@returns A matcher for ASCII word boundaries in course identifiers\./gu) ?? []).length, 1);
+	assert.equal((decs.match(/@returns A matcher for ASCII word boundaries in course identifiers\./gu) ?? []).length, 1);
 	assert.ok(registry.includes(`${documentation}\nexport const REGEX_COURSE_G_REGEX`));
-	assert.ok(declarations.includes(`${documentation}\nexport declare const REGEX_COURSE_G_REGEX`));
-	assert.doesNotMatch(declarations, /Older declaration description|A stale matcher description/u);
+	assert.ok(decs.includes(`${documentation}\nexport declare const REGEX_COURSE_G_REGEX`));
+	assert.doesNotMatch(decs, /Older declaration description|A stale matcher description/u);
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 0 });
 	assert.equal(fixtureText(root, 'shared/regex.mjs'), registry);
-	assert.equal(fixtureText(root, 'shared/regex.d.mts'), declarations);
+	assert.equal(fixtureText(root, 'shared/regex.d.mts'), decs);
 });
 test('shared regex generation carries authored use-site TSDoc without generating return prose', () => {
 	const root = fixtureRoot('hygiene-regex-source-docs-');
@@ -298,15 +298,15 @@ test('shared regex generation carries authored use-site TSDoc without generating
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	const registry = fixtureText(root, 'shared/regex.mjs');
-	const declarations = fixtureText(root, 'shared/regex.d.mts');
-	for (const gen of [registry, declarations]) {
+	const decs = fixtureText(root, 'shared/regex.d.mts');
+	for (const gen of [registry, decs]) {
 		assert.match(gen, /Matches course identifiers at an ASCII word boundary\./u);
 		assert.doesNotMatch(gen, /Generated by regex-dedup from key|fresh RegExp instance so each caller owns its match state/u);
 		assert.doesNotMatch(gen, /@returns?\s/u);
 	}
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 0 });
 	assert.equal(fixtureText(root, 'shared/regex.mjs'), registry);
-	assert.equal(fixtureText(root, 'shared/regex.d.mts'), declarations);
+	assert.equal(fixtureText(root, 'shared/regex.d.mts'), decs);
 });
 test('shared regex regeneration removes obsolete local factories and templated return comments', () => {
 	const root = fixtureRoot('hygiene-regex-generated-hygiene-');
@@ -329,13 +329,13 @@ test('shared regex regeneration removes obsolete local factories and templated r
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 4, skipped: 0 });
 	const registry = fixtureText(root, 'shared/regex.mjs');
-	const declarations = fixtureText(root, 'shared/regex.d.mts');
+	const decs = fixtureText(root, 'shared/regex.d.mts');
 	assert.match(registry, /Matches a course identifier at a word boundary\./u);
-	assert.match(declarations, /Matches a course identifier at a word boundary\./u);
+	assert.match(decs, /Matches a course identifier at a word boundary\./u);
 	assert.doesNotMatch(registry, new RegExp(oldReturn, 'u'));
-	assert.doesNotMatch(declarations, new RegExp(oldReturn, 'u'));
+	assert.doesNotMatch(decs, new RegExp(oldReturn, 'u'));
 	assert.doesNotMatch(registry, /@returns?\s/u);
-	assert.doesNotMatch(declarations, /@returns?\s/u);
+	assert.doesNotMatch(decs, /@returns?\s/u);
 	assert.doesNotMatch(registry, /REGEX_STALE_LOCAL_REGEX|REGEX_UNUSED_LOCAL_REGEX/u);
 });
 test('shared regex regeneration cleans stale registry entries when no duplicate source expressions remain', () => {
@@ -416,7 +416,7 @@ test('shared regex allocation keeps distinct line-ending expressions distinct fr
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], regexDedup: { extensions: ['.mjs'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 4, skipped: 0 });
-	const genEntries = new Map([...fixtureText(root, 'shared/regex.mjs').matchAll(/export const (\w+) = \(\) => \(\n\t([^\n]+)\n\);/gu)].map(([, name, expression]) => [expression, name]));
+	const genEntries = new Map([...fixtureText(root, 'shared/regex.mjs').matchAll(/export const (\w+) = \(\) => \(\n\t([^\n]+)\n\);/gu)].map(([, n, e]) => [e, n]));
 	const crlfName = genEntries.get(crlfSrc);
 	const lineEndName = genEntries.get(lineEndSrc);
 	assert.equal(crlfName, 'REGEX_R_N_G_REGEX_2');

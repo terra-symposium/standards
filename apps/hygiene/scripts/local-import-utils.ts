@@ -22,11 +22,11 @@ HELPERS
  *
  * @returns The option value after validation.
  */
-export function option(args: readonly string[], name: string): string {
+export function opt(args: readonly string[], name: string): string {
 	const index = args.indexOf(name);
-	const value = args[index + 1];
-	if (index < 0 || !value || value.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
-	return value;
+	const val = args[index + 1];
+	if (index < 0 || !val || val.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
+	return val;
 }
 
 /**
@@ -37,12 +37,12 @@ export function option(args: readonly string[], name: string): string {
  *
  * @returns The option value, or `undefined` when the option is absent.
  */
-export function optionalOption(args: readonly string[], name: string): string | undefined {
+export function optionalOpt(args: readonly string[], name: string): string | undefined {
 	const index = args.indexOf(name);
 	if (index < 0) return undefined;
-	const value = args[index + 1];
-	if (!value || value.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
-	return value;
+	const val = args[index + 1];
+	if (!val || val.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
+	return val;
 }
 
 /**
@@ -65,7 +65,7 @@ export function git(root: string, args: string[]): string {
  * @param branch Branch name to validate before importing its report.
  * @throws {Error} When the owner/name, branch syntax, or origin remote does not match.
  */
-export function validateImportTarget(repo: string, checkout: string, branch: string): void {
+export function validImportTgt(repo: string, checkout: string, branch: string): void {
 	if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error('Repository must use owner/name format.');
 	if (!/^[A-Za-z0-9._/-]{1,100}$/.test(branch) || branch.includes('..') || branch.startsWith('/')) throw new Error('Invalid branch name.');
 	if (/(?:github\.com[:/])([^/]+\/[^/]+?)(?:\.git)?$/i.exec(git(checkout, ['remote', 'get-url', 'origin']))?.[1]?.toLowerCase() !== repo.toLowerCase())
@@ -80,7 +80,7 @@ export function validateImportTarget(repo: string, checkout: string, branch: str
  *
  * @returns The full commit SHA selected from the remote or local ref.
  */
-export function resolveRevision(checkout: string, branch: string): string {
+export function resRevision(checkout: string, branch: string): string {
 	try {
 		return git(checkout, ['rev-parse', '--verify', `refs/remotes/origin/${branch}^{commit}`]);
 	} catch {

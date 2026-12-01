@@ -24,54 +24,54 @@ Change type: Manual remediation.
 
 **Before**
 
-~~~ts
+```ts
 export function formatDate(value: Date): string {
-  return value.toISOString();
+	return value.toISOString();
 }
-~~~
+```
 
 **After**
 
-~~~ts
+```ts
 /** Formats a date as an ISO timestamp.
  * @param value Date to format.
  * @returns ISO-formatted date string.
  */
 export function formatDate(value: Date): string {
-  return value.toISOString();
+	return value.toISOString();
 }
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
+| Setting           | Purpose                                                                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Declaration rules | `documentation.required` selects types, functions, exported functions, inline functions, import sections, headers, and multiline TSDoc. |
-| Command examples | `documentation.cmdRoots` selects Markdown roots checked for supported pnpm forms. |
-| C authors | `documentation.cAuthors` maps source paths to Doxygen authors. |
+| Command examples  | `documentation.cmdRoots` selects Markdown roots checked for supported pnpm forms.                                                       |
+| C authors         | `documentation.cAuthors` maps source paths to Doxygen authors.                                                                          |
 
-~~~json
+```json
 {
-  "documentation": {
-    "required": { "exportedFunctions": true, "fileHeader": true },
-    "cmdRoots": ["docs"]
-  },
-  "enabledChecks": { "documented-cmds": true }
+	"documentation": {
+		"required": { "exportedFunctions": true, "fileHeader": true },
+		"cmdRoots": ["docs"]
+	},
+	"enabledChecks": { "documented-cmds": true }
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -79,25 +79,25 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec documentation | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec documentation --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec documentation                | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec documentation --all --warn   | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
-| Entry point | Representative exports |
-| --- | --- |
-| @terra-symposium/hygiene/documentation | `docFindings`, `docCmdFindings`, `fixDocCmds`, and `docSrcFile` (compatibility no-op). |
-| @terra-symposium/hygiene/documentation/cli | CLI export; installed command: `documentation`. |
+| Entry point                                | Representative exports                                                                 |
+| ------------------------------------------ | -------------------------------------------------------------------------------------- |
+| @terra-symposium/hygiene/documentation     | `docFindings`, `docCmdFindings`, `fixDocCmds`, and `docSrcFile` (compatibility no-op). |
+| @terra-symposium/hygiene/documentation/cli | CLI export; installed command: `documentation`.                                        |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { docFindings } from '@terra-symposium/hygiene/documentation';
 
 const findings = docFindings(loadQualityConfig());
-~~~
+```
 
 ## Checks and fixes
 

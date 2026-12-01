@@ -34,10 +34,10 @@ const available = true;
 export const status = [label, retryCount, available];
 `,
 		);
-		const configPath = join(root, 'quality.json');
-		writeFileSync(configPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
-		const cfg = loadQualityConfig(configPath);
-		assert.equal(api.singleUseFindings(cfg).filter(finding => finding.autofixable).length, 3);
+		const cfgPath = join(root, 'quality.json');
+		writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
+		const cfg = loadQualityConfig(cfgPath);
+		assert.equal(api.singleUseFindings(cfg).filter(f => f.autofixable).length, 3);
 		assert.equal(api.fixSingleUseDeclarations(cfg), 1);
 		const updated = readFileSync(srcPath, 'utf8');
 		assert.doesNotMatch(updated, /const (?:label|retryCount|available)\b/u);
@@ -77,14 +77,14 @@ function runOptional() {
 console.log(JSON.stringify({ object: runObject(), array: runArray(), delayed: runDelayed(), optional: runOptional(), events }));
 `,
 		);
-		const configPath = join(root, 'quality.json');
-		writeFileSync(configPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.js'] }));
-		const cfg = loadQualityConfig(configPath);
+		const cfgPath = join(root, 'quality.json');
+		writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.js'] }));
+		const cfg = loadQualityConfig(cfgPath);
 		const findings = api.singleUseFindings(cfg);
-		assert.equal(findings.find(finding => finding.name === 'options')?.autofixable, true);
-		assert.equal(findings.find(finding => finding.name === 'labels')?.autofixable, true);
-		assert.equal(findings.find(finding => finding.name === 'delayedOptions')?.autofixable, false);
-		assert.equal(findings.find(finding => finding.name === 'optionalOptions')?.autofixable, false);
+		assert.equal(findings.find(f => f.name === 'options')?.autofixable, true);
+		assert.equal(findings.find(f => f.name === 'labels')?.autofixable, true);
+		assert.equal(findings.find(f => f.name === 'delayedOptions')?.autofixable, false);
+		assert.equal(findings.find(f => f.name === 'optionalOptions')?.autofixable, false);
 		const before = spawnSync(process.execPath, [srcPath], { encoding: 'utf8' });
 		assert.equal(before.status, 0, before.stderr);
 		assert.equal(api.fixSingleUseDeclarations(cfg), 1);

@@ -89,8 +89,19 @@ The flow below is the expected path from a reader need to a reviewable rendered 
 
 <Nodes
 	direction='LR'
-	nodes={[{"id":"need","type":"origin","data":{"title":"Identify reader need"}},{"id":"source","type":"process","data":{"title":"Verify source facts"}},{"id":"leaf","type":"process","data":{"title":"Choose page and blocks"}},{"id":"route","type":"process","data":{"title":"Add links and assets"}},{"id":"render","type":"terminal","data":{"title":"Build and inspect"}}]}
-	edges={[{"id":"need-source","source":"need","target":"source"},{"id":"source-leaf","source":"source","target":"leaf"},{"id":"leaf-route","source":"leaf","target":"route"},{"id":"route-render","source":"route","target":"render"}]}
+	nodes={[
+		{ id: 'need', type: 'origin', data: { title: 'Identify reader need' } },
+		{ id: 'source', type: 'process', data: { title: 'Verify source facts' } },
+		{ id: 'leaf', type: 'process', data: { title: 'Choose page and blocks' } },
+		{ id: 'route', type: 'process', data: { title: 'Add links and assets' } },
+		{ id: 'render', type: 'terminal', data: { title: 'Build and inspect' } },
+	]}
+	edges={[
+		{ id: 'need-source', source: 'need', target: 'source' },
+		{ id: 'source-leaf', source: 'source', target: 'leaf' },
+		{ id: 'leaf-route', source: 'leaf', target: 'route' },
+		{ id: 'route-render', source: 'route', target: 'render' },
+	]}
 	height={230}
 />
 

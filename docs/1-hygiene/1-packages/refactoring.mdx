@@ -24,50 +24,50 @@ Change type: Automatic fix for exact redundant properties.
 
 **Before**
 
-~~~ts
+```ts
 const result = {
-  ...input,
-  userId: input.userId,
-  email: input.email,
-  role: input.role,
+	...input,
+	userId: input.userId,
+	email: input.email,
+	role: input.role,
 };
-~~~
+```
 
 **After**
 
-~~~ts
+```ts
 const result = {
-  ...input,
+	...input,
 };
-~~~
+```
 
 :::
 
 ## Installation
 
-~~~sh
+```sh
 pnpm add -D @terra-symposium/hygiene
-~~~
+```
 
-| Requirement | Value |
-| --- | --- |
-| Runtime | Node.js >=18.18 |
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
 | External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Checks | <code>enabledChecks.forward</code> for forwarding; <code>enabledChecks.dead-code</code> for single-use and private-function analysis. |
-| Fix policy | <code>autofix.forward</code> and <code>autofix.dead-code</code>. |
-| Scope | Uses shared roots, exclusions, and extensions. |
+| Setting    | Purpose                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Checks     | <code>enabledChecks.forward</code> for forwarding; <code>enabledChecks.dead-code</code> for single-use and private-function analysis. |
+| Fix policy | <code>autofix.forward</code> and <code>autofix.dead-code</code>.                                                                      |
+| Scope      | Uses shared roots, exclusions, and extensions.                                                                                        |
 
-~~~json
+```json
 {
-  "enabledChecks": { "forward": true, "dead-code": true },
-  "autofix": { "forward": true, "dead-code": true }
+	"enabledChecks": { "forward": true, "dead-code": true },
+	"autofix": { "forward": true, "dead-code": true }
 }
-~~~
+```
 
 See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
@@ -75,11 +75,11 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local, changed files | pnpm exec refactoring | Uses changed and untracked files; supported fixes are enabled by default. |
-| CI, full scope | pnpm exec refactoring --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit. |
-| Aggregate CI | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec refactoring                  | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec refactoring --all --warn     | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
@@ -88,12 +88,12 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | @terra-symposium/hygiene/refactoring | <code>objectForwardingFindings</code>, <code>fixObjectForwarding</code>, <code>singleUseFindings</code>, <code>fixSingleUseDeclarations</code>, and TypeScript dead-code utilities. |
 | @terra-symposium/hygiene/refactoring/cli | CLI export; installed command: <code>refactoring</code>. |
 
-~~~ts
+```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
 import { objectForwardingFindings } from '@terra-symposium/hygiene/refactoring';
 
 const findings = objectForwardingFindings(loadQualityConfig());
-~~~
+```
 
 ## Checks and fixes
 

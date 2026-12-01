@@ -112,7 +112,7 @@ test('quality fix leaves empty documentation comments for an agent to review', (
 	});
 	runQualityCli(cfg, ['quality', '--all', '--skip-commands', '--skip-recommendations', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), orig);
-	assert.ok(docFindings(cfg).some(({ kind }) => kind === 'summary'));
+	assert.ok(docFindings(cfg).some(({ kind: k }) => k === 'summary'));
 });
 test('quality scans generated source but does not apply naming edits to it', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-generated-name-'));
@@ -150,7 +150,7 @@ test('quality scans generated source but does not apply naming edits to it', () 
 			'ui-patterns': false,
 		},
 	});
-	assert.ok(namingFindings(cfg).some(({ file: path }) => path.endsWith('generated.ts')));
+	assert.ok(namingFindings(cfg).some(({ file: p }) => p.endsWith('generated.ts')));
 	runQualityCli(cfg, ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), orig);
 });
@@ -205,9 +205,9 @@ test('performance pattern findings are reported as advisory and do not fail qual
 	try {
 		runQualityCli(cfg, ['quality', '--all', '--skip-commands', '--skip-recommendations', '--report-json', 'quality-report.json']);
 		assert.equal(process.exitCode, 0);
-		assert.ok(errs.some(line => /Consider precomputing a Map or Set/u.test(line)));
+		assert.ok(errs.some(l => /Consider precomputing a Map or Set/u.test(l)));
 		assert.deepEqual(
-			JSON.parse(readFileSync(join(root, 'quality-report.json'), 'utf8')).checks.find(check => check.name === 'performance-patterns'),
+			JSON.parse(readFileSync(join(root, 'quality-report.json'), 'utf8')).checks.find(c => c.name === 'performance-patterns'),
 			{ name: 'performance-patterns', status: 'passed', findings: 0 },
 		);
 		assert.equal(performancePatternFindings(cfg).length, 1);
@@ -593,7 +593,7 @@ test('documentation reports an empty section fence left by a source rewrite', ()
 	// hygiene-ignore single-use -- Keep the fixture findings available for the section assertion.
 	const findings = docFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.js'], documentation: { required: { importSection: true } } }));
 	assert.deepEqual(
-		findings.filter(({ kind }) => kind === 'section').map(({ name, reason }) => [name, reason]),
+		findings.filter(({ kind: k }) => k === 'section').map(({ name: n, reason: r }) => [n, r]),
 		[['CONFIG', 'remove the empty section heading or add its source content']],
 	);
 });

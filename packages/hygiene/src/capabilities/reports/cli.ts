@@ -3,6 +3,7 @@
 /**
  * packages/hygiene/src/capabilities/reports/cli.ts
  */
+
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
@@ -21,10 +22,10 @@ if (args.includes('--help') || args.includes('-h')) {
 	process.stdout.write('Usage: hygiene-reports <github|history> [--config PATH] [--all] [--warn] [--report-json PATH]\n');
 	process.exit(0);
 }
-const configIndex = args.indexOf('--config');
-const cfg = loadQualityConfig(configIndex >= 0 ? args[configIndex + 1] : undefined);
+const cfgIndex = args.indexOf('--config');
+const cfg = loadQualityConfig(cfgIndex >= 0 ? args[cfgIndex + 1] : undefined);
 const cmd = args.find(a => a === 'github' || a === 'history');
-if (configIndex >= 0 && !args[configIndex + 1]) throw new Error('--config requires a path.');
+if (cfgIndex >= 0 && !args[cfgIndex + 1]) throw new Error('--config requires a path.');
 if (cmd === 'github') process.stdout.write(`${JSON.stringify(buildGitHubReport(cfg.github?.repositories ?? [], cfg.github?.requiredFeatures ?? []), null, 2)}\n`);
 else if (cmd === 'history') {
 	const reportIndex = args.indexOf('--report-json');

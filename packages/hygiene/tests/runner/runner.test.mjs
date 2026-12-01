@@ -22,10 +22,12 @@ import { fileURLToPath } from 'node:url';
 import { fixtureFile, fixtureRoot, fixtureText, resetExitCode } from '../../support/fixtures.mjs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+
 /*//////////////////////////////////////////////////
 REGEX
 //////////////////////////////////////////////////*/
-const COULD_NOT_FIND_CONFIG_FILE_REGEX = /Could not find config file/;
+
+const COULD_NOT_FIND_CFG_FILE_REGEX = /Could not find config file/;
 
 const FINDINGS_SUMMARY_REGEX = /FINDINGS SUMMARY/;
 const ERR_KNIP_EXPORTS_SRC_MAIN_TS_1_CLIENT_REGEX = /\[ERROR\] knip\/exports: src\/main\.ts:1 Client/;
@@ -40,7 +42,7 @@ const UNKNOWN_QUALITY_CLI_ARG_REGEX = /Unknown quality CLI argument/;
 const IMPORT_TYPE_RECORDDATA_FROM_TYPES_G_REGEX = () => /import type \{ RecordData \} from '\.\/types';/g;
 const REPORTER_PLAYWRIGHT_REPORTER_JS_U_REGEX = /^--reporter=.*playwright-reporter\.js$/u;
 const NODE_TESTS_PLAYWRIGHT_TESTS_REGEX = /Node tests|Playwright tests/;
-const CONFIG_10_REGEX = /CONFIG|\/{10,}/;
+const CFG_10_REGEX = /CONFIG|\/{10,}/;
 const FN_UNUSED_REGEX = /function unused/;
 const AUTOFIX_NOT_SAFE_OR_NOT_SUPPORTED_REGEX = /Autofix: not safe or not supported/;
 const EXPORT_CONST_EXTRA_REGEX = /export const extra/;
@@ -146,7 +148,7 @@ test('CLI writes a versioned report with check statuses and finding counts', () 
 	assert.equal(report.command, 'imports');
 	assert.equal(report.scope, 'all');
 	assert.ok(Array.isArray(report.checks));
-	assert.ok(report.checks.some(check => check.name === 'imports' && check.status === 'passed' && check.findings === 0));
+	assert.ok(report.checks.some(c => c.name === 'imports' && c.status === 'passed' && c.findings === 0));
 	resetExitCode();
 });
 test('warn and safe-fix quality passes leave missing documentation for an author to write', () => {
@@ -614,7 +616,7 @@ test('the executable loads ESLint flat config from config/', { skip: !ESLINT_AVA
 	fixtureFile(root, 'src/main.ts', 'const value = true;\n');
 	const result = spawnSync(process.execPath, [fileURLToPath(new URL('../../dist/lib/runner.js', import.meta.url)), 'lint', '--all'], { cwd: root, encoding: 'utf8' });
 	assert.equal(result.status, 0, result.stderr);
-	assert.doesNotMatch(result.stderr, COULD_NOT_FIND_CONFIG_FILE_REGEX);
+	assert.doesNotMatch(result.stderr, COULD_NOT_FIND_CFG_FILE_REGEX);
 });
 test('lint resolves CommonJS from the nearest package boundary while retaining import checks', { skip: !ESLINT_AVAILABLE }, () => {
 	const root = fixtureRoot('hygiene-eslint-commonjs-boundary-');
@@ -679,7 +681,7 @@ test('the executable loads ESLint flat config from configured configRoot', { ski
 	fixtureFile(root, 'src/main.ts', 'const value = true;\n');
 	const result = spawnSync(process.execPath, [fileURLToPath(new URL('../../dist/lib/runner.js', import.meta.url)), 'lint', '--all'], { cwd: root, encoding: 'utf8' });
 	assert.equal(result.status, 0, result.stderr);
-	assert.doesNotMatch(result.stderr, COULD_NOT_FIND_CONFIG_FILE_REGEX);
+	assert.doesNotMatch(result.stderr, COULD_NOT_FIND_CFG_FILE_REGEX);
 });
 test('the executable prefers centralized ESLint config over the root compatibility fallback', { skip: !ESLINT_AVAILABLE }, () => {
 	const root = fixtureRoot('hygiene-eslint-config-precedence-');
@@ -905,18 +907,18 @@ test('full quality orders phases, preserves configured suite order, de-duplicate
 	assert.equal(fixtureText(root, 'diff-runs.txt').trim().split('\n').length, 1);
 	assert.equal(process.exitCode, 1, 'the failing suite keeps the overall command failed');
 	const text = output.join('\n');
-	const phaseOrder = ['FORMAT', 'STATIC QUALITY', 'TESTS', 'FRAMEWORK / TYPE CHECKS', 'BUILD', 'REPOSITORY HEALTH'].map(phase => text.indexOf(`\n${phase}\n`));
-	assert.ok(phaseOrder.every(position => position >= 0));
+	const phaseOrder = ['FORMAT', 'STATIC QUALITY', 'TESTS', 'FRAMEWORK / TYPE CHECKS', 'BUILD', 'REPOSITORY HEALTH'].map(p => text.indexOf(`\n${p}\n`));
+	assert.ok(phaseOrder.every(p => p >= 0));
 	assert.deepEqual(
 		phaseOrder,
-		[...phaseOrder].sort((left, right) => left - right),
+		[...phaseOrder].sort((l, r) => l - r),
 	);
-	assert.ok(['Unit Test', 'Unit Node', 'Integration Test', 'Browser E2e', 'Cli Smoke', 'Other Test'].map(group => text.indexOf(group)).every(position => position >= 0));
-	const suiteStatuses = ['✗ Unit Test', '✓ Unit Node', '✓ Integration Test', '✓ Browser E2e', '✓ Cli Smoke', '✓ Other Test'].map(status => text.indexOf(status));
-	assert.ok(suiteStatuses.every(position => position >= 0));
+	assert.ok(['Unit Test', 'Unit Node', 'Integration Test', 'Browser E2e', 'Cli Smoke', 'Other Test'].map(g => text.indexOf(g)).every(p => p >= 0));
+	const suiteStatuses = ['✗ Unit Test', '✓ Unit Node', '✓ Integration Test', '✓ Browser E2e', '✓ Cli Smoke', '✓ Other Test'].map(s => text.indexOf(s));
+	assert.ok(suiteStatuses.every(p => p >= 0));
 	assert.deepEqual(
 		suiteStatuses,
-		[...suiteStatuses].sort((left, right) => left - right),
+		[...suiteStatuses].sort((l, r) => l - r),
 	);
 	assert.match(text, /✗ Unit Test/);
 	assert.doesNotMatch(text, NODE_TESTS_PLAYWRIGHT_TESTS_REGEX, 'the fixture runners do not fabricate child case output');
@@ -965,11 +967,11 @@ test('full quality reports dead-code once under static quality', () => {
 		console.error = origErr;
 	}
 	const text = output.join('\n');
-	const pos = ['STATIC QUALITY', '⠋ Dead Code', '✓ Dead Code', 'TESTS'].map(label => text.indexOf(label));
-	assert.ok(pos.every(position => position >= 0));
+	const pos = ['STATIC QUALITY', '⠋ Dead Code', '✓ Dead Code', 'TESTS'].map(l => text.indexOf(l));
+	assert.ok(pos.every(p => p >= 0));
 	assert.deepEqual(
 		pos,
-		[...pos].sort((left, right) => left - right),
+		[...pos].sort((l, r) => l - r),
 	);
 	resetExitCode();
 });
@@ -1020,10 +1022,10 @@ test('full quality keeps the supplemental TypeScript project check when extensio
 	const invocations = fixtureText(root, 'tsc-args.jsonl')
 		.trim()
 		.split('\n')
-		.map(line => JSON.parse(line));
+		.map(l => JSON.parse(l));
 	assert.equal(invocations.length, 2);
-	assert.ok(invocations.some(args => args.includes(join(root, 'src/main.ts'))));
-	assert.ok(invocations.some(args => args.includes('-p')));
+	assert.ok(invocations.some(a => a.includes(join(root, 'src/main.ts'))));
+	assert.ok(invocations.some(a => a.includes('-p')));
 	resetExitCode();
 });
 test('createQualityAnalysis caches all selected source text and only creates AST entries for JavaScript/TypeScript files', () => {
@@ -1106,15 +1108,15 @@ test('format fix excludes generated files while keeping authored sources in scop
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], tools: { prettier } });
 	runFormatter(cfg, { fix: true, all: true, strict: false });
 	assert.equal(readFileSync(tgt, 'utf8'), orig);
-	assert.ok(recordedCmds(root).some(args => args.includes(authored)));
+	assert.ok(recordedCmds(root).some(a => a.includes(authored)));
 	assert.equal(
-		recordedCmds(root).some(args => args.includes(tgt)),
+		recordedCmds(root).some(a => a.includes(tgt)),
 		false,
 	);
 	runFormatter(cfg, { fix: false, all: true, strict: false }, ['src']);
-	assert.ok(recordedCmds(root).some(args => args.includes(authored)));
+	assert.ok(recordedCmds(root).some(a => a.includes(authored)));
 	assert.equal(
-		recordedCmds(root).some(args => args.includes(tgt)),
+		recordedCmds(root).some(a => a.includes(tgt)),
 		false,
 	);
 });
@@ -1310,9 +1312,9 @@ test('CLI lint applies its autofix policy while the Knip audit remains read-only
 	runQualityCli(cfg, ['knip', '--all', '--fix']);
 	const initialCalls = recordedCmds(root, 'knip-args.jsonl');
 	assert.equal(initialCalls.length, 2);
-	assert.ok(initialCalls.every(args => args[0] === '--config' && args.slice(2).join(' ') === '--reporter json --no-config-hints'));
-	const overlays = initialCalls.map(args => args[1]);
-	assert.ok(overlays.every(path => path !== join(root, 'tooling/knip.json')));
+	assert.ok(initialCalls.every(a => a[0] === '--config' && a.slice(2).join(' ') === '--reporter json --no-config-hints'));
+	const overlays = initialCalls.map(a => a[1]);
+	assert.ok(overlays.every(p => p !== join(root, 'tooling/knip.json')));
 	assert.notEqual(overlays[0], overlays[1], 'each Knip run gets its own temporary tool overlay');
 	runQualityCli(cfg, ['knip', '--all', '--warn']);
 	const finalArgs = recordedCmds(root, 'knip-args.jsonl').at(-1);
@@ -1325,7 +1327,7 @@ test('Knip shares source classification and normalizes nested package paths to r
 	// hygiene-ignore single-use -- Keep the package fixture root named while testing nested package discovery.
 	const packageRoot = join(root, 'config');
 	fixtureFile(root, 'config/package.json', JSON.stringify({ name: 'nested-workspace', private: true }));
-	const knipConfig = fixtureFile(root, 'config/knip.json', JSON.stringify({ entry: ['src/main.js'], project: ['**/*.js'], ignoreFiles: ['existing.generated.js'] }));
+	const knipCfg = fixtureFile(root, 'config/knip.json', JSON.stringify({ entry: ['src/main.js'], project: ['**/*.js'], ignoreFiles: ['existing.generated.js'] }));
 	fixtureFile(root, 'config/src/main.js', 'export const ready = true;\n');
 	fixtureFile(root, 'config/content/bundle.js', `!function(e){function t(r){return e[r]}}({${'var module={};'.repeat(1_000)}});\n`);
 	fixtureFile(root, 'config/content/orphan.js', 'export const orphan = true;\n');
@@ -1358,9 +1360,9 @@ process.exitCode = 1;
 	}
 	const invocation = JSON.parse(fixtureText(root, 'knip-result.jsonl'));
 	assert.equal(invocation.cwd, realpathSync(packageRoot));
-	assert.notEqual(invocation.configPath, knipConfig, 'source filtering uses a temporary merged Knip config');
+	assert.notEqual(invocation.configPath, knipCfg, 'source filtering uses a temporary merged Knip config');
 	assert.deepEqual(invocation.config.ignoreFiles, ['existing.generated.js', 'content/bundle.js']);
-	assert.equal(readFileSync(knipConfig, 'utf8'), JSON.stringify({ entry: ['src/main.js'], project: ['**/*.js'], ignoreFiles: ['existing.generated.js'] }));
+	assert.equal(readFileSync(knipCfg, 'utf8'), JSON.stringify({ entry: ['src/main.js'], project: ['**/*.js'], ignoreFiles: ['existing.generated.js'] }));
 	assert.match(output.join('\n'), /config\/content\/orphan\.js/);
 });
 test('Knip resolves configured executables before entering a nested package and normalizes findings', () => {
@@ -1514,9 +1516,9 @@ process.exitCode = 1;
 		console.error = origErr;
 		resetExitCode();
 	}
-	const config = JSON.parse(fixtureText(root, 'knip-config.jsonl'));
-	assert.deepEqual(config.ignoreDependencies, ['knip', 'prettier']);
-	assert.deepEqual(config.ignoreBinaries, ['clang']);
+	const cfg = JSON.parse(fixtureText(root, 'knip-config.jsonl'));
+	assert.deepEqual(cfg.ignoreDependencies, ['knip', 'prettier']);
+	assert.deepEqual(cfg.ignoreBinaries, ['clang']);
 	assert.match(output.join('\n'), /unused-package/);
 	assert.match(output.join('\n'), /unused-binary/);
 });
@@ -1528,7 +1530,7 @@ test('CLI lint passes the complete file set in one ESLint invocation', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], tools: { eslint } }), ['lint', '--all', '--warn']);
 	const invocations = recordedCmds(root, 'eslint-args.jsonl');
 	assert.equal(invocations.length, 1);
-	assert.equal(invocations[0].filter(arg => arg.endsWith('.ts')).length, 11);
+	assert.equal(invocations[0].filter(a => a.endsWith('.ts')).length, 11);
 	resetExitCode();
 });
 test('quality:all reports duplicate imports read-only and consolidates them idempotently in autofix mode', () => {
@@ -1675,8 +1677,8 @@ if (args.includes('--format') && args.includes('json'))
 	try {
 		runQualityCli(cfg, ['quality', '--all', '--warn', '--skip-recommendations']);
 		const invocations = recordedCmds(root, 'eslint-args.jsonl');
-		assert.equal(invocations.filter(args => args.includes('--format') && args.includes('json')).length, 1);
-		assert.ok(invocations.some(args => args.includes('--rule') && args.includes('unused-imports/no-unused-vars: off')));
+		assert.equal(invocations.filter(a => a.includes('--format') && a.includes('json')).length, 1);
+		assert.ok(invocations.some(a => a.includes('--rule') && a.includes('unused-imports/no-unused-vars: off')));
 		assert.equal(readFileSync(cmdMarker, 'utf8'), 'ok', 'configured commands still run after blocking manual findings');
 		assert.equal(readFileSync(testMarker, 'utf8'), 'ok', 'selected test commands still run after blocking manual findings');
 		assert.equal(fixtureText(root, 'src/main.ts'), 'const value = create();\n');
@@ -1695,7 +1697,7 @@ if (args.includes('--format') && args.includes('json'))
 	assert.doesNotMatch(outputText, FINDINGS_SUMMARY_REGEX);
 	assert.doesNotMatch(outputEvents.join(''), /(?:^|\n)\s*test feedback(?:\n|$)/u);
 	assert.match(outputText, /✓ Contract/);
-	assert.ok(outputEvents.findLastIndex(line => line.includes('✗ Dead Code')) < outputEvents.findLastIndex(line => line.includes('✓ Contract')));
+	assert.ok(outputEvents.findLastIndex(l => l.includes('✗ Dead Code')) < outputEvents.findLastIndex(l => l.includes('✓ Contract')));
 	resetExitCode();
 });
 test('the fixing quality command inlines safe values without broad comment cleanup', () => {
@@ -1739,8 +1741,8 @@ CONFIG
 		['quality', '--all', '--skip-commands', '--skip-recommendations', '--fix'],
 	);
 	assert.match(fixtureText(root, 'src/view.ts'), /void \('ready'\)/);
-	assert.match(fixtureText(root, 'src/view.ts'), CONFIG_10_REGEX);
-	assert.match(fixtureText(root, 'src/untouched.ts'), CONFIG_10_REGEX);
+	assert.match(fixtureText(root, 'src/view.ts'), CFG_10_REGEX);
+	assert.match(fixtureText(root, 'src/untouched.ts'), CFG_10_REGEX);
 	assert.match(fixtureText(root, 'src/untouched.ts'), /\*\* src\/untouched\.ts \*\//);
 });
 test('dead-code reports private unused functions and removes only the proven declaration', () => {
@@ -1825,7 +1827,7 @@ process.stdout.write(JSON.stringify(files.map((filePath) => {
 	const scans = fixtureText(root, 'eslint-files.jsonl')
 		.trim()
 		.split('\n')
-		.map(line => JSON.parse(line));
+		.map(l => JSON.parse(l));
 	assert.equal(scans.length, 3, 'initial full scan plus two changed-file cascade scans');
 	assert.equal(scans[0].length, 11, 'all configured files share one initial ESLint process');
 	assert.deepEqual(scans[1], [src]);
@@ -2481,7 +2483,7 @@ test('dead-code passes a discovered TypeScript flat ESLint config explicitly', (
 	// hygiene-ignore single-use -- Keep the source fixture path visible as the input to this Quality check.
 	const src = fixtureFile(root, 'src/main.ts', 'export const value = 1;\n');
 	// hygiene-ignore single-use -- Keep the discovered ESLint config path for the command-argument assertion.
-	const config = fixtureFile(root, 'eslint.config.ts', 'export default [];\n');
+	const cfg = fixtureFile(root, 'eslint.config.ts', 'export default [];\n');
 	// hygiene-ignore single-use -- Keep this ESLint stub executable path named so the Quality run targets the intended test linter.
 	const eslint = fixtureFile(
 		root,
@@ -2499,7 +2501,7 @@ process.stdout.write(JSON.stringify(files.map((filePath) => ({ filePath, message
 	assert.equal(process.exitCode, 0);
 	const args = JSON.parse(fixtureText(root, 'eslint-args.jsonl').trim());
 	assert.deepEqual(args.slice(0, 4), ['--format', 'json', '--no-ignore', '--config']);
-	assert.equal(args[4], config);
+	assert.equal(args[4], cfg);
 	assert.ok(args.includes(src));
 	resetExitCode();
 });
@@ -2773,7 +2775,7 @@ test('quality CLI checks and autofixes Tailwind canonical-class suggestions', as
 	await runQualityCli(cfg, ['quality', '--all', '--warn', '--skip-commands', '--skip-recommendations', '--report-json', 'quality.json']);
 	assert.equal(process.exitCode, 1, 'full quality records a Tailwind failure and continues instead of rejecting');
 	assert.deepEqual(
-		JSON.parse(fixtureText(root, 'quality.json')).checks.find(check => check.name === 'tailwind-canonical'),
+		JSON.parse(fixtureText(root, 'quality.json')).checks.find(c => c.name === 'tailwind-canonical'),
 		{ name: 'tailwind-canonical', status: 'failed', findings: 3 },
 	);
 	assert.equal(fixtureText(root, 'src/view.tsx'), '<div className="border-[var(--sl-color-gray-5)] auto-rows-[220px] h-[52px]" />\n');
@@ -2782,7 +2784,7 @@ test('quality CLI checks and autofixes Tailwind canonical-class suggestions', as
 	assert.equal(fixtureText(root, 'src/view.tsx'), '<div className="border-(--sl-color-gray-5) auto-rows-55 h-13" />\n');
 	await runQualityCli(cfg, ['tailwind-canonical', '--warn', '--report-json', 'quality.json']);
 	assert.deepEqual(
-		JSON.parse(fixtureText(root, 'quality.json')).checks.find(check => check.name === 'tailwind-canonical'),
+		JSON.parse(fixtureText(root, 'quality.json')).checks.find(c => c.name === 'tailwind-canonical'),
 		{ name: 'tailwind-canonical', status: 'passed', findings: 0 },
 	);
 	resetExitCode();

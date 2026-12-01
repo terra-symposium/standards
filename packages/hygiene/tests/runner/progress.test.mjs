@@ -44,10 +44,10 @@ test('progress updates always include a bar and rewrite one line even without a 
 		if (hadCI) process.env.CI = origCI;
 		else delete process.env.CI;
 	}
-	const updates = writes.filter(write => write.startsWith('\r'));
+	const updates = writes.filter(w => w.startsWith('\r'));
 	assert.equal(updates.length, 5);
 	assert.ok(
-		updates.every(write => /\[[█░]{24}\] \d+\/\d+$/.test(write.slice(1).trimEnd())),
+		updates.every(w => /\[[█░]{24}\] \d+\/\d+$/.test(w.slice(1).trimEnd())),
 		writes.join(''),
 	);
 	assert.equal((writes.join('').match(/\n/g) ?? []).length, 2);
@@ -61,7 +61,7 @@ test('progress updates always include a bar and rewrite one line even without a 
 	qualityProgress('Cases', 2, 2, write => streaming.push(write), { finalize: false });
 	qualityProgress('Cases', 2, 2, write => streaming.push(write), { finalize: true });
 	assert.deepEqual(
-		streaming.map(write => write.endsWith('\n')),
+		streaming.map(w => w.endsWith('\n')),
 		[false, false, true],
 	);
 });

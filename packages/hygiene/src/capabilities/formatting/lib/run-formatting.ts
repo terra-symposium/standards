@@ -11,7 +11,7 @@ import { collapseInlineIfs } from './inline-if.js';
 import { collapseTypesAndObjects } from './collapse.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { protectLongImports } from '@terra-symposium/hygiene/documentation';
-import { normalizeSectionCommentSpacing } from '../../../lib/comment-spacing.js';
+import { normSectionCommentSpacing } from '../../../lib/comment-spacing.js';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { hasGeneratedSourceHeader, srcFiles } from '@terra-symposium/hygiene/core';
@@ -27,16 +27,16 @@ HELPERS
  * Applies Terra's safe source layout transforms, then runs the repository's Prettier.
  *
  * @param cfg Repository paths, import policy, formatting configuration, and autofix settings.
- * @param options Whether source transforms and Prettier should write changes or only report differences.
+ * @param opts Whether source transforms and Prettier should write changes or only report differences.
  *
  * @return Prettier's exit status, or zero when the configured source scope is empty.
  */
-export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 'fix'>): number {
-	const files = srcFiles(cfg).filter(file => !hasGeneratedSourceHeader(readFileSync(file, 'utf8')));
+export function runFmt(cfg: QualityCfg, opts: Pick<CapabilityOptions, 'fix'>): number {
+	const files = srcFiles(cfg).filter(f => !hasGeneratedSourceHeader(readFileSync(f, 'utf8')));
 	if (!files.length) return 0;
-	const fix = options.fix && cfg.autofix?.format !== false;
-	const configRoot = cfg.configRoot ?? resolve(cfg.root, 'config');
-	const prettierConfig = [
+	const fix = opts.fix && cfg.autofix?.format !== false;
+	const cfgRoot = cfg.configRoot ?? resolve(cfg.root, 'config');
+	const prettierCfg = [
 		'.prettierrc',
 		'.prettierrc.json',
 		'.prettierrc.yml',
@@ -47,9 +47,9 @@ export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 
 		'prettier.config.mjs',
 		'prettier.config.cjs',
 	]
-		.flatMap(n => [resolve(configRoot, n), resolve(cfg.root, n)])
+		.flatMap(n => [resolve(cfgRoot, n), resolve(cfg.root, n)])
 		.find(existsSync);
-	const prettierIgnore = [resolve(configRoot, '.prettierignore'), resolve(cfg.root, '.prettierignore')].find(existsSync);
+	const prettierIgnore = [resolve(cfgRoot, '.prettierignore'), resolve(cfg.root, '.prettierignore')].find(existsSync);
 	const tool = cfg.tools?.prettier;
 	const executable = tool && (tool.includes('/') || tool.includes('\\')) ? tool : resolve(cfg.root, 'node_modules/.bin', tool ?? 'prettier');
 	const cmd = existsSync(executable) ? executable : (tool ?? 'prettier');
@@ -61,11 +61,11 @@ export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 
 			return available.status || 1;
 		}
 	}
-	const origs = fix ? new Map(files.map(file => [file, readFileSync(file, 'utf8')])) : undefined;
+	const origs = fix ? new Map(files.map(f => [f, readFileSync(f, 'utf8')])) : undefined;
 	if (fix) {
 		for (const file of files) {
 			const src = readFileSync(file, 'utf8');
-			const spaced = normalizeSectionCommentSpacing(src);
+			const spaced = normSectionCommentSpacing(src);
 			if (spaced !== src) writeFileSync(file, spaced);
 			if (/\.(?:c|m)?(?:js|jsx|ts|tsx)$/u.test(file)) {
 				collapseInlineIfs(file);
@@ -76,13 +76,13 @@ export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 
 	} else {
 		for (const file of files) {
 			const source = readFileSync(file, 'utf8');
-			if (normalizeSectionCommentSpacing(source) === source) continue;
+			if (normSectionCommentSpacing(source) === source) continue;
 			console.error(`${file}: add blank lines around section comments`);
 			failed = 1;
 		}
 	}
 	const args = [fix ? '--write' : '--check', '--ignore-unknown'];
-	if (prettierConfig) args.push('--config', prettierConfig);
+	if (prettierCfg) args.push('--config', prettierCfg);
 	if (prettierIgnore) args.push('--ignore-path', prettierIgnore);
 	const batches: string[][] = [];
 	let batch: string[] = [];
@@ -98,7 +98,7 @@ export function runFormatting(cfg: QualityCfg, options: Pick<CapabilityOptions, 
 		bytes += size;
 	}
 	if (batch.length) batches.push(batch);
-	const checkArgs = ['--check', '--ignore-unknown', ...(prettierConfig ? ['--config', prettierConfig] : []), ...(prettierIgnore ? ['--ignore-path', prettierIgnore] : [])];
+	const checkArgs = ['--check', '--ignore-unknown', ...(prettierCfg ? ['--config', prettierCfg] : []), ...(prettierIgnore ? ['--ignore-path', prettierIgnore] : [])];
 	for (const targets of batches) {
 		const result = spawnSync(cmd, [...args, ...targets], { cwd: cfg.root, stdio: 'inherit', maxBuffer: 64 * 1024 * 1024 });
 		if (result.error) {

@@ -15,9 +15,11 @@ import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+
 /*//////////////////////////////////////////////////
 REGEX
 //////////////////////////////////////////////////*/
+
 const IMPORT_ERRORBOUNDARY_AS_TERRAROOTERRORBOUNDARY_FROM_TERRA_SYMPOSIUM_ST_LTL59V = /import \{ ErrorBoundary as TerraRootErrorBoundary \} from '@terra-symposium\/boundaries\/react'/u;
 
 /*//////////////////////////////////////////////////

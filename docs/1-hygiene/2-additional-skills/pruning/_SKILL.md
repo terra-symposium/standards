@@ -1,7 +1,6 @@
 ---
 name: pruning
-description: Prune repository files, output, refs, worktrees, Codex storage, and
-  duplicate skills.
+description: Prune repository files, output, refs, worktrees, Codex storage, and duplicate skills.
 metadata:
   related-files: []
 skill: true
@@ -109,7 +108,6 @@ Keep Codex, ChatGPT, Dia, Warp, Raycast, and plugin-managed skills and assets wh
 - Run `git diff --check` for changed repositories. Do not add or run tests unless the user asks.
 - Report completed deletions, preserved recovery material, remaining caches or bundles, dirty-state snapshots, validation results, and any cleanup blocked by the active app or unavailable Codex controls.
 
-
 ## Verification
 
 Confirm each moved, merged, or removed item has a verified owner and current location. Check generators, references, and active consumers for obsolete paths. Recheck Git status, worktrees, and refs after cleanup. Report what was consolidated, retained, preserved, or blocked with the evidence for each result.
@@ -118,4 +116,3 @@ Confirm each moved, merged, or removed item has a verified owner and current loc
 
 - [Repository file and script audit](references/repository-files.md)
 - [Generated output and cache audit](references/repository-output.md)
-

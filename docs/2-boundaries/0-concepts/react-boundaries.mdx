@@ -42,8 +42,19 @@ The diagram traces the render path. A successful child render stays in place; a 
 
 <Nodes
 	direction='LR'
-	nodes={[{"id":"children","type":"origin","data":{"title":"Render descendants"}},{"id":"success","type":"process","data":{"title":"Render normally"}},{"id":"boundary","type":"process","data":{"title":"Boundary captures error"}},{"id":"fallback","type":"process","data":{"title":"Show local fallback"}},{"id":"callback","type":"terminal","data":{"title":"Call onError"}}]}
-	edges={[{"id":"render-success","source":"children","target":"success"},{"id":"render-caught","source":"children","target":"boundary"},{"id":"boundary-fallback","source":"boundary","target":"fallback"},{"id":"fallback-callback","source":"fallback","target":"callback"}]}
+	nodes={[
+		{ id: 'children', type: 'origin', data: { title: 'Render descendants' } },
+		{ id: 'success', type: 'process', data: { title: 'Render normally' } },
+		{ id: 'boundary', type: 'process', data: { title: 'Boundary captures error' } },
+		{ id: 'fallback', type: 'process', data: { title: 'Show local fallback' } },
+		{ id: 'callback', type: 'terminal', data: { title: 'Call onError' } },
+	]}
+	edges={[
+		{ id: 'render-success', source: 'children', target: 'success' },
+		{ id: 'render-caught', source: 'children', target: 'boundary' },
+		{ id: 'boundary-fallback', source: 'boundary', target: 'fallback' },
+		{ id: 'fallback-callback', source: 'fallback', target: 'callback' },
+	]}
 	height={230}
 />
 

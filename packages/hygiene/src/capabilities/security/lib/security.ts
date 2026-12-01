@@ -103,18 +103,18 @@ function envAccess(file: string, text: string): EnvAccess {
 	const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
 	let readsProcessEnv = false;
 	let loadsEnvFile = false;
-	const stringValue = (node: ts.Expression | undefined): string | undefined => (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined);
+	const stringVal = (node: ts.Expression | undefined): string | undefined => (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined);
 	const visit = (node: ts.Node): void => {
 		if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'process' && node.name.text === 'env') readsProcessEnv = true;
-		if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'process' && stringValue(node.argumentExpression) === 'env') readsProcessEnv = true;
-		if (ts.isImportDeclaration(node) && stringValue(node.moduleSpecifier) === 'dotenv/config') loadsEnvFile = true;
+		if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'process' && stringVal(node.argumentExpression) === 'env') readsProcessEnv = true;
+		if (ts.isImportDeclaration(node) && stringVal(node.moduleSpecifier) === 'dotenv/config') loadsEnvFile = true;
 		if (ts.isCallExpression(node)) {
-			if (node.expression.kind === ts.SyntaxKind.ImportKeyword && stringValue(node.arguments[0]) === 'dotenv/config') loadsEnvFile = true;
+			if (node.expression.kind === ts.SyntaxKind.ImportKeyword && stringVal(node.arguments[0]) === 'dotenv/config') loadsEnvFile = true;
 			if (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'config') {
 				const receiver = node.expression.expression;
 				if (
 					(ts.isIdentifier(receiver) && receiver.text === 'dotenv') ||
-					(ts.isCallExpression(receiver) && ts.isIdentifier(receiver.expression) && receiver.expression.text === 'require' && stringValue(receiver.arguments[0]) === 'dotenv')
+					(ts.isCallExpression(receiver) && ts.isIdentifier(receiver.expression) && receiver.expression.text === 'require' && stringVal(receiver.arguments[0]) === 'dotenv')
 				)
 					loadsEnvFile = true;
 			}

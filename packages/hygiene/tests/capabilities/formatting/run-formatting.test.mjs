@@ -69,7 +69,7 @@ test('format checking includes configured Astro sources', t => {
 	const invocations = readFileSync(marker, 'utf8')
 		.trim()
 		.split('\n')
-		.map(line => JSON.parse(line));
+		.map(l => JSON.parse(l));
 	const args = invocations[0];
 	assert.ok(args.includes('--write'));
 	assert.ok(args.includes(tsSrc));
@@ -99,7 +99,7 @@ test('formatting preserves generated source files while formatting authored sour
 	const args = readFileSync(marker, 'utf8')
 		.trim()
 		.split('\n')
-		.map(line => JSON.parse(line))
+		.map(l => JSON.parse(l))
 		.flat();
 	assert.ok(args.includes(authored));
 	assert.equal(args.includes(artifactFile), false);

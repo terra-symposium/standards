@@ -133,7 +133,7 @@ function runLinearHistory(root) {
 		console.error('[FAIL] shared:linear-history (event is missing its base or head commit)');
 		return 'failed';
 	}
-	const git = (args, options = {}) => spawnSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options });
+	const git = (args, opts = {}) => spawnSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
 	for (const sha of [base, head]) {
 		if (git(['cat-file', '-e', `${sha}^{commit}`]).status === 0) continue;
 		git(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
@@ -175,7 +175,7 @@ export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
 	const absoluteManifest = resolve(absoluteRoot, manifestPath);
 	if (!existsSync(absoluteManifest)) return emptyTestPlan;
 	const plan = JSON.parse(readFileSync(absoluteManifest, 'utf8'));
-	validateTestPlan(plan, absoluteRoot);
+	validTestPlan(plan, absoluteRoot);
 	return plan;
 }
 
@@ -201,14 +201,14 @@ function defaultManifestPath(root) {
 /**
  * Validates suite names, command vectors, and test ownership before any process starts.
  *
- * @param {unknown} value Untrusted parsed plan.
+ * @param {unknown} val Untrusted parsed plan.
  * @param {string} root Repository root.
  *
  * @return {asserts value is {version: 1, suites: Array<{name: string, command: string, args: string[], cwd?: string, owns?: string[]}>}}
  */
-export function validateTestPlan(value, root) {
-	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Test plan must be a JSON object.');
-	const plan = /** @type {Record<string, unknown>} */ (value);
+export function validTestPlan(val, root) {
+	if (!val || typeof val !== 'object' || Array.isArray(val)) throw new Error('Test plan must be a JSON object.');
+	const plan = /** @type {Record<string, unknown>} */ (val);
 	if (plan.version !== 1 || !Array.isArray(plan.suites)) throw new Error('Test plan must have version 1 and a suites array.');
 	const names = new Set();
 	const cmds = new Set();
@@ -222,27 +222,27 @@ export function validateTestPlan(value, root) {
 		if (names.has(suite.name)) throw new Error(`Duplicate test suite name: ${suite.name}`);
 		names.add(suite.name);
 		if (typeof suite.command !== 'string' || suite.command.trim() === '') throw new Error(`Test suite ${suite.name} must name a command.`);
-		if (suite.args !== undefined && (!Array.isArray(suite.args) || suite.args.some(arg => typeof arg !== 'string'))) throw new Error(`Test suite ${suite.name} args must be strings.`);
+		if (suite.args !== undefined && (!Array.isArray(suite.args) || suite.args.some(a => typeof a !== 'string'))) throw new Error(`Test suite ${suite.name} args must be strings.`);
 		const absoluteCwd = resolve(root, typeof suite.cwd === 'string' ? suite.cwd : '.');
 		if (!isInside(resolve(root), absoluteCwd)) throw new Error(`Test suite ${suite.name} working directory must be inside the repository.`);
 		const cmdKey = JSON.stringify([suite.command, /** @type {string[]} */ (suite.args ?? []), relative(resolve(root), absoluteCwd)]);
 		if (cmds.has(cmdKey)) throw new Error(`Duplicate test command in suite ${suite.name}; each command must run once.`);
 		cmds.add(cmdKey);
-		if (!Array.isArray(suite.owns) || suite.owns.some(owner => typeof owner !== 'string' || owner.trim() === ''))
+		if (!Array.isArray(suite.owns) || suite.owns.some(o => typeof o !== 'string' || o.trim() === ''))
 			throw new Error(`Test suite ${suite.name} owns must be a list of non-empty repository-relative file globs.`);
 		for (const owner of /** @type {string[]} */ (suite.owns ?? [])) {
 			const norm = owner.replaceAll('\\', '/').replace(/\/+$/u, '');
 			if (!norm || isAbsolute(norm) || norm === '..' || norm.startsWith('../') || norm.split('/').includes('..')) throw new Error(`Test suite ${suite.name} has an invalid owner: ${owner}`);
 			if (owners.has(norm)) throw new Error(`Test ownership overlaps: ${norm} is claimed by ${owners.get(norm)} and ${suite.name}.`);
 			owners.set(norm, suite.name);
-			for (const file of testFiles.filter(path => globRegex(norm).test(path))) {
+			for (const file of testFiles.filter(p => globRegex(norm).test(p))) {
 				const prev = ownedFiles.get(file);
 				if (prev) throw new Error(`Test file ownership overlaps: ${file} is claimed by ${prev} and ${suite.name}.`);
 				ownedFiles.set(file, suite.name);
 			}
 		}
 	}
-	const omitted = testFiles.filter(file => !ownedFiles.has(file));
+	const omitted = testFiles.filter(f => !ownedFiles.has(f));
 	if (omitted.length) throw new Error(`Test files are not owned by any suite: ${omitted.join(', ')}`);
 }
 
@@ -259,9 +259,9 @@ export function validateTestPlan(value, root) {
 export function runTestPlan({ root, manifest, suites: requested = [], sharedOnly = false }) {
 	const absoluteRoot = resolve(root);
 	const allSuites = /** @type {Array<{name: string, command: string, args?: string[], cwd?: string}>} */ ((sharedOnly ? emptyTestPlan : readTestPlan(absoluteRoot, manifest)).suites);
-	const selected = sharedOnly ? [] : requested.length ? allSuites.filter(suite => requested.includes(suite.name)) : allSuites;
-	const known = new Set(allSuites.map(suite => suite.name));
-	const unknown = requested.filter(name => !known.has(name));
+	const selected = sharedOnly ? [] : requested.length ? allSuites.filter(s => requested.includes(s.name)) : allSuites;
+	const known = new Set(allSuites.map(s => s.name));
+	const unknown = requested.filter(n => !known.has(n));
 	if (unknown.length) throw new Error(`Unknown test suite${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}`);
 	let passed = 0;
 	let failed = 0;
@@ -282,5 +282,5 @@ export function runTestPlan({ root, manifest, suites: requested = [], sharedOnly
 		}
 	}
 	console.log(`\nTest checks: ${passed} passed, ${failed} failed, ${skipped} skipped`);
-	return { passed, failed, selected: ['shared:linear-history', ...selected.map(({ name }) => name)] };
+	return { passed, failed, selected: ['shared:linear-history', ...selected.map(({ name: n }) => n)] };
 }

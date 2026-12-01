@@ -56,7 +56,6 @@ Prefer the shared `hygiene-dev` launcher when the repository provides it. It acc
 5. Start the affected server without displacing another app. Confirm the actual bound port, strict collision failure, and a healthy intended URL. Check dependent browser tests or callback paths when changed.
 6. Review only the intended port changes before committing.
 
-
 ## Verification
 
 Confirm the intended server bound to its assigned port and the intended URL responds. Verify strict-port collision handling with a controlled server on a safe test port; do not use `hygiene-dev` for this check because its port-acquisition step may terminate an existing listener before strict mode runs. Recheck all updated origins, callbacks, and browser-test base URLs.

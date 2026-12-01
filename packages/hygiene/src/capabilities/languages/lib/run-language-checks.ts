@@ -9,7 +9,7 @@ IMPORTS
 // API
 import { capabilityAutofixEnabled, capabilityCommandEnabled } from '@terra-symposium/hygiene/core';
 import { existsSync, statSync } from 'node:fs';
-import { inspectLanguageProfileTool, isLanguageProfileId, resolveLanguageProfiles } from './language-profiles.js';
+import { inspectLangProfileTool, isLangProfileId, resLangProfiles } from './language-profiles.js';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -30,13 +30,13 @@ HELPERS
  * Runs selected language profiles in Terra's fixed quality phase order.
  *
  * @param cfg Resolved repository configuration that selects source profiles, commands, and their working directory.
- * @param options Whether profile-approved language formatters may write changes.
+ * @param opts Whether profile-approved language formatters may write changes.
  */
-export function runLanguageChecks(cfg: QualityCfg, options: Pick<CapabilityOptions, 'fix'>): void {
+export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOptions, 'fix'>): void {
 	const profiles = cfg.languageProfiles ?? [];
-	for (const profile of profiles) if (!isLanguageProfileId(profile)) throw new Error(`Unknown language profile "${profile}". Available profiles: c, java, python.`);
+	for (const profile of profiles) if (!isLangProfileId(profile)) throw new Error(`Unknown language profile "${profile}". Available profiles: c, java, python.`);
 	if (new Set(profiles).size !== profiles.length) throw new Error('languageProfiles must not contain duplicate profile names.');
-	const resolution = resolveLanguageProfiles(cfg);
+	const resolution = resLangProfiles(cfg);
 	for (const skipped of resolution.skipped) {
 		if (capabilityCommandEnabled(cfg, skipped.name)) console.error(`${skipped.name} skipped: ${skipped.reason}.`);
 	}
@@ -47,12 +47,12 @@ export function runLanguageChecks(cfg: QualityCfg, options: Pick<CapabilityOptio
 	}
 	const configured = new Map((cfg.qualityCommands ?? []).map(c => [c.name, c]));
 	const checks = resolution.checks.filter(c => capabilityCommandEnabled(cfg, c.name));
-	const toolResults = new Map<string, ReturnType<typeof inspectLanguageProfileTool>>();
+	const toolResults = new Map<string, ReturnType<typeof inspectLangProfileTool>>();
 	const toolErr = (tool: NonNullable<(typeof checks)[number]['tool']>): string | undefined => {
 		const key = JSON.stringify([tool.command, tool.versionArgs, tool.minimumVersion]);
 		let result = toolResults.get(key);
 		if (!result) {
-			result = inspectLanguageProfileTool(tool, cfg.root);
+			result = inspectLangProfileTool(tool, cfg.root);
 			toolResults.set(key, result);
 		}
 		return result.error;
@@ -61,7 +61,7 @@ export function runLanguageChecks(cfg: QualityCfg, options: Pick<CapabilityOptio
 		process.exitCode = 1;
 		console.error(`${name} failed: ${msg}`);
 	};
-	if (options.fix) {
+	if (opts.fix) {
 		for (const check of checks) {
 			if (!check.autofix || configured.has(check.name) || !capabilityAutofixEnabled(cfg, check.autofix.name)) continue;
 			if (check.tool) {
@@ -93,7 +93,7 @@ export function runLanguageChecks(cfg: QualityCfg, options: Pick<CapabilityOptio
 			}
 			const args = (override?.args ?? check.args).flatMap(a => {
 				if (a === '{classes}') {
-					const classes = [resolve(cfg.root, 'target/classes'), resolve(cfg.root, 'build/classes/java/main')].filter(path => existsSync(path) && statSync(path).isDirectory());
+					const classes = [resolve(cfg.root, 'target/classes'), resolve(cfg.root, 'build/classes/java/main')].filter(p => existsSync(p) && statSync(p).isDirectory());
 					return classes.length ? classes : ['{classes}'];
 				}
 				return [a];

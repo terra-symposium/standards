@@ -9,8 +9,17 @@ A load budget defines the allowed duration for one test or named operation. Meas
 
 <Nodes
 	direction='LR'
-	nodes={[{"id":"measure","type":"origin","data":{"title":"Capture duration"}},{"id":"budget","type":"process","data":{"title":"Resolve budget"}},{"id":"grade","type":"process","data":{"title":"Compare with limits"}},{"id":"report","type":"terminal","data":{"title":"Add timing result"}}]}
-	edges={[{"id":"measure-budget","source":"measure","target":"budget"},{"id":"budget-grade","source":"budget","target":"grade"},{"id":"grade-report","source":"grade","target":"report"}]}
+	nodes={[
+		{ id: 'measure', type: 'origin', data: { title: 'Capture duration' } },
+		{ id: 'budget', type: 'process', data: { title: 'Resolve budget' } },
+		{ id: 'grade', type: 'process', data: { title: 'Compare with limits' } },
+		{ id: 'report', type: 'terminal', data: { title: 'Add timing result' } },
+	]}
+	edges={[
+		{ id: 'measure-budget', source: 'measure', target: 'budget' },
+		{ id: 'budget-grade', source: 'budget', target: 'grade' },
+		{ id: 'grade-report', source: 'grade', target: 'report' },
+	]}
 	height={220}
 />
 

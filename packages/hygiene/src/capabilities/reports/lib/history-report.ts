@@ -55,7 +55,7 @@ const GIT_OUTPUT_LIMIT = 128 * 1024 * 1024;
  *
  * @return Whether the path contributes to history metrics.
  */
-export function isHistorySourcePath(path: string): boolean {
+export function isHistorySrcPath(path: string): boolean {
 	const parts = path.split('/');
 	if (!parts.length || parts.some(p => p === '..' || p === '')) return false;
 	if (parts.slice(0, -1).some(p => EXCLUDED_DIR.test(p))) return false;
@@ -121,7 +121,7 @@ function srcChanges(root: string, head: string, parents: string[], stats: Map<st
 		const firstTab = line.indexOf('\t');
 		const secondTab = line.indexOf('\t', firstTab + 1);
 		if (firstTab < 0 || secondTab < 0) continue;
-		if (!isHistorySourcePath(line.slice(secondTab + 1))) continue;
+		if (!isHistorySrcPath(line.slice(secondTab + 1))) continue;
 		const curr = stats.get(head) ?? { additions: 0, deletions: 0 };
 		curr.additions += line.slice(0, firstTab) === '-' ? 0 : Number(line.slice(0, firstTab));
 		curr.deletions += line.slice(firstTab + 1, secondTab) === '-' ? 0 : Number(line.slice(firstTab + 1, secondTab));
@@ -155,7 +155,7 @@ function readNumstatLog(root: string, range: string, stats: Map<string, { additi
 		for (const entry of (headerEnd < 0 ? '' : block.slice(headerEnd + 1)).split('\x00')) {
 			const firstTab = entry.indexOf('\t');
 			const secondTab = entry.indexOf('\t', firstTab + 1);
-			if (firstTab < 0 || secondTab < 0 || !isHistorySourcePath(entry.slice(secondTab + 1))) continue;
+			if (firstTab < 0 || secondTab < 0 || !isHistorySrcPath(entry.slice(secondTab + 1))) continue;
 			const added = entry.slice(0, firstTab);
 			const removed = entry.slice(firstTab + 1, secondTab);
 			curr.additions += added === '-' ? 0 : Number(added);
@@ -181,7 +181,7 @@ function parseTree(root: string, sha: string): string[] {
 		const tab = entry.indexOf('\t');
 		if (tab < 0) continue;
 		const [mode, type, blob] = entry.slice(0, tab).split(' ');
-		if (type === 'blob' && mode !== '120000' && isHistorySourcePath(entry.slice(tab + 1))) blobs.push(blob);
+		if (type === 'blob' && mode !== '120000' && isHistorySrcPath(entry.slice(tab + 1))) blobs.push(blob);
 	}
 	return blobs;
 }

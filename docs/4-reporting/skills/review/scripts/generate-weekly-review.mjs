@@ -16,7 +16,7 @@ CONFIG
 //////////////////////////////////////////////////*/
 
 // The presentation skill supplies these packages in its temporary build workspace.
-const [Color, { Presentation, PresentationFile }] = await Promise.all(['colorjs.io', '@oai/artifact-tool'].map((name, i) => import(name).then(module => (i === 0 ? module.default : module))));
+const [Color, { Presentation, PresentationFile }] = await Promise.all(['colorjs.io', '@oai/artifact-tool'].map((n, i) => import(n).then(module => (i === 0 ? module.default : module))));
 
 const [inputPath, outputPath] = process.argv.slice(2);
 const report = JSON.parse(await fs.readFile(inputPath, 'utf8'));
@@ -47,11 +47,11 @@ function git(args) {
  */
 function hue() {
 	for (let attempt = 0; attempt < 100; attempt += 1) {
-		let value = randomInt(0, 360);
-		if (value >= 70 && value <= 130) value += 60;
-		if (usedHues.every(existing => Math.min(Math.abs(existing - value), 360 - Math.abs(existing - value)) >= 35)) {
-			usedHues.push(value);
-			return value;
+		let val = randomInt(0, 360);
+		if (val >= 70 && val <= 130) val += 60;
+		if (usedHues.every(e => Math.min(Math.abs(e - val), 360 - Math.abs(e - val)) >= 35)) {
+			usedHues.push(val);
+			return val;
 		}
 	}
 	return (usedHues.at(-1) ?? 0) + 37;
@@ -60,14 +60,14 @@ function hue() {
 /**
  * Converts an OKLCH color into an sRGB hex value.
  *
- * @param value Hue angle in degrees.
+ * @param val Hue angle in degrees.
  * @param lightness Perceptual lightness from zero through one.
  * @param chroma Perceptual chroma for the generated color.
  *
  * @return Hex color string in the sRGB gamut.
  */
-function hex(value, lightness, chroma) {
-	return new Color('oklch', [lightness, chroma, value]).to('srgb').toString({ format: 'hex' });
+function hex(val, lightness, chroma) {
+	return new Color('oklch', [lightness, chroma, val]).to('srgb').toString({ format: 'hex' });
 }
 
 /**
@@ -91,20 +91,20 @@ function theme() {
  * Adds a text box after checking that every line fits its chosen width.
  *
  * @param slide Presentation slide receiving the text box.
- * @param value Text content to render.
+ * @param val Text content to render.
  * @param position Text-box geometry in slide coordinates.
  * @param style Text appearance and optional maximum line length.
  * @param name Stable shape name used to identify overflow errors.
  *
  * @return The created text shape.
  */
-function addText(slide, value, position, style = {}, name = 'text') {
+function addText(slide, val, position, style = {}, name = 'text') {
 	const maxChars = style.maxChars ?? Math.floor(position.width / Math.max(7, (style.fontSize ?? 16) * 0.52));
-	for (const line of String(value).split('\n')) {
+	for (const line of String(val).split('\n')) {
 		if (line.length > maxChars) throw new Error(`${name} line has ${line.length} characters; max is ${maxChars}. Add a deliberate line break or widen the frame.`);
 	}
 	const shape = slide.shapes.add({ geometry: 'textbox', name, position, fill: 'none', line: { style: 'solid', fill: 'none', width: 0 } });
-	shape.text = value;
+	shape.text = val;
 	shape.text.style = {
 		fontSize: style.fontSize ?? 16,
 		typeface: style.typeface ?? 'AUTHENTIC Sans',
@@ -173,32 +173,32 @@ function rule(slide, left, top, width, color, name) {
  * @param lines Source references to record in the notes.
  */
 function notes(slide, lines) {
-	slide.speakerNotes.textFrame.setText(`[Sources]\n${lines.map(line => `- ${line}`).join('\n')}`);
+	slide.speakerNotes.textFrame.setText(`[Sources]\n${lines.map(l => `- ${l}`).join('\n')}`);
 	slide.speakerNotes.setVisible(true);
 }
 
 /**
  * Wraps prose at word boundaries without exceeding a chosen line width.
  *
- * @param value Text to wrap, including any explicit newlines.
+ * @param val Text to wrap, including any explicit newlines.
  * @param maxChars Maximum characters in each output line.
  *
  * @return Wrapped text with original paragraph boundaries retained.
  */
-function wrapLines(value, maxChars) {
-	return String(value)
+function wrapLines(val, maxChars) {
+	return String(val)
 		.split('\n')
-		.flatMap(line => {
+		.flatMap(l => {
 			const lines = [];
-			let current = '';
-			for (const word of line.split(/\s+/)) {
+			let curr = '';
+			for (const word of l.split(/\s+/)) {
 				if (!word) continue;
-				if (current && `${current} ${word}`.length > maxChars) {
-					lines.push(current);
-					current = word;
-				} else current = current ? `${current} ${word}` : word;
+				if (curr && `${curr} ${word}`.length > maxChars) {
+					lines.push(curr);
+					curr = word;
+				} else curr = curr ? `${curr} ${word}` : word;
 			}
-			if (current) lines.push(current);
+			if (curr) lines.push(curr);
 			return lines.length ? lines : [''];
 		})
 		.join('\n');
@@ -222,13 +222,13 @@ function header(slide, title, page, colors) {
  * Adds a bottom rule and factual footer to a content slide.
  *
  * @param slide Presentation slide receiving the footer.
- * @param value Footer text.
+ * @param val Footer text.
  * @param page One-based slide number.
  * @param colors Section palette.
  */
-function footer(slide, value, page, colors) {
+function footer(slide, val, page, colors) {
 	rule(slide, 48, 674, 1184, colors.rule, `footer-rule-${page}`);
-	addText(slide, value, { left: 48, top: 682, width: 1160, height: 18 }, { fontSize: 12, color: colors.muted, maxChars: 165 }, `footer-${page}`);
+	addText(slide, val, { left: 48, top: 682, width: 1160, height: 18 }, { fontSize: 12, color: colors.muted, maxChars: 165 }, `footer-${page}`);
 }
 
 /**
@@ -247,8 +247,8 @@ function addCode(slide, codeInput, position, colors) {
 		.slice(codeInput.start - 1, codeInput.end)
 		.join('\n')
 		.split('\n')
-		.map(line => line.replaceAll('\t', '    '));
-	const longest = Math.max(...lines.map(line => line.length));
+		.map(l => l.replaceAll('\t', '    '));
+	const longest = Math.max(...lines.map(l => l.length));
 	const fontSize = Math.max(8, Math.min(14, Math.floor((position.width - 36) / Math.max(1, longest * 0.58))));
 	if (fontSize === 8 && longest * 0.58 * fontSize > position.width - 36)
 		throw new Error(`Code excerpt ${codeInput.path}:${codeInput.start}-${codeInput.end} is too wide; use a wider layout or a narrower complete range.`);
@@ -269,13 +269,13 @@ function addCode(slide, codeInput, position, colors) {
 		line: { style: 'solid', fill: 'none', width: 0 },
 	});
 	shape.text.style = { fontSize, typeface: 'Menlo', alignment: 'left', verticalAlignment: 'top', wrap: 'none', autoFit: 'none', insets: { top: 0, right: 0, bottom: 0, left: 0 } };
-	shape.text = lines.map(line => {
+	shape.text = lines.map(l => {
 		const runs = [];
 		let last = 0;
-		for (const match of line.matchAll(
+		for (const match of l.matchAll(
 			/(\/\/.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:const|let|var|function|return|if|else|try|catch|async|await|export|from|import|new|throw|type|interface|extends|as|typeof|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*|[{}()]|\[|\]|[.,;:=<>!?+*-]|\x2f)/g,
 		)) {
-			if (match.index > last) runs.push({ run: line.slice(last, match.index), textStyle: { color: LIGHT, fill: LIGHT } });
+			if (match.index > last) runs.push({ run: l.slice(last, match.index), textStyle: { color: LIGHT, fill: LIGHT } });
 			const token = match[0];
 			const color = token.startsWith('//')
 				? '#7FA18B'
@@ -291,7 +291,7 @@ function addCode(slide, codeInput, position, colors) {
 			runs.push({ run: token, textStyle: { color, fill: color } });
 			last = match.index + token.length;
 		}
-		if (last < line.length) runs.push({ run: line.slice(last), textStyle: { color: LIGHT, fill: LIGHT } });
+		if (last < l.length) runs.push({ run: l.slice(last), textStyle: { color: LIGHT, fill: LIGHT } });
 		return runs.length ? runs : [{ run: ' ', textStyle: { color: LIGHT, fill: LIGHT } }];
 	});
 	return `${codeInput.sha} · ${codeInput.path}:${codeInput.start}-${codeInput.end}`;
@@ -347,16 +347,16 @@ function planDay(date, plan) {
  */
 function validPlan(plan, contributor, { requirePreviousObjective: requirePrevObjective = true, allowUnknownProgress = false } = {}) {
 	if (!plan) return false;
-	if (![plan.source, plan.start, plan.end, plan.asOf, plan.outcome, ...(requirePrevObjective ? [plan.previousObjective] : [])].every(value => typeof value === 'string' && value.length))
+	if (![plan.source, plan.start, plan.end, plan.asOf, plan.outcome, ...(requirePrevObjective ? [plan.previousObjective] : [])].every(v => typeof v === 'string' && v.length))
 		throw new Error(`${contributor.name}: plan requires source, start, end, asOf, outcome${requirePrevObjective ? ', and previousObjective' : ''}.`);
 	if (!Array.isArray(plan.milestones) || !plan.milestones.length || plan.milestones.length > 6) throw new Error(`${contributor.name}: plan requires one to six milestones.`);
 	const planStart = new Date(`${plan.start}T00:00:00Z`);
 	const planEnd = new Date(`${plan.end}T00:00:00Z`);
 	const asOf = new Date(`${plan.asOf}T00:00:00Z`);
-	if ([planStart, planEnd, asOf].some(date => Number.isNaN(date.valueOf())) || planStart >= planEnd || asOf < planStart || asOf > planEnd)
+	if ([planStart, planEnd, asOf].some(d => Number.isNaN(d.valueOf())) || planStart >= planEnd || asOf < planStart || asOf > planEnd)
 		throw new Error(`${contributor.name}: plan start, end, and asOf must be ordered ISO dates.`);
 	for (const milestone of plan.milestones) {
-		if (![milestone.name, milestone.start, milestone.end, milestone.evidence].every(value => typeof value === 'string' && value.length))
+		if (![milestone.name, milestone.start, milestone.end, milestone.evidence].every(v => typeof v === 'string' && v.length))
 			throw new Error(`${contributor.name}: each milestone requires name, start, end, and evidence.`);
 		if (!(allowUnknownProgress && milestone.progress === null) && (!Number.isInteger(milestone.progress) || milestone.progress < 0 || milestone.progress > 100))
 			throw new Error(`${contributor.name}: milestone progress must be an integer from 0 through 100${allowUnknownProgress ? ' or null when progress is unverified' : ''}.`);
@@ -380,40 +380,40 @@ function validPlan(plan, contributor, { requirePreviousObjective: requirePrevObj
 function assessBigFiveTimeline(plan, historyCommits) {
 	if (typeof plan?.source !== 'string' || !plan.source.trim() || !Array.isArray(plan.objectives) || plan.objectives.length !== 5)
 		throw new Error('Big Five timeline requires a source and five objectives, each assessed against the complete history of the requested refs.');
-	const historyBySha = new Map(historyCommits.map(commit => [commit.sha, commit]));
+	const historyBySha = new Map(historyCommits.map(c => [c.sha, c]));
 	const progressByStatus = { complete: 1, partial: 0.5, not_found: 0 };
 	// hygiene-ignore single-use -- Validate objective evidence before the history-date check so invalid input keeps its existing error priority.
-	const milestones = plan.objectives.map(objective => {
-		if (typeof objective.name !== 'string' || !objective.name.trim() || !Array.isArray(objective.deliverables) || !objective.deliverables.length)
+	const milestones = plan.objectives.map(o => {
+		if (typeof o.name !== 'string' || !o.name.trim() || !Array.isArray(o.deliverables) || !o.deliverables.length)
 			throw new Error('Each Big Five objective requires a name and source-backed deliverable assessments.');
 		let score = 0;
 		const evidence = [];
-		for (const deliverable of objective.deliverables) {
+		for (const deliverable of o.deliverables) {
 			if (typeof deliverable.name !== 'string' || !deliverable.name.trim() || !Object.hasOwn(progressByStatus, deliverable.status))
-				throw new Error(`${objective.name}: each deliverable requires a name and status complete, partial, or not_found.`);
+				throw new Error(`${o.name}: each deliverable requires a name and status complete, partial, or not_found.`);
 			const shas = deliverable.commits ?? [];
 			if (!Array.isArray(shas) || (deliverable.status !== 'not_found' && !shas.length))
-				throw new Error(`${objective.name} · ${deliverable.name}: complete/partial evidence requires commit SHAs; not_found requires none.`);
-			if (deliverable.status === 'not_found' && shas.length) throw new Error(`${objective.name} · ${deliverable.name}: not_found cannot cite commits.`);
+				throw new Error(`${o.name} · ${deliverable.name}: complete/partial evidence requires commit SHAs; not_found requires none.`);
+			if (deliverable.status === 'not_found' && shas.length) throw new Error(`${o.name} · ${deliverable.name}: not_found cannot cite commits.`);
 			for (const sha of shas) {
 				const commit = historyBySha.get(sha);
-				if (!commit) throw new Error(`${objective.name} · ${deliverable.name}: ${sha} is not in the complete history of the requested refs through ${report.until}.`);
+				if (!commit) throw new Error(`${o.name} · ${deliverable.name}: ${sha} is not in the complete history of the requested refs through ${report.until}.`);
 				if (!commit.paths) commit.paths = git(['show', '--format=', '--name-only', sha]).split('\n').filter(Boolean);
 				evidence.push(commit);
 			}
 			score += progressByStatus[deliverable.status];
 		}
-		const uniqueEvidence = [...new Map(evidence.map(commit => [commit.sha, commit])).values()].sort((a, b) => a.date.localeCompare(b.date));
+		const uniqueEvidence = [...new Map(evidence.map(c => [c.sha, c])).values()].sort((a, b) => a.date.localeCompare(b.date));
 		return {
-			name: objective.name,
-			progress: Math.round((score / objective.deliverables.length) * 100),
+			name: o.name,
+			progress: Math.round((score / o.deliverables.length) * 100),
 			start: uniqueEvidence[0]?.date ?? '',
 			end: uniqueEvidence.at(-1)?.date ?? '',
-			deliverables: objective.deliverables,
+			deliverables: o.deliverables,
 			evidence: uniqueEvidence,
 		};
 	});
-	const allDates = historyCommits.map(commit => commit.date).sort();
+	const allDates = historyCommits.map(c => c.date).sort();
 	if (!allDates.length) throw new Error('The requested refs contain no Git history for the Big Five assessment.');
 	return {
 		title: plan.title ?? 'Big Five progress across full Git history',
@@ -487,20 +487,20 @@ async function main() {
 	const historyCommits = git(['log', ...refs, `--until=${report.until}`, '--no-merges', `--format=${'%H%x09%h%x09%aN%x09%aI%x09%s'}`])
 		.split('\n')
 		.filter(Boolean)
-		.map(line => {
-			const [sha, short, author, authoredAt, ...subject] = line.split('\t');
+		.map(l => {
+			const [sha, short, author, authoredAt, ...subject] = l.split('\t');
 			return { sha, short, author, date: authoredAt.slice(0, 10), subject: subject.join('\t') };
 		});
 	report.bigFive = assessBigFiveTimeline(report.bigFive, historyCommits);
 	const commits = git(['log', ...refs, `--since=${report.since}`, `--until=${report.until}`, '--no-merges', `--format=${'%H%x09%h%x09%aN%x09%aI%x09%s'}`])
 		.split('\n')
 		.filter(Boolean)
-		.map(line => {
-			const [sha, short, author, authoredAt, ...subject] = line.split('\t');
+		.map(l => {
+			const [sha, short, author, authoredAt, ...subject] = l.split('\t');
 			return { sha, short, author, date: authoredAt.slice(0, 10), subject: subject.join('\t'), paths: git(['show', '--format=', '--name-only', sha]).split('\n').filter(Boolean) };
 		});
 	const mergeCount = Number(git(['rev-list', '--count', ...refs, `--since=${report.since}`, `--until=${report.until}`, '--merges']));
-	const counts = new Map(commits.map(commit => [commit.author, commits.filter(other => other.author === commit.author).length]));
+	const counts = new Map(commits.map(c => [c.author, commits.filter(o => o.author === c.author).length]));
 	const srcs = [
 		`Refs: ${refs.join(', ')}`,
 		`Window: ${report.since} through ${report.until} (${report.timezone})`,
@@ -532,16 +532,16 @@ async function main() {
 		const slide = deck.slides.add();
 		slide.background.fill = colors.surface;
 		header(slide, 'The week began with visible team commitments', page, colors);
-		report.goals.slice(0, 5).forEach((goal, i) => {
+		report.goals.slice(0, 5).forEach((g, i) => {
 			const left = 58 + (i % 3) * 388;
 			const top = 164 + Math.floor(i / 3) * 226;
 			card(slide, { left, top, width: 352, height: 192 }, colors, `goal-${i}`, i === 0 ? colors.tone : colors.surface);
-			addText(slide, goal.person, { left: left + 24, top: top + 20, width: 280, height: 22 }, { fontSize: 19, color: colors.text, maxChars: 28 }, `goal-person-${i}`);
-			addText(slide, goal.goal, { left: left + 24, top: top + 58, width: 304, height: 54 }, { fontSize: 15, color: colors.muted, maxChars: 42 }, `goal-copy-${i}`);
-			addText(slide, goal.status, { left: left + 24, top: top + 140, width: 304, height: 20 }, { fontSize: 13, color: colors.muted, maxChars: 42 }, `goal-status-${i}`);
+			addText(slide, g.person, { left: left + 24, top: top + 20, width: 280, height: 22 }, { fontSize: 19, color: colors.text, maxChars: 28 }, `goal-person-${i}`);
+			addText(slide, g.goal, { left: left + 24, top: top + 58, width: 304, height: 54 }, { fontSize: 15, color: colors.muted, maxChars: 42 }, `goal-copy-${i}`);
+			addText(slide, g.status, { left: left + 24, top: top + 140, width: 304, height: 20 }, { fontSize: 13, color: colors.muted, maxChars: 42 }, `goal-status-${i}`);
 		});
 		footer(slide, 'Planning context informs the review; repo evidence remains the implementation source of truth.', page, colors);
-		notes(slide, [...srcs, ...report.goals.map(goal => `${goal.source} · ${goal.status}`)]);
+		notes(slide, [...srcs, ...report.goals.map(g => `${g.source} · ${g.status}`)]);
 		page += 1;
 	}
 	if (report.access?.columns?.length) {
@@ -549,11 +549,11 @@ async function main() {
 		const slide = deck.slides.add();
 		slide.background.fill = colors.surface;
 		header(slide, report.access.title, page, colors);
-		report.access.columns.forEach((col, i) => {
+		report.access.columns.forEach((c, i) => {
 			const left = 58 + i * 388;
 			card(slide, { left, top: 168, width: 352, height: 320 }, colors, `access-${i}`, i === 0 ? colors.tone : colors.surface);
-			addText(slide, col.title, { left: left + 26, top: 194, width: 292, height: 24 }, { fontSize: 20, color: colors.text, maxChars: 30 }, `access-title-${i}`);
-			addText(slide, col.body.join('\n'), { left: left + 26, top: 244, width: 292, height: 200 }, { fontSize: 16, color: colors.muted, maxChars: 38 }, `access-body-${i}`);
+			addText(slide, c.title, { left: left + 26, top: 194, width: 292, height: 24 }, { fontSize: 20, color: colors.text, maxChars: 30 }, `access-title-${i}`);
+			addText(slide, c.body.join('\n'), { left: left + 26, top: 244, width: 292, height: 200 }, { fontSize: 16, color: colors.muted, maxChars: 38 }, `access-body-${i}`);
 		});
 		footer(slide, report.access.footer, page, colors);
 		notes(slide, [...srcs, ...(report.access.sources ?? [])]);
@@ -595,18 +595,12 @@ async function main() {
 				`big-five-axis-${page}-${index}`,
 			);
 		}
-		plan.milestones.forEach((milestone, i) => {
+		plan.milestones.forEach((m, i) => {
 			const top = chartTop + i * 54;
-			addText(slide, wrapLines(milestone.name, 32), { left: 58, top: top + 5, width: 264, height: 38 }, { fontSize: 14, color: colors.text, maxChars: 32 }, `big-five-name-${page}-${i}`);
-			addText(
-				slide,
-				`${milestone.progress}%`,
-				{ left: 330, top: top + 5, width: 56, height: 20 },
-				{ fontSize: 14, color: colors.muted, alignment: 'right', maxChars: 5 },
-				`big-five-progress-${page}-${i}`,
-			);
+			addText(slide, wrapLines(m.name, 32), { left: 58, top: top + 5, width: 264, height: 38 }, { fontSize: 14, color: colors.text, maxChars: 32 }, `big-five-name-${page}-${i}`);
+			addText(slide, `${m.progress}%`, { left: 330, top: top + 5, width: 56, height: 20 }, { fontSize: 14, color: colors.muted, alignment: 'right', maxChars: 5 }, `big-five-progress-${page}-${i}`);
 			rule(slide, chartLeft, top + 18, chartWidth, colors.rule, `big-five-track-${page}-${i}`);
-			for (const commit of milestone.evidence)
+			for (const commit of m.evidence)
 				rect(slide, { left: timelineX(commit.date) - 1, top: top + 8, width: 3, height: 20 }, colors.secondary, 'none', `big-five-evidence-${page}-${i}-${commit.short}`);
 		});
 		rule(slide, marker, chartTop - 12, 2, colors.text, `big-five-asof-${page}`);
@@ -622,9 +616,9 @@ async function main() {
 		notes(slide, [
 			...srcs,
 			plan.source,
-			...plan.milestones.flatMap(milestone => [
-				`${milestone.name}: ${milestone.deliverables.map(i => `${i.name} — ${i.status}`).join('; ')}`,
-				...milestone.evidence.map(commit => `${commit.sha} · ${commit.date} · ${commit.subject} · ${commit.paths.join(', ')}`),
+			...plan.milestones.flatMap(m => [
+				`${m.name}: ${m.deliverables.map(i => `${i.name} — ${i.status}`).join('; ')}`,
+				...m.evidence.map(c => `${c.sha} · ${c.date} · ${c.subject} · ${c.paths.join(', ')}`),
 			]),
 		]);
 		page += 1;
@@ -638,11 +632,11 @@ async function main() {
 			[String(commits.length), 'non-merge commits'],
 			[String(counts.size), 'contributors'],
 			[String(mergeCount), 'merge commits'],
-			[String(report.contributors.flatMap(section => section.slides).filter(i => i.screenshot).length), 'verified UI captures'],
-		].forEach(([value, label], i) => {
+			[String(report.contributors.flatMap(s => s.slides).filter(i => i.screenshot).length), 'verified UI captures'],
+		].forEach(([v, l], i) => {
 			const left = 58 + i * 272;
-			addText(slide, value, { left, top: 168, width: 210, height: 54 }, { fontSize: 46, color: colors.text, maxChars: 5 }, `metric-${i}`);
-			addText(slide, label, { left, top: 226, width: 210, height: 20 }, { fontSize: 14, color: colors.muted, maxChars: 28 }, `metric-label-${i}`);
+			addText(slide, v, { left, top: 168, width: 210, height: 54 }, { fontSize: 46, color: colors.text, maxChars: 5 }, `metric-${i}`);
+			addText(slide, l, { left, top: 226, width: 210, height: 20 }, { fontSize: 14, color: colors.muted, maxChars: 28 }, `metric-label-${i}`);
 		});
 		addText(slide, report.overview.throughline, { left: 58, top: 340, width: 1120, height: 52 }, { fontSize: 20, color: colors.muted, maxChars: 106 }, 'overview-throughline');
 		footer(slide, `${commits.length} non-merge commits · ${counts.size} contributors · ${mergeCount} merges · no Netlify deploy spent`, page, colors);
@@ -681,12 +675,12 @@ async function main() {
 	const sections = report.contributors;
 	const matchedSections = new Set();
 	for (const { goal, section } of [
-		...orderedGoals.map(goal => {
-			const section = sections.find(i => i.name.toLowerCase() === goal.person.toLowerCase() || i.name.toLowerCase().startsWith(`${goal.person.toLowerCase()} `));
+		...orderedGoals.map(g => {
+			const section = sections.find(i => i.name.toLowerCase() === g.person.toLowerCase() || i.name.toLowerCase().startsWith(`${g.person.toLowerCase()} `));
 			if (section) matchedSections.add(section);
-			return { goal, section };
+			return { goal: g, section };
 		}),
-		...sections.filter(section => !matchedSections.has(section)).map(section => ({ section })),
+		...sections.filter(s => !matchedSections.has(s)).map(s => ({ section: s })),
 	]) {
 		const colors = theme();
 		if (!section || section.commitCount <= 0) {
@@ -724,12 +718,12 @@ async function main() {
 			const slide = deck.slides.add();
 			slide.background.fill = colors.surface;
 			header(slide, meeting.title ?? `${section.name} · meeting notes`, page, colors);
-			meeting.columns.forEach((col, i) => {
+			meeting.columns.forEach((c, i) => {
 				const left = 58 + (i % 2) * 582;
 				const top = 164 + Math.floor(i / 2) * 226;
 				card(slide, { left, top, width: 556, height: 192 }, colors, `meeting-${page}-${i}`, i === 0 ? colors.tone : colors.surface);
-				addText(slide, col.title, { left: left + 24, top: top + 20, width: 500, height: 22 }, { fontSize: 20, color: colors.text, maxChars: 34 }, `meeting-title-${page}-${i}`);
-				addText(slide, col.body.join('\n'), { left: left + 24, top: top + 58, width: 500, height: 112 }, { fontSize: 16, color: colors.muted, maxChars: 58 }, `meeting-body-${page}-${i}`);
+				addText(slide, c.title, { left: left + 24, top: top + 20, width: 500, height: 22 }, { fontSize: 20, color: colors.text, maxChars: 34 }, `meeting-title-${page}-${i}`);
+				addText(slide, c.body.join('\n'), { left: left + 24, top: top + 58, width: 500, height: 112 }, { fontSize: 16, color: colors.muted, maxChars: 58 }, `meeting-body-${page}-${i}`);
 			});
 			footer(slide, meeting.footer ?? 'Meeting notes provide context; GitHub and Git remain the delivery evidence.', page, colors);
 			notes(slide, [...srcs, ...(meeting.sources ?? [])]);
@@ -761,32 +755,26 @@ async function main() {
 			const chartWidth = 790;
 			const chartTop = 290;
 			const marker = chartLeft + (elapsed / 90) * chartWidth;
-			['DAY 1', 'DAY 30', 'DAY 60', 'DAY 90'].forEach((label, i) => {
+			['DAY 1', 'DAY 30', 'DAY 60', 'DAY 90'].forEach((l, i) => {
 				const x = chartLeft + (i / 3) * chartWidth;
 				rule(slide, x, chartTop - 12, 1, colors.rule, `plan-grid-${page}-${i}`);
 				addText(
 					slide,
-					label,
+					l,
 					{ left: x - (i === 3 ? 38 : 0), top: chartTop - 38, width: 44, height: 16 },
 					{ fontSize: 11, color: colors.muted, maxChars: 6, alignment: i === 3 ? 'right' : 'left' },
 					`plan-axis-${page}-${i}`,
 				);
 			});
-			plan.milestones.forEach((milestone, i) => {
+			plan.milestones.forEach((m, i) => {
 				const top = chartTop + i * 48;
-				const start = planDay(milestone.start, plan);
+				const start = planDay(m.start, plan);
 				const left = chartLeft + (start / 90) * chartWidth;
-				const width = Math.max(12, ((planDay(milestone.end, plan) - start) / 90) * chartWidth);
-				addText(slide, milestone.name, { left: 58, top: top + 7, width: 320, height: 20 }, { fontSize: 16, color: colors.text, maxChars: 40 }, `plan-name-${page}-${i}`);
-				addText(
-					slide,
-					`${milestone.progress}%`,
-					{ left: 338, top: top + 7, width: 48, height: 20 },
-					{ fontSize: 14, color: colors.muted, alignment: 'right', maxChars: 4 },
-					`plan-progress-${page}-${i}`,
-				);
+				const width = Math.max(12, ((planDay(m.end, plan) - start) / 90) * chartWidth);
+				addText(slide, m.name, { left: 58, top: top + 7, width: 320, height: 20 }, { fontSize: 16, color: colors.text, maxChars: 40 }, `plan-name-${page}-${i}`);
+				addText(slide, `${m.progress}%`, { left: 338, top: top + 7, width: 48, height: 20 }, { fontSize: 14, color: colors.muted, alignment: 'right', maxChars: 4 }, `plan-progress-${page}-${i}`);
 				rect(slide, { left, top: top + 6, width, height: 20 }, colors.tone, colors.rule, `plan-track-${page}-${i}`);
-				rect(slide, { left, top: top + 6, width: Math.max(2, width * (milestone.progress / 100)), height: 20 }, colors.secondary, 'none', `plan-complete-${page}-${i}`);
+				rect(slide, { left, top: top + 6, width: Math.max(2, width * (m.progress / 100)), height: 20 }, colors.secondary, 'none', `plan-complete-${page}-${i}`);
 			});
 			rule(slide, marker, chartTop - 52, 2, colors.secondary, `plan-asof-${page}`);
 			addText(slide, 'AS OF', { left: marker - 24, top: chartTop - 66, width: 50, height: 14 }, { fontSize: 10, color: colors.text, alignment: 'center', maxChars: 6 }, `plan-asof-label-${page}`);
@@ -798,7 +786,7 @@ async function main() {
 				`plan-legend-${page}`,
 			);
 			footer(slide, `Planning context only · ${plan.source.split(' · https://')[0]}`, page, colors);
-			notes(slide, [...srcs, plan.source, ...plan.milestones.map(milestone => `${milestone.name}: ${milestone.evidence}`)]);
+			notes(slide, [...srcs, plan.source, ...plan.milestones.map(m => `${m.name}: ${m.evidence}`)]);
 			page += 1;
 		}
 		addContributorSummary(deck, section, goal, colors, page, srcs);
@@ -829,11 +817,11 @@ async function main() {
 		const slide = deck.slides.add();
 		slide.background.fill = colors.surface;
 		header(slide, report.method.title, page, colors);
-		report.method.columns.forEach((col, i) => {
+		report.method.columns.forEach((c, i) => {
 			const left = 58 + i * 388;
 			card(slide, { left, top: 168, width: 352, height: 280 }, colors, `method-${i}`, i % 2 ? colors.surface : colors.tone);
-			addText(slide, col.title, { left: left + 26, top: 194, width: 292, height: 24 }, { fontSize: 20, color: colors.text, maxChars: 31 }, `method-title-${i}`);
-			addText(slide, col.body.join('\n'), { left: left + 26, top: 244, width: 292, height: 158 }, { fontSize: 16, color: colors.muted, maxChars: 38 }, `method-body-${i}`);
+			addText(slide, c.title, { left: left + 26, top: 194, width: 292, height: 24 }, { fontSize: 20, color: colors.text, maxChars: 31 }, `method-title-${i}`);
+			addText(slide, c.body.join('\n'), { left: left + 26, top: 244, width: 292, height: 158 }, { fontSize: 16, color: colors.muted, maxChars: 38 }, `method-body-${i}`);
 		});
 		footer(slide, report.method.footer, page, colors);
 		notes(slide, srcs);

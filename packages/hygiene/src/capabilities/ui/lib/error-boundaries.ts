@@ -27,15 +27,15 @@ const BINTEGRATIONS_S_S_U_REGEX = /\bintegrations\s*:\s*\[/u;
 /**
  * One React root that is mounted without a top-level error boundary.
  */
-export type ErrorBoundaryFinding = { file: string; line: number; column: number; message: string; fixable: boolean };
+export type ErrBoundaryFinding = { file: string; line: number; column: number; message: string; fixable: boolean };
 /**
  * Describes one JSX render call that can receive the configured boundary wrapper.
  */
 type RenderSite = { call: ts.CallExpression; expression: ts.Expression; index: number };
 const SRC_EXTS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts']);
 const FIXABLE_EXTS = new Set(['.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts']);
-const ASTRO_CONFIG = /^astro\.config\.(?:js|mjs|cjs|ts|mts|cts)$/u;
-const IGNORED_CONFIG_DIRS = new Set(['.git', '.astro', '.next', '.nuxt', '.output', '.vercel', 'coverage', 'dist', 'node_modules', 'vendor']);
+const ASTRO_CFG = /^astro\.config\.(?:js|mjs|cjs|ts|mts|cts)$/u;
+const IGNORED_CFG_DIRS = new Set(['.git', '.astro', '.next', '.nuxt', '.output', '.vercel', 'coverage', 'dist', 'node_modules', 'vendor']);
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -63,10 +63,9 @@ function exprName(expr: ts.Expression): string {
  * @return The underlying expression.
  */
 function unwrap(expr: ts.Expression): ts.Expression {
-	let current = expr;
-	while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isTypeAssertionExpression(current) || ts.isSatisfiesExpression(current) || ts.isNonNullExpression(current))
-		current = current.expression;
-	return current;
+	let curr = expr;
+	while (ts.isParenthesizedExpression(curr) || ts.isAsExpression(curr) || ts.isTypeAssertionExpression(curr) || ts.isSatisfiesExpression(curr) || ts.isNonNullExpression(curr)) curr = curr.expression;
+	return curr;
 }
 
 /**
@@ -190,8 +189,8 @@ function srcInfos(cfg: QualityCfg): { file: string; text: string; source: ts.Sou
  *
  * @return Actionable findings for unguarded client-rendered app roots.
  */
-export function errorBoundaryFindings(cfg: QualityCfg): ErrorBoundaryFinding[] {
-	const findings: ErrorBoundaryFinding[] = [];
+export function errBoundaryFindings(cfg: QualityCfg): ErrBoundaryFinding[] {
+	const findings: ErrBoundaryFinding[] = [];
 	for (const info of srcInfos(cfg)) {
 		for (const site of info.renderSites) {
 			if (isBoundaryExpr(site.expression, info.boundaries)) continue;
@@ -205,9 +204,9 @@ export function errorBoundaryFindings(cfg: QualityCfg): ErrorBoundaryFinding[] {
 			});
 		}
 	}
-	for (const file of astroConfigFiles(cfg.root)) {
+	for (const file of astroCfgFiles(cfg.root)) {
 		const text = readFileSync(file, 'utf8');
-		if (!usesReactAstroIntegration(text) || delegatesAstroConfig(file, cfg.root, text) || hasAstroBoundaryIntegration(text)) continue;
+		if (!usesReactAstroIntegration(text) || delegatesAstroCfg(file, cfg.root, text) || hasAstroBoundaryIntegration(text)) continue;
 		const integration = astroIntegrationSpecifier(file, cfg.root);
 		findings.push({
 			file,
@@ -229,7 +228,7 @@ export function errorBoundaryFindings(cfg: QualityCfg): ErrorBoundaryFinding[] {
  *
  * @return Number of source files updated.
  */
-export function fixErrorBoundaries(cfg: QualityCfg): number {
+export function fixErrBoundaries(cfg: QualityCfg): number {
 	let fixedFiles = fixAstroBoundaryIntegrations(cfg.root);
 	for (const info of srcInfos(cfg)) {
 		const unguarded = info.renderSites.filter(s => !isBoundaryExpr(s.expression, info.boundaries));
@@ -285,7 +284,7 @@ export function fixErrorBoundaries(cfg: QualityCfg): number {
  *
  * @return Repository-owned Astro config paths.
  */
-function astroConfigFiles(root: string): string[] {
+function astroCfgFiles(root: string): string[] {
 	const found: string[] = [];
 	const visit = (dir: string, depth: number): void => {
 		let entries;
@@ -296,8 +295,8 @@ function astroConfigFiles(root: string): string[] {
 		}
 		for (const entry of entries) {
 			const path = `${dir}/${entry.name}`;
-			if (entry.isFile() && ASTRO_CONFIG.test(entry.name)) found.push(path);
-			else if (entry.isDirectory() && depth < 4 && !IGNORED_CONFIG_DIRS.has(entry.name)) visit(path, depth + 1);
+			if (entry.isFile() && ASTRO_CFG.test(entry.name)) found.push(path);
+			else if (entry.isDirectory() && depth < 4 && !IGNORED_CFG_DIRS.has(entry.name)) visit(path, depth + 1);
 		}
 	};
 	visit(root, 0);
@@ -325,11 +324,11 @@ function usesReactAstroIntegration(text: string): boolean {
  *
  * @return Whether a local Astro config owns its behavior.
  */
-function delegatesAstroConfig(file: string, root: string, text: string): boolean {
+function delegatesAstroCfg(file: string, root: string, text: string): boolean {
 	const match = text.match(/\bexport\s*\{\s*default\s*\}\s*from\s*['"](\.[^'"]+)['"]/u);
 	if (!match) return false;
 	const tgt = resolve(dirname(file), match[1]!);
-	return tgt !== file && tgt.startsWith(`${root}/`) && ASTRO_CONFIG.test(basename(tgt)) && existsSync(tgt);
+	return tgt !== file && tgt.startsWith(`${root}/`) && ASTRO_CFG.test(basename(tgt)) && existsSync(tgt);
 }
 
 /**
@@ -350,13 +349,13 @@ function hasAstroBoundaryIntegration(text: string): boolean {
 /**
  * Selects an installed Astro integration exported by the package owning the config.
  *
- * @param configFile Astro config whose nearest package manifest owns dependencies.
+ * @param cfgFile Astro config whose nearest package manifest owns dependencies.
  * @param root Repository boundary for manifest and node_modules discovery.
  *
  * @return Import specifier when the declared dependency exports an installed entry.
  */
-function astroIntegrationSpecifier(configFile: string, root: string): string | undefined {
-	let packageRoot = dirname(configFile);
+function astroIntegrationSpecifier(cfgFile: string, root: string): string | undefined {
+	let packageRoot = dirname(cfgFile);
 	let packageJson: Record<string, unknown> | undefined;
 	while (packageRoot === root || packageRoot.startsWith(`${root}/`)) {
 		const manifestPath = resolve(packageRoot, 'package.json');
@@ -372,9 +371,9 @@ function astroIntegrationSpecifier(configFile: string, root: string): string | u
 		packageRoot = dirname(packageRoot);
 	}
 	if (!packageJson) return;
-	const dependencies = [packageJson.dependencies, packageJson.devDependencies, packageJson.peerDependencies].filter((value): value is Record<string, unknown> => !!value && typeof value === 'object');
+	const dependencies = [packageJson.dependencies, packageJson.devDependencies, packageJson.peerDependencies].filter((v): v is Record<string, unknown> => !!v && typeof v === 'object');
 	for (const name of ['@terra-symposium/standards-error-boundaries', '@terra-symposium/boundaries', '@terra-symposium/hygiene']) {
-		if (!dependencies.some(group => typeof group[name] === 'string')) continue;
+		if (!dependencies.some(g => typeof g[name] === 'string')) continue;
 		const parts = name.split('/');
 		let installedPath: string | undefined;
 		for (let dir = packageRoot; dir === root || dir.startsWith(`${root}/`); dir = dirname(dir)) {
@@ -406,9 +405,9 @@ function astroIntegrationSpecifier(configFile: string, root: string): string | u
  */
 function fixAstroBoundaryIntegrations(root: string): number {
 	let fixed = 0;
-	for (const file of astroConfigFiles(root)) {
+	for (const file of astroCfgFiles(root)) {
 		let text = readFileSync(file, 'utf8');
-		if (!usesReactAstroIntegration(text) || delegatesAstroConfig(file, root, text) || hasAstroBoundaryIntegration(text)) continue;
+		if (!usesReactAstroIntegration(text) || delegatesAstroCfg(file, root, text) || hasAstroBoundaryIntegration(text)) continue;
 		const specifier = astroIntegrationSpecifier(file, root);
 		if (!specifier) continue;
 		const alias = '__terraErrorBoundaryIntegration';

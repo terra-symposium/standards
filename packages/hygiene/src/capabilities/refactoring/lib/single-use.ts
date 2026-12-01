@@ -73,8 +73,8 @@ type Candidate = { file: string; source: ts.SourceFile; statement: ts.Statement;
  * @return Whether the candidate has authored TSDoc rather than a generated path comment.
  */
 const hasMeaningfulLeadingTSDoc = (candidate: Candidate): boolean =>
-	(ts.getLeadingCommentRanges(candidate.source.text, candidate.statement.getFullStart()) ?? []).some(range => {
-		const comment = candidate.source.text.slice(range.pos, range.end);
+	(ts.getLeadingCommentRanges(candidate.source.text, candidate.statement.getFullStart()) ?? []).some(r => {
+		const comment = candidate.source.text.slice(r.pos, r.end);
 		return comment.startsWith('/**') && !S_S_W_CM_JT_SX_B_REGEX.test(comment);
 	});
 /**
@@ -143,19 +143,17 @@ function singleUseIgnoreDirectives(
 				nodes.push(child);
 			});
 		}
-		for (const range of [...comments.values()].sort((left, right) => left.pos - right.pos)) {
+		for (const range of [...comments.values()].sort((l, r) => l.pos - r.pos)) {
 			if (!SINGLE_USE_IGNORE_PREFIX_REGEX.test(src.text.slice(range.pos, range.end))) continue;
 			const start = range.pos;
 			const line = src.getLineAndCharacterOfPosition(start).line + 1;
-			const attached = candidates.find(candidate => {
-				if (candidate.source !== src) return false;
+			const attached = candidates.find(c => {
+				if (c.source !== src) return false;
 				return (
-					(range.end <= candidate.statement.getStart(src) &&
-						((src.getLineAndCharacterOfPosition(candidate.statement.getStart(src)).line + 1 === line + 1 && S_REGEX.test(src.text.slice(range.end, candidate.statement.getStart(src)))) ||
-							SINGLE_USE_IGNORE_DOC_GAP_REGEX.test(src.text.slice(range.end, candidate.statement.getStart(src))))) ||
-					(src.getLineAndCharacterOfPosition(candidate.statement.getEnd()).line + 1 === line &&
-						candidate.statement.getEnd() <= start &&
-						S_REGEX.test(src.text.slice(candidate.statement.getEnd(), start)))
+					(range.end <= c.statement.getStart(src) &&
+						((src.getLineAndCharacterOfPosition(c.statement.getStart(src)).line + 1 === line + 1 && S_REGEX.test(src.text.slice(range.end, c.statement.getStart(src)))) ||
+							SINGLE_USE_IGNORE_DOC_GAP_REGEX.test(src.text.slice(range.end, c.statement.getStart(src))))) ||
+					(src.getLineAndCharacterOfPosition(c.statement.getEnd()).line + 1 === line && c.statement.getEnd() <= start && S_REGEX.test(src.text.slice(c.statement.getEnd(), start)))
 				);
 			});
 			const candidateKey = attached ? `${attached.file}:${attached.name.getStart(attached.source)}` : undefined;
@@ -237,7 +235,7 @@ export function deadCodeTypeProgram(cfg: QualityCfg): ts.Program {
  * @return `true` when the file is in scope for the single-use rule.
  */
 function inSingleUseScope(cfg: QualityCfg, file: string): boolean {
-	if (file.split(sep).some(part => part === 'node_modules' || part === '.pnpm')) return false;
+	if (file.split(sep).some(p => p === 'node_modules' || p === '.pnpm')) return false;
 	return [...cfg.sourceRoots, ...(cfg.includeRoots ?? [])].some(r => file === r || file.startsWith(`${r}${sep}`));
 }
 
@@ -252,16 +250,16 @@ function inSingleUseScope(cfg: QualityCfg, file: string): boolean {
  */
 function collect(cfg: QualityCfg, program: ts.Program, checker: ts.TypeChecker): { candidates: Candidate[]; references: Map<ts.Symbol, Ref[]> } {
 	const candidates: Candidate[] = [];
-	const declarationByLocation = new Map<string, Candidate>();
+	const decByLocation = new Map<string, Candidate>();
 	const refs = new Map<ts.Symbol, Ref[]>();
-	const scopedSrcs = program.getSourceFiles().filter(src => {
-		if (src.isDeclarationFile || !C_M_JS_JSX_TS_TSX_REGEX.test(src.fileName) || !inSingleUseScope(cfg, src.fileName)) return false;
-		return !(cfg.singleUse?.skippedDirectories ?? []).some(skipped => {
-			const normalized = normalize(skipped.replaceAll('\\', '/'));
+	const scopedSrcs = program.getSourceFiles().filter(s => {
+		if (s.isDeclarationFile || !C_M_JS_JSX_TS_TSX_REGEX.test(s.fileName) || !inSingleUseScope(cfg, s.fileName)) return false;
+		return !(cfg.singleUse?.skippedDirectories ?? []).some(s => {
+			const normalized = normalize(s.replaceAll('\\', '/'));
 			if (!normalized || normalized === '.') return false;
-			if (!normalized.includes(sep)) return basename(src.fileName) === normalized || src.fileName.split(sep).includes(normalized);
+			if (!normalized.includes(sep)) return basename(s.fileName) === normalized || s.fileName.split(sep).includes(normalized);
 			const skippedPath = resolve(cfg.root, normalized);
-			return src.fileName === skippedPath || src.fileName.startsWith(`${skippedPath}${sep}`);
+			return s.fileName === skippedPath || s.fileName.startsWith(`${skippedPath}${sep}`);
 		});
 	});
 	reportProgress('Single-use declaration scan:', 0, scopedSrcs.length);
@@ -306,13 +304,13 @@ function collect(cfg: QualityCfg, program: ts.Program, checker: ts.TypeChecker):
 				kind: ts.isTypeAliasDeclaration(statement) ? 'type' : ts.isInterfaceDeclaration(statement) ? 'interface' : ts.isFunctionDeclaration(statement) ? 'function' : 'variable',
 			} satisfies Candidate;
 			candidates.push(candidate);
-			declarationByLocation.set(`${source.fileName}:${name.getStart(source)}`, candidate);
+			decByLocation.set(`${source.fileName}:${name.getStart(source)}`, candidate);
 			ts.forEachChild(node, visitCandidates);
 		};
 		visitCandidates(source);
 	}
 	const candidateSymbols = new Set(candidates.map(c => c.symbol));
-	const refSrcs = program.getSourceFiles().filter(src => !src.isDeclarationFile && inSingleUseScope(cfg, src.fileName) && C_M_JS_JSX_TS_TSX_REGEX.test(src.fileName));
+	const refSrcs = program.getSourceFiles().filter(s => !s.isDeclarationFile && inSingleUseScope(cfg, s.fileName) && C_M_JS_JSX_TS_TSX_REGEX.test(s.fileName));
 	const requiredExports = new Map<ts.Symbol, ts.Symbol>();
 	for (const src of refSrcs) {
 		const visitRequires = (node: ts.Node): void => {
@@ -371,7 +369,7 @@ function collect(cfg: QualityCfg, program: ts.Program, checker: ts.TypeChecker):
 				);
 				const candidateSymbol = symbol && (candidateSymbols.has(symbol) ? symbol : requiredExports.get(symbol));
 				if (!importUse && candidateSymbol) {
-					if (!declarationByLocation.has(`${src.fileName}:${node.getStart(src)}`)) refs.set(candidateSymbol, [...(refs.get(candidateSymbol) ?? []), { file: src.fileName, source: src, node }]);
+					if (!decByLocation.has(`${src.fileName}:${node.getStart(src)}`)) refs.set(candidateSymbol, [...(refs.get(candidateSymbol) ?? []), { file: src.fileName, source: src, node }]);
 				}
 			}
 			ts.forEachChild(node, visit);
@@ -390,9 +388,9 @@ function collect(cfg: QualityCfg, program: ts.Program, checker: ts.TypeChecker):
  * @return Type references excluding the declaration and import syntax itself.
  */
 function typeRefs(candidate: Candidate, refs: Map<ts.Symbol, Ref[]>): Ref[] {
-	return (refs.get(candidate.symbol) ?? []).filter(ref => {
-		const tgt = refTgt(ref.node);
-		return !isExportSpecifierRef(ref) && (ts.isTypeReferenceNode(tgt) || ts.isExpressionWithTypeArguments(tgt));
+	return (refs.get(candidate.symbol) ?? []).filter(r => {
+		const tgt = refTgt(r.node);
+		return !isExportSpecifierRef(r) && (ts.isTypeReferenceNode(tgt) || ts.isExpressionWithTypeArguments(tgt));
 	});
 }
 
@@ -406,7 +404,7 @@ function typeRefs(candidate: Candidate, refs: Map<ts.Symbol, Ref[]>): Ref[] {
  */
 function astroConsumersFor(cfg: QualityCfg, program: ts.Program): Set<string> {
 	const checker = program.getTypeChecker();
-	const astroFiles = srcFiles({ ...cfg, extensions: [...new Set([...cfg.extensions, '.astro'])] }).filter(path => path.endsWith('.astro'));
+	const astroFiles = srcFiles({ ...cfg, extensions: [...new Set([...cfg.extensions, '.astro'])] }).filter(p => p.endsWith('.astro'));
 	const signature = astroFiles
 		.map(f => {
 			const stats = statSync(f);
@@ -444,8 +442,8 @@ function astroConsumersFor(cfg: QualityCfg, program: ts.Program): Set<string> {
 				if (ts.isNamedImports(bindings)) {
 					for (const imported of bindings.elements) if (isUsed(imported.name)) consumers.add(`${resolved}\u0000${(imported.propertyName ?? imported.name).text}`);
 				} else if (isUsed(bindings.name)) {
-					const moduleSource = program.getSourceFile(resolved);
-					const moduleSymbol = moduleSource && checker.getSymbolAtLocation(moduleSource);
+					const moduleSrc = program.getSourceFile(resolved);
+					const moduleSymbol = moduleSrc && checker.getSymbolAtLocation(moduleSrc);
 					for (const exported of moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : []) consumers.add(`${resolved}\u0000${exported.name}`);
 				}
 			}
@@ -469,7 +467,7 @@ function hasAstroConsumer(candidate: Candidate, consumers: Set<string>, checker:
 	if (consumers.has(`${candidate.file}\u0000${candidate.name.text}`)) return true;
 	if (!consumers.has(`${candidate.file}\u0000default`)) return false;
 	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
-	return Boolean(moduleSymbol && checker.getExportsOfModule(moduleSymbol).some(exported => exported.name === 'default' && canonical(checker, exported) === candidate.symbol));
+	return Boolean(moduleSymbol && checker.getExportsOfModule(moduleSymbol).some(e => e.name === 'default' && canonical(checker, e) === candidate.symbol));
 }
 
 /**
@@ -484,7 +482,7 @@ function hasAstroConsumer(candidate: Candidate, consumers: Set<string>, checker:
 function isCfgdPublicContract(cfg: QualityCfg, candidate: Candidate, checker: ts.TypeChecker): boolean {
 	if (!cfg.frameworkEntryExports?.[relative(cfg.root, candidate.file).split(sep).join('/')]?.includes(candidate.name.text)) return false;
 	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
-	const exported = moduleSymbol && checker.getExportsOfModule(moduleSymbol).find(symbol => symbol.name === candidate.name.text);
+	const exported = moduleSymbol && checker.getExportsOfModule(moduleSymbol).find(s => s.name === candidate.name.text);
 	return Boolean(exported && canonical(checker, exported) === candidate.symbol);
 }
 
@@ -498,7 +496,7 @@ function isCfgdPublicContract(cfg: QualityCfg, candidate: Candidate, checker: ts
  */
 function isModuleExport(candidate: Candidate, checker: ts.TypeChecker): boolean {
 	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
-	return Boolean(moduleSymbol && checker.getExportsOfModule(moduleSymbol).some(exported => canonical(checker, exported) === candidate.symbol));
+	return Boolean(moduleSymbol && checker.getExportsOfModule(moduleSymbol).some(e => canonical(checker, e) === candidate.symbol));
 }
 
 /**
@@ -513,7 +511,7 @@ function isModuleExport(candidate: Candidate, checker: ts.TypeChecker): boolean 
  */
 function isPackageEntryExport(cfg: QualityCfg, candidate: Candidate, checker: ts.TypeChecker, program: ts.Program): boolean {
 	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
-	const exported = moduleSymbol && checker.getExportsOfModule(moduleSymbol).find(symbol => symbol.name === candidate.name.text);
+	const exported = moduleSymbol && checker.getExportsOfModule(moduleSymbol).find(s => s.name === candidate.name.text);
 	if (!exported || canonical(checker, exported) !== candidate.symbol) return false;
 	for (let dir = dirname(candidate.file); dir.startsWith(cfg.root); dir = dirname(dir)) {
 		const manifestPath = join(dir, 'package.json');
@@ -523,17 +521,17 @@ function isPackageEntryExport(cfg: QualityCfg, candidate: Candidate, checker: ts
 			const tgts: string[] = [];
 			const pending: unknown[] = [manifest.exports];
 			while (pending.length) {
-				const value = pending.pop();
-				if (typeof value === 'string') tgts.push(value);
-				else if (Array.isArray(value)) pending.push(...value);
-				else if (value && typeof value === 'object') pending.push(...Object.values(value));
+				const val = pending.pop();
+				if (typeof val === 'string') tgts.push(val);
+				else if (Array.isArray(val)) pending.push(...val);
+				else if (val && typeof val === 'object') pending.push(...Object.values(val));
 			}
 			if (tgts.length === 0) tgts.push(...[manifest.main, manifest.module, manifest.types, manifest.typings].filter((v): v is string => Boolean(v)));
 			for (const tgt of tgts) {
 				const norm = tgt.replace(/^\.\//, '').replace(/\.(?:m|c)?(?:js|jsx|ts|tsx|d\.ts)$/, '');
 				if (norm === relative(dir, candidate.file).split(sep).join('/').replace(C_M_JS_JSX_TS_TSX_REGEX, '')) return true;
-				const tsconfigPath = [join(dir, 'tsconfig.json'), join(dir, 'config/tsconfig.json'), join(cfg.configRoot ?? join(cfg.root, 'config'), 'tsconfig.json')].find(path =>
-					statSync(path, { throwIfNoEntry: false })?.isFile(),
+				const tsconfigPath = [join(dir, 'tsconfig.json'), join(dir, 'config/tsconfig.json'), join(cfg.configRoot ?? join(cfg.root, 'config'), 'tsconfig.json')].find(p =>
+					statSync(p, { throwIfNoEntry: false })?.isFile(),
 				);
 				if (!tsconfigPath) continue;
 				const parsed = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
@@ -550,12 +548,12 @@ function isPackageEntryExport(cfg: QualityCfg, candidate: Candidate, checker: ts
 					return true;
 				const entryOutput = relative(outDir, resolve(dir, norm)).split(sep).join('/');
 				if (entryOutput === '..' || entryOutput.startsWith('../')) continue;
-				const entrySrc = program.getSourceFiles().find(src => {
-					const entryPath = relative(rootDir, src.fileName).replace(C_M_JS_JSX_TS_TSX_REGEX, '').split(sep).join('/');
+				const entrySrc = program.getSourceFiles().find(s => {
+					const entryPath = relative(rootDir, s.fileName).replace(C_M_JS_JSX_TS_TSX_REGEX, '').split(sep).join('/');
 					return entryPath === entryOutput || entryPath === `${entryOutput === '.' ? '' : entryOutput}/index`;
 				});
 				const entrySymbol = entrySrc && checker.getSymbolAtLocation(entrySrc);
-				if (entrySymbol && checker.getExportsOfModule(entrySymbol).some(entryExport => canonical(checker, entryExport) === candidate.symbol)) return true;
+				if (entrySymbol && checker.getExportsOfModule(entrySymbol).some(e => canonical(checker, e) === candidate.symbol)) return true;
 			}
 			return false;
 		} catch {
@@ -600,23 +598,17 @@ function isRequiredLifecycleVal(candidate: Candidate, use: Ref): boolean {
  */
 function isEagerGlobBinding(candidate: Candidate): boolean {
 	if (candidate.kind !== 'variable' || !ts.isVariableStatement(candidate.statement)) return false;
-	const declaration = candidate.statement.declarationList.declarations.find(item => ts.isIdentifier(item.name) && item.name.getStart(candidate.source) === candidate.name.getStart(candidate.source));
-	if (!declaration?.initializer) return false;
-	const init = unwrapExpr(declaration.initializer);
+	const dec = candidate.statement.declarationList.declarations.find(i => ts.isIdentifier(i.name) && i.name.getStart(candidate.source) === candidate.name.getStart(candidate.source));
+	if (!dec?.initializer) return false;
+	const init = unwrapExpr(dec.initializer);
 	if (!ts.isCallExpression(init) || !ts.isPropertyAccessExpression(init.expression) || init.expression.name.text !== 'glob') return false;
 	const meta = init.expression.expression;
 	if (!ts.isMetaProperty(meta) || meta.keywordToken !== ts.SyntaxKind.ImportKeyword || meta.name.text !== 'meta') return false;
-	const options = init.arguments[1];
+	const opts = init.arguments[1];
 	return Boolean(
-		options &&
-		ts.isObjectLiteralExpression(options) &&
-		options.properties.some(
-			property =>
-				ts.isPropertyAssignment(property) &&
-				(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
-				property.name.text === 'eager' &&
-				property.initializer.kind === ts.SyntaxKind.TrueKeyword,
-		),
+		opts &&
+		ts.isObjectLiteralExpression(opts) &&
+		opts.properties.some(p => ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && p.name.text === 'eager' && p.initializer.kind === ts.SyntaxKind.TrueKeyword),
 	);
 }
 
@@ -655,21 +647,21 @@ function hasImportedTypeAnnotation(candidate: Candidate, checker: ts.TypeChecker
  */
 function hasCallSensitiveTypeAnnotation(candidate: Candidate, checker: ts.TypeChecker, ref: Ref): boolean {
 	if (candidate.kind !== 'variable' || !ts.isVariableDeclaration(candidate.name.parent) || !candidate.name.parent.type) return false;
-	let value: ts.Expression = ref.node;
+	let val: ts.Expression = ref.node;
 	while (
-		ts.isParenthesizedExpression(value.parent) ||
-		ts.isAsExpression(value.parent) ||
-		ts.isTypeAssertionExpression(value.parent) ||
-		ts.isNonNullExpression(value.parent) ||
-		ts.isSatisfiesExpression(value.parent)
+		ts.isParenthesizedExpression(val.parent) ||
+		ts.isAsExpression(val.parent) ||
+		ts.isTypeAssertionExpression(val.parent) ||
+		ts.isNonNullExpression(val.parent) ||
+		ts.isSatisfiesExpression(val.parent)
 	) {
-		value = value.parent;
+		val = val.parent;
 	}
-	const parent = value.parent;
-	const call = (ts.isCallExpression(parent) && parent.arguments.includes(value)) || (ts.isNewExpression(parent) && parent.arguments?.includes(value)) ? parent : undefined;
+	const parent = val.parent;
+	const call = (ts.isCallExpression(parent) && parent.arguments.includes(val)) || (ts.isNewExpression(parent) && parent.arguments?.includes(val)) ? parent : undefined;
 	if (!call) return false;
 	const signatures = checker.getSignaturesOfType(checker.getTypeAtLocation(call.expression), ts.SignatureKind.Call);
-	return signatures.length > 1 || signatures.some(signature => Boolean(signature.typeParameters?.length));
+	return signatures.length > 1 || signatures.some(s => Boolean(s.typeParameters?.length));
 }
 
 /**
@@ -687,8 +679,8 @@ function crossFileTypeSafe(candidate: Candidate, ref: Ref, checker: ts.TypeCheck
 
 	const visit = (node: ts.Node): void => {
 		if (ts.isTypeReferenceNode(node)) {
-			const declaration = checker.getSymbolAtLocation(node.typeName)?.declarations?.[0];
-			if (declaration && !ts.isTypeParameterDeclaration(declaration) && declaration.getSourceFile().fileName !== ref.file && declaration.getSourceFile().isDeclarationFile === false) s = false;
+			const dec = checker.getSymbolAtLocation(node.typeName)?.declarations?.[0];
+			if (dec && !ts.isTypeParameterDeclaration(dec) && dec.getSourceFile().fileName !== ref.file && dec.getSourceFile().isDeclarationFile === false) s = false;
 		}
 		ts.forEachChild(node, visit);
 	};
@@ -761,8 +753,8 @@ function isStaticLiteralExpr(expr: ts.Expression): boolean {
 		return true;
 	if (ts.isPrefixUnaryExpression(node))
 		return (node.operator === ts.SyntaxKind.PlusToken || node.operator === ts.SyntaxKind.MinusToken) && (ts.isNumericLiteral(node.operand) || ts.isBigIntLiteral(node.operand));
-	if (ts.isArrayLiteralExpression(node)) return node.elements.every(el => !ts.isSpreadElement(el) && isStaticLiteralExpr(el));
-	if (ts.isObjectLiteralExpression(node)) return node.properties.every(prop => ts.isPropertyAssignment(prop) && !ts.isComputedPropertyName(prop.name) && isStaticLiteralExpr(prop.initializer));
+	if (ts.isArrayLiteralExpression(node)) return node.elements.every(e => !ts.isSpreadElement(e) && isStaticLiteralExpr(e));
+	if (ts.isObjectLiteralExpression(node)) return node.properties.every(p => ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && isStaticLiteralExpr(p.initializer));
 	return false;
 }
 
@@ -776,12 +768,12 @@ function isStaticLiteralExpr(expr: ts.Expression): boolean {
  */
 function isPlaywrightQueryReceiver(type: ts.Type, checker: ts.TypeChecker): boolean {
 	const types = checker.getApparentType(type);
-	return (types.isUnionOrIntersection() ? types.types : [types]).every(member => {
-		const symbol = member.aliasSymbol ?? member.getSymbol();
+	return (types.isUnionOrIntersection() ? types.types : [types]).every(m => {
+		const symbol = m.aliasSymbol ?? m.getSymbol();
 		return (
 			Boolean(symbol && ['Page', 'Locator', 'FrameLocator'].includes(symbol.name)) &&
-			(symbol?.declarations ?? []).some(declaration => {
-				return /\/node_modules\/(?:playwright-core|playwright|@playwright\/test)\//u.test(declaration.getSourceFile().fileName.replaceAll('\\', '/'));
+			(symbol?.declarations ?? []).some(d => {
+				return /\/node_modules\/(?:playwright-core|playwright|@playwright\/test)\//u.test(d.getSourceFile().fileName.replaceAll('\\', '/'));
 			})
 		);
 	});
@@ -836,7 +828,7 @@ function isModuleCallArg(candidate: Candidate, ref: Ref): boolean {
 	return (
 		candidate.statement.parent === candidate.source &&
 		ts.isCallExpression(call) &&
-		call.arguments.some(arg => arg === ref.node) &&
+		call.arguments.some(a => a === ref.node) &&
 		ts.isExpressionStatement(call.parent) &&
 		call.parent.parent === candidate.source
 	);
@@ -852,8 +844,8 @@ function isModuleCallArg(candidate: Candidate, ref: Ref): boolean {
 function isStaticModuleDataExpr(expr: ts.Expression): boolean {
 	const node = ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr) || ts.isTypeAssertionExpression(expr) || ts.isNonNullExpression(expr) ? expr.expression : expr;
 	if (ts.isIdentifier(node) || isStaticLiteralExpr(node)) return true;
-	if (ts.isArrayLiteralExpression(node)) return node.elements.every(el => !ts.isSpreadElement(el) && isStaticModuleDataExpr(el));
-	if (ts.isObjectLiteralExpression(node)) return node.properties.every(prop => ts.isPropertyAssignment(prop) && !ts.isComputedPropertyName(prop.name) && isStaticModuleDataExpr(prop.initializer));
+	if (ts.isArrayLiteralExpression(node)) return node.elements.every(e => !ts.isSpreadElement(e) && isStaticModuleDataExpr(e));
+	if (ts.isObjectLiteralExpression(node)) return node.properties.every(p => ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && isStaticModuleDataExpr(p.initializer));
 	return false;
 }
 
@@ -886,10 +878,7 @@ function isExclusiveDefaultExport(candidate: Candidate, checker: ts.TypeChecker,
 	if (!isAdjacentModuleDefaultExport(candidate, ref)) return false;
 	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
 	const exports = moduleSymbol && checker.getExportsOfModule(moduleSymbol);
-	return Boolean(
-		exports?.some(exported => exported.name === 'default' && canonical(checker, exported) === candidate.symbol) &&
-		!exports.some(exported => exported.name !== 'default' && canonical(checker, exported) === candidate.symbol),
-	);
+	return Boolean(exports?.some(e => e.name === 'default' && canonical(checker, e) === candidate.symbol) && !exports.some(e => e.name !== 'default' && canonical(checker, e) === candidate.symbol));
 }
 
 /**
@@ -1142,7 +1131,7 @@ function initSafeToInline(candidate: Candidate, checker: ts.TypeChecker, ref?: R
 				property.parent.properties[property.parent.properties.length - 1] === property &&
 				ts.isReturnStatement(property.parent.parent) &&
 				property.parent.parent.expression === property.parent &&
-				property.parent.properties.slice(0, -1).every(previous => ts.isPropertyAssignment(previous) && !ts.isComputedPropertyName(previous.name) && isStaticLiteralExpr(previous.initializer)) &&
+				property.parent.properties.slice(0, -1).every(p => ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && isStaticLiteralExpr(p.initializer)) &&
 				useStatement &&
 				candidateIndex >= 0 &&
 				statements?.[candidateIndex + 1] === useStatement &&
@@ -1175,36 +1164,36 @@ function initSafeToInline(candidate: Candidate, checker: ts.TypeChecker, ref?: R
 			!boundarySensitive
 		)
 			return true;
-		const sourceSymbol = ts.isIdentifier(init) ? checker.getSymbolAtLocation(init) : undefined;
-		const sourceDeclaration = sourceSymbol?.valueDeclaration;
+		const srcSymbol = ts.isIdentifier(init) ? checker.getSymbolAtLocation(init) : undefined;
+		const srcDec = srcSymbol?.valueDeclaration;
 		if (
 			!hasDynamicScope &&
 			ts.isIdentifier(init) &&
 			candidate.file === ref.file &&
 			ts.isVariableDeclaration(candidate.name.parent) &&
 			!candidate.name.parent.type &&
-			sourceSymbol &&
-			sourceSymbol !== candidate.symbol &&
-			checker.getSymbolsInScope(ref.node, ts.SymbolFlags.Value).find(symbol => symbol.name === init.text) === sourceSymbol &&
-			sourceDeclaration &&
-			ts.isVariableDeclaration(sourceDeclaration) &&
-			sourceDeclaration.getSourceFile() === candidate.source &&
-			ts.isIdentifier(sourceDeclaration.name) &&
-			ts.isVariableDeclarationList(sourceDeclaration.parent) &&
-			Boolean(sourceDeclaration.parent.flags & ts.NodeFlags.Const) &&
-			sourceDeclaration.getStart(candidate.source) < candidate.statement.getStart(candidate.source) &&
+			srcSymbol &&
+			srcSymbol !== candidate.symbol &&
+			checker.getSymbolsInScope(ref.node, ts.SymbolFlags.Value).find(s => s.name === init.text) === srcSymbol &&
+			srcDec &&
+			ts.isVariableDeclaration(srcDec) &&
+			srcDec.getSourceFile() === candidate.source &&
+			ts.isIdentifier(srcDec.name) &&
+			ts.isVariableDeclarationList(srcDec.parent) &&
+			Boolean(srcDec.parent.flags & ts.NodeFlags.Const) &&
+			srcDec.getStart(candidate.source) < candidate.statement.getStart(candidate.source) &&
 			!(ts.getLeadingCommentRanges(candidate.source.text, candidate.statement.getFullStart()) ?? []).length &&
 			!containsCommentTrivia(candidate.source, candidate.statement.getStart(candidate.source), candidate.statement.getEnd()) &&
 			checker.typeToString(checker.getTypeAtLocation(candidate.name)) === checker.typeToString(checker.getTypeAtLocation(init))
 		)
 			return true;
 	}
-	const declaration = candidate.name.parent;
-	if (ref && ts.isVariableDeclaration(declaration) && !declaration.type && isModuleCallArg(candidate, ref) && isStaticLiteralExpr(init)) return true;
+	const dec = candidate.name.parent;
+	if (ref && ts.isVariableDeclaration(dec) && !dec.type && isModuleCallArg(candidate, ref) && isStaticLiteralExpr(init)) return true;
 	if (
 		ref &&
-		ts.isVariableDeclaration(declaration) &&
-		!declaration.type &&
+		ts.isVariableDeclaration(dec) &&
+		!dec.type &&
 		isAdjacentModuleDefaultExport(candidate, ref) &&
 		isStaticModuleDataExpr(init) &&
 		!containsCommentTrivia(candidate.source, init.getFullStart(), init.getEnd()) &&
@@ -1411,7 +1400,7 @@ function findingsFromAnalysis(cfg: QualityCfg, checker: ts.TypeChecker, candidat
 		const uses = c.kind === 'type' || c.kind === 'interface' ? typeRefs(c, refs) : (refs.get(c.symbol) ?? []).filter(r => !isImportNode(r.node) && !isExportSpecifierRef(r));
 		// A package-local scan can have one consumer while the repository scan sees more.
 		// Keep that declaration's specific, reasoned marker valid when another source file consumes its exported boundary.
-		if (directive?.reason && uses.some(use => use.file !== c.file) && (uses.length > 1 || publicContract)) usedDirectives.add(directive);
+		if (directive?.reason && uses.some(u => u.file !== c.file) && (uses.length > 1 || publicContract)) usedDirectives.add(directive);
 		// A package-only scan also misses consumers outside its sole source root. The
 		// repository scan validates the same exported declaration against those consumers.
 		if (
@@ -1548,14 +1537,14 @@ function refTgt(node: ts.Identifier): ts.Node {
 /**
  * Substitutes generic arguments into an inlined type declaration.
  *
- * @param declaration Type declaration supplying the generic parameters.
+ * @param dec Type declaration supplying the generic parameters.
  * @param ref Consumer type reference carrying the concrete arguments.
  * @param type Type body to expand.
  *
  * @return Expanded type text, or `null` when generic arity does not match.
  */
-function inlineGenericType(declaration: ts.TypeAliasDeclaration | ts.InterfaceDeclaration, ref: ts.TypeReferenceNode, type: ts.TypeNode): string | null {
-	const params = declaration.typeParameters ?? [];
+function inlineGenericType(dec: ts.TypeAliasDeclaration | ts.InterfaceDeclaration, ref: ts.TypeReferenceNode, type: ts.TypeNode): string | null {
+	const params = dec.typeParameters ?? [];
 	const args = ref.typeArguments ?? [];
 	if (params.length !== args.length) return null;
 	const substitutions = new Map(params.map((p, i) => [p.name.text, args[i]!]));
@@ -1577,7 +1566,7 @@ function inlineGenericType(declaration: ts.TypeAliasDeclaration | ts.InterfaceDe
 		},
 	]);
 	try {
-		return `(${ts.createPrinter().printNode(ts.EmitHint.Unspecified, transformed.transformed[0]!, declaration.getSourceFile())})`;
+		return `(${ts.createPrinter().printNode(ts.EmitHint.Unspecified, transformed.transformed[0]!, dec.getSourceFile())})`;
 	} finally {
 		transformed.dispose();
 	}
@@ -1604,7 +1593,7 @@ function reactCreateElName(src: ts.SourceFile): string {
  *
  * @return Files whose proposed edits add TypeScript diagnostics.
  */
-export function deadCodeEditsIntroduceTypeErrors(program: ts.Program, updates: Map<string, string>): boolean {
+export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map<string, string>): boolean {
 	const files = [...updates.keys()];
 	const total = files.length * 2;
 	qualityProgress('TypeScript validation', 0, total);
@@ -1617,7 +1606,7 @@ export function deadCodeEditsIntroduceTypeErrors(program: ts.Program, updates: M
 		if (sourceFile) origDiagnostics.push(...ts.getPreEmitDiagnostics(program, sourceFile));
 		qualityProgress('TypeScript validation', fileIndex + 1, total);
 	}
-	const virtualFiles = new Map([...updates].map(([f, text]) => [f, text]));
+	const virtualFiles = new Map([...updates].map(([f, t]) => [f, t]));
 	host.getSourceFile = (fileName, langVersion, onErr, shouldCreateNewSrcFile) => {
 		const text = virtualFiles.get(fileName);
 		return text === undefined
@@ -1669,7 +1658,7 @@ export function deadCodeEditsIntroduceTypeErrors(program: ts.Program, updates: M
 		}
 		qualityProgress('TypeScript validation', files.length + fileIndex + 1, total);
 	}
-	return [...currCounts].some(([file, after]) => [...after].some(([key, count]) => count > (prevCounts.get(file)?.get(key) ?? 0)));
+	return [...currCounts].some(([f, a]) => [...a].some(([k, c]) => c > (prevCounts.get(f)?.get(k) ?? 0)));
 }
 
 /**
@@ -1682,7 +1671,7 @@ export function deadCodeEditsIntroduceTypeErrors(program: ts.Program, updates: M
  *
  * @return Number of files changed across all passes.
  */
-export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set<string>, onPass?: (pass: number, changedFiles: number) => void, finalFindings?: SingleUseFinding[]): number {
+export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>, onPass?: (pass: number, changedFiles: number) => void, finalFindings?: SingleUseFinding[]): number {
 	rejectedInlineCandidates.clear();
 	const changedFiles = new Set<string>();
 	for (let pass = 0; pass < 1000; pass++) {
@@ -1694,9 +1683,7 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 		const { directives, byCandidate: directivesByCandidate } = singleUseIgnoreDirectives(cfg, program.getSourceFiles(), candidates);
 		// hygiene-ignore single-use -- Keep the completed analysis named before selecting stale marker directives.
 		const findings = findingsFromAnalysis(cfg, checker, candidates, refs, astroConsumers, program);
-		const staleStarts = new Set(
-			findings.filter(finding => finding.name === 'single-use-ignore' && finding.autofixable).map(finding => `${finding.file}:${singleUseDirectiveFindingStarts.get(finding)}`),
-		);
+		const staleStarts = new Set(findings.filter(f => f.name === 'single-use-ignore' && f.autofixable).map(f => `${f.file}:${singleUseDirectiveFindingStarts.get(f)}`));
 		const staleEdits = new Map<string, { start: number; end: number; text: string }[]>();
 		for (const directive of directives) {
 			// hygiene-ignore single-use -- Keep this repository-relative path explicit in the stale-marker lookup.
@@ -1720,7 +1707,7 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 		if (staleEdits.size) {
 			for (const [file, fileEdits] of staleEdits) {
 				const src = readFileSync(file, 'utf8');
-				const updated = [...fileEdits].sort((a, b) => b.start - a.start).reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), src);
+				const updated = [...fileEdits].sort((a, b) => b.start - a.start).reduce((t, e) => t.slice(0, e.start) + e.text + t.slice(e.end), src);
 				if (updated !== src) {
 					writeFileSync(file, updated);
 					changedFiles.add(file);
@@ -1761,8 +1748,8 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 				if (ts.isTypeAliasDeclaration(c.statement)) return c.statement.typeParameters?.length ? null : `(${c.statement.type.getText(c.source)})`;
 				if (ts.isInterfaceDeclaration(c.statement)) {
 					if (c.statement.typeParameters?.length) return null;
-					const mems = `{ ${c.statement.members.map(member => member.getText(c.source)).join(' ')} }`;
-					const bases = c.statement.heritageClauses?.flatMap(clause => clause.types.map(type => type.getText(c.source))) ?? [];
+					const mems = `{ ${c.statement.members.map(m => m.getText(c.source)).join(' ')} }`;
+					const bases = c.statement.heritageClauses?.flatMap(l => l.types.map(t => t.getText(c.source))) ?? [];
 					return bases.length ? `(${[...bases, mems].join(' & ')})` : `(${mems})`;
 				}
 				if (ts.isFunctionDeclaration(c.statement)) {
@@ -1772,8 +1759,8 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 							ts.EmitHint.Unspecified,
 							ts.factory.createFunctionTypeNode(
 								statement.typeParameters,
-								statement.parameters.map(param =>
-									ts.factory.createParameterDeclaration(undefined, param.dotDotDotToken, param.name, param.questionToken, param.type ?? ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword)),
+								statement.parameters.map(p =>
+									ts.factory.createParameterDeclaration(undefined, p.dotDotDotToken, p.name, p.questionToken, p.type ?? ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword)),
 								),
 								statement.type ?? ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword),
 							),
@@ -1796,14 +1783,14 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 			})();
 			if (!replacement) continue;
 			const comments = (isAdjacentModuleDefaultExport(c, ref) ? [] : (ts.getLeadingCommentRanges(c.source.text, c.statement.getFullStart()) ?? []))
-				.filter((r, i, ranges) => r.end <= c.statement.getStart(c.source) && S_REGEX.test(c.source.text.slice(r.end, ranges[i + 1]?.pos ?? c.statement.getStart(c.source))))
+				.filter((r, i, a) => r.end <= c.statement.getStart(c.source) && S_REGEX.test(c.source.text.slice(r.end, a[i + 1]?.pos ?? c.statement.getStart(c.source))))
 				.filter(r => {
 					const val = c.source.text.slice(r.pos, r.end);
 					return !(S_REGEX.test(c.source.text.slice(0, r.pos)) && S_S_W_CM_JT_SX_B_REGEX.test(val)) && !/^\/\*\/{10,}/.test(val) && !/^\/\/\s*[A-Z][A-Z _-]*\s*$/.test(val);
 				})
 				.map(r => ({ start: r.pos, end: r.end, text: c.source.text.slice(r.pos, r.end) }));
 			const commentTexts = [
-				...comments.map(({ text: val }) => val).filter(val => !val.startsWith('/**')),
+				...comments.map(({ text: v }) => v).filter(v => !v.startsWith('/**')),
 				...(() => {
 					const statement = c.statement;
 					if (!ts.isVariableStatement(statement)) return [];
@@ -1825,15 +1812,15 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 				if ((!ts.isJsxOpeningElement(parent) && !ts.isJsxSelfClosingElement(parent)) || parent.tagName !== ref.node) return null;
 				const el = ts.isJsxSelfClosingElement(parent) ? parent : ts.isJsxElement(parent.parent) ? parent.parent : null;
 				if (!el) return null;
-				const props = parent.attributes.properties.map(attr => {
-					if (ts.isJsxSpreadAttribute(attr)) return `...${attr.expression.getText(ref.source)}`;
-					const name = JSON.stringify(attr.name.getText(ref.source));
-					if (!attr.initializer) return `${name}: true`;
-					if (ts.isStringLiteral(attr.initializer)) return `${name}: ${JSON.stringify(attr.initializer.text)}`;
-					if (ts.isJsxExpression(attr.initializer)) return `${name}: ${attr.initializer.expression?.getText(ref.source) ?? 'undefined'}`;
-					return `${name}: ${attr.initializer.getText(ref.source)}`;
+				const props = parent.attributes.properties.map(a => {
+					if (ts.isJsxSpreadAttribute(a)) return `...${a.expression.getText(ref.source)}`;
+					const name = JSON.stringify(a.name.getText(ref.source));
+					if (!a.initializer) return `${name}: true`;
+					if (ts.isStringLiteral(a.initializer)) return `${name}: ${JSON.stringify(a.initializer.text)}`;
+					if (ts.isJsxExpression(a.initializer)) return `${name}: ${a.initializer.expression?.getText(ref.source) ?? 'undefined'}`;
+					return `${name}: ${a.initializer.getText(ref.source)}`;
 				});
-				if (ts.isJsxElement(el) && el.children.length) props.push(`children: <>${el.children.map(child => child.getText(ref.source)).join('')}</>`);
+				if (ts.isJsxElement(el) && el.children.length) props.push(`children: <>${el.children.map(c => c.getText(ref.source)).join('')}</>`);
 				const call = `${reactCreateElName(ref.source)}(${compType ? `(${inlineReplacement} as ${compType})` : inlineReplacement}, { ${props.join(', ')} })`;
 				return { start: el.getStart(ref.source), end: el.getEnd(), text: ts.isJsxElement(el.parent) || ts.isJsxFragment(el.parent) ? `{${call}}` : call };
 			})();
@@ -1852,7 +1839,7 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 					if (!ts.isImportDeclaration(statement)) continue;
 					const bindings = statement.importClause?.namedBindings;
 					if (!bindings || !ts.isNamedImports(bindings)) continue;
-					const specifier = bindings.elements.find(el => canonical(checker, checker.getSymbolAtLocation(el.name)) === c.symbol);
+					const specifier = bindings.elements.find(e => canonical(checker, checker.getSymbolAtLocation(e.name)) === c.symbol);
 					if (!specifier) continue;
 					if (bindings.elements.length === 1) return { start: statement.getStart(ref.source), end: statement.getEnd() };
 					const idx = bindings.elements.indexOf(specifier);
@@ -1878,14 +1865,14 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 		}
 		const selected: typeof pending = [];
 		for (const candidate of pending.sort((l, r) => Number(r.nestedReference) - Number(l.nestedReference) || l.referenceLength - r.referenceLength)) {
-			if (selected.some(other => candidate.fileEdits.some(edit => other.fileEdits.some(existing => edit.file === existing.file && edit.start < existing.end && existing.start < edit.end)))) continue;
+			if (selected.some(o => candidate.fileEdits.some(e => o.fileEdits.some(e => e.file === e.file && e.start < e.end && e.start < e.end)))) continue;
 			selected.push(candidate);
 		}
 		let remaining = selected;
 		while (remaining.length) {
 			edits.clear();
 			for (const candidate of remaining) for (const edit of candidate.fileEdits) edits.set(edit.file, [...(edits.get(edit.file) ?? []), edit]);
-			for (const file of new Set(remaining.flatMap(candidate => (candidate.jsxFile ? [candidate.jsxFile] : [])))) {
+			for (const file of new Set(remaining.flatMap(c => (c.jsxFile ? [c.jsxFile] : [])))) {
 				const source = program.getSourceFile(file)!;
 				const imports = source.statements.filter(ts.isImportDeclaration);
 				const pos = imports.length ? imports[imports.length - 1]!.end : (source.statements[0]?.getStart(source) ?? 0);
@@ -1894,7 +1881,7 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 			const invalidFiles = new Set<string>();
 			for (const [file, fileEdits] of edits) {
 				const ascending = [...fileEdits].sort((a, b) => a.start - b.start || a.end - b.end);
-				if (!program.getSourceFile(file) || ascending.some((edit, i) => i > 0 && edit.end > edit.start && ascending[i - 1]!.end > ascending[i - 1]!.start && edit.start < ascending[i - 1]!.end)) {
+				if (!program.getSourceFile(file) || ascending.some((e, i) => i > 0 && e.end > e.start && ascending[i - 1]!.end > ascending[i - 1]!.start && e.start < ascending[i - 1]!.end)) {
 					invalidFiles.add(file);
 					continue;
 				}
@@ -1902,7 +1889,7 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 					(
 						ts.createSourceFile(
 							file,
-							ascending.reverse().reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), readFileSync(file, 'utf8')),
+							ascending.reverse().reduce((t, e) => t.slice(0, e.start) + e.text + t.slice(e.end), readFileSync(file, 'utf8')),
 							ts.ScriptTarget.Latest,
 							true,
 							file.endsWith('.tsx') || file.endsWith('.jsx') ? ts.ScriptKind.TSX : file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS,
@@ -1912,7 +1899,7 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
 					invalidFiles.add(file);
 			}
 			if (!invalidFiles.size) break;
-			const rejected = remaining.filter(c => c.fileEdits.some(edit => invalidFiles.has(edit.file)) || (c.jsxFile && invalidFiles.has(c.jsxFile)));
+			const rejected = remaining.filter(c => c.fileEdits.some(e => invalidFiles.has(e.file)) || (c.jsxFile && invalidFiles.has(c.jsxFile)));
 			for (const candidate of rejected)
 				rejectedInlineCandidates.set(
 					candidate.candidateKey,
@@ -1962,5 +1949,5 @@ export function fixSingleUseDeclarations(cfg: QualityCfg, changedFileNames?: Set
  * @return Number of files containing edits.
  */
 export function fixSingleUseTypes(cfg: QualityCfg): number {
-	return fixSingleUseDeclarations(cfg);
+	return fixSingleUseDecs(cfg);
 }

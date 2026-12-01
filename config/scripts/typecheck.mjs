@@ -1,6 +1,7 @@
 /**
  * config/scripts/typecheck.mjs
  */
+
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
@@ -22,8 +23,8 @@ const ignoredDirs = new Set(['.git', '.next', '.nuxt', '.turbo', '.vercel', '.vi
  */
 function childDirs(dir) {
 	return readdirSync(dir, { withFileTypes: true })
-		.filter(entry => entry.isDirectory() && !ignoredDirs.has(entry.name))
-		.map(entry => join(dir, entry.name));
+		.filter(e => e.isDirectory() && !ignoredDirs.has(e.name))
+		.map(e => join(dir, e.name));
 }
 
 /**
@@ -36,10 +37,10 @@ function childDirs(dir) {
 function hasTypeScriptSrc(dir) {
 	const pending = [dir];
 	while (pending.length) {
-		const current = pending.pop();
-		for (const entry of readdirSync(current, { withFileTypes: true })) {
+		const curr = pending.pop();
+		for (const entry of readdirSync(curr, { withFileTypes: true })) {
 			if (entry.isDirectory()) {
-				if (!ignoredDirs.has(entry.name)) pending.push(join(current, entry.name));
+				if (!ignoredDirs.has(entry.name)) pending.push(join(curr, entry.name));
 			} else if (/\.(?:[cm]?tsx?|astro)$/u.test(entry.name) && !/\.d\.ts$/u.test(entry.name)) return true;
 		}
 	}
@@ -53,7 +54,7 @@ function hasTypeScriptSrc(dir) {
  *
  * @return Sorted workspace commands ready to run.
  */
-export function discoverTypecheckTargets(repoRoot = root) {
+export function discoverTypecheckTgts(repoRoot = root) {
 	const tgts = [];
 	for (const group of ['packages', 'apps']) {
 		const groupRoot = join(repoRoot, group);
@@ -62,7 +63,7 @@ export function discoverTypecheckTargets(repoRoot = root) {
 			const manifestPath = join(dir, 'package.json');
 			if (!statSync(manifestPath, { throwIfNoEntry: false })?.isFile()) continue;
 			const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-			const tsconfigPath = [join(dir, 'config', 'tsconfig.json'), join(dir, 'tsconfig.json')].find(path => statSync(path, { throwIfNoEntry: false })?.isFile());
+			const tsconfigPath = [join(dir, 'config', 'tsconfig.json'), join(dir, 'tsconfig.json')].find(p => statSync(p, { throwIfNoEntry: false })?.isFile());
 			if (!tsconfigPath && !hasTypeScriptSrc(dir)) continue;
 			if (!tsconfigPath) throw new Error(`${relative(repoRoot, dir)} has TypeScript source but no tsconfig.json`);
 			if (typeof manifest.scripts?.typecheck !== 'string' || !manifest.scripts.typecheck.trim())
@@ -70,7 +71,7 @@ export function discoverTypecheckTargets(repoRoot = root) {
 			tgts.push({ directory: dir, name: manifest.name ?? relative(repoRoot, dir), script: 'typecheck' });
 		}
 	}
-	return tgts.sort((left, right) => left.directory.localeCompare(right.directory));
+	return tgts.sort((l, r) => l.directory.localeCompare(r.directory));
 }
 
 /**
@@ -82,7 +83,7 @@ export function discoverTypecheckTargets(repoRoot = root) {
  *
  * @return Zero when every workspace passes, otherwise the first nonzero status.
  */
-export function runTypecheckTargets(tgts, repoRoot = root, spawn = spawnSync) {
+export function runTypecheckTgts(tgts, repoRoot = root, spawn = spawnSync) {
 	for (const tgt of tgts) {
 		const result = spawn('pnpm', ['--dir', relative(repoRoot, tgt.directory), 'run', tgt.script], { cwd: repoRoot, stdio: 'inherit' });
 		if (result.error) throw result.error;
@@ -101,9 +102,9 @@ export function runTypecheckTargets(tgts, repoRoot = root, spawn = spawnSync) {
  * @return Zero when all projects pass, or the failing child exit status.
  */
 export function main(repoRoot = root, spawn = spawnSync) {
-	const tgts = discoverTypecheckTargets(repoRoot);
+	const tgts = discoverTypecheckTgts(repoRoot);
 	if (!tgts.length) throw new Error('No TypeScript workspaces with typecheck scripts were discovered.');
-	const status = runTypecheckTargets(tgts, repoRoot, spawn);
+	const status = runTypecheckTgts(tgts, repoRoot, spawn);
 	if (status) process.exitCode = status;
 	return status;
 }
