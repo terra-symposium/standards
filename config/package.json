@@ -10,7 +10,7 @@
 			"endpoint": "https://terrasymposium.com/api/error-report",
 			"site": "standards"
 		},
-		"description": "Documentation for shared Terra Symposium packages and tools.",
+		"description": "Development maintenance packages and tools.",
 		"site": "https://standards-docs.netlify.app",
 		"out": "dist/docs"
 	},

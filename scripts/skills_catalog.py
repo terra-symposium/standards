@@ -13,9 +13,7 @@ from pathlib import Path
 import yaml
 
 DESKTOP = Path(__file__).resolve().parents[3]
-SITE_OUTPUT = (
-    Path(__file__).resolve().parents[1] / "docs/0-contributing/4-skills/catalog.mdx"
-)
+SITE_OUTPUT = Path(__file__).resolve().parents[1] / "README.md"
 ROOTS = ("contracting", "personal", "terra-symposium")
 
 
@@ -181,7 +179,11 @@ def generate() -> tuple[str, dict[Path, list[tuple[str, str, str]]]]:
     for repo in repositories():
         base = github_base(repo)
         local_entries[repo] = []
-        for path in sorted((repo / "docs").rglob("SKILL.md")):
+        skill_files = {
+            *((repo / "docs").rglob("SKILL.md")),
+            *((repo / "docs").rglob("_SKILL.md")),
+        }
+        for path in sorted(skill_files):
             if any(part in path.parts for part in ("node_modules", "dist")):
                 continue
             source = path.read_text()
@@ -204,54 +206,16 @@ def generate() -> tuple[str, dict[Path, list[tuple[str, str, str]]]]:
             )
             local_entries[repo].append((name, description, relative))
     lines = [
-        "# Agent skill catalog",
+        "### Catalog",
         "",
-        (
-            "This inventory is generated from repository "
-            "Docs pages marked `skill: true`."
-        ),
-        (
-            "Edit the owning Docs page, then run `pnpm run skills:catalog` from "
-            "Standards to refresh the central inventory and Standards-local list. "
-            "Use `python3 scripts/skills_catalog.py --all-repositories` only "
-            "when refreshing every repository-local list is intended."
-        ),
-        "Shared Standards skills are also packaged in the Terra skills plugin.",
+        "This inventory is generated from repository Docs pages marked `skill: true`.",
         "",
-        "## Install shared skills locally",
-        "",
-        (
-            "From Standards, run `pnpm run skills:package`, then add its repository "
-            "marketplace:"
-        ),
-        "",
-        "```sh",
-        "codex plugin marketplace add /absolute/path/to/standards",
-        "codex plugin add terra-skills@terra-skills-local",
-        "```",
-        "",
-        (
-            "The versioned plugin is built from Docs-authored generated "
-            "`.agents/skills/` files "
-            "into `dist/`."
-        ),
-        (
-            "The local marketplace uses that generated bundle. Rebuild and refresh "
-            "it after edits."
-        ),
-        (
-            "Cloud availability requires publishing the plugin to a workspace or "
-            "reachable marketplace."
-        ),
-        "",
-        "| Repository | Skill | Use it for | Canonical source | Availability |",
-        "| --- | --- | --- | --- | --- |",
+        "| Skill | Use it for |",
+        "| --- | --- |",
     ]
     for repo_name, name, description, relative, link, _related_files in sorted(entries):
-        availability = "Plugin and Standards" if repo_name == "standards" else repo_name
         lines.append(
-            f"| {repo_name} | {name} | {description.replace('|', '/')} | "
-            f"[{relative}]({link}) | {availability} |"
+            f"| [{repo_name} / {name}]({link}) | {description.replace('|', '/')} |"
         )
     lines.extend(
         [
@@ -332,11 +296,13 @@ if __name__ == "__main__":
         rendered, local_entries = generate()
     except ValueError as error:
         sys.exit(str(error))
-    site = (
-        "---\ntitle: Agent skill catalog\n"
-        "description: Find canonical agent workflows across the Desktop "
-        "repositories.\n---\n\n" + rendered
+    existing_site = SITE_OUTPUT.read_text() if SITE_OUTPUT.exists() else ""
+    marker = re.compile(
+        r"(?<=<!-- SKILLS CATALOG START -->\n)[\s\S]*?(?=<!-- SKILLS CATALOG END -->)"
     )
+    if not marker.search(existing_site):
+        sys.exit(f"Missing generated skill catalog markers in {SITE_OUTPUT}")
+    site = marker.sub("\n" + rendered + "\n", existing_site)
     if args.all_repositories and args.repos:
         sys.exit("Do not combine --all-repositories with --repo")
     requested_repositories = args.repos or ["standards"]
