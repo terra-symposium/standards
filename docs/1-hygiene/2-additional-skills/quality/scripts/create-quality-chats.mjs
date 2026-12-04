@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * docs/1-hygiene/quality/scripts/create-quality-chats.mjs
+ * docs/1-hygiene/2-additional-skills/quality/scripts/create-quality-chats.mjs
+ * Creates isolated Codex chats for repository quality work.
  */
 
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import { spawn, spawnSync } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';

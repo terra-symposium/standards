@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/formatting/run-formatting.test.mjs
+ * Verifies formatter execution, file selection, and reported failures.
  */
 
 /*//////////////////////////////////////////////////
@@ -12,7 +13,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { runFormatting } from '../../../dist/capabilities/formatting/lib/run-formatting.js';
+import { runFmt } from '../../../dist/capabilities/formatting/lib/run-formatting.js';
 
 /*//////////////////////////////////////////////////
 TESTS
@@ -26,7 +27,15 @@ test('format fix leaves source unchanged when Prettier is unavailable', t => {
 	const orig = 'export const config = {\n\tenabled: true,\n\toptions: {\n\t\tmode: "safe"\n\t}\n};\n';
 	writeFileSync(src, orig);
 	// hygiene-ignore single-use -- Capture the command exit status before asserting its output and side effects.
-	const status = runFormatting({ root, sourceRoots: [join(root, 'src')], extensions: ['.ts'], tools: { prettier: 'prettier-that-does-not-exist' } }, { fix: true });
+	const status = runFmt(
+		{
+			root,
+			sourceRoots: [join(root, 'src')],
+			extensions: ['.ts'],
+			tools: { prettier: 'prettier-that-does-not-exist' },
+		},
+		{ fix: true },
+	);
 	assert.notEqual(status, 0);
 	assert.equal(readFileSync(src, 'utf8'), orig);
 });
@@ -42,7 +51,15 @@ test('format fix restores source when Prettier rejects a candidate', t => {
 	writeFileSync(prettier, '#!/usr/bin/env node\nif (process.argv.includes("--version")) process.stdout.write("prettier 3\\n");\nelse process.exit(2);\n');
 	chmodSync(prettier, 0o755);
 	// hygiene-ignore single-use -- Capture the command exit status before asserting its output and side effects.
-	const status = runFormatting({ root, sourceRoots: [join(root, 'src')], extensions: ['.ts'], tools: { prettier } }, { fix: true });
+	const status = runFmt(
+		{
+			root,
+			sourceRoots: [join(root, 'src')],
+			extensions: ['.ts'],
+			tools: { prettier },
+		},
+		{ fix: true },
+	);
 	assert.equal(status, 2);
 	assert.equal(readFileSync(src, 'utf8'), orig);
 });
@@ -64,7 +81,15 @@ test('format checking includes configured Astro sources', t => {
 	);
 	chmodSync(prettier, 0o755);
 	// hygiene-ignore single-use -- Capture the command exit status before asserting its output and side effects.
-	const status = runFormatting({ root, sourceRoots: [src], extensions: ['.ts', '.astro'], tools: { prettier } }, { fix: true });
+	const status = runFmt(
+		{
+			root,
+			sourceRoots: [src],
+			extensions: ['.ts', '.astro'],
+			tools: { prettier },
+		},
+		{ fix: true },
+	);
 	assert.equal(status, 0);
 	const invocations = readFileSync(marker, 'utf8')
 		.trim()
@@ -94,7 +119,7 @@ test('formatting preserves generated source files while formatting authored sour
 	);
 	chmodSync(prettier, 0o755);
 	// hygiene-ignore single-use -- Capture the command exit status before asserting its output and side effects.
-	const status = runFormatting({ root, sourceRoots: [src], extensions: ['.js'], tools: { prettier } }, { fix: true });
+	const status = runFmt({ root, sourceRoots: [src], extensions: ['.js'], tools: { prettier } }, { fix: true });
 	assert.equal(status, 0);
 	const args = readFileSync(marker, 'utf8')
 		.trim()
@@ -117,7 +142,7 @@ test('format fix separates uppercase section comments from preceding code', t =>
 	writeFileSync(prettier, '#!/usr/bin/env node\nif (process.argv.includes("--version")) process.stdout.write("prettier 3\\n");\n');
 	chmodSync(prettier, 0o755);
 	// hygiene-ignore single-use -- Capture the command exit status before asserting its output and side effects.
-	const result = runFormatting({ root, sourceRoots: [src], extensions: ['.ts'], tools: { prettier } }, { fix: true });
+	const result = runFmt({ root, sourceRoots: [src], extensions: ['.ts'], tools: { prettier } }, { fix: true });
 	assert.equal(result, 0);
 	assert.equal(readFileSync(file, 'utf8'), 'const ready = true;\n\n// HANDLERS\nconst handle = () => ready;\nvoid handle;\n');
 });
@@ -132,7 +157,8 @@ test('format fix finds section comments after JSX in TSX files', t => {
 	writeFileSync(file, 'function View() {\n  const view = <div />;\n  const finish = () => true;\n  // RENDER\n  return <>{finish()}</>;\n}\n');
 	writeFileSync(prettier, '#!/usr/bin/env node\nif (process.argv.includes("--version")) process.stdout.write("prettier 3\\n");\n');
 	chmodSync(prettier, 0o755);
-	const result = runFormatting({ root, sourceRoots: [src], extensions: ['.tsx'], tools: { prettier } }, { fix: true });
+	// hygiene-ignore single-use -- Keep the formatter result named for the outcome assertion.
+	const result = runFmt({ root, sourceRoots: [src], extensions: ['.tsx'], tools: { prettier } }, { fix: true });
 	assert.equal(result, 0);
 	assert.equal(readFileSync(file, 'utf8'), 'function View() {\n  const view = <div />;\n  const finish = () => true;\n\n  // RENDER\n  return <>{finish()}</>;\n}\n');
 });
@@ -148,7 +174,8 @@ test('format check reports missing section spacing after JSX without editing the
 	writeFileSync(file, original);
 	writeFileSync(prettier, '#!/usr/bin/env node\nif (process.argv.includes("--version")) process.stdout.write("prettier 3\\n");\n');
 	chmodSync(prettier, 0o755);
-	const result = runFormatting({ root, sourceRoots: [src], extensions: ['.tsx'], tools: { prettier } }, { fix: false });
+	// hygiene-ignore single-use -- Keep the formatter result named for the error assertion.
+	const result = runFmt({ root, sourceRoots: [src], extensions: ['.tsx'], tools: { prettier } }, { fix: false });
 	assert.equal(result, 1);
 	assert.equal(readFileSync(file, 'utf8'), original);
 });
@@ -164,7 +191,8 @@ test('format check preserves section comments that continue an inline JSX expres
 	writeFileSync(file, original);
 	writeFileSync(prettier, '#!/usr/bin/env node\nif (process.argv.includes("--version")) process.stdout.write("prettier 3\\n");\n');
 	chmodSync(prettier, 0o755);
-	const result = runFormatting({ root, sourceRoots: [src], extensions: ['.tsx'], tools: { prettier } }, { fix: false });
+	// hygiene-ignore single-use -- Keep the formatter result named for the preservation assertion.
+	const result = runFmt({ root, sourceRoots: [src], extensions: ['.tsx'], tools: { prettier } }, { fix: false });
 	assert.equal(result, 0);
 	assert.equal(readFileSync(file, 'utf8'), original);
 });
@@ -194,7 +222,7 @@ else if (process.argv.includes('--write')) {
 	);
 	chmodSync(prettier, 0o755);
 	// hygiene-ignore single-use -- Capture the command exit status before asserting its output and side effects.
-	const status = runFormatting({ root, sourceRoots: [src], extensions: ['.ts'], tools: { prettier } }, { fix: true });
+	const status = runFmt({ root, sourceRoots: [src], extensions: ['.ts'], tools: { prettier } }, { fix: true });
 	assert.equal(status, 0);
 	assert.equal(readFileSync(source, 'utf8'), canonical);
 	assert.equal(readFileSync(writes, 'utf8'), '2');

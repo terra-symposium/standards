@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/reports/public.test.mjs
+ * Verifies the public report generation APIs.
  */
 
 /*//////////////////////////////////////////////////

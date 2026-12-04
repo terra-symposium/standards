@@ -10,7 +10,7 @@ IMPORTS
 // API
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { qualityNodeReporterOptions } from '@terra-symposium/hygiene/reports';
+import { qualityNodeReporterOpts } from '@terra-symposium/hygiene/reports';
 import { qualityProgress } from '@terra-symposium/hygiene/core';
 import { spawnSync } from 'node:child_process';
 
@@ -26,7 +26,7 @@ for (const [idx, name] of suites.entries()) {
 	const result = spawnSync('pnpm', ['--filter', name, 'test'], {
 		cwd: resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'),
 		stdio: 'inherit',
-		env: { ...process.env, NODE_OPTIONS: qualityNodeReporterOptions(process.env.NODE_OPTIONS, new URL('../lib/node-reporter.js', import.meta.url).href), HYGIENE_NODE_REPORTER_OWNER: '1' },
+		env: { ...process.env, NODE_OPTIONS: qualityNodeReporterOpts(process.env.NODE_OPTIONS, new URL('../lib/node-reporter.js', import.meta.url).href), HYGIENE_NODE_REPORTER_OWNER: '1' },
 	});
 	if (result.error) {
 		console.error(`  ${name} failed to start: ${result.error.message}`);

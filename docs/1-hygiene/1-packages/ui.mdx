@@ -19,6 +19,16 @@ description: Check accessibility, names, boundaries, and UI recommendations.
 - Static findings do not prove accessibility or runtime recovery.
 - It does not invent labels, keyboard behavior, fallback copy, or component implementations.
 
+## Shared controls
+
+Use components from <code>@terra-symposium/styling/ui</code> for native controls with a shared equivalent. The default rules flag buttons, inputs, textareas, fieldsets, legends, labels, selects, and action-styled links; checkbox, radio, range, and button inputs use their dedicated shared controls. Keep browser behavior such as an input type, ref, and change event when wrapping it in Input.
+
+Choose the matching shared primitive and its variant instead of rebuilding control colors, focus rings, disabled states, and sizing with utility classes. Keep classes for placement and layout when needed. The standalone recommendation command reports errors and exits nonzero for matches; aggregate Hygiene blocks configured matches too.
+
+After migrating controls, search the entire selected source scope for <code>className</code> props on shared components, including existing call sites. Compare each with its variant, size, and named props; remove styling the shared component already provides, and retain layout or intentional one-off classes. The recommendation scan does not identify redundant classes on migrated components.
+
+The built-in mappings use <code>Button</code>, <code>Input</code>, <code>Textarea</code>, <code>Checkbox</code>, <code>RadioGroupItem</code>, <code>Slider</code>, <code>Fieldset</code>, <code>Legend</code>, <code>Label</code>, <code>FormSelect</code>, and <code>ButtonLink</code> from the public Styling UI entry point. Configure repository-specific exceptions or mappings through <code>uiRecommendations.rules</code>. Use <code>when: "styled"</code> only when a repository intentionally wants to limit a rule to controls with static styling.
+
 :::example[Before and after: Give an icon button an accessible name]
 
 Change type: Automatic fix when supported.

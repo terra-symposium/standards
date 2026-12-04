@@ -54,7 +54,7 @@ HELPERS
 /**
  * Checks whether a parsed configuration value is a non-array record.
  *
- * @param value Candidate value read from repository or test configuration.
+ * @param val Candidate value read from repository or test configuration.
  *
  * @return `true` when the value is a non-array object.
  */
@@ -62,7 +62,7 @@ const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof 
 /**
  * Validates one partial budget and returns a fresh object.
  *
- * @param value Budget from quality.json or test code.
+ * @param val Budget from quality.json or test code.
  * @param label Location used in configuration errors.
  *
  * @return A validated partial budget.
@@ -80,7 +80,7 @@ const budgetOverride = (val: unknown, label: string): LoadBudgetOverride => {
 /**
  * Validates and copies a partial budget supplied by a test helper.
  *
- * @param value Partial threshold override supplied by the test helper.
+ * @param val Partial threshold override supplied by the test helper.
  *
  * @return A validated partial budget.
  */
@@ -92,7 +92,7 @@ export const validLoadBudgetOverride = (val: LoadBudgetOverride): LoadBudgetOver
 /**
  * Validates a named budget map.
  *
- * @param value Named budget map from configuration.
+ * @param val Named budget map from configuration.
  * @param label Location used in configuration errors.
  *
  * @return A validated map keyed by test identity or measurement name.
@@ -105,7 +105,7 @@ const budgetMap = (val: unknown, label: string): Record<string, LoadBudgetOverri
 /**
  * Checks that a complete budget has an ordered warning/failure boundary.
  *
- * @param value Complete warning and failure thresholds to validate.
+ * @param val Complete warning and failure thresholds to validate.
  * @param label Location used in configuration errors.
  *
  * @return The validated budget.

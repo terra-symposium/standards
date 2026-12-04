@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/reports/lib/github-report.ts
+ * Formats Hygiene findings for GitHub workflow reporting.
  */
 
 /*//////////////////////////////////////////////////

@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/parse.js
+ * Parses brace-expression text into the tree used by expansion and compilation.
  */
 
 'use strict';

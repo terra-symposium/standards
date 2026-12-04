@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/ui/public.test.mjs
+ * Verifies the public UI quality capability API.
  */
 
 /*//////////////////////////////////////////////////
@@ -19,7 +20,7 @@ TESTS
 test('public API exports the capability contract', () => {
 	assert.ok('accessibilityFindings' in api, 'exports accessibilityFindings');
 	assert.ok('displayNameFindings' in api, 'exports displayNameFindings');
-	assert.ok('errorBoundaryFindings' in api, 'exports errorBoundaryFindings');
+	assert.ok('errBoundaryFindings' in api, 'exports errBoundaryFindings');
 	assert.ok('uiComponentRecommendations' in api, 'exports uiComponentRecommendations');
 });
 test('standalone CLI exposes shared help', () => {

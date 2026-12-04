@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/tests/metrics.test.ts
+ * Checks webhook signature validation and repository ownership parsing.
  */
 
 /*//////////////////////////////////////////////////

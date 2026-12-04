@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/reports/history-report.test.mjs
+ * Verifies history report generation and its source-control inputs.
  */
 
 /*//////////////////////////////////////////////////
@@ -9,7 +10,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHistoryReport, isHistorySourcePath } from '../../dist/lib/index.js';
+import { createHistoryReport, isHistorySrcPath } from '../../dist/lib/index.js';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -93,10 +94,10 @@ test('full snapshots include dates, source totals, and source-only changes acros
 	}
 });
 test('history scope includes tests and excludes generated, vendor, documentation, dependency, build and configuration files', () => {
-	assert.equal(isHistorySourcePath('src/main.ts'), true);
-	assert.equal(isHistorySourcePath('tests/main.test.ts'), true);
+	assert.equal(isHistorySrcPath('src/main.ts'), true);
+	assert.equal(isHistorySrcPath('tests/main.test.ts'), true);
 	for (const path of ['node_modules/a.ts', 'vendor/a.py', 'dist/a.js', 'docs/example.ts', 'src/generated/a.ts', 'src/vite.config.ts', 'tsconfig.json'])
-		assert.equal(isHistorySourcePath(path), false, path);
+		assert.equal(isHistorySrcPath(path), false, path);
 });
 test('push deltas contain commits after the supplied base and the CLI writes schema version 1', () => {
 	const { root, secondSha, headSha } = historyFixture();

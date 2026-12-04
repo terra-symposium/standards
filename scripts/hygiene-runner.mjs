@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
  * scripts/hygiene-runner.mjs
+ * Runs Hygiene with the repository configuration and package context.
  */
 
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';

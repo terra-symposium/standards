@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/reports/github-report.test.mjs
+ * Verifies GitHub workflow annotations and summaries from Hygiene findings.
  */
 
 /*//////////////////////////////////////////////////

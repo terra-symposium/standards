@@ -11,7 +11,7 @@ IMPORTS
 import ts from 'typescript';
 import { extname } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { sourceKind } from '@terra-symposium/hygiene/core';
+import { srcKind } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -90,10 +90,9 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	// ENVIRONMENT
 	if (!SUPPORTED.has(extname(fileName))) return false;
 	const orig = readFileSync(fileName, 'utf8');
-	const parsed = ts.createSourceFile(fileName, orig, ts.ScriptTarget.Latest, true, sourceKind(fileName)) as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] };
+	const parsed = ts.createSourceFile(fileName, orig, ts.ScriptTarget.Latest, true, srcKind(fileName)) as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] };
 	const edits: { start: number; end: number; text: string }[] = [];
 
-	// HELPERS
 	// hygiene-ignore single-use -- Keep the documented collapse declaration so its parameter and return contract remains attached.
 	/**
 	 * Compacts one multiline node while preserving literal spans and refusing comments.
@@ -118,7 +117,10 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 				ts.isTemplateTail(c) ||
 				ts.isJsxText(c)
 			) {
-				protectedRanges.push({ start: c.getStart(parsed) - start, end: c.end - start });
+				protectedRanges.push({
+					start: c.getStart(parsed) - start,
+					end: c.end - start,
+				});
 				return;
 			}
 			ts.forEachChild(c, protectLiterals);
@@ -174,7 +176,7 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	if (JSON.stringify(srcTokens(orig, parsed.languageVariant)) !== JSON.stringify(srcTokens(n, parsed.languageVariant))) return false;
 	const diagnostics = (file: typeof parsed): string[] => file.parseDiagnostics.map(d => `${d.code}:${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 	const prior = diagnostics(parsed);
-	if (diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, sourceKind(fileName)) as typeof parsed).some(m => !prior.includes(m))) return false;
+	if (diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, srcKind(fileName)) as typeof parsed).some(m => !prior.includes(m))) return false;
 	writeFileSync(fileName, n);
 	return true;
 }

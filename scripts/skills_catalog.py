@@ -213,7 +213,9 @@ def generate() -> tuple[str, dict[Path, list[tuple[str, str, str]]]]:
         "| Skill | Use it for |",
         "| --- | --- |",
     ]
-    for repo_name, name, description, relative, link, _related_files in sorted(entries):
+    for repo_name, name, description, _relative, link, _related_files in sorted(
+        entries
+    ):
         lines.append(
             f"| [{repo_name} / {name}]({link}) | {description.replace('|', '/')} |"
         )
@@ -289,7 +291,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--all-repositories",
         action="store_true",
-        help="Update/check every repository-local README in addition to the central catalog.",
+        help=(
+            "Update/check every repository-local README in addition to "
+            "the central catalog."
+        ),
     )
     args = parser.parse_args()
     try:
@@ -306,16 +311,15 @@ if __name__ == "__main__":
     if args.all_repositories and args.repos:
         sys.exit("Do not combine --all-repositories with --repo")
     requested_repositories = args.repos or ["standards"]
-    selected_repositories = (
-        local_entries.items()
+    selected_repos: list[tuple[Path, list[tuple[str, str, str]]]] = (
+        list(local_entries.items())
         if args.all_repositories
-        else (
+        else [
             (repo, entries)
             for repo, entries in local_entries.items()
             if repo.name in requested_repositories
-        )
+        ]
     )
-    selected_repositories = list(selected_repositories)
     known_repositories = {repo.name for repo in local_entries}
     unknown_repositories = set(requested_repositories) - known_repositories
     if unknown_repositories and not args.all_repositories:
@@ -325,7 +329,7 @@ if __name__ == "__main__":
         )
     if args.check:
         stale = not SITE_OUTPUT.exists() or SITE_OUTPUT.read_text() != site
-        for repo, entries in selected_repositories:
+        for repo, entries in selected_repos:
             if not entries:
                 continue
             output = repo / ".agents/README.md"
@@ -337,7 +341,7 @@ if __name__ == "__main__":
     else:
         SITE_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         SITE_OUTPUT.write_text(site)
-        for repo, entries in selected_repositories:
+        for repo, entries in selected_repos:
             if not entries:
                 continue
             output = repo / ".agents/README.md"

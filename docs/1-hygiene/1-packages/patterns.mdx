@@ -103,7 +103,7 @@ const findings = repeatedClassFindings(loadQualityConfig());
 | Repeated classes | <code>enabledChecks.repeated-classes</code>; <code>autofix.repeatedClasses</code>. | Repeated static class strings above threshold. | Extracts a file-local constant when safe. | Reports without writes. |
 | Regex deduplication | <code>enabledChecks.regex-dedup</code>; <code>autofix.regexDedup</code>. | Repeated regular expressions. | Extracts safe file-local or configured shared-module expressions. | Reports without writes. |
 | Tailwind canonical | <code>enabledChecks.tailwind-canonical</code>; <code>autofix.tailwindCanonical</code>. | Classes checked by installed design system. | Applies exact replacements when available. | Reports without writes. |
-| UI patterns | <code>enabledChecks.ui-patterns</code>; <code>uiPatterns.forbidden</code>. | Configured forbidden strings. | No fixer. | Read-only. |
+| UI patterns | <code>enabledChecks.ui-patterns</code>; <code>uiPatterns.forbidden</code>. | Advisory findings with a shared Terra Styling recommendation. | No fixer. | Read-only; non-blocking. |
 
 === [Agent workflow: `quality/SKILL.md`]
 

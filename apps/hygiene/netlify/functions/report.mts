@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/report.mts
+ * Accepts and stores authenticated repository build reports.
  */
 
 /*//////////////////////////////////////////////////

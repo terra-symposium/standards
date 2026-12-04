@@ -63,7 +63,7 @@ test('source discovery separates captured prose and archived Gem attachments fro
 	// hygiene-ignore single-use -- Keep the app source fixture path distinct from JSX and generated attachments in discovery checks.
 	const app = fixtureFile(root, 'src/app.ts', 'export function startApp() {\n\treturn true;\n}\n');
 	// hygiene-ignore single-use -- Keep the JSX fragment fixture path distinct from the other authored source fixtures.
-	const jsxFragment = fixtureFile(root, 'src/controls.tsx', '<><button type="button">Save</button><input aria-label="Search" /></>\n');
+	const jsxFragment = fixtureFile(root, 'src/controls.tsx', '<><button >Save</button><input aria-label="Search" /></>\n');
 	// hygiene-ignore single-use -- Keep the long authored source fixture path for the minified-file exclusion assertion.
 	const authoredLongLine = fixtureFile(root, 'src/long-literal.ts', `export const article = '${'x'.repeat(10_001)}';\n`);
 	fixtureFile(
@@ -96,7 +96,7 @@ This captured page contains ordinary course text.
 	// hygiene-ignore single-use -- Keep the formatted bundle attachment path distinct from authored source files.
 	const fmtBundle = fixtureFile(root, 'content/viewer/formatted/bundle.js', '/* bundled module */\nconst moduleValue = 1;\n'.repeat(3_000));
 	// hygiene-ignore single-use -- Keep the archived gem attachment path distinct from executable source files.
-	const gemAttachment = fixtureFile(root, '.agents/personas/gems/content/blocks-mtwolpip.tsx', 'export function oldBlocks() { return []; }\n');
+	const gemAttch = fixtureFile(root, '.agents/personas/gems/content/blocks-mtwolpip.tsx', 'export function oldBlocks() { return []; }\n');
 	// hygiene-ignore single-use -- Keep the gem tool fixture path distinct from archived attachment code.
 	const gemTool = fixtureFile(root, '.agents/personas/scripts/check.ts', 'export function checkPersonas() { return true; }\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.js', '.tsx', '.ts'] });
@@ -113,7 +113,7 @@ This captured page contains ordinary course text.
 			join(root, 'content/viewer/bundle.js'),
 			join(root, 'content/viewer/course-data.js'),
 			fmtBundle,
-			gemAttachment,
+			gemAttch,
 		].sort((l, r) => l.localeCompare(r)),
 	);
 });

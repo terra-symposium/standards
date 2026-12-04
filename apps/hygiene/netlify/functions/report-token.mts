@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/report-token.mts
+ * Creates or rotates a repository report-ingestion token.
  */
 
 /*//////////////////////////////////////////////////

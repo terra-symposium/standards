@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/github.ts
+ * Checks GitHub access and administrator permissions for repositories.
  */
 
 /*//////////////////////////////////////////////////

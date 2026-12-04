@@ -9,7 +9,7 @@ IMPORTS
 
 // API
 import assert from 'node:assert/strict';
-import defaultQualityNodeReporter, { qualityNodeReporter, qualityNodeReporterOptions } from '../../dist/lib/node-reporter.js';
+import defaultQualityNodeReporter, { qualityNodeReporter, qualityNodeReporterOpts } from '../../dist/lib/node-reporter.js';
 import test from 'node:test';
 
 /*//////////////////////////////////////////////////
@@ -117,11 +117,11 @@ test('Node reporter tracks concurrent, late-discovered cases and file-scoped ids
 });
 test('Node reporter options replace inherited reporters and preserve unrelated runtime flags', () => {
 	assert.equal(
-		qualityNodeReporterOptions('--require preload.mjs --test-reporter=spec --test-reporter-destination=stderr', 'file:///quality-reporter.js'),
+		qualityNodeReporterOpts('--require preload.mjs --test-reporter=spec --test-reporter-destination=stderr', 'file:///quality-reporter.js'),
 		'--require preload.mjs --test-reporter=file:///quality-reporter.js --test-reporter-destination=stdout',
 	);
 	assert.equal(
-		qualityNodeReporterOptions('--test-reporter "path with spaces.mjs" --test-reporter-destination stderr', 'file:///quality-reporter.js'),
+		qualityNodeReporterOpts('--test-reporter "path with spaces.mjs" --test-reporter-destination stderr', 'file:///quality-reporter.js'),
 		'--test-reporter=file:///quality-reporter.js --test-reporter-destination=stdout',
 	);
 });

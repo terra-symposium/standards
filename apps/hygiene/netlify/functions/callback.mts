@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/callback.mts
+ * Completes GitHub OAuth sign-in and creates the authenticated session.
  */
 
 /*//////////////////////////////////////////////////

@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/repos.mts
+ * Lists the repositories available to the signed-in account.
  */
 
 /*//////////////////////////////////////////////////

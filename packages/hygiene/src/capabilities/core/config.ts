@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/config.ts
+ * Loads and normalizes repository quality configuration.
  */
 
 /*//////////////////////////////////////////////////

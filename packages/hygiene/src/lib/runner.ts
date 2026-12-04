@@ -13,45 +13,36 @@ IMPORTS
 import ts from 'typescript';
 import { createHash } from 'node:crypto';
 // prettier-ignore
-import { accessibilityFindings, displayNameFindings, errorBoundaryFindings, fixAccessibleNames, fixDisplayNames, fixErrorBoundaries, uiComponentRecommendations } from '@terra-symposium/hygiene/ui';
+import { accessibilityFindings, displayNameFindings, errBoundaryFindings, fixAccessibleNames, fixDisplayNames, fixErrBoundaries, uiComponentRecommendations } from '@terra-symposium/hygiene/ui';
 // prettier-ignore
 import {
 	aliasFindings,
-	declarationScope,
-	isCallbackDeclaration,
+	decScope,
+	isCallbackDec,
 	isProtectedFilename,
 	isProtectedPath,
-	isRenamableDeclaration,
+	isRenamableDec,
 	namingFindings,
 	parameterRenameCapturesDefault,
-	renameDeclaration,
+	renameDec,
 	renameId,
 } from '@terra-symposium/hygiene/naming';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { buildGitHubReport, formatGitHubReport, hasGitHubAuth, qualityNodeReporterOptions, writeHistoryReport } from '@terra-symposium/hygiene/reports';
-import { checkImports, duplicateImportFindings, fixDuplicateImports } from '@terra-symposium/hygiene/imports';
+import { buildGitHubReport, fmtGitHubReport, hasGitHubAuth, qualityNodeReporterOpts, writeHistoryReport } from '@terra-symposium/hygiene/reports';
+import { checkImports, duplicateImportFindings, fixDuplicateImports, fixImportGroups, importGroupFindings } from '@terra-symposium/hygiene/imports';
 import { collapseInlineIfs, collapseTypesAndObjects } from '@terra-symposium/hygiene/formatting';
 import { normSectionCommentSpacing } from './comment-spacing.js';
 // prettier-ignore
-import {
-	createQualityAnalysis,
-	hasGeneratedSourceHeader,
-	nonProgramSrcFiles,
-	QUALITY_CHECK_NAMES,
-	qualityProgress,
-	setQualityProgressSuppressed,
-	srcFiles,
-	workingSrcFiles,
-} from '@terra-symposium/hygiene/core';
+import { createQualityAnalysis, hasGenSrcHeader, nonProgramSrcFiles, qualityProgress, setQualityProgressSuppressed, srcFiles, workingSrcFiles } from '@terra-symposium/hygiene/core';
 // prettier-ignore
-import { deadCodeEditsIntroduceTypeErrors, deadCodeTypeProgram, fixObjectForwarding, fixSingleUseDeclarations, objectForwardingFindings, singleUseFindings } from '@terra-symposium/hygiene/refactoring';
+import { deadCodeEditsIntroduceTypeErrs, deadCodeTypeProgram, fixObjectForwarding, fixSingleUseDecs, objectForwardingFindings, singleUseFindings } from '@terra-symposium/hygiene/refactoring';
 import { docSrcFile, docFindings, docCmdFindings, fixDocCmds } from '@terra-symposium/hygiene/documentation';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '@terra-symposium/hygiene/patterns';
-import { inspectLanguageProfileTool, isLanguageProfileId, resolveLanguageProfiles } from '@terra-symposium/hygiene/languages';
+import { inspectLangProfileTool, isLangProfileId, resLangProfiles } from '@terra-symposium/hygiene/languages';
 import { securityFindings } from '@terra-symposium/hygiene/security';
 import { spawnSync } from 'node:child_process';
 
@@ -59,14 +50,15 @@ import { spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 
 // DATA
-import { LANGUAGE_CAPABILITIES } from '@terra-symposium/hygiene/languages';
+import { QUALITY_CHECK_NAMES } from '@terra-symposium/hygiene/core';
+import { LANG_CAPABILITIES } from '@terra-symposium/hygiene/languages';
 import { PROTECTED_IDENTIFIERS } from '@terra-symposium/hygiene/naming';
 
 // TYPES
 import type { Dirent } from 'node:fs';
 import type { GitHubReport } from '@terra-symposium/hygiene/reports';
-import type { LanguageProfileTool, LanguageQualityPhase, ResolvedLanguageCheck, SkippedLanguageCheck } from '@terra-symposium/hygiene/languages';
-import type { QualityAnalysis, QualityAutofixName, QualityCfg, QualityCheckName, QualityOptions } from '@terra-symposium/hygiene/core';
+import type { LangProfileTool, LangQualityPhase, ResolvedLangCheck, SkippedLangCheck } from '@terra-symposium/hygiene/languages';
+import type { QualityAnalysis, QualityAutofixName, QualityCfg, QualityCheckName, QualityOpts } from '@terra-symposium/hygiene/core';
 const BPLAYWRIGHT_B_U_REGEX = /\bplaywright\b/u;
 
 /*//////////////////////////////////////////////////
@@ -206,8 +198,20 @@ export type QualityJsonReport = {
 	generatedAt: string;
 	command: string;
 	scope: 'all' | 'changed';
-	checks: { name: string; status: 'passed' | 'findings' | 'failed' | 'skipped' | 'not-applicable'; findings: number; reason?: string }[];
-	capabilities: { language: string; kind: 'check' | 'autofix'; name: string; status: 'supported' | 'not-applicable'; provider: string; reason?: string }[];
+	checks: {
+		name: string;
+		status: 'passed' | 'findings' | 'failed' | 'skipped' | 'not-applicable';
+		findings: number;
+		reason?: string;
+	}[];
+	capabilities: {
+		language: string;
+		kind: 'check' | 'autofix';
+		name: string;
+		status: 'supported' | 'not-applicable';
+		provider: string;
+		reason?: string;
+	}[];
 	github?: GitHubReport;
 };
 let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
@@ -220,37 +224,61 @@ let qualitySpinner: { worker: Worker; state: Int32Array } | undefined;
 
 const C_M_JS_TS_X_REGEX = /\.(?:c|m)?(?:js|ts)x?$/;
 const C_M_JS_TS_X_CLASS_2 = /\.(?:(?:c|m)?(?:js|ts)x?)$/;
-export type { QualityAutofixName, QualityCfg, QualityCheckName, QualityAnalysis, QualityOptions } from '@terra-symposium/hygiene/core';
+export type { QualityAutofixName, QualityCfg, QualityCheckName, QualityAnalysis, QualityOpts } from '@terra-symposium/hygiene/core';
 /**
  * Normalized shape for one configured quality command.
  */
 type QualityInvocation = NonNullable<QualityCfg['qualityCommands']>[number] & {
-	phase?: LanguageQualityPhase;
+	phase?: LangQualityPhase;
 	profileId?: string;
-	profileTool?: LanguageProfileTool;
+	profileTool?: LangProfileTool;
 	qualityChecks?: QualityCheckName[];
 };
 /**
  * Fixed phase assigned to a selected quality command.
  */
-type QualityPhase = LanguageQualityPhase;
+type QualityPhase = LangQualityPhase;
 /**
  * Workspace package metadata used only to identify a selected package script.
  */
-type WorkspaceManifest = { directory: string; name?: string; scripts: Record<string, unknown> };
+type WorkspaceManifest = {
+	directory: string;
+	name?: string;
+	scripts: Record<string, unknown>;
+};
 const WORKSPACE_MANIFESTS = new Map<string, WorkspaceManifest[]>();
 /**
  * Shared finding shapes rendered by the generic source-check reporter.
  */
 type GenericFinding =
 	| { file?: string; message: string }
-	| { file: string; line: number; column: number; element: string; message: string; fixable: boolean }
-	| { file: string; line: number; column: number; component: string; recommendation: string }
-	| { file: string; line: number; column: number; method: string; receiver: string; recommendation: string }
+	| {
+			file: string;
+			line: number;
+			column: number;
+			element: string;
+			message: string;
+			fixable: boolean;
+	  }
+	| {
+			file: string;
+			line: number;
+			column: number;
+			component: string;
+			recommendation: string;
+	  }
+	| {
+			file: string;
+			line: number;
+			column: number;
+			method: string;
+			receiver: string;
+			recommendation: string;
+	  }
 	| { file: string; line: number; cmd: string; recommendation: string }
 	| { value: string; count: number; locations: string[] }
 	| { source: string; count: number; locations: string[] }
-	| { file: string; pattern: string };
+	| { file: string; pattern: string; recommendation: string };
 // hygiene-ignore single-use -- Compile the ANSI escape matcher once for repeated process output cleanup.
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, 'g');
 
@@ -317,14 +345,19 @@ export function qualityRecommendationEnabled(cfg: QualityCfg, name: string): boo
  *
  * @return Normalized quality configuration with absolute repository paths.
  */
-export function loadQualityCfg(file?: string): QualityCfg {
+// hygiene-ignore single-use -- Keep config selection in one documented function for the CLI contract.
+function loadQualityCfg(file?: string): QualityCfg {
 	const defaultCfg = resolve(process.cwd(), 'quality.json');
 	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/quality.json')));
 	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<QualityCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
 	const cfgDir = dirname(path);
 	const implicitCfgRoot = basename(cfgDir) === 'config' ? dirname(cfgDir) : cfgDir;
 	const root = raw.root ? resolve(implicitCfgRoot, raw.root) : implicitCfgRoot;
-	return createQualityCfg({ ...raw, root, configRoot: raw.configRoot ? resolve(root, raw.configRoot) : cfgDir === implicitCfgRoot ? resolve(root, 'config') : cfgDir });
+	return createQualityCfg({
+		...raw,
+		root,
+		configRoot: raw.configRoot ? resolve(root, raw.configRoot) : cfgDir === implicitCfgRoot ? resolve(root, 'config') : cfgDir,
+	});
 }
 
 /**
@@ -341,7 +374,7 @@ export function createQualityCfg(cfg: QualityCfg): QualityCfg {
 	const langProfiles = cfg.languageProfiles ?? [];
 	if (!Array.isArray(langProfiles)) throw new Error('languageProfiles must be an array of profile names.');
 	for (const profile of langProfiles) {
-		if (typeof profile !== 'string' || !isLanguageProfileId(profile)) throw new Error(`Unknown language profile "${profile}". Available profiles: c, java, python.`);
+		if (typeof profile !== 'string' || !isLangProfileId(profile)) throw new Error(`Unknown language profile "${profile}". Available profiles: c, java, python.`);
 	}
 	if (new Set(langProfiles).size !== langProfiles.length) throw new Error('languageProfiles must not contain duplicate profile names.');
 	return {
@@ -354,7 +387,12 @@ export function createQualityCfg(cfg: QualityCfg): QualityCfg {
 		includeRoots: (cfg.includeRoots ?? []).map(p => resolve(root, p)),
 		skippedDirectories: cfg.skippedDirectories ?? [],
 		skippedFiles: (cfg.skippedFiles ?? []).map(p => resolve(root, p)),
-		singleUse: cfg.singleUse ? { ...cfg.singleUse, skippedDirectories: cfg.singleUse.skippedDirectories ?? [] } : undefined,
+		singleUse: cfg.singleUse
+			? {
+					...cfg.singleUse,
+					skippedDirectories: cfg.singleUse.skippedDirectories ?? [],
+				}
+			: undefined,
 		aliases: cfg.aliases ?? {},
 		protectedIdentifiers: cfg.protectedIdentifiers ?? [],
 		protectedPathParts: cfg.protectedPathParts ?? [],
@@ -491,7 +529,9 @@ function startQualitySpinner(label: string): void {
 		return;
 	}
 	const state = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * 3));
-	const worker = new Worker(new URL('./spinner-worker.js', import.meta.url), { workerData: { label, sharedBuffer: state.buffer } });
+	const worker = new Worker(new URL('./spinner-worker.js', import.meta.url), {
+		workerData: { label, sharedBuffer: state.buffer },
+	});
 	worker.unref();
 	if (Atomics.wait(state, 1, 0, 1000) === 'timed-out') {
 		void worker.terminate();
@@ -624,8 +664,15 @@ function workspaceManifests(root: string): WorkspaceManifest[] {
 			}
 			if (entry.name !== 'package.json' || !entry.isFile()) continue;
 			try {
-				const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name?: unknown; scripts?: Record<string, unknown> };
-				manifests.push({ directory: dir, ...(typeof pkg.name === 'string' ? { name: pkg.name } : {}), scripts: pkg.scripts ?? {} });
+				const pkg = JSON.parse(readFileSync(path, 'utf8')) as {
+					name?: unknown;
+					scripts?: Record<string, unknown>;
+				};
+				manifests.push({
+					directory: dir,
+					...(typeof pkg.name === 'string' ? { name: pkg.name } : {}),
+					scripts: pkg.scripts ?? {},
+				});
 			} catch {
 				continue;
 			}
@@ -802,7 +849,12 @@ function printChildOutput(val: string | Buffer | null | undefined): void {
  * @return Child-process exit status, or `1` when spawning fails without a status.
  */
 function run(cfg: QualityCfg, cmd: string, args: string[], opts: { quietSuccess?: boolean } = {}): number {
-	const result = spawnSync(cmd, args, { cwd: cfg.root, stdio: ['inherit', 'pipe', 'pipe'], env: process.env, maxBuffer: TOOL_OUTPUT_MAX_BUFFER });
+	const result = spawnSync(cmd, args, {
+		cwd: cfg.root,
+		stdio: ['inherit', 'pipe', 'pipe'],
+		env: process.env,
+		maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
+	});
 	const status = result.status ?? 1;
 	if (result.status && reportStages && reportStageName) {
 		const stage = reportStages.get(reportStageName);
@@ -837,7 +889,7 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
 	const args = [...(check.args ?? [])];
 	const env = { ...process.env };
 	if (runner === 'node') {
-		env.NODE_OPTIONS = qualityNodeReporterOptions(env.NODE_OPTIONS, new URL('./node-reporter.js', import.meta.url).href);
+		env.NODE_OPTIONS = qualityNodeReporterOpts(env.NODE_OPTIONS, new URL('./node-reporter.js', import.meta.url).href);
 		env.HYGIENE_NODE_REPORTER_OWNER = '1';
 		args.splice(
 			0,
@@ -881,7 +933,12 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
 	let status = 1;
 	let output: string[] = [];
 	try {
-		const result = spawnSync(check.command, args, { cwd: cfg.root, stdio: ['inherit', 'pipe', 'pipe'], env, maxBuffer: TOOL_OUTPUT_MAX_BUFFER });
+		const result = spawnSync(check.command, args, {
+			cwd: cfg.root,
+			stdio: ['inherit', 'pipe', 'pipe'],
+			env,
+			maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
+		});
 		output = [...compactOutput(result.stdout?.toString() ?? ''), ...compactOutput(result.stderr?.toString() ?? '')];
 		if (result.error) output.push(result.error.message);
 		status = result.status ?? 1;
@@ -914,8 +971,8 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
  *
  * @return Number of commands that failed in this phase.
  */
-function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: ResolvedLanguageCheck[], toolResults: Map<string, ReturnType<typeof inspectLanguageProfileTool>>): number {
-	const cmds = (function qualityInvocations(cfg: QualityCfg, profileChecks: ResolvedLanguageCheck[]): QualityInvocation[] {
+function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: ResolvedLangCheck[], toolResults: Map<string, ReturnType<typeof inspectLangProfileTool>>): number {
+	const cmds = (function qualityInvocations(cfg: QualityCfg, profileChecks: ResolvedLangCheck[]): QualityInvocation[] {
 		const configured = cfg.qualityCommands ?? [];
 		const profileNames = new Set(profileChecks.map(c => c.name));
 		const configuredByName = new Map(configured.map(c => [c.name, c]));
@@ -923,8 +980,21 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 			...profileChecks.map((c): QualityInvocation => {
 				const override = configuredByName.get(c.name);
 				return override
-					? { ...override, phase: c.phase, profileId: c.profileId, qualityChecks: c.qualityChecks }
-					: { name: c.name, command: c.command, args: c.args, phase: c.phase, profileId: c.profileId, profileTool: c.tool, qualityChecks: c.qualityChecks };
+					? {
+							...override,
+							phase: c.phase,
+							profileId: c.profileId,
+							qualityChecks: c.qualityChecks,
+						}
+					: {
+							name: c.name,
+							command: c.command,
+							args: c.args,
+							phase: c.phase,
+							profileId: c.profileId,
+							profileTool: c.tool,
+							qualityChecks: c.qualityChecks,
+						};
 			}),
 			...configured.filter(c => !profileNames.has(c.name)),
 		];
@@ -939,7 +1009,7 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 		const toolKey = JSON.stringify([check.profileTool.command, check.profileTool.versionArgs, check.profileTool.minimumVersion]);
 		let toolResult = toolResults.get(toolKey);
 		if (!toolResult) {
-			toolResult = inspectLanguageProfileTool(check.profileTool, cfg.root);
+			toolResult = inspectLangProfileTool(check.profileTool, cfg.root);
 			toolResults.set(toolKey, toolResult);
 		}
 		if (toolResult.error) throw new Error(toolResult.error);
@@ -1019,11 +1089,17 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
  *
  * @return Nothing; terminal output and an optional JSON report mark each check skipped.
  */
-function reportSkippedLangChecks(cfg: QualityCfg, skipped: SkippedLanguageCheck[]): void {
+function reportSkippedLangChecks(cfg: QualityCfg, skipped: SkippedLangCheck[]): void {
 	for (const check of skipped) {
 		if (!qualityCmdEnabled(cfg, check.name)) continue;
 		const name = `command:${check.name}`;
-		if (reportStages) reportStages.set(name, { name, status: 'skipped', findings: 0, reason: check.reason });
+		if (reportStages)
+			reportStages.set(name, {
+				name,
+				status: 'skipped',
+				findings: 0,
+				reason: check.reason,
+			});
 		console.error(`  ↷ ${qualityLabel(check.name)} skipped: ${check.reason}.`);
 	}
 }
@@ -1035,11 +1111,17 @@ function reportSkippedLangChecks(cfg: QualityCfg, skipped: SkippedLanguageCheck[
  * @param cfg Quality configuration that defines this check and its repository scope.
  * @param failed Language-profile checks that could not be configured.
  */
-function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLanguageCheck[]): void {
+function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLangCheck[]): void {
 	for (const check of failed) {
 		if (!qualityCmdEnabled(cfg, check.name)) continue;
 		const name = `command:${check.name}`;
-		if (reportStages) reportStages.set(name, { name, status: 'failed', findings: 1, reason: check.reason });
+		if (reportStages)
+			reportStages.set(name, {
+				name,
+				status: 'failed',
+				findings: 1,
+				reason: check.reason,
+			});
 		process.exitCode = 1;
 		console.error(`  ✗ ${qualityLabel(check.name)} failed: ${check.reason}.`);
 	}
@@ -1053,14 +1135,14 @@ function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLanguageCheck[])
  * @param checks Resolved language checks or invocations selected for this phase.
  * @param toolResults Cache of inspected language-profile tool versions.
  */
-function runLangProfileFixes(cfg: QualityCfg, checks: ResolvedLanguageCheck[], toolResults: Map<string, ReturnType<typeof inspectLanguageProfileTool>>): void {
+function runLangProfileFixes(cfg: QualityCfg, checks: ResolvedLangCheck[], toolResults: Map<string, ReturnType<typeof inspectLangProfileTool>>): void {
 	for (const check of checks) {
 		if (!check.autofix || cfg.qualityCommands?.some(c => c.name === check.name) || !qualityAutofixEnabled(cfg, check.autofix.name) || !qualityCmdEnabled(cfg, check.name)) continue;
 		if (check.tool) {
 			const toolKey = JSON.stringify([check.tool.command, check.tool.versionArgs, check.tool.minimumVersion]);
 			let toolResult = toolResults.get(toolKey);
 			if (!toolResult) {
-				toolResult = inspectLanguageProfileTool(check.tool, cfg.root);
+				toolResult = inspectLangProfileTool(check.tool, cfg.root);
 				toolResults.set(toolKey, toolResult);
 			}
 			if (toolResult.error) throw new Error(toolResult.error);
@@ -1183,8 +1265,8 @@ function scopedCfg(cfg: QualityCfg, all: boolean): QualityCfg {
  *
  * @return Nothing; failures are reflected in the process exit code.
  */
-function runLint(cfg: QualityCfg, opts: QualityOptions, exhaustive = false, deadCodeCoordinated = false): void {
-	const files = filesFor(cfg, opts.all).filter(f => /\.(?:astro|cjs|js|jsx|mjs|ts|tsx)$/.test(f) && !hasGeneratedSourceHeader(readFileSync(f, 'utf8')));
+function runLint(cfg: QualityCfg, opts: QualityOpts, exhaustive = false, deadCodeCoordinated = false): void {
+	const files = filesFor(cfg, opts.all).filter(f => /\.(?:astro|cjs|js|jsx|mjs|ts|tsx)$/.test(f) && !hasGenSrcHeader(readFileSync(f, 'utf8')));
 	if (!files.length) return;
 	qualityHeader('lint', `${opts.fix ? 'Fixing' : 'Checking'} ${files.length} source files with ESLint`);
 	const flags = [
@@ -1207,7 +1289,7 @@ function runLint(cfg: QualityCfg, opts: QualityOptions, exhaustive = false, dead
 		const result = spawnSync(process.execPath, ['--input-type=module'], {
 			cwd: cfg.root,
 			stdio: ['pipe', 'pipe', 'inherit'],
-			input: (function eslintApiSrc(cfg: QualityCfg, files: string[], opts: QualityOptions, exhaustive: boolean, deadCodeCoordinated: boolean): string {
+			input: (function eslintApiSrc(cfg: QualityCfg, files: string[], opts: QualityOpts, exhaustive: boolean, deadCodeCoordinated: boolean): string {
 				return `
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -1333,7 +1415,7 @@ function fixUnusedDecs(cfg: QualityCfg, reports: EslintReport[], changedFiles: S
 		const unusedMsgs = report.messages.filter(m => m.ruleId === 'unused-imports/no-unused-vars');
 		if (!unusedMsgs.length) continue;
 		const src = readFileSync(report.filePath, 'utf8');
-		if (hasGeneratedSourceHeader(src)) continue;
+		if (hasGenSrcHeader(src)) continue;
 		const ast = ts.createSourceFile(
 			report.filePath,
 			src,
@@ -1446,8 +1528,15 @@ function fixUnusedDecs(cfg: QualityCfg, reports: EslintReport[], changedFiles: S
 		for (const edit of edits.sort((a, b) => b.start - a.start)) updated = `${updated.slice(0, edit.start)}${updated.slice(edit.end)}`;
 		if (
 			(
-				ts.transpileModule(updated, { fileName: report.filePath, reportDiagnostics: true, compilerOptions: { allowJs: true, jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext } }).diagnostics ??
-				[]
+				ts.transpileModule(updated, {
+					fileName: report.filePath,
+					reportDiagnostics: true,
+					compilerOptions: {
+						allowJs: true,
+						jsx: ts.JsxEmit.Preserve,
+						target: ts.ScriptTarget.ESNext,
+					},
+				}).diagnostics ?? []
 			).some(d => d.category === ts.DiagnosticCategory.Error)
 		)
 			continue;
@@ -1487,11 +1576,28 @@ function isPureUnusedInit(node: ts.Expression): boolean {
 /**
  * One file's parsed ESLint messages used by the dead-code coordinator.
  */
-type EslintReport = { filePath: string; messages: Array<{ ruleId?: string; line: number; column: number; message?: string }> };
+type EslintReport = {
+	filePath: string;
+	messages: Array<{
+		ruleId?: string;
+		line: number;
+		column: number;
+		message?: string;
+	}>;
+};
 /**
  * A safe-to-fix or manual-review result from a dead-code detector.
  */
-type DeadCodeFinding = { rule: string; file: string; line: number; name: string; severity: 'error'; autofixable: boolean; reason: string; agentAction: string };
+type DeadCodeFinding = {
+	rule: string;
+	file: string;
+	line: number;
+	name: string;
+	severity: 'error';
+	autofixable: boolean;
+	reason: string;
+	agentAction: string;
+};
 
 /**
  * One source-file record in Knip's machine-readable issue inventory.
@@ -1791,7 +1897,7 @@ function unusedDecFindings(cfg: QualityCfg, reports: EslintReport[]): DeadCodeFi
 			} else if (dec && !decExported) {
 				reason = 'This unused binding is nested inside another declaration; removing its enclosing function or component would change behavior.';
 			}
-			if (autofixable && hasGeneratedSourceHeader(src)) {
+			if (autofixable && hasGenSrcHeader(src)) {
 				autofixable = false;
 				reason = 'This declaration is in generator-owned source; update its schema or generator input and regenerate the file instead of editing it here.';
 			}
@@ -1875,7 +1981,12 @@ function runProjectTypecheck(cfg: QualityCfg): void {
 		printCheckStatus('typecheck', status ? 1 : 0);
 		return;
 	}
-	const result = spawnSync(cfg.typecheckCommand.command, cfg.typecheckCommand.args ?? [], { cwd: cfg.root, stdio: ['inherit', 'pipe', 'pipe'], env: process.env, maxBuffer: TOOL_OUTPUT_MAX_BUFFER });
+	const result = spawnSync(cfg.typecheckCommand.command, cfg.typecheckCommand.args ?? [], {
+		cwd: cfg.root,
+		stdio: ['inherit', 'pipe', 'pipe'],
+		env: process.env,
+		maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
+	});
 	const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
 	const diagnosticsReported = /\berror\s+ts\(\d+\)/u.test(output) || /-\s+[1-9]\d*\s+errors?\b/u.test(output);
 	const status = result.status ?? 1;
@@ -1912,7 +2023,7 @@ function repairMissingImports(cfg: QualityCfg, program: ts.Program, checker: ts.
 	);
 	for (const source of program.getSourceFiles()) {
 		if (!scopedSrcs.has(resolve(source.fileName)) || !C_M_JS_TS_X_REGEX.test(source.fileName)) continue;
-		if (hasGeneratedSourceHeader(source.text)) continue;
+		if (hasGenSrcHeader(source.text)) continue;
 		const module = checker.getSymbolAtLocation(source);
 		for (const exported of module ? checker.getExportsOfModule(module) : []) {
 			const list = candidates.get(exported.name) ?? [];
@@ -1997,7 +2108,11 @@ function repairMissingImports(cfg: QualityCfg, program: ts.Program, checker: ts.
 				.replace(/\.jsx?$/, '');
 			const moduleName = specifier.startsWith('.') ? specifier : `./${specifier}`;
 			const key = `${v.typeOnly ? 'type:' : 'value:'}${moduleName}`;
-			const names = g.get(key) ?? { moduleName, typeOnly: v.typeOnly, names: [] as string[] };
+			const names = g.get(key) ?? {
+				moduleName,
+				typeOnly: v.typeOnly,
+				names: [] as string[],
+			};
 			names.names.push(n);
 			g.set(key, names);
 			return g;
@@ -2042,7 +2157,12 @@ function readKnipIssues(cfg: QualityCfg): KnipIssue[] {
 		effectiveCfg = genCfg;
 		writeFileSync(genCfg, JSON.stringify(config, null, '\t') + '\n');
 	}
-	let result: { error?: Error; status: number | null; stderr: string; stdout: string };
+	let result: {
+		error?: Error;
+		status: number | null;
+		stderr: string;
+		stdout: string;
+	};
 	try {
 		result = spawnSync(knip, [...(effectiveCfg ? ['--config', effectiveCfg] : []), '--reporter', 'json', '--no-config-hints'], {
 			cwd: knipRoot,
@@ -2231,7 +2351,9 @@ function loadKnipCfg(cfg: QualityCfg, knipCfg: string | undefined): Record<strin
 		const cfgPackage = resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'package.json');
 		const packagePath = existsSync(cfgPackage) ? cfgPackage : resolve(cfg.root, 'package.json');
 		if (!existsSync(packagePath)) return {};
-		const manifest = JSON.parse(readFileSync(packagePath, 'utf8')) as { knip?: unknown };
+		const manifest = JSON.parse(readFileSync(packagePath, 'utf8')) as {
+			knip?: unknown;
+		};
 		return manifest.knip && typeof manifest.knip === 'object' && !Array.isArray(manifest.knip) ? (manifest.knip as Record<string, unknown>) : {};
 	}
 	if (/\.jsonc?$/iu.test(knipCfg)) {
@@ -2249,7 +2371,11 @@ function loadKnipCfg(cfg: QualityCfg, knipCfg: string | undefined): Record<strin
 				"import { pathToFileURL } from 'node:url'; const loaded = await import(pathToFileURL(process.argv[1]).href); const config = loaded.default ?? loaded; process.stdout.write(JSON.stringify(config));",
 				knipCfg,
 			],
-			{ cwd: cfg.root, encoding: 'utf8' as const, maxBuffer: TOOL_OUTPUT_MAX_BUFFER },
+			{
+				cwd: cfg.root,
+				encoding: 'utf8' as const,
+				maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
+			},
 		);
 		if (loaded.error || loaded.status !== 0) throw new Error(`Could not load Knip configuration ${knipCfg}: ${loaded.error?.message ?? loaded.stderr ?? loaded.status}`);
 		try {
@@ -2365,7 +2491,10 @@ function knipWorkingDir(cfg: QualityCfg, knipCfg: string | undefined, knipSettin
 	const cfgPath = knipCfg ? relative(cfgRoot, knipCfg) : existsSync(join(cfgRoot, 'package.json')) ? '' : '..';
 	const workspaces = knipSettings.workspaces;
 	if (!!workspaces && typeof workspaces === 'object' && Object.keys(workspaces).length > 0) {
-		const scored = [...new Set([cfgRoot, cfg.root])].map(r => ({ root: r, score: knipWorkspaceRootScore(cfg.root, r, workspaces as Record<string, unknown>) }));
+		const scored = [...new Set([cfgRoot, cfg.root])].map(r => ({
+			root: r,
+			score: knipWorkspaceRootScore(cfg.root, r, workspaces as Record<string, unknown>),
+		}));
 		scored.sort((l, r) => r.score - l.score);
 		if (scored[0]!.score >= 0 && (scored.length === 1 || scored[0]!.score > scored[1]!.score)) return scored[0]!.root;
 		if (existsSync(join(cfgRoot, 'package.json'))) return cfgRoot;
@@ -2509,7 +2638,7 @@ function deadCodeScriptKind(file: string): ts.ScriptKind {
 function knipExportCanBeMadePrivate(file: string, name: string): boolean {
 	if (!existsSync(file) || file.endsWith('.astro')) return false;
 	const srcText = readFileSync(file, 'utf8');
-	if (hasGeneratedSourceHeader(srcText)) return false;
+	if (hasGenSrcHeader(srcText)) return false;
 	const src = ts.createSourceFile(file, srcText, ts.ScriptTarget.Latest, true, deadCodeScriptKind(file));
 	if ((src as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics.length) throw new Error(`Cannot safely classify Knip export in unparsable source: ${file}`);
 	for (const statement of src.statements) {
@@ -2540,7 +2669,7 @@ function fixKnipExports(cfg: QualityCfg, changedFiles: Set<string>): void {
 		if (!exports.length || issue.file.endsWith('.astro')) continue;
 		const file = assertKnipPath(cfg, issue.file, 'finding source');
 		const src = readFileSync(file, 'utf8');
-		if (hasGeneratedSourceHeader(src)) continue;
+		if (hasGenSrcHeader(src)) continue;
 		const ast = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, deadCodeScriptKind(file));
 		if ((ast as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics.length) throw new Error(`Cannot safely fix Knip exports in unparsable source: ${issue.file}`);
 		const edits: Array<{ start: number; end: number; text?: string }> = [];
@@ -2583,7 +2712,11 @@ function fixKnipExports(cfg: QualityCfg, changedFiles: Set<string>): void {
 			});
 			if (!dec || (finding.line && dec.getStart(ast) > ast.getPositionOfLineAndCharacter(finding.line - 1, 0))) continue;
 			const modifier = ts.getModifiers(dec as ts.HasModifiers)?.find(i => i.kind === ts.SyntaxKind.ExportKeyword);
-			if (modifier) edits.push({ start: modifier.getStart(ast), end: src[modifier.end] === ' ' || src[modifier.end] === '\t' ? modifier.end + 1 : modifier.end });
+			if (modifier)
+				edits.push({
+					start: modifier.getStart(ast),
+					end: src[modifier.end] === ' ' || src[modifier.end] === '\t' ? modifier.end + 1 : modifier.end,
+				});
 		}
 		const uniqueEdits = [...new Map(edits.map(e => [e.start, e])).values()].sort((l, r) => r.start - l.start);
 		if (uniqueEdits.length) {
@@ -2653,7 +2786,10 @@ function importedExportConsumers(cfg: QualityCfg): Map<string, Set<string>> {
 			if (ts.isImportDeclaration(node)) return;
 			if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
 				const qualifier = node.qualifier;
-				importTypeRefs.push({ specifier: node.argument.literal.text, name: qualifier ? (ts.isIdentifier(qualifier) ? qualifier.text : qualifier.right.text) : '*' });
+				importTypeRefs.push({
+					specifier: node.argument.literal.text,
+					name: qualifier ? (ts.isIdentifier(qualifier) ? qualifier.text : qualifier.right.text) : '*',
+				});
 			}
 			if (ts.isIdentifier(node)) referencedIdentifiers.add(node.text);
 			if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
@@ -2745,7 +2881,7 @@ function acceptTypeSafeEdits(
 		onBatch?.(++checks, entries.length);
 		const candidate = new Map(base);
 		for (const [file, text] of entries) candidate.set(file, text);
-		if (!deadCodeEditsIntroduceTypeErrors(program, candidate)) return candidate;
+		if (!deadCodeEditsIntroduceTypeErrs(program, candidate)) return candidate;
 		if (entries.length === 1) {
 			rejected.add(entries[0]![0]);
 			return base;
@@ -2845,7 +2981,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 		}
 		if (emit) qualityHeader('dead-code/single-use', 'Scan declarations and references, classify candidates, and inline only proven cases');
 		const singleUseChangedFiles = new Set<string>();
-		fixSingleUseDeclarations(
+		fixSingleUseDecs(
 			cfg,
 			singleUseChangedFiles,
 			(p, f) => {
@@ -2896,7 +3032,10 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 					const filePath = assertKnipPath(cfg, issue.file, 'finding source');
 					for (const [kind, val] of Object.entries(issue)) {
 						if (kind === 'file') continue;
-						for (const i of flattenKnipItems(val) as { name: string; line?: number }[]) {
+						for (const i of flattenKnipItems(val) as {
+							name: string;
+							line?: number;
+						}[]) {
 							if (kind === 'exports' && isFrameworkEntryExport(cfg, issue.file, i.name)) continue;
 							const autoFixable = (kind === 'exports' || kind === 'types') && !hasImportedExportConsumer(importedConsumers, filePath, i.name) && knipExportCanBeMadePrivate(filePath, i.name);
 							findings.push({
@@ -3086,7 +3225,13 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 	const tgts = repos.length ? repos : (cfg.github?.repositories ?? [inferGitHubRepo(cfg.root)].filter((r): r is string => Boolean(r)));
 	if (!tgts.length) {
 		const detail = 'Set github.repositories in quality.json or pass --repository owner/name.';
-		reportGitHubData = { schemaVersion: 1, generatedAt: new Date().toISOString(), state: 'partial', detail, repositories: [] };
+		reportGitHubData = {
+			schemaVersion: 1,
+			generatedAt: new Date().toISOString(),
+			state: 'partial',
+			detail,
+			repositories: [],
+		};
 		updateGitHubStage('failed', 0);
 		if (outputPhase) recordQualityDetail(detail);
 		else console.error(`  GitHub: ${detail}`);
@@ -3096,7 +3241,13 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 	}
 	if (!hasGitHubAuth()) {
 		const detail = 'GitHub CLI is unavailable or unauthenticated; run gh auth login or set GH_TOKEN.';
-		reportGitHubData = { schemaVersion: 1, generatedAt: new Date().toISOString(), state: 'skipped', detail, repositories: [] };
+		reportGitHubData = {
+			schemaVersion: 1,
+			generatedAt: new Date().toISOString(),
+			state: 'skipped',
+			detail,
+			repositories: [],
+		};
 		updateGitHubStage(explicit ? 'failed' : 'skipped', 0);
 		if (explicit) {
 			if (outputPhase) recordQualityDetail(detail);
@@ -3112,14 +3263,20 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 		const failed = reportGitHubData.state === 'partial';
 		updateGitHubStage(failed ? 'failed' : findings.length ? 'findings' : 'passed', findings.length);
 		const blockingFindings = findings.some(f => f.category !== 'issue' && f.category !== 'setting');
-		if (outputPhase) for (const line of formatGitHubReport(reportGitHubData)) recordQualityDetail(line);
-		else for (const line of formatGitHubReport(reportGitHubData)) console.warn(`  ${line}`);
+		if (outputPhase) for (const line of fmtGitHubReport(reportGitHubData)) recordQualityDetail(line);
+		else for (const line of fmtGitHubReport(reportGitHubData)) console.warn(`  ${line}`);
 		if (!warn && blockingFindings) process.exitCode = 1;
 		if (failed && !warn) process.exitCode = 1;
 		printCheckStatus('github', !warn && (blockingFindings || failed) ? 1 : 0);
 	} catch (err) {
 		const detail = err instanceof Error ? err.message : 'Unknown GitHub report error.';
-		reportGitHubData = { schemaVersion: 1, generatedAt: new Date().toISOString(), state: 'partial', detail, repositories: [] };
+		reportGitHubData = {
+			schemaVersion: 1,
+			generatedAt: new Date().toISOString(),
+			state: 'partial',
+			detail,
+			repositories: [],
+		};
 		updateGitHubStage('failed', 0);
 		if (outputPhase) recordQualityDetail(detail);
 		else console.error(`  GitHub: ${detail}`);
@@ -3151,7 +3308,11 @@ function updateGitHubStage(status: QualityJsonReport['checks'][number]['status']
  * @return The owner/name slug, or undefined for a non-GitHub remote.
  */
 function inferGitHubRepo(root: string): string | undefined {
-	return spawnSync('git', ['config', '--get', 'remote.origin.url'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+	return spawnSync('git', ['config', '--get', 'remote.origin.url'], {
+		cwd: root,
+		encoding: 'utf8',
+		stdio: ['ignore', 'pipe', 'ignore'],
+	})
 		.stdout.trim()
 		.match(/(?:github\.com[:/])([^/]+\/[^/]+?)(?:\.git)?$/i)?.[1];
 }
@@ -3175,16 +3336,16 @@ function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
 	if (cfg.repeatedClasses && qualityCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
 	if (cfg.regexDedup && qualityCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
 	if (cfg.uiPatterns && qualityCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
-	checks.push(['error-boundaries', () => errorBoundaryFindings(cfg)]);
+	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
 	for (const [name, check] of checks) {
 		qualityHeader(name, `Checking ${name.replace(G_REGEX(), ' ')}`);
 		try {
 			const findings = check();
-			const advisory = name === 'performance-patterns';
+			const advisory = name === 'performance-patterns' || name === 'ui-patterns';
 			printFindings(
 				findings,
 				f =>
-					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? `${'line' in f ? `${f.line}:${f.column} ` : ''}${f.message}` : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? `${'line' in f ? `${f.line}:${f.column} ` : ''}${f.message}` : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : 'pattern' in f ? `${f.pattern}: ${f.recommendation}` : ''}`,
 				advisory,
 			);
 			printCheckStatus(name, advisory ? 0 : findings.length);
@@ -3239,7 +3400,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 	// reporting/import scope, but never apply symbol renames to it.
 	const allowed = new Set(
 		filesFor(cfg, all).filter(
-			f => !isProtectedPath(f, cfg.protectedPathParts) && !isProtectedFilename(f, cfg.protectedFilenames) && !f.endsWith('.astro') && !hasGeneratedSourceHeader(readFileSync(f, 'utf8')),
+			f => !isProtectedPath(f, cfg.protectedPathParts) && !isProtectedFilename(f, cfg.protectedFilenames) && !f.endsWith('.astro') && !hasGenSrcHeader(readFileSync(f, 'utf8')),
 		),
 	);
 	let program = ts.createProgram({
@@ -3384,7 +3545,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 				const symbol = checker.getSymbolAtLocation(child);
 				for (const dec of symbol?.declarations ?? []) {
 					const name = 'name' in dec && ts.isIdentifier(dec.name as ts.Node) ? (dec.name as ts.Identifier) : undefined;
-					if (name && name !== n && renameDeclaration(name) === suggestion) {
+					if (name && name !== n && renameDec(name) === suggestion) {
 						found = true;
 						return;
 					}
@@ -3453,11 +3614,14 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 		 * @param n Identifier or source value currently being analyzed.
 		 */
 		const inspect = (n: ts.Node): void => {
-			if (ts.isIdentifier(n) && isRenamableDeclaration(n)) {
-				const scope = declarationScope(n);
-				const safety = renameSafetyByScope.get(scope) ?? { declared: new Set<string>(), proposals: new Map<string, number>() };
+			if (ts.isIdentifier(n) && isRenamableDec(n)) {
+				const scope = decScope(n);
+				const safety = renameSafetyByScope.get(scope) ?? {
+					declared: new Set<string>(),
+					proposals: new Map<string, number>(),
+				};
 				safety.declared.add(n.text);
-				const suggestion = renameDeclaration(n);
+				const suggestion = renameDec(n);
 				if (
 					!n.text.startsWith('_') &&
 					!protectedNames.has(n.text) &&
@@ -3467,7 +3631,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 					!hasInitRenameCollision(n, suggestion) &&
 					!hasInitConsumerCollision(n, suggestion)
 				) {
-					if (suggestion !== n.text && !isCallbackDeclaration(n)) safety.proposals.set(suggestion, (safety.proposals.get(suggestion) ?? 0) + 1);
+					if (suggestion !== n.text && !isCallbackDec(n)) safety.proposals.set(suggestion, (safety.proposals.get(suggestion) ?? 0) + 1);
 				}
 				renameSafetyByScope.set(scope, safety);
 			}
@@ -3483,14 +3647,14 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 		 * @param n Identifier or source value currently being analyzed.
 		 */
 		const inspect = (n: ts.Node): void => {
-			if (ts.isIdentifier(n) && isRenamableDeclaration(n) && !n.text.startsWith('_') && !protectedNames.has(n.text) && !hasInitShadow(n) && !hasInitRefToOtherSymbol(n)) {
-				const suggestion = renameDeclaration(n);
+			if (ts.isIdentifier(n) && isRenamableDec(n) && !n.text.startsWith('_') && !protectedNames.has(n.text) && !hasInitShadow(n) && !hasInitRefToOtherSymbol(n)) {
+				const suggestion = renameDec(n);
 				if (parameterRenameCapturesDefault(n, suggestion, checker)) return;
 				// Reject collisions in this declaration scope below, while allowing
 				// the same concise name in an unrelated sibling function scope.
 				if (hasInitRenameCollision(n, suggestion) || hasInitConsumerCollision(n, suggestion)) return;
-				const safety = renameSafetyByScope.get(declarationScope(n));
-				if (!isCallbackDeclaration(n) && (safety?.declared.has(suggestion) || (safety?.proposals.get(suggestion) ?? 0) > 1)) return;
+				const safety = renameSafetyByScope.get(decScope(n));
+				if (!isCallbackDec(n) && (safety?.declared.has(suggestion) || (safety?.proposals.get(suggestion) ?? 0) > 1)) return;
 				const symbol = suggestion === n.text ? undefined : identifierSymbol(n);
 				if (symbol && (!exported.has(symbol) || cfg.renameExports === true)) replacements.set(symbol, suggestion);
 			}
@@ -3527,7 +3691,14 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 						const docStart = n.parent.parent.getFullStart();
 						const doc = src.text.slice(docStart, n.parent.parent.getStart(src));
 						const pattern = new RegExp(`(@param\\s+(?:\\{[^}]*\\}\\s*)?)${n.text}\\b`, 'g');
-						for (const match of doc.matchAll(pattern)) fileEdits.push({ span: { start: docStart + match.index! + match[1]!.length, length: n.text.length }, newText: replacement });
+						for (const match of doc.matchAll(pattern))
+							fileEdits.push({
+								span: {
+									start: docStart + match.index! + match[1]!.length,
+									length: n.text.length,
+								},
+								newText: replacement,
+							});
 					}
 					edits.set(src.fileName, fileEdits);
 				}
@@ -3581,7 +3752,13 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 					// specifier is not evidence that the concise spelling is exported.
 					if (concise === oldName || !exportsByName.has(concise)) continue;
 					const imported = specifier.propertyName ?? specifier.name;
-					fileEdits.push({ span: { start: imported.getStart(src), length: imported.text.length }, newText: concise });
+					fileEdits.push({
+						span: {
+							start: imported.getStart(src),
+							length: imported.text.length,
+						},
+						newText: concise,
+					});
 				}
 			}
 			ts.forEachChild(node, visit);
@@ -3628,6 +3805,7 @@ export function runQuality(
 		documentation: [] as ReturnType<typeof docFindings>,
 	};
 	let duplicateImports: ReturnType<typeof duplicateImportFindings> = [];
+	let importGroups: ReturnType<typeof importGroupFindings> = [];
 	if (qualityCheckEnabled(cfg, 'import')) {
 		qualityHeader('imports', 'Checking local import resolution');
 		let findings = 0;
@@ -3643,6 +3821,14 @@ export function runQuality(
 			duplicateImports = duplicateImportFindings(ctx?.files ?? filesFor(scoped, true));
 			printFindings(duplicateImports, f => `Duplicate named import: ${f.file}:${f.line} repeats an import from ${f.module}`);
 			findings += duplicateImports.length;
+		} catch (error) {
+			recordQualityFailure('imports', error);
+			findings += 1;
+		}
+		try {
+			importGroups = importGroupFindings(scoped);
+			printFindings(importGroups, f => `Import groups: ${f.file}:${f.line}: ${f.reason}`);
+			findings += importGroups.length;
 		} catch (error) {
 			recordQualityFailure('imports', error);
 			findings += 1;
@@ -3677,7 +3863,15 @@ export function runQuality(
 			() => docFindings(scoped, ctx),
 			f => `Documentation error: ${f.file}:${f.line}:${f.column} ${f.name}; ${f.reason}.`,
 		);
-	if (result.imports.length || duplicateImports.length || result.aliases.length || result.documentation.length > 0 || result.naming.length > 0 || result.forwarding.length > 0) process.exitCode = 1;
+	if (qualityCheckEnabled(cfg, 'ui-recommendations')) {
+		qualityHeader('ui-recommendations', 'Checking for native controls that should use Terra Styling components');
+		const uiRecommendations = uiComponentRecommendations(scoped);
+		printFindings(uiRecommendations, f => `UI component error: ${f.file}:${f.line}:${f.column} <${f.element}> should use ${f.component} from '${f.import}'. ${f.reason}`);
+		printCheckStatus('ui-recommendations', uiRecommendations.length);
+		if (uiRecommendations.length) process.exitCode = 1;
+	}
+	if (result.imports.length || duplicateImports.length || importGroups.length || result.aliases.length || result.documentation.length > 0 || result.naming.length > 0 || result.forwarding.length > 0)
+		process.exitCode = 1;
 	return result;
 }
 
@@ -3690,7 +3884,7 @@ export function runQuality(
  *
  * @return Nothing; maintenance and formatter failures are reflected in the process exit code.
  */
-function runDocumentation(cfg: QualityCfg, opts: QualityOptions, quiet: boolean): void {
+function runDocumentation(cfg: QualityCfg, opts: QualityOpts, quiet: boolean): void {
 	if (!qualityCheckEnabled(cfg, 'document')) return;
 	qualityHeader('documentation', 'Checking documentation structure and meaningful descriptions');
 	if (!quiet) runQuality(cfg, opts.strict, opts.all);
@@ -3723,8 +3917,16 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 			if (
 				!qualityCheckEnabled(
 					cfg,
-					({ imports: 'import', naming: 'name', aliases: 'alias', forwarding: 'forward', documentation: 'document', typecheck: 'type' } as Record<string, QualityCheckName>)[s.name] ??
-						((s.name.startsWith('command:') ? 'command' : s.name) as QualityCheckName),
+					(
+						{
+							imports: 'import',
+							naming: 'name',
+							aliases: 'alias',
+							forwarding: 'forward',
+							documentation: 'document',
+							typecheck: 'type',
+						} as Record<string, QualityCheckName>
+					)[s.name] ?? ((s.name.startsWith('command:') ? 'command' : s.name) as QualityCheckName),
 				)
 			)
 				return false;
@@ -3735,9 +3937,19 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 			if (s.name === 'ui-patterns' && !cfg.uiPatterns) return false;
 			return true;
 		});
-		const capabilities = Object.entries(LANGUAGE_CAPABILITIES).flatMap(([l, c]) => [
-			...Object.entries(c.checks).map(([n, i]) => ({ language: l, kind: 'check' as const, name: n, ...i })),
-			...Object.entries(c.autofixes).map(([n, i]) => ({ language: l, kind: 'autofix' as const, name: n, ...i })),
+		const capabilities = Object.entries(LANG_CAPABILITIES).flatMap(([l, c]) => [
+			...Object.entries(c.checks).map(([n, i]) => ({
+				language: l,
+				kind: 'check' as const,
+				name: n,
+				...i,
+			})),
+			...Object.entries(c.autofixes).map(([n, i]) => ({
+				language: l,
+				kind: 'autofix' as const,
+				name: n,
+				...i,
+			})),
 		]);
 		writeFileSync(
 			resolve(cfg.root, reportPath),
@@ -3768,10 +3980,19 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 							'github',
 						]
 							.filter(n => !executed.some(s => s.name === n))
-							.map(n => ({ name: n, status: 'skipped' as const, findings: 0 })),
+							.map(n => ({
+								name: n,
+								status: 'skipped' as const,
+								findings: 0,
+							})),
 						...capabilities
 							.filter(i => i.kind === 'check' && i.status === 'not-applicable')
-							.map(i => ({ name: `${i.language}:${i.name}`, status: 'not-applicable' as const, findings: 0, reason: i.reason })),
+							.map(i => ({
+								name: `${i.language}:${i.name}`,
+								status: 'not-applicable' as const,
+								findings: 0,
+								reason: i.reason,
+							})),
 					],
 					capabilities,
 					...(reportGitHubData ? { github: reportGitHubData } : {}),
@@ -3803,12 +4024,12 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
  *
  * @return A promise only when the asynchronous Tailwind check is selected.
  */
-function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): void | Promise<void> {
+function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): void | Promise<void> {
 	process.exitCode = 0;
 	qualityCheckName = undefined;
 	qualityDetails = [];
-	const profileResolution = opts.skipCommands ? { checks: [], skipped: [], failed: [] } : resolveLanguageProfiles(cfg);
-	const profileToolResults = new Map<string, ReturnType<typeof inspectLanguageProfileTool>>();
+	const profileResolution = opts.skipCommands ? { checks: [], skipped: [], failed: [] } : resLangProfiles(cfg);
+	const profileToolResults = new Map<string, ReturnType<typeof inspectLangProfileTool>>();
 	if (!opts.skipCommands) {
 		reportSkippedLangChecks(cfg, profileResolution.skipped);
 		reportFailedLangChecks(cfg, profileResolution.failed);
@@ -3852,6 +4073,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 			const removed = fixDuplicateImports(filesFor(cfg, opts.all));
 			if (removed && !outputPhase) console.info(`Import fixer: ${removed} repeated declaration${removed === 1 ? '' : 's'} removed.`);
 		});
+	if (opts.fix && qualityCheckEnabled(cfg, 'import')) sFix('import groups', () => void fixImportGroups(scoped));
 	if (opts.fix && qualityCheckEnabled(cfg, 'name') && fix('name'))
 		sFix('naming', () => {
 			if (namingFindings(scopedCfg(cfg, opts.all)).length) fixNames(cfg, opts.all);
@@ -3889,7 +4111,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 		});
 	if (fix('errorBoundaries'))
 		sFix('error-boundaries', () => {
-			const fixed = fixErrorBoundaries(scopedCfg(cfg, opts.all));
+			const fixed = fixErrBoundaries(scopedCfg(cfg, opts.all));
 			if (fixed) console.info(`Error-boundary autofix: guarded React roots in ${fixed} file${fixed === 1 ? '' : 's'}.`);
 		});
 	if (opts.fix && !opts.skipCommands && profileResolution.checks.some(c => c.autofix)) sFix('native language fixes', () => runLangProfileFixes(cfg, profileResolution.checks, profileToolResults));
@@ -3900,7 +4122,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 	}
 	outputPhase = undefined;
 	beginQualityPhase('Format');
-	if (qualityCheckEnabled(cfg, 'format')) continueAfterFailure('format', () => runFmt(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
+	if (qualityCheckEnabled(cfg, 'format')) continueAfterFailure('format', () => runQualityFmt(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
 	if (!opts.skipCommands) continueAfterFailure('format', () => void runConfiguredCmds('Format'));
 	beginQualityPhase('Static quality');
 	/**
@@ -3916,7 +4138,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOptions): 
 			if (deadCodeChangedFiles.length && qualityCheckEnabled(cfg, 'format')) {
 				// hygiene-ignore single-use -- Snapshot the earlier format failure before rerunning format after dead-code fixes.
 				const fmtFailedBeforeDeadCode = reportStages?.get('format')?.status === 'failed';
-				continueAfterFailure('format', () => runFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
+				continueAfterFailure('format', () => runQualityFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
 				if (fmtFailedBeforeDeadCode) {
 					const fmtStage = reportStages?.get('format');
 					if (fmtStage) fmtStage.status = 'failed';
@@ -3998,7 +4220,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		return;
 	}
 	const cmd = args.find(a => !a.startsWith('-')) ?? 'quality';
-	const opts: QualityOptions = {
+	const opts: QualityOpts = {
 		fix: !args.includes('--warn') && (args.includes('--fix') || args.includes('--safe-fix')),
 		all: args.includes('--all') || cmd === 'quality:all',
 		strict: args.includes('--strict'),
@@ -4020,7 +4242,13 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		['imports', 'quality:patterns', 'types:architecture'].includes(cmd)
 	)
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical')).then(() => {
-			return dispatchQualityCli({ ...cfg, enabledChecks: { ...cfg.enabledChecks, 'tailwind-canonical': false } }, args);
+			return dispatchQualityCli(
+				{
+					...cfg,
+					enabledChecks: { ...cfg.enabledChecks, 'tailwind-canonical': false },
+				},
+				args,
+			);
 		});
 	if (cmd === 'github') {
 		runGitHubCheck(
@@ -4035,12 +4263,12 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 	}
 	if (cmd === 'document' || cmd === 'maintain') {
 		runDocumentation(cfg, opts, args.includes('--quiet'));
-		if (qualityCheckEnabled(cfg, 'format')) runFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
+		if (qualityCheckEnabled(cfg, 'format')) runQualityFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
 		return;
 	}
 	if (cmd === 'format') {
 		if (!qualityCheckEnabled(cfg, 'format')) return;
-		runFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
+		runQualityFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
 		return;
 	}
 	if (cmd === 'naming') {
@@ -4081,9 +4309,10 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 			printFindings(
 				findings as readonly GenericFinding[],
 				f =>
-					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : 'pattern' in f ? `${f.pattern}: ${f.recommendation}` : ''}`,
+				cmd === 'ui-patterns',
 			);
-			if (findings.length) process.exitCode = 1;
+			if (findings.length && cmd !== 'ui-patterns') process.exitCode = 1;
 			return;
 		}
 		const findings = cmd === 'repeated-classes' ? repeatedClassFindings(cfg) : regexFindings(cfg);
@@ -4104,15 +4333,18 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 				`  [ERROR] ${finding.file}:${finding.line}:${finding.column} <${finding.element}> should use ${finding.variant ? `<${finding.component} variant="${finding.variant}">` : `<${finding.component}>`} (import from '${finding.import}') — ${finding.reason}`,
 			);
 		}
+		console.error(
+			'Agent follow-up: scan the complete selected source scope for className props on Terra shared components, including existing call sites. Replace styling already covered by variants, sizes, or named props; keep layout and intentional one-off classes. Check component APIs—this native-control scan does not detect redundant classes.',
+		);
 		if (findings.length) process.exitCode = 1;
 		return;
 	}
 	if (cmd === 'error-boundaries') {
 		if (fix('errorBoundaries')) {
-			const fixed = fixErrorBoundaries(scopedCfg(cfg, opts.all));
+			const fixed = fixErrBoundaries(scopedCfg(cfg, opts.all));
 			if (fixed) console.info(`Error-boundary autofix: guarded React roots in ${fixed} file${fixed === 1 ? '' : 's'}.`);
 		}
-		const findings = errorBoundaryFindings(scopedCfg(cfg, opts.all));
+		const findings = errBoundaryFindings(scopedCfg(cfg, opts.all));
 		console.error(`React error-boundary findings (${findings.length})`);
 		for (const finding of findings) console.error(`  [ERROR] ${finding.file}:${finding.line}:${finding.column} ${finding.message}`);
 		if (findings.length) process.exitCode = 1;
@@ -4165,7 +4397,10 @@ function acquireQualityLock(root: string): () => void {
 				owner = Number(readFileSync(join(lockDir, 'pid'), 'utf8'));
 				if (owner > 0) process.kill(owner, 0);
 			} catch (probe) {
-				if ((probe as NodeJS.ErrnoException).code !== 'ESRCH') throw new Error(`Quality is already running for ${root}.`, { cause: probe });
+				if ((probe as NodeJS.ErrnoException).code !== 'ESRCH')
+					throw new Error(`Quality is already running for ${root}.`, {
+						cause: probe,
+					});
 				rmSync(lockDir, { recursive: true, force: true });
 				continue;
 			}
@@ -4235,7 +4470,10 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
 		if (!reportPath) throw new Error('hygiene history requires --report-json <path>.');
 		const branch = optVal(args, '--branch');
 		const baseSha = optVal(args, '--base-sha');
-		writeHistoryReport(process.cwd(), reportPath, { ...(branch ? { branch } : {}), ...(baseSha ? { baseSha } : {}) });
+		writeHistoryReport(process.cwd(), reportPath, {
+			...(branch ? { branch } : {}),
+			...(baseSha ? { baseSha } : {}),
+		});
 		return;
 	}
 	const cfg = loadQualityCfg(file);
@@ -4320,15 +4558,29 @@ function optVal(args: string[], flag: string): string | undefined {
  *
  * @return Nothing; formatter failures are reflected in the process exit code.
  */
-export function runFmt(cfg: QualityCfg, optsOrArgs: QualityOptions | string[] = { fix: true, all: false, strict: false }, args: string[] = []): void {
+export function runQualityFmt(
+	cfg: QualityCfg,
+	optsOrArgs: QualityOpts | string[] = {
+		fix: true,
+		all: false,
+		strict: false,
+	},
+	args: string[] = [],
+): void {
 	const legacyArgs = Array.isArray(optsOrArgs);
-	const opts = legacyArgs ? { fix: optsOrArgs.includes('--write') || !optsOrArgs.includes('--check'), all: optsOrArgs.includes('--all'), strict: false } : optsOrArgs;
+	const opts = legacyArgs
+		? {
+				fix: optsOrArgs.includes('--write') || !optsOrArgs.includes('--check'),
+				all: optsOrArgs.includes('--all'),
+				strict: false,
+			}
+		: optsOrArgs;
 	const suppliedArgs = (legacyArgs ? optsOrArgs : args).filter(a => !['--all', '--warn', '--fix', '--safe-fix', '--strict'].includes(a));
 	const suppliedTgts = suppliedArgs.filter((a, i) => a !== 'warn' || suppliedArgs[i - 1] !== '--log-level').filter(a => !a.startsWith('-'));
 	const authoredTgts = (tgts: string[]): string[] =>
 		tgts.filter(t => {
 			const file = resolve(cfg.root, t);
-			return !existsSync(file) || !statSync(file).isFile() || !hasGeneratedSourceHeader(readFileSync(file, 'utf8'));
+			return !existsSync(file) || !statSync(file).isFile() || !hasGenSrcHeader(readFileSync(file, 'utf8'));
 		});
 	const fmtSuppliedTgts = suppliedTgts.flatMap(t => {
 		if (/[?*{}[\]!]/u.test(t)) return [t];
@@ -4348,12 +4600,19 @@ export function runFmt(cfg: QualityCfg, optsOrArgs: QualityOptions | string[] = 
 	qualityHeader('format', `${opts.fix ? 'Fixing' : 'Checking'} formatting in ${tgts.length} source files`);
 	const before = opts.fix ? snapshotFiles(cfg, tgts) : undefined;
 	const fmt = toolPath(cfg, cfg.tools?.prettier, 'prettier');
-	if (opts.fix && spawnSync(fmt, ['--version'], { cwd: cfg.root, stdio: 'ignore', env: process.env }).status === 0) {
+	if (
+		opts.fix &&
+		spawnSync(fmt, ['--version'], {
+			cwd: cfg.root,
+			stdio: 'ignore',
+			env: process.env,
+		}).status === 0
+	) {
 		// Explicit formatter targets are already the authoritative scope. Avoid
 		// querying Git for a temporary/non-repository fixture when collapsing its
 		// structural sources before Prettier.
 		// Generated files stay out of Prettier and its structural rewrites.
-		const knownFiles = (fmtSuppliedTgts.length ? srcFiles(cfg) : filesFor(cfg, opts.all)).filter(f => !hasGeneratedSourceHeader(readFileSync(f, 'utf8')));
+		const knownFiles = (fmtSuppliedTgts.length ? srcFiles(cfg) : filesFor(cfg, opts.all)).filter(f => !hasGenSrcHeader(readFileSync(f, 'utf8')));
 		const directTgts = fmtSuppliedTgts.map(t => resolve(cfg.root, t));
 		const collapseTgts = directTgts.length ? knownFiles.filter(f => directTgts.some(t => resolve(f) === t || resolve(f).startsWith(`${t}${sep}`))) : knownFiles;
 		for (const file of collapseTgts) {
@@ -4392,7 +4651,9 @@ export function runFmt(cfg: QualityCfg, optsOrArgs: QualityOptions | string[] = 
 	];
 	const tgtBatches = argBatches(tgts);
 	for (const tgtBatch of tgtBatches) {
-		const status = run(cfg, fmt, [...flags, ...cfgArgs, ...tgtBatch], { quietSuccess: true });
+		const status = run(cfg, fmt, [...flags, ...cfgArgs, ...tgtBatch], {
+			quietSuccess: true,
+		});
 		completed += tgtBatch.length;
 		qualityProgress('Prettier', completed, tgts.length);
 		if (status) {
@@ -4404,10 +4665,17 @@ export function runFmt(cfg: QualityCfg, optsOrArgs: QualityOptions | string[] = 
 		const checkFlags = [...flags.filter(f => f !== '--write'), '--check'];
 		for (const tgtBatch of tgtBatches) {
 			const checkArgs = [...checkFlags, ...cfgArgs, ...tgtBatch];
-			const check = spawnSync(fmt, checkArgs, { cwd: cfg.root, stdio: 'ignore', env: process.env, maxBuffer: TOOL_OUTPUT_MAX_BUFFER });
+			const check = spawnSync(fmt, checkArgs, {
+				cwd: cfg.root,
+				stdio: 'ignore',
+				env: process.env,
+				maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
+			});
 			if (!check.error && check.status === 0) continue;
 			// Some Prettier plugins need a second write after structural transforms before output is stable.
-			const retryStatus = run(cfg, fmt, [...flags, ...cfgArgs, ...tgtBatch], { quietSuccess: true });
+			const retryStatus = run(cfg, fmt, [...flags, ...cfgArgs, ...tgtBatch], {
+				quietSuccess: true,
+			});
 			if (retryStatus) {
 				failed = true;
 				process.exitCode = retryStatus;
@@ -4476,7 +4744,11 @@ export function runTypecheck(cfg: QualityCfg, args: string[] = []): void {
 					...(args.length ? suppliedFiles : typecheckFiles),
 				]
 			: ['--noEmit', '-p', projectTsconfig(cfg)],
-		{ cwd: cfg.root, stdio: ['inherit', 'pipe', 'pipe'], maxBuffer: TOOL_OUTPUT_MAX_BUFFER },
+		{
+			cwd: cfg.root,
+			stdio: ['inherit', 'pipe', 'pipe'],
+			maxBuffer: TOOL_OUTPUT_MAX_BUFFER,
+		},
 	);
 	const status = result.status ?? 1;
 	if (status) {

@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/documentation/public.test.mjs
+ * Verifies the public documentation capability API.
  */
 
 /*//////////////////////////////////////////////////

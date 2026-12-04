@@ -1,5 +1,29 @@
 # @terra-symposium/hygiene
 
+## 3.0.1
+
+### Patch Changes
+
+- Report native UI component findings under their own quality check.
+
+## 3.0.0
+
+### Major Changes
+
+- Rename the documentation capability's public exports to concise `doc*` names.
+
+### Minor Changes
+
+- Recommend Terra Styling components for every supported native form control, including grouped fields, labels, selects, radio groups, and ranges.
+
+### Patch Changes
+
+- d0a091c: Inline additional single-use bindings when their evaluation order and semantics are proven safe.
+- Remove unused C parsing helpers and document the Clang AST node shape.
+- 380ec8b: Autofix stable aliases of immutable local const bindings when the original symbol and type remain unchanged.
+- 57309c5: Format existing single-line TSDoc openings without changing authored prose or inline type casts.
+- e3a52ce: Autofix attached stale or duplicate single-use ignore markers while preserving active and malformed markers.
+
 ## 2.5.9
 
 ### Patch Changes

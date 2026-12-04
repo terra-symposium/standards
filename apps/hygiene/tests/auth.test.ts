@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/tests/auth.test.ts
+ * Checks dashboard session cookies and authentication helpers.
  */
 
 /*//////////////////////////////////////////////////

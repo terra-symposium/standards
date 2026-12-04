@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/db.ts
+ * Provides the dashboard database client and typed queries.
  */
 
 /*//////////////////////////////////////////////////

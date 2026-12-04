@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/analysis.ts
+ * Builds reusable TypeScript analysis data for repository quality checks.
  */
 
 /*//////////////////////////////////////////////////

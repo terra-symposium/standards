@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/formatting/lib/run-formatting.ts
+ * Runs the configured formatter against selected repository files.
  */
 
 /*//////////////////////////////////////////////////
@@ -14,10 +15,10 @@ import { protectLongImports } from '@terra-symposium/hygiene/documentation';
 import { normSectionCommentSpacing } from '../../../lib/comment-spacing.js';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { hasGeneratedSourceHeader, srcFiles } from '@terra-symposium/hygiene/core';
+import { hasGenSrcHeader, srcFiles } from '@terra-symposium/hygiene/core';
 
 // TYPES
-import type { CapabilityOptions, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { CapabilityOpts, QualityCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -31,8 +32,8 @@ HELPERS
  *
  * @return Prettier's exit status, or zero when the configured source scope is empty.
  */
-export function runFmt(cfg: QualityCfg, opts: Pick<CapabilityOptions, 'fix'>): number {
-	const files = srcFiles(cfg).filter(f => !hasGeneratedSourceHeader(readFileSync(f, 'utf8')));
+export function runFmt(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>): number {
+	const files = srcFiles(cfg).filter(f => !hasGenSrcHeader(readFileSync(f, 'utf8')));
 	if (!files.length) return 0;
 	const fix = opts.fix && cfg.autofix?.format !== false;
 	const cfgRoot = cfg.configRoot ?? resolve(cfg.root, 'config');
@@ -55,7 +56,11 @@ export function runFmt(cfg: QualityCfg, opts: Pick<CapabilityOptions, 'fix'>): n
 	const cmd = existsSync(executable) ? executable : (tool ?? 'prettier');
 	let failed = 0;
 	if (fix) {
-		const available = spawnSync(cmd, ['--version'], { cwd: cfg.root, encoding: 'utf8', stdio: 'pipe' });
+		const available = spawnSync(cmd, ['--version'], {
+			cwd: cfg.root,
+			encoding: 'utf8',
+			stdio: 'pipe',
+		});
 		if (available.error || available.status !== 0) {
 			console.error(`Prettier unavailable: ${available.error?.message ?? available.stderr?.trim() ?? `exited with status ${available.status ?? 'unknown'}`}`);
 			return available.status || 1;
@@ -100,7 +105,11 @@ export function runFmt(cfg: QualityCfg, opts: Pick<CapabilityOptions, 'fix'>): n
 	if (batch.length) batches.push(batch);
 	const checkArgs = ['--check', '--ignore-unknown', ...(prettierCfg ? ['--config', prettierCfg] : []), ...(prettierIgnore ? ['--ignore-path', prettierIgnore] : [])];
 	for (const targets of batches) {
-		const result = spawnSync(cmd, [...args, ...targets], { cwd: cfg.root, stdio: 'inherit', maxBuffer: 64 * 1024 * 1024 });
+		const result = spawnSync(cmd, [...args, ...targets], {
+			cwd: cfg.root,
+			stdio: 'inherit',
+			maxBuffer: 64 * 1024 * 1024,
+		});
 		if (result.error) {
 			console.error(`Prettier failed: ${result.error.message}`);
 			failed ||= 1;
@@ -108,16 +117,28 @@ export function runFmt(cfg: QualityCfg, opts: Pick<CapabilityOptions, 'fix'>): n
 	}
 	if (fix && !failed) {
 		for (const targets of batches) {
-			const check = spawnSync(cmd, [...checkArgs, ...targets], { cwd: cfg.root, stdio: 'ignore', maxBuffer: 64 * 1024 * 1024 });
+			const check = spawnSync(cmd, [...checkArgs, ...targets], {
+				cwd: cfg.root,
+				stdio: 'ignore',
+				maxBuffer: 64 * 1024 * 1024,
+			});
 			if (!check.error && check.status === 0) continue;
 			// Some Prettier plugins need a second write after structural transforms before output is stable.
-			const retry = spawnSync(cmd, [...args, ...targets], { cwd: cfg.root, stdio: 'inherit', maxBuffer: 64 * 1024 * 1024 });
+			const retry = spawnSync(cmd, [...args, ...targets], {
+				cwd: cfg.root,
+				stdio: 'inherit',
+				maxBuffer: 64 * 1024 * 1024,
+			});
 			if (retry.error) {
 				console.error(`Prettier failed: ${retry.error.message}`);
 				failed ||= 1;
 			} else if (retry.status !== 0) failed ||= retry.status ?? 1;
 			if (failed) continue;
-			const verified = spawnSync(cmd, [...checkArgs, ...targets], { cwd: cfg.root, stdio: 'inherit', maxBuffer: 64 * 1024 * 1024 });
+			const verified = spawnSync(cmd, [...checkArgs, ...targets], {
+				cwd: cfg.root,
+				stdio: 'inherit',
+				maxBuffer: 64 * 1024 * 1024,
+			});
 			if (verified.error) {
 				console.error(`Prettier verification failed: ${verified.error.message}`);
 				failed ||= 1;

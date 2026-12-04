@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/patterns/public.test.mjs
+ * Verifies public source-pattern checks and findings.
  */
 
 /*//////////////////////////////////////////////////

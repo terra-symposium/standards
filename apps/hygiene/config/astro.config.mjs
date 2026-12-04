@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/config/astro.config.mjs
+ * Configures the Hygiene dashboard site and its shared React error boundary.
  */
 
 /*//////////////////////////////////////////////////
@@ -7,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { terraErrorBoundaryIntegration as __terraErrorBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
+import { terraErrBoundaryIntegration as __terraErrorBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
 import react from '@astrojs/react';
 import { defineConfig } from 'astro/config';
 import { fileURLToPath } from 'node:url';

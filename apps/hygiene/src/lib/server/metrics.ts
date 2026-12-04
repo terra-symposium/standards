@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/metrics.ts
+ * Parses quality reports and calculates dashboard metrics.
  */
 
 /*//////////////////////////////////////////////////

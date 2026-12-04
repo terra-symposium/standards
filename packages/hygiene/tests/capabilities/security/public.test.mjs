@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/security/public.test.mjs
+ * Verifies public security checks and reported findings.
  */
 
 /*//////////////////////////////////////////////////

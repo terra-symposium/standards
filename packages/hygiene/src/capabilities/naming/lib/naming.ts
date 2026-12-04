@@ -9,7 +9,7 @@ IMPORTS
 
 // API
 import ts from 'typescript';
-import { displayPath, hasGeneratedSourceHeader, srcFiles } from '@terra-symposium/hygiene/core';
+import { displayPath, hasGenSrcHeader, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -31,7 +31,13 @@ const A_Z_REGEX = /^[A-Z]/;
 /**
  * Context used when shortening an identifier without changing its meaning.
  */
-type RenameKind = { numericIndex?: boolean; callback?: boolean; collection?: boolean; reserved?: string[]; disabled?: boolean };
+type RenameKind = {
+	numericIndex?: boolean;
+	callback?: boolean;
+	collection?: boolean;
+	reserved?: string[];
+	disabled?: boolean;
+};
 
 // DATA
 export const REPLACEMENTS = replacementMap([
@@ -70,7 +76,7 @@ export const REPLACEMENTS = replacementMap([
 	['repository', 'repo'],
 	['resolve', 'res'],
 	['source', 'src'],
-	[['normalise', 'normalised', 'normalize', 'normalized'], 'norm'],
+	[['normalise', 'normalised', 'normalizes', 'normalizing', 'normalize', 'normalized'], 'norm'],
 	[['validate', 'validated', 'validation'], 'valid'],
 	[['sanitize', 'sanitized'], 'san'],
 	['target', 'tgt'],
@@ -124,7 +130,15 @@ export const CODE_EXTS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', 
 /**
  * A naming issue or concise-name suggestion found in one source file.
  */
-export type NamingFinding = { file: string; name: string; suggestion: string; severity: 'error'; start: number; safe?: boolean; reason?: string };
+export type NamingFinding = {
+	file: string;
+	name: string;
+	suggestion: string;
+	severity: 'error';
+	start: number;
+	safe?: boolean;
+	reason?: string;
+};
 
 /*//////////////////////////////////////////////////
 ALIASES
@@ -133,7 +147,13 @@ ALIASES
 /**
  * A declaration that only gives a stable local binding a second local name.
  */
-export type AliasFinding = { file: string; line: number; kind: 'const' | 'type'; name: string; replacement: string };
+export type AliasFinding = {
+	file: string;
+	line: number;
+	kind: 'const' | 'type';
+	name: string;
+	replacement: string;
+};
 /**
  * Narrows an initializer to a property or element access that can be aliased safely.
  *
@@ -211,15 +231,16 @@ export function identifierTokens(name: string): string[] {
  *
  * @param name Existing callback parameter name.
  * @param reserved Names already used in the callback scope.
+ * @param _collection Whether the callback comes from a collection method.
  *
  * @return The configured alias, or the original descriptive name.
  */
-export function callbackAlias(name: string, reserved: string[] = [], collection = false): string {
+export function callbackAlias(name: string, reserved: string[] = [], _collection = false): string {
 	if (!name || name.startsWith('_')) return name;
 	const preferred = CALLBACK_ALIASES[name.toLowerCase() as keyof typeof CALLBACK_ALIASES];
 	if (preferred && !reserved.includes(preferred)) return preferred;
-	if (!collection) return name;
-	return [...name.toLowerCase()].find(c => /[a-z]/u.test(c) && !reserved.includes(c)) ?? name;
+	if (_collection) return name;
+	return name;
 }
 
 /**
@@ -232,13 +253,11 @@ export function callbackAlias(name: string, reserved: string[] = [], collection 
  */
 export function renameId(name: string, kind: RenameKind = {}): string {
 	if (kind.disabled || PROTECTED_IDENTIFIERS.has(name) || name === '_') return name;
-	if (kind.numericIndex && name === 'index') return callbackAlias(name, kind.reserved);
-	if (kind.callback) {
-		const alias = callbackAlias(name, kind.reserved, kind.collection);
-		if (alias !== name) return alias;
-	}
+	if ((kind.numericIndex || kind.callback) && name === 'index') return callbackAlias(name, kind.reserved);
 	const tokens = identifierTokens(name);
-	if (!tokens.some(t => Object.hasOwn(REPLACEMENTS, t.toLowerCase()))) return name;
+	// hygiene-ignore single-use -- Keep the replacement test named to separate lookup from rendering.
+	const hasReplacement = tokens.some(t => Object.hasOwn(REPLACEMENTS, t.toLowerCase()));
+	if (!hasReplacement) return kind.callback ? callbackAlias(name, kind.reserved, kind.collection) : name;
 	const replacement = (function renderIdentifier(orig: string, tokens: string[]): string {
 		if (/^[A-Z][A-Z0-9_]*$/.test(orig)) return tokens.join(orig.includes('_') ? '_' : '').toUpperCase();
 		if (orig.includes('_')) return tokens.join('_');
@@ -338,7 +357,9 @@ function callbackKind(n: ts.Identifier): RenameKind | undefined {
 		) {
 			// A concise-name rule remains applicable to nested state-update callbacks;
 			// TypeScript's symbol rename keeps references bound to the inner parameter.
+			// hygiene-ignore single-use -- Keep the callback index condition named for the rename decision.
 			const numericIndex = callback.parameters[1] === param && n.text === 'index';
+			// hygiene-ignore single-use -- Keep the collection-method condition named for the callback decision.
 			const parentIsCollection = ts.isCallExpression(parent.parent) && ts.isPropertyAccessExpression(parent.parent.expression) && COLLECTION_CALLBACK_METHODS.has(parent.parent.expression.name.text);
 			if (!collection && !parentIsCollection && renameId(n.text, { numericIndex }) === n.text) return { disabled: true };
 			break;
@@ -364,7 +385,12 @@ function callbackKind(n: ts.Identifier): RenameKind | undefined {
 		const decParam = ts.findAncestor(dec, ts.isParameter);
 		return !!decParam && callback.parameters.indexOf(decParam) === 1 && dec.text === 'index';
 	};
-	const initialAlias = (dec: ts.Identifier): string => renameId(dec.text, { callback: true, collection, numericIndex: paramIndex(dec) });
+	const initialAlias = (dec: ts.Identifier): string =>
+		renameId(dec.text, {
+			callback: true,
+			collection,
+			numericIndex: paramIndex(dec),
+		});
 	// Keep unshortened names and names already used in the callback body available
 	// before assigning initials, so collisions are resolved consistently by order.
 	const fixedDecs = new Set(decs.filter(d => initialAlias(d) === d.text));
@@ -374,9 +400,22 @@ function callbackKind(n: ts.Identifier): RenameKind | undefined {
 		if (declaration === n) {
 			const tgtReserved = new Set(reserved);
 			if (fixedDecs.has(declaration)) tgtReserved.delete(declaration.text);
-			return { callback: true, collection, numericIndex, reserved: [...tgtReserved] };
+			return {
+				callback: true,
+				collection,
+				numericIndex,
+				reserved: [...tgtReserved],
+			};
 		}
-		if (!fixedDecs.has(declaration)) reserved.add(renameId(declaration.text, { callback: true, collection, numericIndex, reserved: [...reserved] }));
+		if (!fixedDecs.has(declaration))
+			reserved.add(
+				renameId(declaration.text, {
+					callback: true,
+					collection,
+					numericIndex,
+					reserved: [...reserved],
+				}),
+			);
 	}
 	return undefined;
 }
@@ -454,10 +493,12 @@ export function parameterRenameCapturesDefault(dec: ts.Identifier, suggestion: s
  */
 function renameCapturesOuterReference(dec: ts.Identifier, suggestion: string, checker: ts.TypeChecker): boolean {
 	const scope = decScope(dec);
+	// hygiene-ignore single-use -- Keep scope containment named because the same AST boundary is checked repeatedly.
 	const scopeContains = (outer: ts.Node, inner: ts.Node): boolean => {
 		for (let curr: ts.Node | undefined = inner; curr; curr = curr.parent) if (curr === outer) return true;
 		return false;
 	};
+	// hygiene-ignore single-use -- Keep symbol scope named while checking lexical capture.
 	const symbolScope = (symbol: ts.Symbol): ts.Node | undefined => {
 		for (const symbolDec of symbol.declarations ?? []) {
 			const candidate = (symbolDec as ts.NamedDeclaration).name;
@@ -466,6 +507,7 @@ function renameCapturesOuterReference(dec: ts.Identifier, suggestion: string, ch
 		}
 		return undefined;
 	};
+	// hygiene-ignore single-use -- Keep the declaration symbol named for identity comparisons in the visitor.
 	const declSymbol = checker.getSymbolAtLocation(dec);
 	let captures = false;
 	const visit = (node: ts.Node): void => {
@@ -502,6 +544,7 @@ export function hasReplacement(name: string): boolean {
  * Checks whether a path is protected from symbol renaming because it is generated or framework-owned.
  *
  * @param fileName Path to inspect.
+ * @param protectedPathParts Configured path segments that must keep their original identifiers.
  *
  * @return `true` for declaration files and configured protected path segments.
  */
@@ -517,6 +560,7 @@ export function isProtectedPath(fileName: string, protectedPathParts: string[] =
  * Checks whether a filename is a framework convention whose declarations must retain their names.
  *
  * @param fileName Path or basename to inspect.
+ * @param protectedFilenames Framework filenames whose identifiers must keep their original spelling.
  *
  * @return `true` when the basename is a protected route or component filename.
  */
@@ -549,6 +593,7 @@ export function isRenamableDec(n: ts.Identifier): boolean {
 		n.parent.modifiers?.some(m => [ts.SyntaxKind.PublicKeyword, ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.ProtectedKeyword, ts.SyntaxKind.ReadonlyKeyword].includes(m.kind))
 	)
 		return false;
+	// hygiene-ignore single-use -- Keep the enclosing declaration named while classifying its binding.
 	const dec = ts.findAncestor(n.parent, (a): a is ts.VariableDeclaration | ts.ParameterDeclaration => ts.isVariableDeclaration(a) || ts.isParameter(a));
 	return (
 		(ts.isVariableDeclaration(n.parent) && n.parent.name === n) ||
@@ -640,7 +685,10 @@ export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): Nam
 		const collect = (n: ts.Node): void => {
 			if (ts.isIdentifier(n) && isRenamableDec(n)) {
 				const scope = decScope(n);
-				const safety = safetyByScope.get(scope) ?? { declared: new Set<string>(), proposals: new Map<string, number>() };
+				const safety = safetyByScope.get(scope) ?? {
+					declared: new Set<string>(),
+					proposals: new Map<string, number>(),
+				};
 				safety.declared.add(n.text);
 				const suggestion = renameDec(n);
 				if (!n.text.startsWith('_') && suggestion !== n.text && !isCallbackDec(n)) safety.proposals.set(suggestion, (safety.proposals.get(suggestion) ?? 0) + 1);
@@ -650,8 +698,22 @@ export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): Nam
 		};
 		collect(file);
 
+		// hygiene-ignore single-use -- Keep the export predicate named to make the protected API boundary explicit.
+		const isExported = (n: ts.Identifier): boolean => {
+			if (cfg.renameExports === true) return false;
+			const parent = n.parent;
+			if (!(('name' in parent && parent.name === n) || ts.isBindingElement(parent))) return false;
+			if (ts.findAncestor(parent, ts.isParameter)) return false;
+			const statement =
+				ts.isFunctionDeclaration(parent) || ts.isClassDeclaration(parent) || ts.isInterfaceDeclaration(parent) || ts.isTypeAliasDeclaration(parent)
+					? parent
+					: ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)
+						? ts.findAncestor(parent, ts.isVariableStatement)
+						: undefined;
+			return !!statement && ts.canHaveModifiers(statement) && !!ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword);
+		};
 		const inspect = (n: ts.Node): void => {
-			if (ts.isIdentifier(n) && isRenamableDec(n) && !n.text.startsWith('_') && !protectedNames.has(n.text)) {
+			if (ts.isIdentifier(n) && isRenamableDec(n) && !isExported(n) && !n.text.startsWith('_') && !protectedNames.has(n.text)) {
 				const suggestion = renameDec(n);
 				const safety = safetyByScope.get(decScope(n));
 				if (suggestion !== n.text && parameterRenameCapturesDefault(n, suggestion, checker)) {
@@ -667,7 +729,14 @@ export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): Nam
 					return;
 				}
 				if (!isCallbackDec(n) && (safety?.declared.has(suggestion) || (safety?.proposals.get(suggestion) ?? 0) > 1 || renameCapturesOuterReference(n, suggestion, checker))) return;
-				if (suggestion !== n.text) findings.push({ file: displayPath(cfg, f), name: n.text, suggestion, severity: 'error', start: srcOffset + n.getStart(file) });
+				if (suggestion !== n.text)
+					findings.push({
+						file: displayPath(cfg, f),
+						name: n.text,
+						suggestion,
+						severity: 'error',
+						start: srcOffset + n.getStart(file),
+					});
 			}
 			ts.forEachChild(n, inspect);
 		};
@@ -740,8 +809,17 @@ export function fixNaming(cfg: QualityCfg): number {
 		const frontmatter = astroFrontmatter(readFileSync(absoluteFile, 'utf8'));
 		if (!frontmatter) continue;
 		const virtualFile = `${absoluteFile}.__terra_astro_frontmatter__.ts`;
-		astroByFile.set(absoluteFile, { file: absoluteFile, virtualFile, offset: frontmatter.offset, source: frontmatter.source });
-		virtualFiles.set(resolve(virtualFile), { file: absoluteFile, offset: frontmatter.offset, source: frontmatter.source });
+		astroByFile.set(absoluteFile, {
+			file: absoluteFile,
+			virtualFile,
+			offset: frontmatter.offset,
+			source: frontmatter.source,
+		});
+		virtualFiles.set(resolve(virtualFile), {
+			file: absoluteFile,
+			offset: frontmatter.offset,
+			source: frontmatter.source,
+		});
 	}
 	const edits = new Map<string, Map<string, { start: number; length: number; text: string }>>();
 	for (const file of files) {
@@ -835,7 +913,11 @@ export function fixNaming(cfg: QualityCfg): number {
 			}
 			if (!identifierSpans.has(`${location.textSpan.start}:${location.textSpan.length}`)) continue;
 			const keyed = edits.get(file) ?? new Map<string, { start: number; length: number; text: string }>();
-			const edit = { start: location.textSpan.start + (virtual?.offset ?? 0), length: location.textSpan.length, text: `${location.prefixText ?? ''}${finding.suggestion}${location.suffixText ?? ''}` };
+			const edit = {
+				start: location.textSpan.start + (virtual?.offset ?? 0),
+				length: location.textSpan.length,
+				text: `${location.prefixText ?? ''}${finding.suggestion}${location.suffixText ?? ''}`,
+			};
 			keyed.set(`${edit.start}:${edit.length}`, edit);
 			edits.set(file, keyed);
 		}
@@ -843,7 +925,7 @@ export function fixNaming(cfg: QualityCfg): number {
 	let changedFiles = 0;
 	for (const [file, replacements] of edits) {
 		const orig = readFileSync(file, 'utf8');
-		if (hasGeneratedSourceHeader(orig)) continue;
+		if (hasGenSrcHeader(orig)) continue;
 		const updated = [...replacements.values()].sort((a, b) => b.start - a.start).reduce((s, e) => `${s.slice(0, e.start)}${e.text}${s.slice(e.start + e.length)}`, orig);
 		if (updated === orig) continue;
 		writeFileSync(file, updated);
@@ -863,6 +945,7 @@ export function fixNaming(cfg: QualityCfg): number {
  * @return Parameter-tag name edits only; comment prose is left untouched.
  */
 function parameterTagEdits(file: string, virtual: { offset: number; source: string } | undefined, findings: NamingFinding[]): Array<{ start: number; length: number; text: string }> {
+	// hygiene-ignore single-use -- Keep source text named while building the AST used for documentation edits.
 	const text = virtual?.source ?? readFileSync(file, 'utf8');
 	const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, TSX_JSX_U_REGEX.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 	const findingByStart = new Map(findings.map(f => [f.start - (virtual?.offset ?? 0), f.suggestion]));
@@ -887,11 +970,24 @@ function parameterTagEdits(file: string, virtual: { offset: number; source: stri
 				const name = tag.name.text;
 				const bound = ids.find(i => i.text === name || (ts.isBindingElement(i.parent) && i.parent.propertyName && ts.isIdentifier(i.parent.propertyName) && i.parent.propertyName.text === name));
 				const suggestion = bound ? findingByStart.get(bound.getStart(src)) : undefined;
+				// hygiene-ignore single-use -- Keep the destructured alias named to preserve property and parameter semantics.
 				const alias = bound && ts.isBindingElement(bound.parent) && bound.parent.propertyName && ts.isIdentifier(bound.parent.propertyName) ? bound.text : undefined;
-				const replacement = suggestion ?? alias ?? (bound ? name : renameId(name, { numericIndex: numericIndex && name === 'index' }));
+				const replacement =
+					suggestion ??
+					alias ??
+					(bound
+						? name
+						: renameId(name, {
+								numericIndex: numericIndex && name === 'index',
+							}));
 				if (replacement === name || (!suggestion && !ids.some(i => i.text === replacement))) continue;
+				// hygiene-ignore single-use -- Keep the edit offset named to account for Astro frontmatter boundaries.
 				const start = tagStart + (virtual?.offset ?? 0);
-				edits.push({ start, length: tag.name.end - tagStart, text: replacement });
+				edits.push({
+					start,
+					length: tag.name.end - tagStart,
+					text: replacement,
+				});
 			}
 		}
 		ts.forEachChild(node, visit);
@@ -942,7 +1038,15 @@ export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | 
 	const findings: AliasFinding[] = [];
 	for (const src of program.getSourceFiles()) {
 		if (!files.includes(src.fileName)) continue;
-		const aliases: Array<{ statement: ts.Statement; name: ts.Identifier; symbol: ts.Symbol; replacement: string; kind: 'const' | 'type'; targetSymbol?: ts.Symbol; targetName?: string }> = [];
+		const aliases: Array<{
+			statement: ts.Statement;
+			name: ts.Identifier;
+			symbol: ts.Symbol;
+			replacement: string;
+			kind: 'const' | 'type';
+			targetSymbol?: ts.Symbol;
+			targetName?: string;
+		}> = [];
 
 		const inspect = (node: ts.Node): void => {
 			if (
@@ -972,7 +1076,15 @@ export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | 
 					!exportedNames.has(name.text) &&
 					!node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)
 				)
-					aliases.push({ statement: node, name, symbol, replacement: tgt.getText(src), kind: 'const', targetSymbol, targetName: tgt.text });
+					aliases.push({
+						statement: node,
+						name,
+						symbol,
+						replacement: tgt.getText(src),
+						kind: 'const',
+						targetSymbol,
+						targetName: tgt.text,
+					});
 			}
 			if (ts.isTypeAliasDeclaration(node) && node.typeParameters === undefined && ts.isTypeReferenceNode(node.type) && ts.isIdentifier(node.type.typeName) && node.type.typeArguments === undefined) {
 				const symbol = checker.getSymbolAtLocation(node.name);
@@ -988,13 +1100,26 @@ export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | 
 						return files.some(f => f !== src && pattern.test(srcTexts.get(f) ?? ''));
 					})(files, srcTexts, src.fileName, node.name.text)
 				)
-					aliases.push({ statement: node, name: node.name, symbol, replacement: node.type.getText(src), kind: 'type', targetSymbol, targetName: node.type.typeName.getText(src) });
+					aliases.push({
+						statement: node,
+						name: node.name,
+						symbol,
+						replacement: node.type.getText(src),
+						kind: 'type',
+						targetSymbol,
+						targetName: node.type.typeName.getText(src),
+					});
 			}
 			ts.forEachChild(node, inspect);
 		};
 		inspect(src);
 		if (!aliases.length) continue;
-		const edits: Array<{ start: number; end: number; text: string; alias: (typeof aliases)[number] }> = [];
+		const edits: Array<{
+			start: number;
+			end: number;
+			text: string;
+			alias: (typeof aliases)[number];
+		}> = [];
 		const symbols = new Map(aliases.map(a => [a.symbol, a]));
 		const shadowed = new Set<(typeof aliases)[number]>();
 		const chained = new Set<(typeof aliases)[number]>();
@@ -1042,11 +1167,16 @@ export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | 
 				name: alias.name.text,
 				replacement: alias.replacement,
 			});
-			edits.push({ start: alias.statement.getFullStart(), end: alias.statement.end, text: '', alias });
+			edits.push({
+				start: alias.statement.getFullStart(),
+				end: alias.statement.end,
+				text: '',
+				alias,
+			});
 		}
 		if (typeof analysisOrFix === 'boolean' ? analysisOrFix : legacyFix) {
 			const orig = readFileSync(src.fileName, 'utf8');
-			if (hasGeneratedSourceHeader(orig)) continue;
+			if (hasGenSrcHeader(orig)) continue;
 			const updated = edits.sort((a, b) => b.start - a.start).reduce((t, e) => `${t.slice(0, e.start)}${e.text}${t.slice(e.end)}`, orig);
 			if (updated !== orig) writeFileSync(src.fileName, updated);
 		}

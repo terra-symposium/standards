@@ -70,13 +70,16 @@
 		"clientRoots": ["apps/hygiene/src/components"],
 		"runtimeRoots": [
 			".agents/skills/all-repos/scripts",
-			"docs/developer/all-repos/scripts",
 			".agents/skills/quality/scripts",
-			"docs/hygiene/quality/scripts",
 			"apps/hygiene/netlify/functions",
 			"apps/hygiene/scripts",
 			"apps/hygiene/src/lib/server",
 			"config",
+			"docs/1-hygiene/2-additional-skills/quality/scripts",
+			"docs/1-hygiene/2-additional-skills/repos/scripts",
+			"docs/4-reporting/skills/review/scripts",
+			"docs/developer/all-repos/scripts",
+			"docs/hygiene/quality/scripts",
 			"packages",
 			"scripts"
 		]

@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/refactoring/public.test.mjs
+ * Verifies the public refactoring capability API.
  */
 
 /*//////////////////////////////////////////////////
@@ -13,12 +14,12 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import test from 'node:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { loadQualityCfg } from '@terra-symposium/hygiene/core';
 import { spawnSync } from 'node:child_process';
 test('public API exports the capability contract', () => {
 	assert.ok('objectForwardingFindings' in api, 'exports objectForwardingFindings');
 	assert.ok('singleUseFindings' in api, 'exports singleUseFindings');
-	assert.ok('fixSingleUseDeclarations' in api, 'exports fixSingleUseDeclarations');
+	assert.ok('fixSingleUseDecs' in api, 'exports fixSingleUseDecs');
 });
 test('public single-use API batches safe declaration inlining without the aggregate runner', () => {
 	const root = mkdtempSync(join(tmpdir(), 'refactoring-public-'));
@@ -36,9 +37,9 @@ export const status = [label, retryCount, available];
 		);
 		const cfgPath = join(root, 'quality.json');
 		writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
-		const cfg = loadQualityConfig(cfgPath);
+		const cfg = loadQualityCfg(cfgPath);
 		assert.equal(api.singleUseFindings(cfg).filter(f => f.autofixable).length, 3);
-		assert.equal(api.fixSingleUseDeclarations(cfg), 1);
+		assert.equal(api.fixSingleUseDecs(cfg), 1);
 		const updated = readFileSync(srcPath, 'utf8');
 		assert.doesNotMatch(updated, /const (?:label|retryCount|available)\b/u);
 		assert.match(updated, /export const status = \[\('ready'\), \(3\), \(true\)\]/u);
@@ -79,7 +80,7 @@ console.log(JSON.stringify({ object: runObject(), array: runArray(), delayed: ru
 		);
 		const cfgPath = join(root, 'quality.json');
 		writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.js'] }));
-		const cfg = loadQualityConfig(cfgPath);
+		const cfg = loadQualityCfg(cfgPath);
 		const findings = api.singleUseFindings(cfg);
 		assert.equal(findings.find(f => f.name === 'options')?.autofixable, true);
 		assert.equal(findings.find(f => f.name === 'labels')?.autofixable, true);
@@ -87,7 +88,7 @@ console.log(JSON.stringify({ object: runObject(), array: runArray(), delayed: ru
 		assert.equal(findings.find(f => f.name === 'optionalOptions')?.autofixable, false);
 		const before = spawnSync(process.execPath, [srcPath], { encoding: 'utf8' });
 		assert.equal(before.status, 0, before.stderr);
-		assert.equal(api.fixSingleUseDeclarations(cfg), 1);
+		assert.equal(api.fixSingleUseDecs(cfg), 1);
 		const updated = readFileSync(srcPath, 'utf8');
 		assert.doesNotMatch(updated, /const (?:options|labels)\b/u);
 		assert.match(updated, /take\(\(\{ retries: 3, enabled: true \}\), sideEffect\(\)\)/u);

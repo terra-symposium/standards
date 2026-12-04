@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/report-auth.ts
+ * Creates and verifies hashed report-ingestion tokens.
  */
 
 /*//////////////////////////////////////////////////

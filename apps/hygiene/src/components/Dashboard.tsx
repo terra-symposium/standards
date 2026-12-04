@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/components/Dashboard.tsx
+ * Renders repository quality scores and history for the Hygiene dashboard.
  */
 
 /*//////////////////////////////////////////////////
@@ -8,7 +9,9 @@ IMPORTS
 
 // API
 import { useEffect, useState } from 'react';
-import { MappedFormFields } from '@terra-symposium/styling/ui';
+
+// COMPONENTS
+import { Button, Input, MappedFormFields } from '@terra-symposium/styling/ui';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -110,7 +113,7 @@ function year(val: string): string {
 /**
  * Renders a line chart scaled to the range of the supplied values.
  *
- * @param values Values plotted in order on the chart.
+ * @param vals Values plotted in order on the chart.
  * @param color Stroke color used for the line.
  * @param label Accessible label describing the chart.
  *
@@ -258,8 +261,9 @@ export default function Dashboard() {
 				</div>
 				<div className='side-label repos-label'>CONNECTED REPOSITORIES</div>
 				{repos.map(r => (
-					<button
+					<Button
 						className={`repo-button ${selected === r.id ? 'selected' : ''}`}
+						variant='plain'
 						key={r.id}
 						onClick={() => {
 							setDetail(null);
@@ -271,7 +275,7 @@ export default function Dashboard() {
 					>
 						<span className='repo-dot' />
 						{r.name}
-					</button>
+					</Button>
 				))}
 				<div className='side-bottom'>
 					<span className='status-dot' /> Read-only GitHub App
@@ -287,14 +291,16 @@ export default function Dashboard() {
 							<>
 								<span className='avatar'>{user[0]?.toUpperCase()}</span>
 								<span>{user}</span>
-								<button
+								<Button
 									className='subtle'
+									variant='plain'
+									size='sm'
 									onClick={() => {
 										void fetch('/api/logout', { method: 'POST' }).then(() => location.reload());
 									}}
 								>
 									Sign out
-								</button>
+								</Button>
 							</>
 						) : (
 							<span>Standards</span>
@@ -334,12 +340,12 @@ export default function Dashboard() {
 								</div>
 								<div className='heading-actions'>
 									<span className='privacy'>● {detail?.repository.private ? 'Private' : 'Public'} repository</span>
-									<button className='github-link refresh-button' onClick={() => setRefreshKey(val => val + 1)}>
+									<Button className='github-link refresh-button' variant='plain' size='sm' onClick={() => setRefreshKey(val => val + 1)}>
 										Refresh data
-									</button>
-									<button className='github-link refresh-button' onClick={() => setSetupOpen(open => !open)}>
+									</Button>
+									<Button className='github-link refresh-button' variant='plain' size='sm' onClick={() => setSetupOpen(open => !open)}>
 										Local report setup
-									</button>
+									</Button>
 									<a className='github-link add-repository' href='https://github.com/apps/hygiene/installations/new' target='_blank' rel='noreferrer'>
 										Add repositories ↗
 									</a>
@@ -374,9 +380,11 @@ export default function Dashboard() {
 								{detail?.branches
 									.filter(i => i.enabled)
 									.map(i => (
-										<button
+										<Button
 											key={i.name}
 											className={branch === i.name ? 'active' : ''}
+											variant={branch === i.name ? 'primary' : 'outline'}
+											size='sm'
 											onClick={() => {
 												setDetail(null);
 												setBranch(i.name);
@@ -384,7 +392,7 @@ export default function Dashboard() {
 											}}
 										>
 											{i.name}
-										</button>
+										</Button>
 									))}
 								<form
 									onSubmit={event => {
@@ -419,12 +427,14 @@ export default function Dashboard() {
 												id: 'branch-input',
 												label: 'Additional branch',
 												labelClassName: 'sr-only',
-												control: <input id='branch-input' name='branch' aria-label='Additional branch' placeholder='Add branch' pattern='[A-Za-z0-9._/-]+' />,
+												control: <Input id='branch-input' name='branch' aria-label='Additional branch' placeholder='Add branch' pattern='[A-Za-z0-9._/-]+' />,
 											},
 										]}
 										layout='inline'
 									/>
-									<button title='Track branch'>+</button>
+									<Button title='Track branch' variant='outline' size='sm'>
+										+
+									</Button>
 								</form>
 							</div>
 							{err && <div className='error'>{err}</div>}
@@ -535,15 +545,15 @@ export default function Dashboard() {
 										{Math.min(commitPage * (detail?.commitPageSize ?? 25), detail?.commitTotal ?? 0).toLocaleString()} of {(detail?.commitTotal ?? 0).toLocaleString()} indexed commits
 									</span>
 									<div>
-										<button onClick={() => setCommitPage(page => Math.max(1, page - 1))} disabled={commitPage <= 1}>
+										<Button variant='outline' size='sm' onClick={() => setCommitPage(page => Math.max(1, page - 1))} disabled={commitPage <= 1}>
 											Previous
-										</button>
+										</Button>
 										<span>
 											Page {commitPage.toLocaleString()} of {pageCount.toLocaleString()}
 										</span>
-										<button onClick={() => setCommitPage(page => Math.min(pageCount, page + 1))} disabled={commitPage >= pageCount}>
+										<Button variant='outline' size='sm' onClick={() => setCommitPage(page => Math.min(pageCount, page + 1))} disabled={commitPage >= pageCount}>
 											Next
-										</button>
+										</Button>
 									</div>
 								</div>
 							</section>

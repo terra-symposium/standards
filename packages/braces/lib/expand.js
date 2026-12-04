@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/expand.js
+ * Expands brace alternatives and ranges while enforcing parser limits.
  */
 
 'use strict';
@@ -39,7 +40,7 @@ const append = (queue = '', stash = '', enclose = false) => {
  * Expands a parsed brace-expression tree into its concrete string alternatives.
  *
  * @param ast Root node produced by the braces parser.
- * @param options Expansion options, including the maximum allowed range size.
+ * @param opts Expansion options, including the maximum allowed range size.
  *
  * @return Every expanded alternative in source order.
  */

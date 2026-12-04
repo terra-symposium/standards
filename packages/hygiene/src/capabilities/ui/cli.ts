@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/ui/cli.ts
+ * Runs UI quality checks and supported component recommendations.
  */
 
 /*//////////////////////////////////////////////////

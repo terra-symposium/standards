@@ -207,7 +207,7 @@
 							"import": { "type": "string", "minLength": 1 },
 							"variant": { "type": "string", "minLength": 1 },
 							"types": { "type": "array", "items": { "type": "string" } },
-							"when": { "enum": ["always", "button-like", "text-link"] },
+							"when": { "enum": ["always", "styled", "button-like", "text-link"] },
 							"reason": { "type": "string" }
 						},
 						"additionalProperties": false

@@ -1,11 +1,13 @@
 /**
  * packages/braces/scripts/build.mjs
+ * Builds the publishable braces package artifacts.
  */
 
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import { readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 

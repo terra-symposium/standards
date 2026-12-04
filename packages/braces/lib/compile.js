@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/compile.js
+ * Compiles a parsed brace-expression tree into regular-expression source.
  */
 
 'use strict';
@@ -9,7 +10,7 @@ const { isInvalidBrace, reduce } = require('./utils');
  * Compiles a parsed brace-expression tree into a regular-expression fragment.
  *
  * @param ast Root node produced by the braces parser.
- * @param options Compilation options controlling invalid-brace escaping and ranges.
+ * @param opts Compilation options controlling invalid-brace escaping and ranges.
  *
  * @return Regular-expression source for the parsed brace expression.
  */

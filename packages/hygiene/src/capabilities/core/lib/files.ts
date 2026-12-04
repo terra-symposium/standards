@@ -61,7 +61,7 @@ const MINIFIED_BUNDLE_ENTRY = /^(?:!function\s*\(|(?:self\.)?webpackJsonp\b)/iu;
 // hygiene-ignore single-use -- Compile the generated-bundle filename detector once for repeated file classification.
 const GEN_BUNDLE_NAME = /^(?:bundle|vendor|runtime|polyfills)(?:[.-][\w-]+)?(?:\.min)?\.(?:cjs|mjs|js)$/iu;
 // hygiene-ignore single-use -- Compile the persona attachment path detector once for repeated file classification.
-const GEM_ATTACHMENT_PATH_REGEX = /(?:^|\/)\.agents\/personas\/gems\//u;
+const GEM_ATTCH_PATH_REGEX = /(?:^|\/)\.agents\/personas\/gems\//u;
 
 /**
  * Detects generated-source notices in the leading comment block.
@@ -115,7 +115,7 @@ function withoutStaticImports(src: string): string {
  */
 function isProgramSrc(path: string): boolean {
 	if (!JAVASCRIPT_SRC_EXTS.test(path)) return true;
-	if (GEM_ATTACHMENT_PATH_REGEX.test(path.split(sep).join('/'))) return false;
+	if (GEM_ATTCH_PATH_REGEX.test(path.split(sep).join('/'))) return false;
 	const text = readFileSync(path, 'utf8');
 	if (GEN_BUNDLE_NAME.test(basename(path)) && Buffer.byteLength(text) >= 100_000) return false;
 	const firstLine = text.split(/\r?\n/u, 1)[0]?.trim() ?? '';

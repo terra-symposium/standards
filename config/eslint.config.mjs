@@ -1,5 +1,6 @@
 /**
  * config/eslint.config.mjs
+ * Defines lint rules and file scopes for maintained repository sources.
  */
 // Lints all maintained JavaScript and TypeScript package sources.
 

@@ -24,36 +24,145 @@ const S_U_REGEX = /\s+/u;
 /**
  * One configured native JSX element and its suggested shared component.
  */
-export type UiRecommendationRule = { element: string; component: string; import: string; variant?: string; types?: string[]; when?: 'always' | 'button-like' | 'text-link'; reason?: string };
+export type UiRecommendationRule = {
+	element: string;
+	component: string;
+	import: string;
+	variant?: string;
+	types?: string[];
+	when?: 'always' | 'styled' | 'button-like' | 'text-link';
+	reason?: string;
+};
 
 /**
  * Source scope and native-element mappings for the on-demand recommendation pass.
  */
-export type UiRecommendationSettings = { rules?: UiRecommendationRule[]; extensions?: string[]; ignoredFiles?: string[]; ignoredDirectories?: string[] };
+export type UiRecommendationSettings = {
+	rules?: UiRecommendationRule[];
+	extensions?: string[];
+	ignoredFiles?: string[];
+	ignoredDirectories?: string[];
+};
 
 /**
  * A source location and the shared component that may replace its native JSX element.
  */
-export type UiComponentRecommendation = { file: string; line: number; column: number; element: string; component: string; import: string; variant?: string; reason: string };
+export type UiComponentRecommendation = {
+	file: string;
+	line: number;
+	column: number;
+	element: string;
+	component: string;
+	import: string;
+	variant?: string;
+	reason: string;
+	styled?: boolean;
+};
 // hygiene-ignore single-use -- Reuse this module-level rule array across scans rather than allocating it on each invocation.
 const DEFAULT_RULES: UiRecommendationRule[] = [
-	{ element: 'button', component: 'Button', import: '@/components/ui/button', reason: 'Use the shared button primitive to keep action variants and interaction states consistent.' },
+	{
+		element: 'input',
+		component: 'Checkbox',
+		import: '@terra-symposium/styling/ui',
+		types: ['checkbox'],
+		when: 'always',
+		reason: 'Use the shared Checkbox for consistent checked, focus, and disabled states.',
+	},
+	{
+		element: 'input',
+		component: 'RadioGroupItem',
+		import: '@terra-symposium/styling/ui',
+		types: ['radio'],
+		when: 'always',
+		reason: 'Use RadioGroup and RadioGroupItem for consistent selection and keyboard behavior.',
+	},
+	{
+		element: 'input',
+		component: 'Slider',
+		import: '@terra-symposium/styling/ui',
+		types: ['range'],
+		when: 'always',
+		reason: 'Use the shared Slider for consistent range control styling and interaction.',
+	},
+	{
+		element: 'button',
+		component: 'Button',
+		import: '@terra-symposium/styling/ui',
+		when: 'always',
+		reason: 'Use Terra Styling Button so variants, focus, disabled, and loading behavior stay consistent.',
+	},
 	{
 		element: 'input',
 		component: 'Input',
-		import: '@/components/ui/input',
-		types: ['date', 'datetime-local', 'email', 'file', 'month', 'number', 'password', 'search', 'tel', 'text', 'time', 'url', 'week'],
+		import: '@terra-symposium/styling/ui',
+		types: ['color', 'date', 'datetime-local', 'email', 'file', 'hidden', 'image', 'month', 'number', 'password', 'search', 'tel', 'text', 'time', 'url', 'week'],
+		when: 'always',
 		reason: 'Use the shared input primitive to keep control sizing, focus, and validation states consistent.',
+	},
+	{
+		element: 'textarea',
+		component: 'Textarea',
+		import: '@terra-symposium/styling/ui',
+		when: 'always',
+		reason: 'Use the shared textarea primitive to keep multiline control sizing, focus, and validation states consistent.',
+	},
+	{
+		element: 'fieldset',
+		component: 'Fieldset',
+		import: '@terra-symposium/styling/ui',
+		when: 'always',
+		reason: 'Use the shared Fieldset to keep grouped controls and legends styled consistently.',
+	},
+	{
+		element: 'legend',
+		component: 'Legend',
+		import: '@terra-symposium/styling/ui',
+		when: 'always',
+		reason: 'Use the shared Legend treatment for fieldset headings.',
+	},
+	{
+		element: 'label',
+		component: 'Label',
+		import: '@terra-symposium/styling/ui',
+		when: 'always',
+		reason: 'Use the shared Label while preserving native label association and click behavior.',
 	},
 	{
 		element: 'input',
 		component: 'Button',
-		import: '@/components/ui/button',
+		import: '@terra-symposium/styling/ui',
 		types: ['button', 'reset', 'submit'],
+		when: 'always',
 		reason: 'Use the shared button primitive for this input-based action while preserving its type.',
 	},
-	{ element: 'a', component: 'ButtonLink', import: '@/components/ui/button', when: 'button-like', reason: 'This action-styled link can use ButtonLink while retaining anchor navigation semantics.' },
-	{ element: 'a', component: 'ButtonLink', import: '@/components/ui/button', when: 'text-link', reason: 'This styled text link can use ButtonLink while retaining anchor navigation semantics.' },
+	{
+		element: 'input',
+		component: 'Input',
+		import: '@terra-symposium/styling/ui',
+		when: 'always',
+		reason: 'Use a shared control for this input and preserve its native type and behavior.',
+	},
+	{
+		element: 'select',
+		component: 'FormSelect',
+		import: '@terra-symposium/styling/ui',
+		when: 'always',
+		reason: 'Use the shared FormSelect composition for consistent selection, focus, and keyboard behavior.',
+	},
+	{
+		element: 'a',
+		component: 'ButtonLink',
+		import: '@terra-symposium/styling/ui',
+		when: 'button-like',
+		reason: 'This action-styled link can use ButtonLink while retaining anchor navigation semantics.',
+	},
+	{
+		element: 'a',
+		component: 'ButtonLink',
+		import: '@terra-symposium/styling/ui',
+		when: 'text-link',
+		reason: 'This styled text link can use ButtonLink while retaining anchor navigation semantics.',
+	},
 ];
 // hygiene-ignore single-use -- Reuse this module-level extension array across scans rather than allocating it on each invocation.
 const DEFAULT_EXTS = ['.astro', '.jsx', '.tsx'];
@@ -186,6 +295,7 @@ export function uiComponentRecommendations(cfg: QualityCfg): UiComponentRecommen
 											[...classes].some(c => c === 'font-medium' || c === 'no-underline' || c.startsWith('bg-'))
 										);
 									})(staticClasses(el));
+								if (rule.when === 'styled') return Boolean(staticClasses(el)?.trim());
 								if (rule.when === 'text-link') return Boolean(textLinkVariant(staticClasses(el)));
 								return true;
 							})(c, node),
@@ -202,6 +312,7 @@ export function uiComponentRecommendations(cfg: QualityCfg): UiComponentRecommen
 							import: rule.import,
 							...(variant ? { variant } : {}),
 							reason: rule.reason ?? `Review whether this native <${el}> should use the shared ${rule.component} component.`,
+							...(rule.when === 'styled' ? { styled: true } : {}),
 						});
 					}
 				}

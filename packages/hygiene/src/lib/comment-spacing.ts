@@ -9,17 +9,23 @@
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import ts from 'typescript';
 
+/**
+ * Source offsets and category for a standalone section heading comment.
+ */
 export type SectionCommentRange = { start: number; end: number; kind: 'banner' | 'group' };
 
 /**
  * Finds standalone comment section headings in source order.
  *
  * @param src Source text to inspect.
+
  * @returns Offsets of banner comments and uppercase single-line section labels.
  */
 export function sectionCommentRanges(src: string): SectionCommentRange[] {
+	// hygiene-ignore single-use -- Keep the parsed source file named while collecting comment ranges.
 	const srcFile = ts.createSourceFile('source.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 	const comments = new Map<number, { start: number; end: number }>();
 	function collectComments(node: ts.Node): void {
@@ -36,6 +42,7 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
 		const lineStart = src.lastIndexOf('\n', start - 1) + 1;
 		if (src.slice(lineStart, start).trim()) continue;
 		const prevLineEnd = lineStart - 1;
+		// hygiene-ignore single-use -- Keep the previous line start named to distinguish source offsets.
 		const prevLineStart = src.lastIndexOf('\n', prevLineEnd - 1) + 1;
 		if (/^\/\//u.test(text) && src.slice(prevLineStart, prevLineEnd).trim().endsWith('(')) continue;
 		ranges.push({ start, end, kind: text.startsWith('/*') ? 'banner' : 'group' });
@@ -48,12 +55,14 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
  *
  * @param src Source text containing the section heading.
  * @param start Comment offset for the heading.
+
  * @returns Whether a blank line is missing before the heading.
  */
 export function needsBlankLineBeforeSection(src: string, start: number): boolean {
 	const lineStart = src.lastIndexOf('\n', start - 1) + 1;
 	if (lineStart === 0) return false;
 	const prevLineEnd = lineStart - 1;
+	// hygiene-ignore single-use -- Keep the previous line start named while checking section spacing.
 	const prevLineStart = src.lastIndexOf('\n', prevLineEnd - 1) + 1;
 	const prev = src.slice(prevLineStart, prevLineEnd).trim();
 	if (!prev || prev.endsWith('{') || prev.endsWith('(')) return false;
@@ -68,6 +77,7 @@ export function needsBlankLineBeforeSection(src: string, start: number): boolean
  *
  * @param src Source text containing the section heading.
  * @param end Comment end offset for the heading.
+
  * @returns Whether a blank line is missing after the heading.
  */
 export function needsBlankLineAfterSection(src: string, end: number): boolean {
@@ -83,6 +93,7 @@ export function needsBlankLineAfterSection(src: string, end: number): boolean {
  *
  * @param src Source text containing the comment group.
  * @param end Comment end offset for the group.
+
  * @returns Whether a blank line immediately follows the group.
  */
 export function hasBlankLineAfterGroup(src: string, end: number): boolean {
@@ -97,6 +108,7 @@ export function hasBlankLineAfterGroup(src: string, end: number): boolean {
  * Adds one blank line before standalone section comments when source above is not already separated.
  *
  * @param src Source text to format.
+
  * @returns Formatted source, or the original text when section spacing is already correct.
  */
 export function normSectionCommentSpacing(src: string): string {
@@ -111,6 +123,7 @@ export function normSectionCommentSpacing(src: string): string {
 			let nextLineStart = lineEnd + 1;
 			while (nextLineStart < fmt.length) {
 				lineEnd = fmt.indexOf('\n', nextLineStart);
+				// hygiene-ignore single-use -- Keep the line end named while removing empty lines safely.
 				const nextLineEnd = lineEnd < 0 ? fmt.length : lineEnd;
 				if (fmt.slice(nextLineStart, nextLineEnd).trim()) break;
 				fmt = `${fmt.slice(0, nextLineStart)}${fmt.slice(lineEnd < 0 ? fmt.length : lineEnd + 1)}`;

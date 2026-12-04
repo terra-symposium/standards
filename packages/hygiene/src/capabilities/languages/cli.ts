@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/languages/cli.ts
+ * Runs configured language profile checks from the command line.
  */
 
 /*//////////////////////////////////////////////////

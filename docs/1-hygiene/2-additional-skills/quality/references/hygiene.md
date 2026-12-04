@@ -137,7 +137,11 @@ test.describe('authenticated dashboard header', () => {
 		// MEASURE RENDERED STATE
 		const bounds = await page.locator('header').evaluate(element => {
 			const rect = element.getBoundingClientRect();
-			return { left: rect.left, right: rect.right, viewport: window.innerWidth };
+			return {
+				left: rect.left,
+				right: rect.right,
+				viewport: window.innerWidth,
+			};
 		});
 		// ASSERT THE CONTRACT
 		expect(bounds.left).toBeGreaterThanOrEqual(0);
@@ -237,6 +241,8 @@ If the repository has UI controls, follow [the UI matrix process](ui-matrix.md) 
 ### 2.1 Use quality scans to find component migrations
 
 In a repository that installs the standards hygiene package, run `hygiene ui-recommendations` (for example, `pnpm exec hygiene ui-recommendations`) before compacting UI call sites. The inventory scans Astro, JSX, and TSX for native controls, button-like anchors, and styled text links that may have shared component equivalents; it can include a suggested variant. Review each match against its semantics, behavior, and the component matrix; the scan is a guide, not a bulk fixer. Migrate applicable call sites to the shared component and its canonical variant, then rerun the scan to find remaining candidates. An empty result confirms that this configured inventory is clear; it does not justify replacing semantic native elements or controls without a matching component.
+
+After migrations, search the entire selected source scope for `className` props on shared components, including existing call sites. Compare each with its actual variant, size, and named-prop API. Prefer those APIs for supported styling and remove duplicate color, border, radius, padding, focus, disabled, and state classes. Keep layout classes and intentional one-off styling the shared API does not own. Verify against the component source and docs rather than guessing; `ui-recommendations` inventories native elements and does not detect redundant classes on shared components.
 
 ### 2.2 Parallelize by area
 

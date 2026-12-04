@@ -10,7 +10,7 @@ IMPORTS
 
 // API
 import ts from 'typescript';
-import { displayPath, sourceKind, srcFiles } from '@terra-symposium/hygiene/core';
+import { displayPath, srcKind, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // TYPES
@@ -52,7 +52,7 @@ function isIgnoredCallee(expr: ts.Expression): boolean {
 function findingsForFile(cfg: QualityCfg, file: string, analysis?: QualityAnalysis): ObjectForwardingFinding[] {
 	// hygiene-ignore single-use -- Read source text before selecting a cached parse tree so analysis sees the current file.
 	const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
-	const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, sourceKind(file));
+	const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, srcKind(file));
 	const findings: ObjectForwardingFinding[] = [];
 
 	const visit = (node: ts.Node): void => {
@@ -125,7 +125,7 @@ export function fixObjectForwarding(cfg: QualityCfg, analysis?: QualityAnalysis)
 		if (!/\.[cm]?(?:js|jsx|ts|tsx)$/.test(file)) continue;
 		const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 		// hygiene-ignore single-use -- Parse once before collecting candidate edits from this file.
-		const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, sourceKind(file));
+		const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, srcKind(file));
 		const edits: Array<{ start: number; end: number }> = [];
 
 		const visit = (node: ts.Node): void => {

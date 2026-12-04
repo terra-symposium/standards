@@ -331,9 +331,9 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'article-error': 'article-err',
 		errors: 'errs',
 		format: 'fmt',
-		FormatOptions: 'FmtOptions',
-		FORMAT_OPTIONS: 'FMT_OPTIONS',
-		formattedValue: 'fmtValue',
+		FormatOptions: 'FmtOpts',
+		FORMAT_OPTIONS: 'FMT_OPTS',
+		formattedValue: 'fmtVal',
 		formatters: 'fmts',
 		initialise: 'init',
 		InitialiseRepository: 'InitRepo',
@@ -349,7 +349,9 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		functions: 'fns',
 		organisations: 'orgs',
 		previous: 'prev',
-		previousValue: 'prevValue',
+		previousValue: 'prevVal',
+		context: 'ctx',
+		value: 'val',
 		newCalculation: 'newCalc',
 		NEW_CALCULATION: 'NEW_CALC',
 		target: 'tgt',
@@ -362,7 +364,6 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'category',
 		'component',
 		'configuration',
-		'context',
 		'description',
 		'document',
 		'element',
@@ -383,7 +384,6 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'temp',
 		'temporary',
 		'temporaryPath',
-		'value',
 	])
 		assert.equal(renameId(name), name, `${name} remains a complete domain or API name`);
 	assert.equal(renameId('image'), 'img');
@@ -670,6 +670,7 @@ void read;
 	);
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	runQualityCli(cfg, ['naming', '--all', '--fix']);
+	// hygiene-ignore single-use -- Keep CLI output named for the following formatting assertions.
 	const output = readFileSync(file, 'utf8');
 	assert.match(output, /\* @param member\n \* @returns/);
 	assert.deepEqual(
@@ -797,7 +798,7 @@ test('naming keeps descriptive callback names when sibling scopes use short name
 	writeFileSync(file, 'function unrelated() { const v = 1; return v; }\nconst output = input.map((value) => value);\nvoid [unrelated, output];\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	runQualityCli(cfg, ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'function unrelated() { const v = 1; return v; }\nconst output = input.map((value) => value);\nvoid [unrelated, output];\n');
+	assert.equal(readFileSync(file, 'utf8'), 'function unrelated() { const v = 1; return v; }\nconst output = input.map((val) => val);\nvoid [unrelated, output];\n');
 	assert.deepEqual(namingFindings(cfg), []);
 });
 test('naming preserves descriptive destructured bindings and shortens numeric indexes', () => {
