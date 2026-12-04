@@ -233,7 +233,7 @@ export default function Dashboard() {
 			value: percent(latest?.metrics.qualityRate ?? null),
 			detail: latest?.metrics.quality
 				? `${latest.metrics.quality.clean} / ${latest.metrics.quality.enabled} checks clean · ${latest.metrics.quality.findings} findings · ${latest.metrics.quality.enabled}/${latest.metrics.quality.total} coverage`
-				: 'Terra Quality report missing',
+				: 'Terra Hygiene report missing',
 		},
 		{
 			key: 'source-lines',
@@ -357,7 +357,7 @@ export default function Dashboard() {
 										</div>
 									</div>
 									<p>
-										For <code>Terra-Symposium/terra-symposium-website</code>, this command runs its JUnit suite and Terra Quality report from a clean snapshot of the selected branch, then saves only
+										For <code>Terra-Symposium/terra-symposium-website</code>, this command runs its JUnit suite and Terra Hygiene report from a clean snapshot of the selected branch, then saves only
 										normalized counts in Neon. It does not deploy or use GitHub Actions.
 									</p>
 									<pre>

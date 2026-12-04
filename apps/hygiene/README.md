@@ -20,7 +20,7 @@ Keep database, GitHub App, OAuth, webhook, and report credentials in the linked 
 
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
-| `pnpm run quality:all` | Full configured Quality scope |
+| `pnpm run hygiene:all` | Full configured Hygiene scope |
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 

@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/support/fixtures.mjs
- * Small, isolated fixture helpers shared by the quality-package tests.
+ * Small, isolated fixture helpers shared by the hygiene-package tests.
  * Every fixture is created beneath the operating system's temporary directory.
  * Tests therefore exercise real filesystem and process boundaries without
  * modifying the Standards checkout or relying on one test's files.

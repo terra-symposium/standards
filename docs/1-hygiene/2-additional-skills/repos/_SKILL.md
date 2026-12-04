@@ -18,4 +18,4 @@ Before any command that can write, capture the current worktree state in that re
 
 ## Verification
 
-Track each repository’s starting branch and status, its exact applicable gate (quality:all, verify, or the repository’s equivalent), command and exit result, after-run status and diff, publication state when requested, and blockers. Report every in-scope repository separately with this evidence. Do not call the sweep complete while any in-scope repository remains unverified or blocked.
+Track each repository’s starting branch and status, its exact applicable gate (hygiene:all, verify, or the repository’s equivalent), command and exit result, after-run status and diff, publication state when requested, and blockers. Report every in-scope repository separately with this evidence. Do not call the sweep complete while any in-scope repository remains unverified or blocked.

@@ -17,7 +17,7 @@ Use the Netlify CLI's local emulator to run the dashboard and its Functions toge
 
 ### Collect reports
 
-The connected repository workflow generates JUnit XML and a Terra Quality JSON report when GitHub Actions starts. Pull request runs are excluded. If Actions are unavailable, use the local importer below; it runs the same test and quality commands on a clean snapshot of a tracked branch and saves normalized counts to Neon. Local runs are marked as **Local analysis** in the dashboard, so they are distinguishable from GitHub Actions data.
+The connected repository workflow generates JUnit XML and a Terra Hygiene JSON report when GitHub Actions starts. Pull request runs are excluded. If Actions are unavailable, use the local importer below; it runs the same test and quality commands on a clean snapshot of a tracked branch and saves normalized counts to Neon. Local runs are marked as **Local analysis** in the dashboard, so they are distinguishable from GitHub Actions data.
 
 The `main` and `development` branches are tracked by default. Full history can be imported locally at any time, and reports can be refreshed by rerunning the local importer. No scheduled function, Netlify deployment, or GitHub Actions usage is needed for local imports.
 

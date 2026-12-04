@@ -1,6 +1,6 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"title": "Terra quality configuration",
+	"title": "Terra Hygiene configuration",
 	"type": "object",
 	"additionalProperties": false,
 	"required": ["sourceRoots", "extensions"],
@@ -259,7 +259,7 @@
 		},
 		"qualityCommands": {
 			"$ref": "#/$defs/commands",
-			"description": "Commands selected for the quality run. Terra Quality owns phase order and test grouping; array order is preserved within ordinary phases and within each test group."
+			"description": "Commands selected for the quality run. Terra Hygiene owns phase order and test grouping; array order is preserved within ordinary phases and within each test group."
 		},
 		"recommendationCommands": { "$ref": "#/$defs/commands" },
 		"tsconfig": { "type": "string" },
@@ -371,7 +371,7 @@
 				"errorBoundaries": {
 					"type": "boolean",
 					"const": true,
-					"description": "Automatically wraps unguarded React render roots when Terra Quality runs with fixes enabled."
+					"description": "Automatically wraps unguarded React render roots when Terra Hygiene runs with fixes enabled."
 				},
 				"accessibility": {
 					"type": "boolean",

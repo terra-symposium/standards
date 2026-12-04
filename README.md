@@ -53,8 +53,8 @@ Consumers own their `quality.json`, native tool settings, application policy, cr
 
 | Command                | Checks                                                     |
 | ---------------------- | ---------------------------------------------------------- |
-| `pnpm run quality`     | Changed and untracked files                                |
-| `pnpm run quality:all` | Full configured Hygiene scope                              |
+| `pnpm run hygiene`     | Changed and untracked files                                |
+| `pnpm run hygiene:all` | Full configured Hygiene scope                              |
 | `pnpm run test`        | Project test plan                                          |
 | `pnpm run build`       | Workspace packages                                         |
 | `pnpm run docs:build`  | Documentation site                                         |

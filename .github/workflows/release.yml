@@ -28,7 +28,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: uv sync --locked --group dev
       - name: Verify full-repository quality
-        run: pnpm run quality:all
+        run: pnpm run hygiene:all
       - name: Require committed Quality fixes
         run: git diff --exit-code
       - run: pnpm --filter @terra-symposium/hygiene test

@@ -24,7 +24,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: uv sync --locked --group dev
       - name: Capture full-repository quality findings
-        run: pnpm run quality:all -- --report-json standards-quality.json
+        run: pnpm run hygiene:all -- --report-json standards-quality.json
       - name: Require committed Quality fixes
         run: git diff --exit-code
       - name: Upload quality report

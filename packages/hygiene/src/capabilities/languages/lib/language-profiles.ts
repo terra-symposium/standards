@@ -126,7 +126,7 @@ export type LangCapability = { status: 'supported' | 'not-applicable'; provider:
  *
  * @return A supported capability record.
  */
-const shared = (provider = 'Terra Quality shared runner'): LangCapability => ({ status: 'supported', provider });
+const shared = (provider = 'Terra Hygiene shared runner'): LangCapability => ({ status: 'supported', provider });
 /**
  * Creates a capability entry implemented by a language-native tool.
  *
@@ -207,11 +207,11 @@ const NATIVE_AUTOFIXES: Record<LangProfileId, Partial<Record<LangAutofixName, st
  */
 export const LANG_CAPABILITIES: Record<'js-ts' | LangProfileId, { checks: Record<QualityCheckName, LangCapability>; autofixes: Record<LangAutofixName, LangCapability> }> = {
 	'js-ts': {
-		checks: Object.fromEntries(QUALITY_CAPABILITY_CHECKS.map(n => [n, shared(n === 'document' ? 'Terra Quality JS/TS documentation analyzer' : 'Terra Quality JS/TS analyzer')])) as Record<
+		checks: Object.fromEntries(QUALITY_CAPABILITY_CHECKS.map(n => [n, shared(n === 'document' ? 'Terra Hygiene JS/TS documentation analyzer' : 'Terra Hygiene JS/TS analyzer')])) as Record<
 			QualityCheckName,
 			LangCapability
 		>,
-		autofixes: Object.fromEntries(QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : shared('Terra Quality JS/TS fixer')])) as Record<LangAutofixName, LangCapability>,
+		autofixes: Object.fromEntries(QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : shared('Terra Hygiene JS/TS fixer')])) as Record<LangAutofixName, LangCapability>,
 	},
 	c: {
 		checks: Object.fromEntries(

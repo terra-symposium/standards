@@ -112,6 +112,9 @@ test('callback shortening follows explicit aliases and preserves descriptive par
 	}
 });
 test('technical suffix replacements keep local Error and Repository names concise', () => {
+	assert.equal(api.renameId('attachmentPickerOpen'), 'attchPickerOpen');
+	assert.equal(api.renameId('attachments'), 'attchs');
+	assert.equal(api.renameId('docsAttachments'), 'docsAttchs');
 	assert.equal(api.renameId('handleStatError'), 'handleStatErr');
 	assert.equal(api.renameId('handleReadError'), 'handleReadErr');
 	assert.equal(api.renameId('requireFromRepository'), 'requireFromRepo');

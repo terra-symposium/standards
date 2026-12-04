@@ -187,9 +187,9 @@ function taskPrompt(repo, skillText) {
 		`Repository: ${basename(repo)}`,
 		`Current branch: ${gitVal(repo, ['branch', '--show-current']) || '(detached HEAD)'}`,
 		'',
-		'Read and follow the embedded Terra Standards Quality skill below. Use this repository’s own quality wrapper or check script, fix its findings, and continue until every configured check is green. Preserve unrelated work and checker rules. After the full gate is green, review the diff, commit task-only changes, push normally to the matching branch, and verify the remote SHA. Never force-push.',
+		'Read and follow the embedded Terra Standards Hygiene skill below. Use this repository’s own quality wrapper or check script, fix its findings, and continue until every configured check is green. Preserve unrelated work and checker rules. After the full gate is green, review the diff, commit task-only changes, push normally to the matching branch, and verify the remote SHA. Never force-push.',
 		'',
-		'## Terra Standards Quality skill',
+		'## Terra Standards Hygiene skill',
 		'',
 		skillText.trim(),
 	].join('\n');

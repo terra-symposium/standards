@@ -18,7 +18,7 @@ CONFIG
  */
 export type TestCounts = { passed: number; failed: number; skipped: number };
 /**
- * Total, enabled, clean, and finding counts parsed from a Terra Quality report.
+ * Total, enabled, clean, and finding counts parsed from a Terra Hygiene report.
  */
 export type QualityCounts = { total: number; enabled: number; clean: number; findings: number };
 /**
@@ -62,7 +62,7 @@ export function parseJUnit(xml: string): TestCounts {
 }
 
 /**
- * Validates a Terra Quality JSON report and summarizes its check statuses.
+ * Validates a Terra Hygiene JSON report and summarizes its check statuses.
  *
  * @param input Untrusted report value to validate.
  *

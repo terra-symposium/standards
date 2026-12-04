@@ -2,7 +2,7 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"workspaces": {
 		".": {
-			"entry": ["scripts/quality-runner.mjs", "prettier.config.cjs"],
+			"entry": ["scripts/hygiene-runner.mjs", "prettier.config.cjs"],
 			"project": ["scripts/**/*.mjs", "prettier.config.cjs"],
 			"ignoreBinaries": ["uv"]
 		},

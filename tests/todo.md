@@ -3042,7 +3042,7 @@ This checklist inventories repository-owned functions, documents, and configurat
 - [ ] `callback@29` (line 29): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/braces/tests/public.test.mjs`](../packages/braces/tests/public.test.mjs).
 - [ ] `callback@38` (line 38): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/braces/tests/public.test.mjs`](../packages/braces/tests/public.test.mjs).
 
-### `scripts/quality-runner.mjs`
+### `scripts/hygiene-runner.mjs`
 
 - [ ] `callback@18` (line 18): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `callback@45` (line 45): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.

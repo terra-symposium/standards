@@ -720,7 +720,7 @@ function invocationText(cfg: QualityCfg, check: QualityInvocation): string {
  * @param cfg Quality configuration containing repository commands.
  * @param check Configured command to classify.
  *
- * @return The output and execution phase selected by Terra Quality.
+ * @return The output and execution phase selected by Terra Hygiene.
  */
 function phaseForInvocation(cfg: QualityCfg, check: QualityInvocation): QualityPhase {
 	if (check.phase) return check.phase;
@@ -4242,7 +4242,7 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
 	if (new Set(['quality', 'quality:all', 'quality:baseline', 'document', 'maintain', 'dead-code', 'knip', 'lint', 'naming', 'single-use']).has(cmd) && qualityCheckEnabled(cfg, 'lint')) {
 		if (!findEslintCfg(cfg.root, cfg.configRoot))
 			throw new Error(
-				`ESLint flat config is required for ${cmd}. Add eslint.config.js, eslint.config.mjs, or eslint.config.ts at ${cfg.root} or ${cfg.configRoot ?? resolve(cfg.root, 'config')} before running Terra Quality.`,
+				`ESLint flat config is required for ${cmd}. Add eslint.config.js, eslint.config.mjs, or eslint.config.ts at ${cfg.root} or ${cfg.configRoot ?? resolve(cfg.root, 'config')} before running Terra Hygiene.`,
 			);
 	}
 	if (args.includes('--warn')) {
@@ -4312,7 +4312,7 @@ function optVal(args: string[], flag: string): string | undefined {
 }
 
 /**
- * Runs Prettier after applying the quality package's safe structural formatting pass.
+ * Runs Prettier after applying the hygiene package's safe structural formatting pass.
  *
  * @param cfg Quality configuration defining formatter, scope, and print-width settings.
  * @param optsOrArgs Typed options or legacy CLI-style arguments.

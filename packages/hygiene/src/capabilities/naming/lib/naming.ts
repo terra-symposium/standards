@@ -36,6 +36,8 @@ type RenameKind = { numericIndex?: boolean; callback?: boolean; collection?: boo
 // DATA
 export const REPLACEMENTS = replacementMap([
 	[['administrator', 'administration'], 'admin'],
+	['attachment', 'attch'],
+	['attachments', 'attchs'],
 	['attribute', 'attr'],
 	[['calculate', 'calculated', 'calculation'], 'calc'],
 	['intelligence', 'intel'],

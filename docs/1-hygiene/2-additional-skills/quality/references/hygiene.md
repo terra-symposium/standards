@@ -39,7 +39,7 @@ If a failure is pre-application, repair install/config/toolchain first. If it re
 
 For each actionable issue, identify its owner, make the smallest complete fix, run the narrowest proof, then rerun the affected workspace or provider check. Inspect lockfile/package changes and avoid unrelated refactors or dependency churn. Record external blockers and required sign-in.
 
-When a task calls for the repository's deterministic Quality transformations, run its `quality:all` script across the full configured scope, then inspect the resulting diff. Normal runs apply configured safe fixes; pass `--warn` for a read-only verification pass. Preserve pre-existing edits and review every changed hunk.
+When a task calls for the repository's deterministic Quality transformations, run its `hygiene:all` script across the full configured scope, then inspect the resulting diff. Normal runs apply configured safe fixes; pass `--warn` for a read-only verification pass. Preserve pre-existing edits and review every changed hunk.
 
 After making an agent-authored repair, inspect the diff for a recurring, deterministic transformation within the requested scope. Propose a shared Quality rule only when repeated examples and safety boundaries justify it; implement it when the task authorizes that package work. Keep semantic judgments and all comments, TSDoc, and other prose agent-authored. Test the focused rule and inspect any fixer output before considering a full-scope run.
 
@@ -236,7 +236,7 @@ If the repository has UI controls, follow [the UI matrix process](ui-matrix.md) 
 
 ### 2.1 Use quality scans to find component migrations
 
-In a repository that installs the standards quality package, run `hygiene ui-recommendations` (for example, `pnpm exec hygiene ui-recommendations`) before compacting UI call sites. The inventory scans Astro, JSX, and TSX for native controls, button-like anchors, and styled text links that may have shared component equivalents; it can include a suggested variant. Review each match against its semantics, behavior, and the component matrix; the scan is a guide, not a bulk fixer. Migrate applicable call sites to the shared component and its canonical variant, then rerun the scan to find remaining candidates. An empty result confirms that this configured inventory is clear; it does not justify replacing semantic native elements or controls without a matching component.
+In a repository that installs the standards hygiene package, run `hygiene ui-recommendations` (for example, `pnpm exec hygiene ui-recommendations`) before compacting UI call sites. The inventory scans Astro, JSX, and TSX for native controls, button-like anchors, and styled text links that may have shared component equivalents; it can include a suggested variant. Review each match against its semantics, behavior, and the component matrix; the scan is a guide, not a bulk fixer. Migrate applicable call sites to the shared component and its canonical variant, then rerun the scan to find remaining candidates. An empty result confirms that this configured inventory is clear; it does not justify replacing semantic native elements or controls without a matching component.
 
 ### 2.2 Parallelize by area
 

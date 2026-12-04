@@ -46,7 +46,7 @@ Each suite declares one command and an `owns` list of repository-relative test g
 
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
-| `pnpm run quality:all` | Full configured Quality scope |
+| `pnpm run hygiene:all` | Full configured Hygiene scope |
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 

@@ -17,13 +17,13 @@ import { collapseTypesAndObjects } from '../../../dist/capabilities/formatting/l
 
 test('collapsing launcher-like objects preserves tokens and valid syntax', () => {
 	const root = mkdtempSync(join(tmpdir(), 'collapse-safety-'));
-	const file = join(root, 'quality-runner.mjs');
+	const file = join(root, 'hygiene-runner.mjs');
 	const orig = `const repoName = 'salesphere';
 const env = {
   ...process.env,
-  QUALITY_RUNNER_UV_ACTIVE: '1',
+  HYGIENE_RUNNER_UV_ACTIVE: '1',
 };
-if ((repoName === 'uni' || repoName === 'standards') && process.env.QUALITY_RUNNER_UV_ACTIVE !== '1') {
+if ((repoName === 'uni' || repoName === 'standards') && process.env.HYGIENE_RUNNER_UV_ACTIVE !== '1') {
   console.log(env);
 }
 `;
