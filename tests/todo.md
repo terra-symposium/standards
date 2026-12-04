@@ -472,7 +472,7 @@ This checklist inventories repository-owned functions, documents, and configurat
 
 ### `packages/error-boundaries/src/components/react.tsx`
 
-- [ ] `withErrorBoundary` (line 37): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
+- [ ] `withErrBoundary` (line 37): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `BoundedComponent` (line 45): Render each state; check interactions, accessibility, loading, and error behavior. No direct test file is linked yet.
 - [ ] `getDerivedStateFromError` (line 66): Test found, missing, unauthorized, and upstream-failure results. No direct test file is linked yet.
 - [ ] `componentDidCatch` (line 75): Render each state; check interactions, accessibility, loading, and error behavior. No direct test file is linked yet.
@@ -485,7 +485,7 @@ This checklist inventories repository-owned functions, documents, and configurat
 
 ### `packages/error-boundaries/src/lib/astro-integration.ts`
 
-- [ ] `terraErrorBoundaryIntegration` (line 19): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
+- [ ] `terraErrBoundaryIntegration` (line 19): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `'astro:config:setup'` (line 23): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 
 ### `packages/error-boundaries/src/lib/astro.ts`

@@ -8,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { terraErrBoundaryIntegration as __terraErrorBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
+import { terraErrBoundaryIntegration as __terraErrBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
 import react from '@astrojs/react';
 import { defineConfig } from 'astro/config';
 import { fileURLToPath } from 'node:url';
@@ -17,4 +17,4 @@ import { fileURLToPath } from 'node:url';
 CONFIG
 //////////////////////////////////////////////////*/
 
-export default defineConfig({ outDir: fileURLToPath(new URL('../../../dist/apps/hygiene/', import.meta.url)), integrations: [__terraErrorBoundaryIntegration(), react()] });
+export default defineConfig({ outDir: fileURLToPath(new URL('../../../dist/apps/hygiene/', import.meta.url)), integrations: [__terraErrBoundaryIntegration(), react()] });

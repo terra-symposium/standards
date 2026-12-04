@@ -1,14 +1,10 @@
 # Braces
 
-Braces helps programs expand compact text patterns into the values they represent.
+Braces expands compact text patterns into the values they represent. This private Terra fork adds a parser nesting limit to upstream braces 3.0.3.
 
-## Get started
+## Workspace use
 
-```sh
-pnpm add braces
-```
-
-Node.js 8 or later is declared in the package manifest. This package is maintained in the Standards workspace and published under the unscoped `braces` name.
+The manifest marks this package private, so this copy is not published to npm. Use it through a workspace dependency when a project needs the fork. Node.js 8 or later is declared in the package manifest.
 
 ## Usage
 

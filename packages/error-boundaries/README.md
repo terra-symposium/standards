@@ -17,7 +17,7 @@ pnpm add @terra-symposium/boundaries
 Import the entry point for your framework:
 
 ```tsx
-import { ErrorBoundary } from '@terra-symposium/boundaries/react';
+import { ErrBoundary } from '@terra-symposium/boundaries/react';
 ```
 
 ```astro

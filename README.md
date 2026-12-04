@@ -4,16 +4,17 @@
 
 Standards gives project teams shared tools and guidance for reliable development.
 
-This repository publishes four packages:
+This repository publishes four packages and keeps one private Braces fork for internal tooling:
 
-| Package                                           | Purpose                             |
-| ------------------------------------------------- | ----------------------------------- |
-| [Hygiene](packages/hygiene/README.md)             | Repository checks and focused APIs. |
-| [Boundaries](packages/error-boundaries/README.md) | React error boundaries.             |
-| [Reporting](packages/reporting/README.md)         | Playwright evidence and artifacts.  |
-| [Testing](packages/testing/README.md)             | Test-plan orchestration.            |
+| Package                                           | Purpose                                  | Status    |
+| ------------------------------------------------- | ---------------------------------------- | --------- |
+| [Hygiene](packages/hygiene/README.md)             | Repository checks and focused APIs.      | Published |
+| [Boundaries](packages/error-boundaries/README.md) | React error boundaries.                  | Published |
+| [Reporting](packages/reporting/README.md)         | Playwright evidence and artifacts.       | Published |
+| [Testing](packages/testing/README.md)             | Test-plan orchestration.                 | Published |
+| [Braces](packages/braces/README.md)               | Internal fork used by workspace tooling. | Private   |
 
-Hygiene provides the repository checker and focused APIs through named subpath exports; the other packages provide React error boundaries, Playwright evidence, and test orchestration.
+Hygiene provides the repository checker and focused APIs through named subpath exports. The published packages also provide React error boundaries, Playwright evidence, and test orchestration. Braces remains private and is not part of the published package set.
 
 ## Environment
 
@@ -85,33 +86,31 @@ Organise documentation around reader tasks and keep package facts aligned with s
 
 Agent skills provide focused workflows for recurring repository tasks. Their canonical instructions live in Docs; generated `.agents/skills/` files make them available to coding agents. Edit the owning Docs page, then regenerate the catalog and executable files from Standards.
 
-This inventory is generated from repository Docs pages marked `skill: true`.
-
 <!-- SKILLS CATALOG START -->
 
 ### Catalog
 
 This inventory is generated from repository Docs pages marked `skill: true`.
 
-| Skill                                                                                                                                                                            | Use it for                                                                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docs / css-compact](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/0-css-compact/SKILL.md)                                           | Compact CSS and DOM styling hooks with utilities, pruning, and audited renames.                                                                                                                                                        |
-| [docs / docs-tree-hygiene](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/2-tree-hygiene/SKILL.md)                                    | Audit and standardise Docs navigation and attachment names before renaming.                                                                                                                                                            |
-| [docs / readme-standardisation](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/3-readme/SKILL.md)                                     | Write reader-focused repository, package, and folder READMEs.                                                                                                                                                                          |
-| [standards / ci](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/ci/_SKILL.md)                                                  | Triage failing CI runs and repair the owning check or workflow.                                                                                                                                                                        |
-| [standards / deploy](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/deploy/_SKILL.md)                                          | Deploy Terra changes and verify remote behavior.                                                                                                                                                                                       |
-| [standards / git](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/git/_SKILL.md)                                                | Review and manage Git commits, issues, pull requests, branches, and worktrees.                                                                                                                                                         |
-| [standards / port](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/port/_SKILL.md)                                              | Assign and safely acquire Terra development ports.                                                                                                                                                                                     |
-| [standards / pruning](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/pruning/_SKILL.md)                                        | Prune repository files, output, refs, worktrees, Codex storage, and duplicate skills.                                                                                                                                                  |
-| [standards / quality](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/quality/_SKILL.md)                                        | Run Quality, audit repository hygiene, and repair source safely.                                                                                                                                                                       |
-| [standards / repos](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repos/_SKILL.md)                                            | Coordinate a requested workflow across multiple repositories.                                                                                                                                                                          |
-| [standards / review](https://github.com/terra-symposium/standards/blob/development/docs/4-reporting/skills/review/SKILL.md)                                                      | Review Terra repository health or weekly contributor progress.                                                                                                                                                                         |
-| [standards / security](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/security/_SKILL.md)                                      | Review source security policy and remediate dependency alerts.                                                                                                                                                                         |
-| [standards / test](https://github.com/terra-symposium/standards/blob/development/docs/3-testing/0-getting-started/test/SKILL.md)                                                 | Create, order, run, repair, and report Terra tests.                                                                                                                                                                                    |
-| [styling / presentation-template](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/2-documents/presentation/_SKILL.md)                                   | Create and revise editable PowerPoint templates and a narrative demo deck.                                                                                                                                                             |
-| [styling / ui](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/1-colouring/ui/SKILL.md)                                                                 | Review Terra UI clarity, accessibility, and responsiveness.                                                                                                                                                                            |
+| Skill | Use it for |
+| --- | --- |
+| [docs / css-compact](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/0-css-compact/SKILL.md) | Compact CSS and DOM styling hooks with utilities, pruning, and audited renames. |
+| [docs / docs-tree-hygiene](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/2-tree-hygiene/SKILL.md) | Audit and standardise Docs navigation and attachment names before renaming. |
+| [docs / readme-standardisation](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/3-readme/SKILL.md) | Write reader-focused repository, package, and folder READMEs. |
+| [standards / ci](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/ci/_SKILL.md) | Triage failing CI runs and repair the owning check or workflow. |
+| [standards / deploy](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/deploy/_SKILL.md) | Deploy Terra changes and verify remote behavior. |
+| [standards / git](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/git/_SKILL.md) | Review and manage Git commits, issues, pull requests, branches, and worktrees. |
+| [standards / port](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/port/_SKILL.md) | Assign and safely acquire Terra development ports. |
+| [standards / pruning](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/pruning/_SKILL.md) | Prune repository files, output, refs, worktrees, Codex storage, and duplicate skills. |
+| [standards / quality](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/quality/_SKILL.md) | Run Quality, audit repository hygiene, and repair source safely. |
+| [standards / repos](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repos/_SKILL.md) | Coordinate a requested workflow across multiple repositories. |
+| [standards / review](https://github.com/terra-symposium/standards/blob/development/docs/4-reporting/skills/review/SKILL.md) | Review Terra repository health or weekly contributor progress. |
+| [standards / security](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/security/_SKILL.md) | Review source security policy and remediate dependency alerts. |
+| [standards / test](https://github.com/terra-symposium/standards/blob/development/docs/3-testing/0-getting-started/test/SKILL.md) | Create, order, run, repair, and report Terra tests. |
+| [styling / presentation-template](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/2-documents/presentation/_SKILL.md) | Create and revise editable PowerPoint templates and a narrative demo deck. |
+| [styling / ui](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/1-colouring/ui/SKILL.md) | Review Terra UI clarity, accessibility, and responsiveness. |
 | [website / generation-syllabus-alignment](https://github.com/Terra-Symposium/terra-symposium-website/blob/development/docs/agents/skills/generation-syllabus-alignment/SKILL.md) | Run and test Syllabus Analysis, which splits an uploaded syllabus into units and recommends arcs for each one. Use when testing the /dashboard/syllabus page, changing segmentation or matching, or adding a new curriculum authority. |
-| [website / sanity](https://github.com/Terra-Symposium/terra-symposium-website/blob/development/docs/agents/skills/sanity/SKILL.md)                                               | Maintain Website Sanity schemas, query accessors, and field-use audits.                                                                                                                                                                |
+| [website / sanity](https://github.com/Terra-Symposium/terra-symposium-website/blob/development/docs/agents/skills/sanity/SKILL.md) | Maintain Website Sanity schemas, query accessors, and field-use audits. |
 
 17 discoverable skills across 4 repositories.
 

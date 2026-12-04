@@ -28,6 +28,15 @@ Quality can apply safe fixes; review the diff before committing. No separate bro
 
 Run the dashboard test and build scripts from this package or via the workspace filter.
 
+From the Standards root, run:
+
+```sh
+pnpm --filter @terra-symposium/hygiene-dashboard test
+pnpm --filter @terra-symposium/hygiene-dashboard build
+```
+
+From `apps/hygiene/`, use `pnpm run test` and `pnpm run build`.
+
 ## Contributing
 
 The UI-only `dev` script starts Astro without Netlify Functions. Use the local emulator to check OAuth, report ingestion, and API routes. See [operations](OPERATIONS.md) for deployment and imports.

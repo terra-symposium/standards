@@ -10,7 +10,7 @@ For validation and pull-request guidance, see the [repository README](../../../R
 
 `pnpm run test` runs `node --test`. Node discovers the test files recursively under this directory exactly once. The folders below separate checks, transforms, runner behavior, and reports; shared fixture helpers live outside discovery in `support/fixtures.mjs`.
 
-From `standards/main/`, run `pnpm --filter @terra-symposium/hygiene test` to validate hygiene package tests.
+From the Standards repository root, run `pnpm --filter @terra-symposium/hygiene test` to validate Hygiene package tests.
 
 ### Dead-code output contract
 
@@ -29,7 +29,7 @@ Dead-code is one static-quality group with two explicit stages:
 Node discovers the current subtests from their source files, so this guide describes the coverage areas without duplicating a count or a generated test-name catalog.
 
 - `checks/` covers docs, discovery, imports, patterns, and security.
-- `transforms/` checks naming, safe edits, callback indexes, and TSDoc sync.
+- `transforms/` checks naming, safe edits, callback indexes, and TSDoc.
 - `runner/` covers config, dispatch, progress, fixes, and test flows.
 - `reports/` covers GitHub, history, and Node reporter output.
 - `source-automation.test.mjs` covers reusable source-level automations.

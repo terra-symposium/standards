@@ -58,7 +58,7 @@ test('captures component metadata and exposes reset-key recovery state', () => {
 			},
 			'Panel',
 		).displayName,
-		'withErrorBoundary(Panel)',
+		'withErrBoundary(Panel)',
 	);
 });
 test('reports only after the configured receiver accepts a boundary failure', async () => {

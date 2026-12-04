@@ -3,7 +3,7 @@ title: Contain Astro island failures
 description: Add a static island fallback or page-level recovery for Astro hydration errors.
 ---
 
-Use an Astro hydration boundary for failures that occur before a framework island finishes hydrating. It complements a React `ErrorBoundary`: the Astro fallback can appear even when the island's client code did not start.
+Use an Astro hydration boundary for failures that occur before a framework island finishes hydrating. It complements a React `ErrBoundary`: the Astro fallback can appear even when the island's client code did not start.
 
 ## Wrap one island
 
@@ -26,9 +26,9 @@ To provide one fallback for any failed island on a page, add the integration in 
 
 ```js
 import { defineConfig } from 'astro/config';
-import { terraErrorBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
+import { terraErrBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
 
-export default defineConfig({ integrations: [terraErrorBoundaryIntegration()] });
+export default defineConfig({ integrations: [terraErrBoundaryIntegration()] });
 ```
 
 The integration installs a listener before hydration. It ignores already-handled events and disconnected targets, prevents Astro's default handling for the captured event, and inserts an accessible reload fallback next to the failed island.

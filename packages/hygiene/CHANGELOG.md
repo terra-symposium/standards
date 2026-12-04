@@ -1,5 +1,11 @@
 # @terra-symposium/hygiene
 
+## 3.0.2
+
+### Patch Changes
+
+- Group CSS imports under STYLES based on their file suffix.
+
 ## 3.0.1
 
 ### Patch Changes

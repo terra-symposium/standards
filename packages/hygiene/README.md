@@ -61,10 +61,10 @@ Open changes through the repository pull-request workflow; see the [root README]
 
 ## Documentation
 
-- [Setup and configuration](../../docs/1-hygiene/0-getting-started/get-started.md)
+- [Setup and configuration](../../docs/1-hygiene/0-getting-started/get-started.md): environment and use.
 - [Package guide](../../docs/1-hygiene/1-packages/packages.mdx)
-- [Package migration guide](../../docs/1-hygiene/2-additional-skills/package/references/migration.md)
-- [Troubleshooting](../../docs/1-hygiene/2-additional-skills/quality/references/troubleshooting.md)
+- [Package migration guide](../../docs/1-hygiene/2-additional-skills/package/references/migration.md): adoption.
+- [Troubleshooting](../../docs/1-hygiene/2-additional-skills/quality/references/troubleshooting.md): common failures.
 
 ## License
 
