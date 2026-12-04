@@ -24,7 +24,13 @@ export type ErrReporter = (err: Error, report: { name: string; componentStack: s
 /**
  * Configuration and child content accepted by the reusable React error boundary.
  */
-export type ErrBoundaryProps = { children?: React.ReactNode; fallback?: (err: Error) => React.ReactNode; name?: string; resetKey?: string; onError?: ErrReporter };
+export type ErrBoundaryProps = {
+	children?: React.ReactNode;
+	fallback?: (err: Error) => React.ReactNode;
+	name?: string;
+	resetKey?: string;
+	onError?: ErrReporter;
+};
 /**
  * Internal React state containing the current descendant render error, if any.
  */
@@ -58,7 +64,7 @@ export function withErrBoundary<P extends object>(CompToWrap: React.ComponentTyp
 			</ErrBoundary>
 		);
 	}
-	BoundedComp.displayName = `withErrorBoundary(${CompToWrap.displayName || CompToWrap.name || 'Component'})`;
+	BoundedComp.displayName = `withErrBoundary(${CompToWrap.displayName || CompToWrap.name || 'Component'})`;
 	return BoundedComp;
 }
 
@@ -85,7 +91,10 @@ export class ErrBoundary extends Component<ErrBoundaryProps, ErrBoundaryState> {
 	 */
 	componentDidCatch(err: Error, info: React.ErrorInfo): void {
 		try {
-			this.props.onError?.(err, { name: this.props.name ?? 'Component', componentStack: info.componentStack ?? null });
+			this.props.onError?.(err, {
+				name: this.props.name ?? 'Component',
+				componentStack: info.componentStack ?? null,
+			});
 		} catch (reporterErr) {
 			console.error('[Terra error boundary] application reporter failed', reporterErr);
 		}

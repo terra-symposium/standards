@@ -58,6 +58,7 @@ function group(name: string, typeOnly: boolean): ImportGroup {
  * @return The grouped declarations and their canonical categories.
  */
 function decParts(dec: ts.ImportDeclaration, parsed: ts.SourceFile): { category: ImportGroup; text: string }[] {
+	if (ts.isStringLiteral(dec.moduleSpecifier) && dec.moduleSpecifier.text.endsWith('.css')) return [{ category: 'STYLES', text: dec.getText(parsed) }];
 	const clause = dec.importClause;
 	if (!clause) return [{ category: 'API', text: dec.getText(parsed) }];
 	const groups = new Map<ImportGroup, ts.ImportSpecifier[]>();
@@ -180,7 +181,7 @@ export function importGroupFindings(cfg: QualityCfg): ImportGroupFinding[] {
 			{
 				file: displayPath(cfg, file),
 				line: section.line,
-				reason: section.safe ? 'group imports by binding name under API, COMPONENTS, DATA, and TYPES' : 'import group needs manual review because it contains comments',
+				reason: section.safe ? 'group imports by binding name and CSS module path under API, COMPONENTS, DATA, STYLES, and TYPES' : 'import group needs manual review because it contains comments',
 			},
 		];
 	});

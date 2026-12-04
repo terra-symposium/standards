@@ -1,5 +1,17 @@
 # @terra-symposium/standards-error-boundaries
 
+## 0.3.1
+
+### Patch Changes
+
+- Align the published README and package examples with the renamed React boundary exports.
+
+## 0.3.0
+
+### Minor Changes
+
+- Rename the Astro integration export to `terraErrBoundaryIntegration` to match the repository's concise naming convention.
+
 ## 0.2.0
 
 ### Minor Changes

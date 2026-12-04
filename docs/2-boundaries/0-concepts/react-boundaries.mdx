@@ -18,9 +18,9 @@ Wrap a useful recovery unit, such as one report panel or route region. Keep inde
 The fallback should identify the user-facing problem and offer only an action the application can perform. Do not show raw exception text or a component stack.
 
 ```tsx
-import { ErrorBoundary } from '@terra-symposium/boundaries/react';
+import { ErrBoundary } from '@terra-symposium/boundaries/react';
 
-<ErrorBoundary
+<ErrBoundary
 	name='Usage report'
 	resetKey={workspaceId}
 	onError={(error, context) => reportBoundaryError(error, context)}
@@ -35,7 +35,7 @@ import { ErrorBoundary } from '@terra-symposium/boundaries/react';
 	)}
 >
 	<UsageReport workspaceId={workspaceId} />
-</ErrorBoundary>;
+</ErrBoundary>;
 ```
 
 The diagram traces the render path. A successful child render stays in place; a caught error switches only that boundary to its fallback and invokes the application callback.
@@ -45,7 +45,11 @@ The diagram traces the render path. A successful child render stays in place; a 
 	nodes={[
 		{ id: 'children', type: 'origin', data: { title: 'Render descendants' } },
 		{ id: 'success', type: 'process', data: { title: 'Render normally' } },
-		{ id: 'boundary', type: 'process', data: { title: 'Boundary captures error' } },
+		{
+			id: 'boundary',
+			type: 'process',
+			data: { title: 'Boundary captures error' },
+		},
 		{ id: 'fallback', type: 'process', data: { title: 'Show local fallback' } },
 		{ id: 'callback', type: 'terminal', data: { title: 'Call onError' } },
 	]}
@@ -76,14 +80,14 @@ Have the fallback call an application action that changes the key or input passe
 
 ## Props and exports
 
-| Prop or export                                 | Contract                                                                                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `children`                                     | Descendant tree rendered until a failure is captured.                                                                     |
-| `fallback`                                     | Optional function that returns application recovery UI. If omitted, the package renders a generic `role="alert"` message. |
-| `name`                                         | Stable boundary name sent to `onError`; defaults to `Component`.                                                          |
-| `onError`                                      | Receives the captured `Error` and React component stack from `componentDidCatch`.                                         |
-| `resetKey`                                     | Changing this value clears the captured error and retries descendants.                                                    |
-| `withErrorBoundary(Component, name, onError?)` | Higher-order wrapper that preserves component props and sets a useful display name.                                       |
+| Prop or export                               | Contract                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `children`                                   | Descendant tree rendered until a failure is captured.                                                                     |
+| `fallback`                                   | Optional function that returns application recovery UI. If omitted, the package renders a generic `role="alert"` message. |
+| `name`                                       | Stable boundary name sent to `onError`; defaults to `Component`.                                                          |
+| `onError`                                    | Receives the captured `Error` and React component stack from `componentDidCatch`.                                         |
+| `resetKey`                                   | Changing this value clears the captured error and retries descendants.                                                    |
+| `withErrBoundary(Component, name, onError?)` | Higher-order wrapper that preserves component props and sets a useful display name.                                       |
 
 The package root re-exports the React API. Prefer the explicit `/react` subpath in application components.
 

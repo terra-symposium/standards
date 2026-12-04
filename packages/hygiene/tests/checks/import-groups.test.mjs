@@ -37,6 +37,21 @@ test('import groups classify bindings and split mixed declarations', () => {
 	assert.equal(fixImportGroups(cfg), 0);
 });
 
+test('CSS imports use the styles group regardless of imported bindings', () => {
+	const root = fixtureRoot('hygiene-import-styles-');
+	fixtureFile(
+		root,
+		'src/example.tsx',
+		`/*/////\nIMPORTS\n/////*/\n\nimport { useWidget } from './widget.css';\nimport './reset.css';\nimport { Button } from '@terra-symposium/styling/ui';\n\nexport const example = true;\n`,
+	);
+	const cfg = { root, sourceRoots: [join(root, 'src')], extensions: ['.tsx'] };
+	assert.equal(fixImportGroups(cfg), 1);
+	const src = readFileSync(join(root, 'src/example.tsx'), 'utf8');
+	assert.match(src, /\/\/ COMPONENTS\nimport \{ Button \}/u);
+	assert.match(src, /\/\/ STYLES\nimport \{ useWidget \} from '\.\/widget\.css';\nimport '\.\/reset\.css';/u);
+	assert.deepEqual(importGroupFindings(cfg), []);
+});
+
 test('import groups keep comments with the declaration they describe', () => {
 	const root = fixtureRoot('hygiene-import-comments-');
 	// hygiene-ignore single-use -- Keep the fixture path named across fix and content assertions.
