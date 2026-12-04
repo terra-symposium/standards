@@ -60,7 +60,7 @@ The package is published through the Standards Changesets release workflow. Appl
 
 The Astro wrapper reacts to `astro:hydration-error` after HTML has reached the browser. It cannot display a fallback for a server failure before HTML is sent. The package does not transmit telemetry.
 
-See the [boundary guide](../../docs/error-boundaries/1-react/react-boundaries.mdx) and [package API](../../docs/error-boundaries/4-packages/package-api.mdx).
+See the [boundary guide](../../docs/2-boundaries/0-concepts/react-boundaries.mdx) and [package API](../../docs/2-boundaries/4-packages/package-api.mdx).
 
 ## License
 

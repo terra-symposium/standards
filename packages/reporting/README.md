@@ -25,7 +25,7 @@ export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chrom
 });
 ```
 
-The package also exports `/playwright` for `visualTest`, `diagnosticsTest`, and `loadTest`; `/load-testing` for timing helpers; `/spreadsheet` and `/slideshow` for artifact writers; and `/core` for shared result types. See the [reporting guide](../../docs/reporting/0-getting-started/overview.mdx) for options and examples.
+The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`, and `/core`. See the [reporting guide](../../docs/4-reporting/0-getting-started/overview.mdx) for options and examples.
 
 ## Configuration
 
@@ -55,7 +55,7 @@ The package is published through the Standards Changesets release workflow. CI m
 
 The reporter labels captures from older or partial runs as `HISTORICAL CAPTURE`; it does not count them as current coverage. Repeated scenario and viewport captures replace earlier files. Browser evidence does not prove behavior outside the executed tests and viewports.
 
-See [Playwright evidence](../../docs/reporting/2-playwright/playwright-evidence.mdx), [artifacts](../../docs/reporting/4-artifacts/artifacts.mdx), and [load testing](../../docs/reporting/3-load-testing/load-testing.mdx).
+See [Playwright evidence](../../docs/4-reporting/0-getting-started/playwright-evidence.mdx), [artifacts](../../docs/4-reporting/0-getting-started/artifacts.mdx), and [load testing](../../docs/4-reporting/0-getting-started/load-testing.mdx).
 
 ## License
 

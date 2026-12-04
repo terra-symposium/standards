@@ -66,7 +66,7 @@ Publish the npm package through the Standards Changesets workflow. Pin the Actio
 
 The runner executes the configured commands and does not provide their credentials, browsers, databases, or other services. Its ownership check maps test files to suites; it does not prove assertion quality.
 
-See [test plans and ownership](../../docs/testing/0-getting-started/test-plan.mdx) and [CI integration](../../docs/testing/1-ci/ci-integration.mdx).
+See [test plans and ownership](../../docs/3-testing/0-getting-started/test-plan.md) and [CI integration](../../docs/3-testing/0-getting-started/ci-integration.md).
 
 ## License
 
