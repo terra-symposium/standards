@@ -35,7 +35,7 @@ git diff
 | `pnpm exec hygiene quality --all`        | All configured files        | Yes           |
 | `pnpm exec hygiene quality --all --warn` | All configured files        | No            |
 
-The package exports focused APIs under `/core`, `/reports`, `/ui`, `/languages`, `/documentation`, `/formatting`, `/imports`, `/naming`, `/patterns`, `/refactoring`, and `/security`. See the [package map](../../docs/hygiene/1-packages/package-map.mdx) for contracts and CLI bins.
+The package exports focused APIs under `/core`, `/reports`, `/ui`, `/languages`, `/documentation`, `/formatting`, `/imports`, `/naming`, `/patterns`, `/refactoring`, and `/security`. See the [package guide](../../docs/1-hygiene/1-packages/packages.mdx) for contracts and CLI bins.
 
 ## Configuration
 
@@ -61,10 +61,10 @@ Open changes through the repository pull-request workflow; see the [root README]
 
 ## Documentation
 
-- [Setup and configuration](../../docs/hygiene/0-getting-started/overview.mdx)
-- [Check reference](../../docs/hygiene/3-checks/check-reference.mdx)
-- [Migration from former packages](../../docs/hygiene/5-operations/migration.mdx)
-- [Troubleshooting](../../docs/hygiene/5-operations/troubleshooting.mdx)
+- [Setup and configuration](../../docs/1-hygiene/0-getting-started/get-started.md)
+- [Package guide](../../docs/1-hygiene/1-packages/packages.mdx)
+- [Package migration guide](../../docs/1-hygiene/2-additional-skills/package/references/migration.md)
+- [Troubleshooting](../../docs/1-hygiene/2-additional-skills/quality/references/troubleshooting.md)
 
 ## License
 

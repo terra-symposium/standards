@@ -28,9 +28,9 @@ Dead-code is one static-quality group with two explicit stages:
 
 Node discovers the current subtests from their source files, so this guide describes the coverage areas without duplicating a count or a generated test-name catalog.
 
-- `checks/` covers documentation diagnostics, source discovery, imports, patterns, and security.
-- `transforms/` owns capability-specific transformation contracts, including naming replacements, callback index aliases, safe identifier-bound edits, and synchronized TSDoc parameter names.
-- `runner/` covers configuration, command dispatch, progress reporting, safe-fix behavior, and end-to-end quality flows; focused transformation details stay with their owning capability.
+- `checks/` covers docs, discovery, imports, patterns, and security.
+- `transforms/` checks naming, safe edits, callback indexes, and TSDoc sync.
+- `runner/` covers config, dispatch, progress, fixes, and test flows.
 - `reports/` covers GitHub, history, and Node reporter output.
 - `source-automation.test.mjs` covers reusable source-level automations.
 
