@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * docs/developer/all-repos/scripts/create-repo-chats.mjs
+ * docs/1-hygiene/2-additional-skills/repos/scripts/create-repo-chats.mjs
+ * Creates agent chats for the configured repository set.
  */
 
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { execFile, spawn } from 'node:child_process';

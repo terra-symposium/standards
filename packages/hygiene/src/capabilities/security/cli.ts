@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/security/cli.ts
+ * Runs configured security checks from the command line.
  */
 
 /*//////////////////////////////////////////////////

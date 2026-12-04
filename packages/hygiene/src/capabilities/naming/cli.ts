@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/naming/cli.ts
+ * Runs configured identifier naming checks and safe renames.
  */
 
 /*//////////////////////////////////////////////////

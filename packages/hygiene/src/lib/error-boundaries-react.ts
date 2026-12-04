@@ -3,4 +3,4 @@
  * Public boundary entrypoint used by Terra Hygiene's root-boundary autofix.
  */
 
-export { ErrorBoundary } from '@terra-symposium/boundaries/react';
+export { ErrBoundary } from '@terra-symposium/boundaries/react';

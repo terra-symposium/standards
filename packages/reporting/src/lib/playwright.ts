@@ -209,7 +209,7 @@ export const visualTest = loadTest.extend<{ visuals: VisualCaptureController }>(
 				if (!normKey) throw new Error('A visual capture key is required.');
 				if (keys.has(normKey)) throw new Error(`Duplicate visual capture key: ${normKey}`);
 				keys.add(normKey);
-				const attachmentName = `visual-capture-${String(captures.length + 1).padStart(5, '0')}`;
+				const attchName = `visual-capture-${String(captures.length + 1).padStart(5, '0')}`;
 				const screenshotOpts: NonNullable<Parameters<Page['screenshot']>[0]> = {
 					type: 'jpeg',
 					quality: 65,
@@ -219,10 +219,10 @@ export const visualTest = loadTest.extend<{ visuals: VisualCaptureController }>(
 					...opts.screenshot,
 				};
 				const contentType = screenshotOpts.type === 'png' ? 'image/png' : 'image/jpeg';
-				const screenshotPath = i.outputPath(`${attachmentName}.${screenshotOpts.type === 'png' ? 'png' : 'jpg'}`);
+				const screenshotPath = i.outputPath(`${attchName}.${screenshotOpts.type === 'png' ? 'png' : 'jpg'}`);
 				await fs.promises.writeFile(screenshotPath, await p.screenshot(screenshotOpts));
-				await i.attach(attachmentName, { path: screenshotPath, contentType });
-				captures.push({ attachmentName, contentType, key: normKey, title: opts.title?.trim() || normKey });
+				await i.attach(attchName, { path: screenshotPath, contentType });
+				captures.push({ attachmentName: attchName, contentType, key: normKey, title: opts.title?.trim() || normKey });
 			},
 		});
 		if (captures.length) {
@@ -261,7 +261,7 @@ export type ReportingOpts = {
 /**
  * Describes one Playwright attachment supplied to the shared reporter.
  */
-type ReporterAttachment = { body?: Buffer; contentType?: string; name?: string; path?: string };
+type ReporterAttch = { body?: Buffer; contentType?: string; name?: string; path?: string };
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -310,13 +310,13 @@ const terminalText = (chunk: string | Buffer): string => stripAnsi(chunk.toStrin
 /**
  * Reads an inline or file-backed Playwright attachment.
  *
- * @param attachment Attachment metadata supplied by Playwright.
+ * @param attch Attachment metadata supplied by Playwright.
  *
  * @return Attachment text, or an empty string when it is unavailable.
  */
-const readAttachment = (attachment: ReporterAttachment): string => {
-	if (attachment.body) return attachment.body.toString('utf8');
-	if (attachment.path && fs.existsSync(attachment.path)) return fs.readFileSync(attachment.path, 'utf8');
+const readAttch = (attch: ReporterAttch): string => {
+	if (attch.body) return attch.body.toString('utf8');
+	if (attch.path && fs.existsSync(attch.path)) return fs.readFileSync(attch.path, 'utf8');
 	return '';
 };
 
@@ -324,14 +324,14 @@ const readAttachment = (attachment: ReporterAttachment): string => {
 /**
  * Extracts one named JSON diagnostic attachment.
  *
- * @param attachments Attachments emitted for one test result.
+ * @param attchs Attachments emitted for one test result.
  * @param name Diagnostic attachment name to locate.
  *
  * @return Parsed diagnostic lines from the matching attachment.
  */
-const diagnosticText = (attachments: readonly ReporterAttachment[], name: string): string[] => {
-	const attachment = attachments.find(v => v.name === name && v.contentType === 'application/json');
-	const raw = attachment ? readAttachment(attachment) : '';
+const diagnosticText = (attchs: readonly ReporterAttch[], name: string): string[] => {
+	const attch = attchs.find(v => v.name === name && v.contentType === 'application/json');
+	const raw = attch ? readAttch(attch) : '';
 	if (!raw) return [];
 	return parseDiagnostics(raw);
 };
@@ -340,12 +340,11 @@ const diagnosticText = (attachments: readonly ReporterAttachment[], name: string
 /**
  * Resolves the path of a captured screenshot attachment.
  *
- * @param attachments Attachments emitted for one test result.
+ * @param attchs Attachments emitted for one test result.
  *
  * @return Matching screenshot attachment, or `undefined` when no image attachment exists.
  */
-const screenshotAttachment = (attachments: readonly ReporterAttachment[]): ReporterAttachment | undefined =>
-	attachments.find(v => ['visual', 'screenshot'].includes(v.name || '') && v.contentType === 'image/png');
+const screenshotAttch = (attchs: readonly ReporterAttch[]): ReporterAttch | undefined => attchs.find(v => ['visual', 'screenshot'].includes(v.name || '') && v.contentType === 'image/png');
 
 /**
  * Saves one capture under a stable identity so reruns replace it without duplicating the deck.
@@ -460,15 +459,15 @@ const writeScreenshotRun = (dir: string, run: ScreenshotRun): void => {
 /**
  * Validates the keyed-capture manifest emitted by the `visualTest` fixture.
  *
- * @param attachments Attachments emitted by the test result.
+ * @param attchs Attachments emitted by the test result.
  *
  * @return Valid keyed-capture entries from the manifest, or an empty list when it is absent or malformed.
  */
-const visualCaptureManifest = (attachments: readonly ReporterAttachment[]): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
-	const attachment = attachments.find(i => i.name === 'visual-captures' && i.contentType === 'application/json');
-	if (!attachment) return [];
+const visualCaptureManifest = (attchs: readonly ReporterAttch[]): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
+	const attch = attchs.find(i => i.name === 'visual-captures' && i.contentType === 'application/json');
+	if (!attch) return [];
 	try {
-		const parsed: unknown = JSON.parse(readAttachment(attachment));
+		const parsed: unknown = JSON.parse(readAttch(attch));
 		if (!Array.isArray(parsed)) return [];
 		return parsed.flatMap((i): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
 			if (!i || typeof i !== 'object') return [];
@@ -485,15 +484,15 @@ const visualCaptureManifest = (attachments: readonly ReporterAttachment[]): Arra
 /**
  * Reads timing samples and a test override from the fixture attachment.
  *
- * @param attachments Attachments emitted by the test result.
+ * @param attchs Attachments emitted by the test result.
  *
  * @return Valid timing measurements and optional test budget, or an empty measurement list when the attachment is absent or invalid.
  */
-const loadAttachment = (attachments: readonly ReporterAttachment[]): { measurements: LoadMeasurementInput[]; testBudget?: LoadBudgetOverride } => {
-	const attachment = attachments.find(v => v.name === 'load-testing' && v.contentType === 'application/json');
-	if (!attachment) return { measurements: [] };
+const loadAttch = (attchs: readonly ReporterAttch[]): { measurements: LoadMeasurementInput[]; testBudget?: LoadBudgetOverride } => {
+	const attch = attchs.find(v => v.name === 'load-testing' && v.contentType === 'application/json');
+	if (!attch) return { measurements: [] };
 	try {
-		const parsed = JSON.parse(readAttachment(attachment)) as Record<string, unknown>;
+		const parsed = JSON.parse(readAttch(attch)) as Record<string, unknown>;
 		// hygiene-ignore single-use -- Validate each measurement before validating the separate test budget.
 		const measurements = Array.isArray(parsed.measurements)
 			? parsed.measurements.flatMap((v): LoadMeasurementInput[] => {
@@ -770,16 +769,16 @@ export default class ProgressReporter {
 		this.completedTests.add(test.id);
 
 		// RESOLVE TEST IDENTITY AND DEFAULT SCREENSHOT
-		const attachment = screenshotAttachment(result.attachments);
-		let screenshot = attachment?.path || '';
-		if (!screenshot && attachment?.body) {
+		const attch = screenshotAttch(result.attachments);
+		let screenshot = attch?.path || '';
+		if (!screenshot && attch?.body) {
 			screenshot = path.resolve(`tests/results/playwright-output/${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-screenshot.png`);
 			fs.mkdirSync(path.dirname(screenshot), { recursive: true });
-			fs.writeFileSync(screenshot, attachment.body);
+			fs.writeFileSync(screenshot, attch.body);
 		}
 		// hygiene-ignore single-use -- Resolve the test ID before parsing attachments and assembling the result.
 		const testId = loadTestId(test.location.file, testTitleParts(test), this.options.loadTesting.root);
-		const attachedLoad = loadAttachment(result.attachments);
+		const attachedLoad = loadAttch(result.attachments);
 		// hygiene-ignore single-use -- Capture the visual result before adding graded load measurements and mutating results.
 		const norm: VisualResult = {
 			...testIdentity(test, test.parent.project()?.name || test.titlePath().find(v => v.startsWith('root-')) || 'unknown', this.options.viewportCatalog),

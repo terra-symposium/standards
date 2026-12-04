@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/repo.mts
+ * Returns an authorized repository quality summary.
  */
 
 /*//////////////////////////////////////////////////

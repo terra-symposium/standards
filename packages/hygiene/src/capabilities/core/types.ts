@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/types.ts
+ * Defines the public configuration and check types shared by Hygiene capabilities.
  */
 
 /*//////////////////////////////////////////////////
@@ -122,7 +123,7 @@ export type QualityCfg = {
 	uiPatterns?: { forbidden?: string[]; extensions?: string[] };
 	performancePatterns?: { ignoredFiles?: string[]; extensions?: string[] };
 	uiRecommendations?: {
-		rules?: { element: string; component: string; import: string; variant?: string; types?: string[]; when?: 'always' | 'button-like' | 'text-link'; reason?: string }[];
+		rules?: { element: string; component: string; import: string; variant?: string; types?: string[]; when?: 'always' | 'styled' | 'button-like' | 'text-link'; reason?: string }[];
 		extensions?: string[];
 		ignoredFiles?: string[];
 		ignoredDirectories?: string[];

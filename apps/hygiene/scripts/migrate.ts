@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/scripts/migrate.ts
+ * Applies the Hygiene dashboard database schema migrations.
  */
 
 /*//////////////////////////////////////////////////

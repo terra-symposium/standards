@@ -1,5 +1,6 @@
 /**
  * packages/testing/src/index.mjs
+ * Discovers and runs configured repository test plans.
  */
 
 /*//////////////////////////////////////////////////
@@ -45,7 +46,7 @@ function listTestFiles(root) {
 	const files = [];
 	const visit = dir => {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist') continue;
+			if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.venv' || entry.name === 'dist') continue;
 			const path = resolve(dir, entry.name);
 			const child = relative(root, path).replaceAll('\\', '/');
 			if (entry.isDirectory()) {

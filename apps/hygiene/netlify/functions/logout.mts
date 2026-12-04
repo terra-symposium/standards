@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/logout.mts
+ * Ends the authenticated session and clears its cookie.
  */
 
 /*//////////////////////////////////////////////////

@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/patterns/index.ts
+ * Exports source-pattern checks and their safe autofixes.
  */
 
 export * from './lib/patterns.js';

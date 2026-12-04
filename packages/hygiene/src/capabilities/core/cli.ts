@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/cli.ts
+ * Runs a single Hygiene capability with normalized command-line options.
  */
 
 /*//////////////////////////////////////////////////

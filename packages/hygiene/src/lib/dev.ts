@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/lib/dev.ts
+ * Provides local development entry points for Hygiene capabilities.
  */
 // Starts a local development server after acquiring its configured TCP port.
 

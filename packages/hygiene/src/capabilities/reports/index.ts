@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/reports/index.ts
+ * Exports report generation APIs for local and CI use.
  */
 
 export * from './lib/github-report.js';

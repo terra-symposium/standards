@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/ingest.ts
+ * Validates, normalizes, and stores incoming repository reports.
  */
 
 /*//////////////////////////////////////////////////

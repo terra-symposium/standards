@@ -7,6 +7,7 @@
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runQualityFromCfg } from '../../dist/lib/runner.js';
+
+// DATA
 import { QUALITY_CHECK_NAMES } from '../../dist/capabilities/core/index.js';
 
 test('autofix restores a file when a formatter introduces syntax errors', async () => {

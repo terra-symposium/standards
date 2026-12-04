@@ -39,25 +39,13 @@ const LOAD_TIMING_SUMMARY_REGEX = /Load timing summary/;
 
 // PROCESS HELPER AND REPORTING PACKAGE API
 const execFileAsync = promisify(execFile);
-const { diagnosticCount, normalizeVisualStatus: normVisualStatus, orderedFiles, statusCounts } = await import('@terra-symposium/reporting/core');
+const { diagnosticCount, normVisualStatus, orderedFiles, statusCounts } = await import('@terra-symposium/reporting/core');
 const { parseDiagnostics, stripAnsi, default: ProgressReporter } = await import('@terra-symposium/reporting/playwright');
-const { baseVisualProjectName, projectViewportName, resolveVisualViewports: resVisualViewports, visualProjectName, withResponsivePlaywright } = await import('@terra-symposium/reporting/viewports');
-const {
-	DEFAULT_LOAD_BUDGET,
-	gradeLoad,
-	gradeLoadMeasurement,
-	normalizeLoadTestingConfig: normLoadTestingCfg,
-	readLoadTestingConfig: readLoadTestingCfg,
-	timeLoadOperation: timeLoadOp,
-} = await import('@terra-symposium/reporting/load-testing');
+const { baseVisualProjectName, projectViewportName, resVisualViewports, visualProjectName, withResponsivePlaywright } = await import('@terra-symposium/reporting/viewports');
+const { DEFAULT_LOAD_BUDGET, gradeLoad, gradeLoadMeasurement, normLoadTestingCfg, readLoadTestingCfg, timeLoadOp } = await import('@terra-symposium/reporting/load-testing');
 const { mergeSpreadsheets, writeSpreadsheet } = await import('@terra-symposium/reporting/spreadsheet');
-const {
-	readScreenshotCapturesFromDirectory: readScreenshotCapturesFromDir,
-	writeScreenshotSlideshow,
-	writeScreenshotSlideshowFromDirectories: writeScreenshotSlideshowFromDirs,
-	writeScreenshotSlideshowFromDirectory: writeScreenshotSlideshowFromDir,
-	writeSlideshow,
-} = await import('@terra-symposium/reporting/slideshow');
+const { readScreenshotCapturesFromDir, writeScreenshotSlideshow, writeScreenshotSlideshowFromDirs, writeScreenshotSlideshowFromDir, writeSlideshow } =
+	await import('@terra-symposium/reporting/slideshow');
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -162,16 +150,16 @@ test('captures page navigation for tests that do not destructure the load fixtur
 			throw new Error(`${err instanceof Error ? err.message : String(err)}${details}`, { cause: err });
 		}
 		const results = JSON.parse(await fs.readFile(reportFile, 'utf8')).suites.flatMap(s => s.specs.flatMap(s => s.tests.flatMap(e => e.results)));
-		const attachment = results.flatMap(r => r.attachments).find(e => e.name === 'load-testing');
-		assert.ok(attachment, 'the automatic fixture should attach load measurements');
-		const payload = JSON.parse(Buffer.from(attachment.body, 'base64').toString('utf8'));
+		const attch = results.flatMap(r => r.attachments).find(e => e.name === 'load-testing');
+		assert.ok(attch, 'the automatic fixture should attach load measurements');
+		const payload = JSON.parse(Buffer.from(attch.body, 'base64').toString('utf8'));
 		assert.ok(
 			payload.measurements.some(m => m.kind === 'page' && m.durationMs > 0),
 			JSON.stringify(payload),
 		);
-		const capturesAttachment = results.flatMap(r => r.attachments).find(e => e.name === 'visual-captures');
-		assert.ok(capturesAttachment, 'the visual fixture should attach capture metadata');
-		const captures = JSON.parse(Buffer.from(capturesAttachment.body, 'base64').toString('utf8'));
+		const capturesAttch = results.flatMap(r => r.attachments).find(e => e.name === 'visual-captures');
+		assert.ok(capturesAttch, 'the visual fixture should attach capture metadata');
+		const captures = JSON.parse(Buffer.from(capturesAttch.body, 'base64').toString('utf8'));
 		assert.equal(captures.length, 1);
 		assert.equal(captures[0].key, '/example');
 		const screenshot = results.flatMap(r => r.attachments).find(e => e.name === captures[0].attachmentName);

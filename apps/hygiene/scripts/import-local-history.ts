@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/scripts/import-local-history.ts
+ * Imports local repository history into the Hygiene dashboard database.
  */
 
 /*//////////////////////////////////////////////////

@@ -76,6 +76,7 @@ test('UI pattern detection applies configured extensions to all matching files',
 		['src/ignored.tsx', 'src/notes.html', 'src/visible.tsx'],
 	);
 	assert.ok(findings.every(f => f.pattern === '<button\\b'));
+	assert.ok(findings.every(f => f.recommendation === 'Use the shared <Button> from @terra-symposium/styling/ui.'));
 });
 test('regex deduplication inventories literals and RegExp constructors across configured source files', () => {
 	const root = fixtureRoot('hygiene-regex-');

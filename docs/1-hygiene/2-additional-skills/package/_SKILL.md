@@ -30,4 +30,3 @@ Verify the exact package name and version, packed files, owning publish workflow
 - [Package migration](references/migration.md)
 - [Consumer updates](references/update.md)
 - [Git workflows](../git/SKILL.md)
-

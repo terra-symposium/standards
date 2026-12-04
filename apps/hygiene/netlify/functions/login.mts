@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/login.mts
+ * Starts GitHub OAuth sign-in with a protected callback cookie.
  */
 
 /*//////////////////////////////////////////////////

@@ -1,6 +1,6 @@
 ---
 title: Imports
-description: Resolve local imports and detect duplicate imported bindings.
+description: Resolve imports, detect duplicates, and group bindings by kind.
 ---
 
 ## Purpose
@@ -11,6 +11,7 @@ description: Resolve local imports and detect duplicate imported bindings.
 
 - Resolves relative and aliased imports, including extensionless and index modules.
 - Reports duplicate bindings through the single Documentation-owned implementation.
+- Groups imports by local binding name: lowercase API, PascalCase components, uppercase data, and type-only bindings.
 - Uses shared roots and exclusions.
 
 **Does not**
@@ -76,14 +77,15 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Local, changed files | pnpm exec imports                      | Uses changed and untracked files; supported fixes are enabled by default.                                           |
 | CI, full scope       | pnpm exec imports --all --warn         | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Full repair          | pnpm exec imports --all                | Groups imports across configured source roots. Declarations with mixed bindings are split by kind.                  |
 | Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
-| Entry point                          | Representative exports                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| @terra-symposium/hygiene/imports     | <code>checkImports</code>, <code>duplicateImportFindings</code>, and <code>fixDuplicateImports</code>. |
-| @terra-symposium/hygiene/imports/cli | CLI export; installed command: <code>imports</code>.                                                   |
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/imports | <code>checkImports</code>, <code>duplicateImportFindings</code>, <code>fixDuplicateImports</code>, <code>importGroupFindings</code>, and <code>fixImportGroups</code>. |
+| @terra-symposium/hygiene/imports/cli | CLI export; installed command: <code>imports</code>. |
 
 ```ts
 import { loadQualityConfig } from '@terra-symposium/hygiene/core';
@@ -98,6 +100,7 @@ const findings = checkImports(loadQualityConfig());
 | --- | --- | --- | --- | --- |
 | Local resolution | <code>enabledChecks.import</code> and shared path settings. | Imports that do not resolve to local files or declared external prefixes. | Does not guess a replacement path. | Reports without writes. |
 | Duplicate bindings | <code>enabledChecks.import</code>; <code>autofix.duplicateImports</code> controls edits. | Duplicate bindings from one module. | Combines/removes bindings when unambiguous. | Reports without writes. |
+| Import groups | <code>enabledChecks.import</code> and shared source scope. | Imports outside the binding-name groups. | Adds API, COMPONENTS, DATA, and TYPES labels; splits mixed declarations and retains attached comments. | Reports without writes. |
 
 === [Agent workflow: `quality/SKILL.md`]
 

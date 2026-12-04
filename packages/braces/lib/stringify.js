@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/stringify.js
+ * Serializes a parsed brace-expression tree back to text.
  */
 
 'use strict';

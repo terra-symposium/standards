@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/webhook.mts
+ * Validates and handles GitHub repository webhooks.
  */
 
 /*//////////////////////////////////////////////////

@@ -60,10 +60,6 @@ const EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX = () => /^export const ([A-Za-z_$][\w$]*)
  */
 const S_G_REGEX = () => /\s+/g;
 
-/*//////////////////////////////////////////////////
-HELPERS
-//////////////////////////////////////////////////*/
-
 /**
  * Counts exact edits applied and conservative candidates left for review.
  */
@@ -72,7 +68,14 @@ export type PatternFixResult = { fixed: number; skipped: number };
 /**
  * A repeated collection lookup inside another collection callback.
  */
-export type PerformancePatternFinding = { file: string; line: number; column: number; method: string; receiver: string; recommendation: string };
+export type PerformancePatternFinding = {
+	file: string;
+	line: number;
+	column: number;
+	method: string;
+	receiver: string;
+	recommendation: string;
+};
 const COLLECTION_CALLBACKS = new Set(['filter', 'flatMap', 'forEach', 'map', 'reduce', 'some']);
 const REPEATED_LOOKUPS = new Set(['find', 'filter', 'includes', 'indexOf', 'some']);
 
@@ -195,7 +198,13 @@ export function repeatedClassFindings(cfg: QualityCfg, analysis?: QualityAnalysi
 			vals.set(val, [...(vals.get(val) ?? []), `${displayPath(cfg, file)}:${src.slice(0, offset).split('\n').length}`]);
 		}
 	}
-	return [...vals.entries()].filter(([, l]) => l.length >= min).map(([v, l]) => ({ value: v, count: l.length, locations: l.sort((l, r) => l.localeCompare(r, undefined, { numeric: true })) }));
+	return [...vals.entries()]
+		.filter(([, l]) => l.length >= min)
+		.map(([v, l]) => ({
+			value: v,
+			count: l.length,
+			locations: l.sort((l, r) => l.localeCompare(r, undefined, { numeric: true })),
+		}));
 }
 
 /**
@@ -212,7 +221,11 @@ function repeatedClassAttrs(src: string, file: string): { value: string; offset:
 	const attrs: { value: string; offset: number; text: string }[] = [];
 	const visit = (node: ts.Node): void => {
 		if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && (node.name.text === 'class' || node.name.text === 'className') && node.initializer && ts.isStringLiteral(node.initializer))
-			attrs.push({ value: node.initializer.text, offset: node.getStart(source), text: node.getText(source) });
+			attrs.push({
+				value: node.initializer.text,
+				offset: node.getStart(source),
+				text: node.getText(source),
+			});
 		ts.forEachChild(node, visit);
 	};
 	visit(source);
@@ -321,7 +334,17 @@ function insertGenDecs(src: string, decs: string[], file?: string): string {
  */
 function writePatternSrc(file: string, src: string): boolean {
 	if (!file.endsWith('.astro')) {
-		if (ts.transpileModule(src, { fileName: file, reportDiagnostics: true, compilerOptions: { allowJs: true, jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext } }).diagnostics?.length)
+		if (
+			ts.transpileModule(src, {
+				fileName: file,
+				reportDiagnostics: true,
+				compilerOptions: {
+					allowJs: true,
+					jsx: ts.JsxEmit.Preserve,
+					target: ts.ScriptTarget.ESNext,
+				},
+			}).diagnostics?.length
+		)
 			return false;
 	}
 	writeFileSync(file, src);
@@ -350,7 +373,12 @@ export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis):
 		const matches = repeatedClassAttrs(src, file).flatMap(({ value: v, offset: o, text: t }) => {
 			const match = /^(class|className)(\s*=\s*)(['"])([^\n]*)\3$/.exec(t);
 			if (!match || match[4] !== v) return [];
-			return [{ match: Object.assign(match, { index: o }), value: v.replace(S_G_REGEX(), ' ').trim() }];
+			return [
+				{
+					match: Object.assign(match, { index: o }),
+					value: v.replace(S_G_REGEX(), ' ').trim(),
+				},
+			];
 		});
 		const groups = new Map<string, typeof matches>();
 		for (const entry of matches) if (!entry.value.includes('{') && entry.value.split(' ').length >= 2) groups.set(entry.value, [...(groups.get(entry.value) ?? []), entry]);
@@ -366,7 +394,12 @@ export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis):
 		for (const [val, entries] of candidates) {
 			const name = classConstName(val, used);
 			decs.push(`const ${name} = '${val.replace(G_CLASS_2(), '\\\\').replace(/'/g, "\\'")}';`);
-			for (const { match } of entries) edits.push({ start: match.index!, end: match.index! + match[0].length, replacement: `${match[1]}${match[2]}{${name}}` });
+			for (const { match } of entries)
+				edits.push({
+					start: match.index!,
+					end: match.index! + match[0].length,
+					replacement: `${match[1]}${match[2]}{${name}}`,
+				});
 			fixed += entries.length;
 		}
 		let updated = src;
@@ -392,7 +425,7 @@ export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis):
  *
  * @return Matching file/pattern pairs that should use shared UI primitives.
  */
-export function uiPatternFindings(cfg: QualityCfg, analysis?: QualityAnalysis): { file: string; pattern: string }[] {
+export function uiPatternFindings(cfg: QualityCfg, analysis?: QualityAnalysis): { file: string; pattern: string; recommendation: string }[] {
 	const settings = cfg.uiPatterns ?? {};
 	const patterns = (settings.forbidden ?? []).map(p => [p, new RegExp(p, 'm')] as const);
 	const exts = settings.extensions ?? ['.astro', '.html', '.jsx', '.tsx'];
@@ -401,7 +434,13 @@ export function uiPatternFindings(cfg: QualityCfg, analysis?: QualityAnalysis): 
 		.flatMap(f => {
 			const name = displayPath(cfg, f);
 			const src = analysis?.texts.get(f) ?? readFileSync(f, 'utf8');
-			return patterns.filter(([, p]) => p.test(src)).map(([p]) => ({ file: name, pattern: p }));
+			return patterns
+				.filter(([, p]) => p.test(src))
+				.map(([p]) => ({
+					file: name,
+					pattern: p,
+					recommendation: p === '<button\\b' ? 'Use the shared <Button> from @terra-symposium/styling/ui.' : 'Prefer the equivalent shared Terra Styling UI primitive.',
+				}));
 		});
 }
 
@@ -451,7 +490,15 @@ function resTailwindNodeImport(consumerRequire: NodeRequire, root: string, style
  *
  * @return Promise resolving to zero after diagnostics or fixes complete.
  */
-export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output: { quiet?: boolean; onFinding?: (message: string) => void; onSkip?: () => void } = {}): Promise<number> {
+export async function runTailwindCanonical(
+	cfg: QualityCfg,
+	fix = false,
+	output: {
+		quiet?: boolean;
+		onFinding?: (message: string) => void;
+		onSkip?: () => void;
+	} = {},
+): Promise<number> {
 	if (!cfg.tailwindCanonical) return 0;
 	const stylesheetPath = resolve(cfg.root, cfg.tailwindCanonical.stylesheet);
 	if (!existsSync(stylesheetPath)) throw new Error(`Tailwind stylesheet not found: ${stylesheetPath}`);
@@ -459,7 +506,11 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 	let tailwind: {
 		__unstable__loadDesignSystem?: (
 			css: string,
-			opts: { base: string; from: string; loadStylesheet: (id: string, base: string) => Promise<{ base: string; content: string; path: string }> },
+			opts: {
+				base: string;
+				from: string;
+				loadStylesheet: (id: string, base: string) => Promise<{ base: string; content: string; path: string }>;
+			},
 		) => Promise<{
 			canonicalizeCandidates: (candidates: string[]) => string[];
 			candidatesToAst?: (candidates: string[]) => unknown[];
@@ -483,12 +534,18 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 			let importedPath = resolve(base, id);
 			if (!existsSync(importedPath)) {
 				try {
-					importedPath = consumerRequire.resolve(id, { paths: [base, cfg.root, resolve(cfg.root, 'astro'), dirname(stylesheetPath), resolve(dirname(stylesheetPath), '..')] });
+					importedPath = consumerRequire.resolve(id, {
+						paths: [base, cfg.root, resolve(cfg.root, 'astro'), dirname(stylesheetPath), resolve(dirname(stylesheetPath), '..')],
+					});
 				} catch {
 					throw new Error(`Tailwind stylesheet import not found: ${id}`);
 				}
 			}
-			return { base: dirname(importedPath), content: readFileSync(importedPath, 'utf8'), path: importedPath };
+			return {
+				base: dirname(importedPath),
+				content: readFileSync(importedPath, 'utf8'),
+				path: importedPath,
+			};
 		},
 	});
 	const lengthInPixels = (val: string): number | undefined => {
@@ -520,7 +577,11 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 				if (!node || typeof node !== 'object') return;
 				const record = node as Record<string, unknown>;
 				if (record.kind === 'declaration' && typeof record.property === 'string' && typeof record.value === 'string') {
-					found.push({ property: record.property, value: record.value, important: record.important === true });
+					found.push({
+						property: record.property,
+						value: record.value,
+						important: record.important === true,
+					});
 					return;
 				}
 				if (Array.isArray(record.nodes)) collect(record.nodes);
@@ -546,10 +607,23 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 		spacingSuggestions.set(orig, replacement);
 		return replacement;
 	};
-	const files = srcFiles(cfg.tailwindCanonical.sourceRoots ? { ...cfg, sourceRoots: cfg.tailwindCanonical.sourceRoots.map(r => resolve(cfg.root, r)) } : cfg).filter(f =>
-		/\.(?:astro|cjs|js|jsx|mjs|ts|tsx)$/.test(f),
-	);
-	const findings: { file: string; start: number; end: number; original: string; replacement: string; line: number; column: number }[] = [];
+	const files = srcFiles(
+		cfg.tailwindCanonical.sourceRoots
+			? {
+					...cfg,
+					sourceRoots: cfg.tailwindCanonical.sourceRoots.map(r => resolve(cfg.root, r)),
+				}
+			: cfg,
+	).filter(f => /\.(?:astro|cjs|js|jsx|mjs|ts|tsx)$/.test(f));
+	const findings: {
+		file: string;
+		start: number;
+		end: number;
+		original: string;
+		replacement: string;
+		line: number;
+		column: number;
+	}[] = [];
 	for (const file of files) {
 		const source = readFileSync(file, 'utf8');
 		for (const val of (function classVals(src: string): Array<{ start: number; value: string }> {
@@ -560,10 +634,18 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 				const valStart = match.index! + match[0].indexOf(value);
 				let segmentStart = 0;
 				for (const interpolation of value.matchAll(/\$\{[\s\S]*?\}/g)) {
-					if (interpolation.index! > segmentStart) vals.push({ start: valStart + segmentStart, value: value.slice(segmentStart, interpolation.index) });
+					if (interpolation.index! > segmentStart)
+						vals.push({
+							start: valStart + segmentStart,
+							value: value.slice(segmentStart, interpolation.index),
+						});
 					segmentStart = interpolation.index! + interpolation[0].length;
 				}
-				if (segmentStart < value.length) vals.push({ start: valStart + segmentStart, value: value.slice(segmentStart) });
+				if (segmentStart < value.length)
+					vals.push({
+						start: valStart + segmentStart,
+						value: value.slice(segmentStart),
+					});
 			}
 			const callPattern = /\b(?:cn|clsx|classnames|cva)\s*\(/g;
 			for (const call of src.matchAll(callPattern)) {
@@ -575,7 +657,12 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 					cursor += 1;
 				}
 				const bodyStart = call.index! + call[0].length;
-				for (const value of src.slice(bodyStart, cursor - 1).matchAll(/(['"`])([\s\S]*?)\1/g)) if (!value[2]!.includes('${')) vals.push({ start: bodyStart + value.index! + 1, value: value[2]! });
+				for (const value of src.slice(bodyStart, cursor - 1).matchAll(/(['"`])([\s\S]*?)\1/g))
+					if (!value[2]!.includes('${'))
+						vals.push({
+							start: bodyStart + value.index! + 1,
+							value: value[2]!,
+						});
 			}
 			return vals;
 		})(source)) {
@@ -593,7 +680,10 @@ export async function runTailwindCanonical(cfg: QualityCfg, fix = false, output:
 					replacement,
 					...(function locationAt(src: string, offset: number): { line: number; column: number } {
 						const before = src.slice(0, offset);
-						return { line: before.split('\n').length, column: offset - before.lastIndexOf('\n') };
+						return {
+							line: before.split('\n').length,
+							column: offset - before.lastIndexOf('\n'),
+						};
 					})(source, start),
 				});
 			}
@@ -662,7 +752,14 @@ function genFilePrefix(src: string, marker: string): string {
 /**
  * Parsed regular-expression candidate and the source context needed to rewrite it safely.
  */
-type RegexCandidate = { file: string; source: string; expression: string; node: ts.Node; ast: ts.SourceFile; rewritable: boolean };
+type RegexCandidate = {
+	file: string;
+	source: string;
+	expression: string;
+	node: ts.Node;
+	ast: ts.SourceFile;
+	rewritable: boolean;
+};
 
 /**
  * Selects the TypeScript parser mode for the given source extension.
@@ -720,11 +817,25 @@ function regexCandidates(cfg: QualityCfg, analysis?: QualityAnalysis): RegexCand
 				const end = literal.lastIndexOf('/');
 				const pattern = literal.slice(1, end);
 				const flags = literal.slice(end + 1);
-				candidates.push({ file, source: flags ? `${pattern}/${flags}` : pattern, expression: literal, node, ast, rewritable: true });
+				candidates.push({
+					file,
+					source: flags ? `${pattern}/${flags}` : pattern,
+					expression: literal,
+					node,
+					ast,
+					rewritable: true,
+				});
 			} else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'RegExp' && !node.typeArguments?.length && !isInlineTestRegex(cfg, file, node)) {
 				const [pattern, flags, ...rest] = node.arguments ?? [];
 				if (!rest.length && (ts.isStringLiteral(pattern) || ts.isNoSubstitutionTemplateLiteral(pattern)) && (!flags || ts.isStringLiteral(flags))) {
-					candidates.push({ file, source: flags ? `${pattern.getText(ast)}, ${flags.getText(ast)}` : pattern.getText(ast), expression: node.getText(ast), node, ast, rewritable: !shadowedRegExp });
+					candidates.push({
+						file,
+						source: flags ? `${pattern.getText(ast)}, ${flags.getText(ast)}` : pattern.getText(ast),
+						expression: node.getText(ast),
+						node,
+						ast,
+						rewritable: !shadowedRegExp,
+					});
 				}
 			}
 			ts.forEachChild(node, visit);
@@ -881,7 +992,16 @@ function isEsmConsumer(cfg: QualityCfg, file: string): boolean {
  *
  * @return Parsed registry state, or `null` when an existing file is user-owned.
  */
-function readRegexRegistry(modulePath: string, decPath: string): { module: string; declaration: string; names: Set<string>; keys: Map<string, string>; owned: boolean } | null {
+function readRegexRegistry(
+	modulePath: string,
+	decPath: string,
+): {
+	module: string;
+	declaration: string;
+	names: Set<string>;
+	keys: Map<string, string>;
+	owned: boolean;
+} | null {
 	const moduleExists = existsSync(modulePath);
 	const decExists = existsSync(decPath);
 	const module = moduleExists ? readFileSync(modulePath, 'utf8') : `${REGEX_REGISTRY_MARKER}\n`;
@@ -894,7 +1014,13 @@ function readRegexRegistry(modulePath: string, decPath: string): { module: strin
 		const entry = regexRegistryEntry(module, statement);
 		if (entry) keys.set(entry.key, entry.name);
 	}
-	return { module, declaration: dec, names: new Set([...module.matchAll(EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX())].map(m => m[1]!)), keys, owned };
+	return {
+		module,
+		declaration: dec,
+		names: new Set([...module.matchAll(EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX())].map(m => m[1]!)),
+		keys,
+		owned,
+	};
 }
 
 /**
@@ -913,7 +1039,13 @@ function regexRegistryEntry(src: string, s: ts.Statement): { key: string; name: 
 	if (annotation?.index === undefined) return;
 	try {
 		const key = JSON.parse(annotation[1]!) as unknown;
-		return typeof key === 'string' ? { key, name: dec.name.text, annotationStart: s.getFullStart() + annotation.index } : undefined;
+		return typeof key === 'string'
+			? {
+					key,
+					name: dec.name.text,
+					annotationStart: s.getFullStart() + annotation.index,
+				}
+			: undefined;
 	} catch {
 		return;
 	}
@@ -956,7 +1088,12 @@ function referencedRegexExports(cfg: QualityCfg, modulePath: string, names: Set<
 	const exts = cfg.regexDedup?.extensions ?? ['.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts', '.cts'];
 	// A changed-file run narrows cfg.sourceRoots to changed paths. Registry exports
 	// can still be used by any unchanged source in the repository.
-	for (const discoveredFile of srcFiles({ ...cfg, sourceRoots: [cfg.root], includeRoots: [], extensions: exts })) {
+	for (const discoveredFile of srcFiles({
+		...cfg,
+		sourceRoots: [cfg.root],
+		includeRoots: [],
+		extensions: exts,
+	})) {
 		const file = resolve(discoveredFile);
 		if (file === modulePath || file.endsWith('.d.mts')) continue;
 		const ast =
@@ -1032,7 +1169,15 @@ function pruneUnusedRegexExports(src: string, unusedNames: Set<string>): string 
  */
 function pruneUnusedRegexBindings(src: string, referencedNames: Set<string>): string {
 	const ast = ts.createSourceFile('regex.mjs', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-	const decs = new Map<string, { statement: ts.VariableStatement; initializer: ts.Expression; start: number; exported: boolean }[]>();
+	const decs = new Map<
+		string,
+		{
+			statement: ts.VariableStatement;
+			initializer: ts.Expression;
+			start: number;
+			exported: boolean;
+		}[]
+	>();
 	for (const statement of ast.statements) {
 		if (!ts.isVariableStatement(statement)) continue;
 		for (const dec of statement.declarationList.declarations) {
@@ -1086,7 +1231,9 @@ function pruneUnusedRegexBindings(src: string, referencedNames: Set<string>): st
 			pending.push(dependency);
 		}
 	}
-	const removals = [...decs].flatMap(([n, e]) => e.flatMap(e => ((e.some(c => c.exported) && !e.exported) || !live.has(n) ? [{ start: e.start, end: e.statement.end }] : [])));
+	const removals = [...decs].flatMap(([n, entries]) =>
+		entries.flatMap(entry => ((entries.some(candidate => candidate.exported) && !entry.exported) || !live.has(n) ? [{ start: entry.start, end: entry.statement.end }] : [])),
+	);
 	let updated = src;
 	for (const removal of removals.sort((l, r) => r.start - l.start)) updated = `${updated.slice(0, removal.start)}${updated.slice(removal.end)}`;
 	return updated;
@@ -1347,8 +1494,16 @@ function validRegexOutput(file: string, src: string): boolean {
 	if (file.endsWith('.d.mts'))
 		return (ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS) as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics.length === 0;
 	if (
-		ts.transpileModule(src, { fileName: file, reportDiagnostics: true, compilerOptions: { allowJs: true, jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } })
-			.diagnostics?.length
+		ts.transpileModule(src, {
+			fileName: file,
+			reportDiagnostics: true,
+			compilerOptions: {
+				allowJs: true,
+				jsx: ts.JsxEmit.Preserve,
+				target: ts.ScriptTarget.ESNext,
+				module: ts.ModuleKind.ESNext,
+			},
+		}).diagnostics?.length
 	)
 		return false;
 	return true;
@@ -1386,7 +1541,12 @@ export function fixRegexDedup(cfg: QualityCfg, analysis?: QualityAnalysis): Patt
 			const flags = nodes[0]!.expression.slice(nodes[0]!.expression.lastIndexOf('/') + 1);
 			const stateful = flags.includes('g') || flags.includes('y');
 			decs.push(`const ${name} = ${stateful ? `() => ${nodes[0]!.expression}` : nodes[0]!.expression};`);
-			for (const candidate of nodes) edits.push({ start: candidate.node.getStart(candidate.ast), end: candidate.node.end, replacement: stateful ? `${name}()` : name });
+			for (const candidate of nodes)
+				edits.push({
+					start: candidate.node.getStart(candidate.ast),
+					end: candidate.node.end,
+					replacement: stateful ? `${name}()` : name,
+				});
 			fixed += nodes.length;
 		}
 		const matchingCount = matches.reduce((c, [, n]) => c + n.length, 0);
@@ -1425,7 +1585,12 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 	let skipped = groups.filter(([, c]) => !c.every(c => c.rewritable && isEsmConsumer(cfg, c.file) && sharesPackageBoundary(c.file, modulePath, cfg.root))).reduce((c, [, a]) => c + a.length, 0);
 	const usedExports = new Set(registry.names);
 	const namesByKey = new Map(registry.keys);
-	const newEntries: Array<{ key: string; name: string; expression: string; documentation?: string }> = [];
+	const newEntries: Array<{
+		key: string;
+		name: string;
+		expression: string;
+		documentation?: string;
+	}> = [];
 	const groupNames = new Map<string, string>();
 	for (const [key, candidates] of rewritable.sort(([l], [r]) => l.localeCompare(r))) {
 		let name = namesByKey.get(key);
@@ -1439,7 +1604,12 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 				return name;
 			})(key, usedExports);
 			namesByKey.set(key, name);
-			newEntries.push({ key, name, expression: candidates[0]!.expression, documentation: candidates.map(regexCandidateDocumentation).find(c => Boolean(c)) });
+			newEntries.push({
+				key,
+				name,
+				expression: candidates[0]!.expression,
+				documentation: candidates.map(regexCandidateDocumentation).find(c => Boolean(c)),
+			});
 		}
 		groupNames.set(key, name);
 	}
@@ -1479,7 +1649,16 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 			})
 			.join('\n')}${names.length ? '\n' : ''}`;
 	})(moduleSrc);
-	const srcEdits = new Map<string, { source: string; ast: ts.SourceFile; edits: Array<{ start: number; end: number; replacement: string }>; alias: string; specifier: string }>();
+	const srcEdits = new Map<
+		string,
+		{
+			source: string;
+			ast: ts.SourceFile;
+			edits: Array<{ start: number; end: number; replacement: string }>;
+			alias: string;
+			specifier: string;
+		}
+	>();
 	let fixed = 0;
 	for (const [key, candidates] of rewritable) {
 		const name = groupNames.get(key)!;
@@ -1493,10 +1672,20 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 				let alias = existingAlias ?? 'HygieneRegex';
 				let suffix = 2;
 				while (!existingAlias && names.has(alias)) alias = `HygieneRegex${suffix++}`;
-				fileEdits = { source, ast: candidate.ast, edits: [], alias, specifier: moduleSpecifier(candidate.file, modulePath) };
+				fileEdits = {
+					source,
+					ast: candidate.ast,
+					edits: [],
+					alias,
+					specifier: moduleSpecifier(candidate.file, modulePath),
+				};
 				srcEdits.set(candidate.file, fileEdits);
 			}
-			fileEdits.edits.push({ start: candidate.node.getStart(candidate.ast), end: candidate.node.end, replacement: `${fileEdits.alias}.${name}()` });
+			fileEdits.edits.push({
+				start: candidate.node.getStart(candidate.ast),
+				end: candidate.node.end,
+				replacement: `${fileEdits.alias}.${name}()`,
+			});
 			fixed++;
 		}
 	}
@@ -1514,7 +1703,10 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 		updatedSrcs.set(file, updated);
 	}
 	if ([...updatedSrcs].length !== srcEdits.size || !validRegexOutput(modulePath, moduleSrc) || !validRegexOutput(decPath, decSrc))
-		return { fixed: 0, skipped: groups.filter(([, c]) => c.every(c => c.rewritable && isEsmConsumer(cfg, c.file))).reduce((c, [, v]) => c + v.length, 0) + skipped };
+		return {
+			fixed: 0,
+			skipped: groups.filter(([, c]) => c.every(c => c.rewritable && isEsmConsumer(cfg, c.file))).reduce((c, [, v]) => c + v.length, 0) + skipped,
+		};
 	if (!(moduleSrc !== registry.module || decSrc !== registry.declaration || newEntries.length > 0) && !srcEdits.size) return { fixed, skipped };
 	mkdirSync(dirname(modulePath), { recursive: true });
 	if (moduleSrc !== registry.module || newEntries.length) writeFileSync(modulePath, moduleSrc);

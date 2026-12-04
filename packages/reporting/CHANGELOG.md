@@ -1,5 +1,11 @@
 # @terra-symposium/standards-reporting
 
+## 0.8.2
+
+### Patch Changes
+
+- c273ff3: Omit uniform screenshots from generated evidence while preserving test results and adding a visible diagnostic.
+
 ## 0.8.0
 
 ### Minor Changes

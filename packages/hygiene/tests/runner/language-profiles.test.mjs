@@ -11,13 +11,13 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityCfg, docFindings, inspectLanguageProfileTool, resolveLanguageProfiles, runQualityCli } from '../../dist/index.js';
+import { createQualityCfg, docFindings, inspectLangProfileTool, resLangProfiles, runQualityCli } from '../../dist/index.js';
 import { delimiter, dirname, join } from 'node:path';
 import { fixtureFile, fixtureRoot, fixtureText, resetExitCode } from '../../support/fixtures.mjs';
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 
 // DATA
-import { LANGUAGE_CAPABILITIES, QUALITY_CAPABILITY_AUTOFIXES, QUALITY_CAPABILITY_CHECKS } from '../../dist/index.js';
+import { LANG_CAPABILITIES, QUALITY_CAPABILITY_AUTOFIXES, QUALITY_CAPABILITY_CHECKS } from '../../dist/index.js';
 
 /*//////////////////////////////////////////////////
 DATA
@@ -82,7 +82,7 @@ test('language profiles resolve only matching source files and optional project 
 	fixtureFile(root, 'src/worker.py', 'pass\n');
 	fixtureFile(root, 'src/types.pyi', 'def work() -> None: ...\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], languageProfiles: ['c', 'java', 'python'] });
-	const resolved = resolveLanguageProfiles(cfg);
+	const resolved = resLangProfiles(cfg);
 	assert.deepEqual(
 		resolved.checks.map(({ name: n }) => n),
 		[
@@ -129,7 +129,7 @@ test('language profiles resolve only matching source files and optional project 
 test('selected profiles with no matching sources are reported as skipped', () => {
 	const root = fixtureRoot('hygiene-language-profile-empty-');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['java'], enabledChecks: DISABLED_SRC_CHECKS });
-	const resolved = resolveLanguageProfiles(cfg);
+	const resolved = resLangProfiles(cfg);
 	assert.deepEqual(resolved.checks, []);
 	assert.deepEqual(
 		resolved.skipped.map(({ name: n }) => n),
@@ -148,7 +148,7 @@ test('configuration rejects duplicate and unknown language profile identifiers',
 });
 test('every built-in check and autofix has an explicit per-language capability disposition', () => {
 	for (const lang of ['js-ts', 'c', 'java', 'python']) {
-		const capability = LANGUAGE_CAPABILITIES[lang];
+		const capability = LANG_CAPABILITIES[lang];
 		assert.deepEqual(Object.keys(capability.checks).sort(), [...QUALITY_CAPABILITY_CHECKS].sort());
 		assert.deepEqual(Object.keys(capability.autofixes).sort(), [...QUALITY_CAPABILITY_AUTOFIXES].sort());
 		for (const item of [...Object.values(capability.checks), ...Object.values(capability.autofixes)]) {
@@ -160,10 +160,10 @@ test('every built-in check and autofix has an explicit per-language capability d
 test('language documentation commands follow configured extensions when a full profile is not selected', () => {
 	const root = fixtureRoot('hygiene-auto-documentation-profile-');
 	fixtureFile(root, 'src/private.py', 'def helper(value): return value\n');
-	const unconfigured = resolveLanguageProfiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
+	const unconfigured = resLangProfiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
 	assert.deepEqual(unconfigured.checks, []);
 	assert.deepEqual(unconfigured.failed, []);
-	const configured = resolveLanguageProfiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.py'] }));
+	const configured = resLangProfiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.py'] }));
 	assert.deepEqual(
 		configured.checks.map(({ name: n }) => n),
 		['python-docstring-coverage', 'python-docstring-signatures'],
@@ -177,17 +177,17 @@ test('C documentation is a built-in source check and does not require a Doxyfile
 	const root = fixtureRoot('hygiene-documentation-prerequisite-');
 	fixtureFile(root, 'src/main.c', 'static int helper(void) { return 1; }\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.c'], enabledChecks: { ...DISABLED_SRC_CHECKS, document: true } });
-	assert.deepEqual(resolveLanguageProfiles(cfg).failed, []);
+	assert.deepEqual(resLangProfiles(cfg).failed, []);
 	assert.ok(docFindings(cfg).some(({ name: n, reason: r }) => n === 'helper' && r.includes('missing documentation block')));
 });
 test('profile tool checks enforce their minimum version and include installation guidance', () => {
 	const root = fixtureRoot('hygiene-language-tool-version-');
 	const toolPath = fixtureFile(root, 'bin/fixture-tool', '#!/bin/sh\nprintf "fixture-tool 1.2.3\\n"\n', 0o755);
-	assert.deepEqual(inspectLanguageProfileTool({ command: toolPath, versionArgs: ['--version'], minimumVersion: [1, 2, 0], install: 'Install fixture-tool.' }, root), { version: '1.2.3' });
-	const oldVersion = inspectLanguageProfileTool({ command: toolPath, versionArgs: ['--version'], minimumVersion: [1, 3, 0], install: 'Install fixture-tool.' }, root);
+	assert.deepEqual(inspectLangProfileTool({ command: toolPath, versionArgs: ['--version'], minimumVersion: [1, 2, 0], install: 'Install fixture-tool.' }, root), { version: '1.2.3' });
+	const oldVersion = inspectLangProfileTool({ command: toolPath, versionArgs: ['--version'], minimumVersion: [1, 3, 0], install: 'Install fixture-tool.' }, root);
 	assert.match(oldVersion.error ?? '', /below the supported minimum 1\.3\.0/);
 	assert.match(oldVersion.error ?? '', /Install fixture-tool/);
-	const missing = inspectLanguageProfileTool({ command: 'hygiene-no-such-tool', versionArgs: ['--version'], minimumVersion: [1, 0, 0], install: 'Install the missing tool.' }, root);
+	const missing = inspectLangProfileTool({ command: 'hygiene-no-such-tool', versionArgs: ['--version'], minimumVersion: [1, 0, 0], install: 'Install the missing tool.' }, root);
 	assert.match(missing.error ?? '', /unavailable/);
 	assert.match(missing.error ?? '', /Install the missing tool/);
 });

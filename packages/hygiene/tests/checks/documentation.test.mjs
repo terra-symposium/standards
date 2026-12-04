@@ -186,6 +186,7 @@ test('single-line comment groups have whitespace before but not after the group'
 
 test('banner sections have whitespace before and after the full banner', () => {
 	const root = fixtureRoot('hygiene-banner-section-spacing-');
+	// hygiene-ignore single-use -- Keep the fixture path named so each formatting assertion targets the same file.
 	const file = fixtureFile(root, 'src/main.ts', 'const ready = true;\n/*/////\nCONFIG\n/////*/\nconst value = ready;\nvoid value;\n');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], documentation: { required: { functions: false, importSection: true } } });
 	assert.deepEqual(

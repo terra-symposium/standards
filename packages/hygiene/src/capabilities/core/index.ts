@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/index.ts
+ * Exports shared configuration, analysis, and capability helpers.
  */
 
 export * from './types.js';

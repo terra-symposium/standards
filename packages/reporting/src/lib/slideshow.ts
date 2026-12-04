@@ -156,7 +156,7 @@ HELPERS
 /**
  * Normalizes a CSS hex color for the Office presentation API.
  *
- * @param value CSS hex color, with or without its leading `#`.
+ * @param val CSS hex color, with or without its leading `#`.
  *
  * @return Uppercase hexadecimal digits without the leading `#`.
  */
@@ -384,7 +384,7 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
  * Reads persisted screenshot records and labels captures outside the latest run as historical.
  *
  * @param dir Directory containing capture records and the optional run marker.
- * @param currentRunId Run ID or IDs considered current; when omitted, the marker's run is selected.
+ * @param currRunId Run ID or IDs considered current; when omitted, the marker's run is selected.
  *
  * @return Valid captures with resolved image paths and current, historical, or incomplete provenance.
  */

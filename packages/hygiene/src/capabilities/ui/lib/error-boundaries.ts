@@ -73,7 +73,7 @@ function unwrap(expr: ts.Expression): ts.Expression {
  *
  * @param src Parsed source file.
  *
- * @return Local identifiers usable as an ErrorBoundary JSX tag.
+ * @return Local identifiers usable as an ErrBoundary JSX tag.
  */
 function importedBoundaries(src: ts.SourceFile): Set<string> {
 	const names = new Set<string>();
@@ -199,7 +199,7 @@ export function errBoundaryFindings(cfg: QualityCfg): ErrBoundaryFinding[] {
 				file: info.file,
 				line: point.line + 1,
 				column: point.character + 1,
-				message: 'React application roots must render inside an ErrorBoundary so component failures leave the rest of the page available.',
+				message: 'React application roots must render inside an ErrBoundary so component failures leave the rest of the page available.',
 				fixable: FIXABLE_EXTS.has(info.file.slice(info.file.lastIndexOf('.')).toLowerCase()),
 			});
 		}
@@ -264,7 +264,7 @@ export function fixErrBoundaries(cfg: QualityCfg): number {
 				start: insertion,
 				end: insertion,
 				text: `${insertion ? '\n' : ''}${[
-					...(needsBoundaryImport ? [`import { ErrorBoundary as ${boundaryName} } from '${'@terra-symposium/boundaries/react'}';`] : []),
+					...(needsBoundaryImport ? [`import { ErrBoundary as ${boundaryName} } from '${'@terra-symposium/boundaries/react'}';`] : []),
 					...(!supportsJsx ? [`import { createElement as ${createElName} } from 'react';`] : []),
 				].join('\n')}\n`,
 			});
@@ -340,10 +340,10 @@ function delegatesAstroCfg(file: string, root: string, text: string): boolean {
  */
 function hasAstroBoundaryIntegration(text: string): boolean {
 	const imported = text.match(
-		/import\s*\{\s*terraErrorBoundaryIntegration(?:\s+as\s+(\w+))?\s*\}\s*from\s*['"]@terra-symposium\/(?:boundaries|hygiene|standards-error-boundaries)\/astro-integration['"]/u,
+		/import\s*\{\s*terraErrBoundaryIntegration(?:\s+as\s+(\w+))?\s*\}\s*from\s*['"]@terra-symposium\/(?:boundaries|hygiene|standards-error-boundaries)\/astro-integration['"]/u,
 	);
 	if (!imported) return false;
-	return new RegExp(`\\b${imported[1] ?? 'terraErrorBoundaryIntegration'}\\s*\\(`, 'u').test(text);
+	return new RegExp(`\\b${imported[1] ?? 'terraErrBoundaryIntegration'}\\s*\\(`, 'u').test(text);
 }
 
 /**
@@ -417,7 +417,7 @@ function fixAstroBoundaryIntegrations(root: string): number {
 			if (!objectStart.test(text)) continue;
 			text = text.replace(objectStart, m => `${m}\n\tintegrations: [${alias}()],`);
 		}
-		text = `import { terraErrorBoundaryIntegration as ${alias} } from '${specifier}';\n${text}`;
+		text = `import { terraErrBoundaryIntegration as ${alias} } from '${specifier}';\n${text}`;
 		writeFileSync(file, text);
 		fixed += 1;
 	}

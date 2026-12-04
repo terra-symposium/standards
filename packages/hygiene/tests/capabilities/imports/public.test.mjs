@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/imports/public.test.mjs
+ * Verifies public import checks and canonical import grouping.
  */
 
 /*//////////////////////////////////////////////////

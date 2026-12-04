@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/utils.js
+ * Provides shared predicates and transformations for brace-expression nodes.
  */
 
 'use strict';

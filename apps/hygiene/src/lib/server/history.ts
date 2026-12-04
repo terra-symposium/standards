@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/history.ts
+ * Parses test and quality reports into dashboard history records.
  */
 
 /*//////////////////////////////////////////////////

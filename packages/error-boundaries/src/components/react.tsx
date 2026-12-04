@@ -7,9 +7,11 @@
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
+import { reportBoundaryErr } from '../lib/report.js';
+
 // COMPONENTS
 import React, { Component } from 'react';
-import { reportBoundaryErr } from '../lib/report.js';
 
 /*//////////////////////////////////////////////////
 CONFIG

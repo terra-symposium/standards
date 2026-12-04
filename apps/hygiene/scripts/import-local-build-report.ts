@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/scripts/import-local-build-report.ts
+ * Imports a local build report into the Hygiene dashboard database.
  */
 
 /*//////////////////////////////////////////////////

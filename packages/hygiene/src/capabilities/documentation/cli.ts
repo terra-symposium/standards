@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/documentation/cli.ts
+ * Runs source documentation checks and supported documentation fixes.
  */
 
 /*//////////////////////////////////////////////////

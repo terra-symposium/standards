@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * packages/testing/src/cli.mjs
+ * Runs repository test plans from the command line.
  */
 
 /*//////////////////////////////////////////////////

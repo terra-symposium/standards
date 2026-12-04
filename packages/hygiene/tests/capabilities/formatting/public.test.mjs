@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/formatting/public.test.mjs
+ * Verifies the public formatting capability API.
  */
 
 /*//////////////////////////////////////////////////
@@ -16,7 +17,7 @@ test('public API exports the capability contract', () => {
 	assert.ok('collapseTypesAndObjects' in api, 'exports collapseTypesAndObjects');
 	assert.ok('maintainSrcFile' in api, 'exports maintainSrcFile');
 	assert.ok('protectLongImports' in api, 'exports protectLongImports');
-	assert.ok('runFormatting' in api, 'exports runFormatting');
+	assert.ok('runFmt' in api, 'exports runFmt');
 });
 test('standalone CLI exposes shared help', () => {
 	// hygiene-ignore single-use -- Keep the generated script fixture path separate from the command that executes it.

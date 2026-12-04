@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/patterns/cli.ts
+ * Runs configured source-pattern checks and their supported fixes.
  */
 
 /*//////////////////////////////////////////////////
@@ -22,11 +23,12 @@ runCapabilityCli('patterns', async (c, o) => {
 			tailwindFindings = [{ message: err instanceof Error ? err.message : String(err) }];
 		}
 	}
+	const uiWarnings = capabilityCheckEnabled(c, 'ui-patterns') ? uiPatternFindings(c) : [];
+	for (const finding of uiWarnings) console.warn(`[warning] ${finding.file}: ${finding.pattern} — ${finding.recommendation}`);
 	return [
 		...tailwindFindings,
 		...(capabilityCheckEnabled(c, 'performance-patterns') ? performancePatternFindings(c) : []),
 		...(capabilityCheckEnabled(c, 'repeated-classes') ? repeatedClassFindings(c) : []),
 		...(capabilityCheckEnabled(c, 'regex-dedup') ? regexFindings(c) : []),
-		...(capabilityCheckEnabled(c, 'ui-patterns') ? uiPatternFindings(c) : []),
 	];
 });

@@ -190,6 +190,7 @@ test('manifest validation rejects a legacy test directory before it can be owned
 		);
 		rmSync(join(root, 'test'), { recursive: true, force: true });
 		mkdirTest(root, 'dist/vendor/test/ignored.test.mjs');
+		mkdirTest(root, '.venv/lib/test/ignored.test.mjs');
 		assert.doesNotThrow(() => validTestPlan({ version: 1, suites: [] }, root));
 	} finally {
 		rmSync(root, { recursive: true, force: true });

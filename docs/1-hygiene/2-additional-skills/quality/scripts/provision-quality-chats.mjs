@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * docs/1-hygiene/quality/scripts/provision-quality-chats.mjs
+ * docs/1-hygiene/2-additional-skills/quality/scripts/provision-quality-chats.mjs
+ * Prepares repositories and worktrees for quality review chats.
  */
 
 /*//////////////////////////////////////////////////
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import { execFile, spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';

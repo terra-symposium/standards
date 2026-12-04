@@ -3,4 +3,4 @@
  * Re-exports the Astro integration through the Hygiene package dependency.
  */
 
-export { terraErrorBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
+export { terraErrBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';

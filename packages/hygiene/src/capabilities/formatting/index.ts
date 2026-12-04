@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/formatting/index.ts
+ * Exports the source formatting capability API.
  */
 
 export * from './lib/collapse.js';

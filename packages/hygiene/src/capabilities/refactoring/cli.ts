@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/refactoring/cli.ts
+ * Runs conservative source refactoring checks and autofixes.
  */
 
 /*//////////////////////////////////////////////////

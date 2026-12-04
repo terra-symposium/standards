@@ -2,6 +2,7 @@
 
 /**
  * packages/hygiene/src/capabilities/formatting/cli.ts
+ * Runs source formatting checks and safe formatting fixes.
  */
 
 /*//////////////////////////////////////////////////

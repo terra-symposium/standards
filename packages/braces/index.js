@@ -1,5 +1,6 @@
 /**
  * packages/braces/index.js
+ * Expands brace patterns into alternatives or regular-expression fragments.
  */
 
 'use strict';
@@ -18,7 +19,7 @@ const parse = require('./lib/parse');
  * ```
  *
  * @param input - Brace pattern or array of patterns to process.
- * @param options - Options controlling expansion, compilation, and duplicate removal.
+ * @param opts - Options controlling expansion, compilation, and duplicate removal.
  *
  * @returns An array of expanded patterns or compiled pattern strings.
  *

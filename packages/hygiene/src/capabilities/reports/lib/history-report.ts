@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/reports/lib/history-report.ts
+ * Builds reports from repository history and quality records.
  */
 
 /*//////////////////////////////////////////////////

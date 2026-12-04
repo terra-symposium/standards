@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/languages/public.test.mjs
+ * Verifies the public language-check capability API.
  */
 
 /*//////////////////////////////////////////////////
@@ -12,8 +13,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 test('public API exports the capability contract', () => {
-	assert.ok('resolveLanguageProfiles' in api, 'exports resolveLanguageProfiles');
-	assert.ok('LANGUAGE_PROFILES' in api, 'exports LANGUAGE_PROFILES');
+	assert.ok('resLangProfiles' in api, 'exports resLangProfiles');
+	assert.ok('LANG_PROFILES' in api, 'exports LANG_PROFILES');
 });
 test('standalone CLI exposes shared help', () => {
 	// hygiene-ignore single-use -- Keep the generated script fixture path separate from the command that executes it.

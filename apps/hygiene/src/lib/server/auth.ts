@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/auth.ts
+ * Creates and verifies encrypted dashboard sessions and repository access.
  */
 
 /*//////////////////////////////////////////////////

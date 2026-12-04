@@ -385,7 +385,7 @@ Headers provide file-level orientation for both humans and tooling. Keep them mi
 
 ### File
 
-Standalone documents should begin with a TypeScript comment block showing the path relative to the project root and, when useful, a short purpose statement. These headers, along with separator fence formatting, are automatically maintained by `scripts/maintain.mjs`.
+Standalone documents should begin with a TypeScript comment block showing the path relative to the project root and, when useful, a short purpose statement. Run `pnpm exec hygiene maintain --all` to check headers and separator fence formatting.
 
 :::example[File header]
 
@@ -400,17 +400,17 @@ Standalone documents should begin with a TypeScript comment block showing the pa
 
 ### Imports
 
-Imports follow the file header and must be categorised by source. Keep the grouping comments simple, alphabetical, and consistent with the source classes already established in the repo.
+Imports follow the file header and are grouped by the local binding names. Lowercase names belong under `API`, PascalCase names under `COMPONENTS`, all-uppercase names under `DATA`, and type-only imports under `TYPES`. The source package does not determine the group.
 
-| 🧩 Rule      | Requirement                                                                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------- |
-| Group labels | Use source-based labels already used in the repo, such as `API`, `COMPONENTS`, `DATA`, `ICONS`, and `TYPES`.   |
-| Ordering     | Sort import grouping comments alphabetically by group label.                                                   |
-| Spacing      | Include a single blank line before each group comment.                                                         |
-| Types        | Split `import type` declarations into a dedicated `// TYPES` group.                                            |
-| Restrictions | Do not use generic catch-all labels such as `// UTILS`. Use the established source-based group labels instead. |
+| 🧩 Rule      | Requirement                                                                      |
+| ------------ | -------------------------------------------------------------------------------- |
+| Group labels | Use `API`, `COMPONENTS`, `DATA`, and `TYPES` according to each imported binding. |
+| Ordering     | Sort import grouping comments alphabetically by group label.                     |
+| Spacing      | Include a single blank line before each group comment.                           |
+| Types        | Split `import type` declarations into a dedicated `// TYPES` group.              |
+| Restrictions | Use the four binding-name groups instead of catch-all labels such as `// UTILS`. |
 
-Preserve source-based import grouping before inventing local conventions. If a new import comment cannot be justified by source category, it probably should not exist.
+Split an import declaration when its bindings belong to different groups. Keep comments attached to the declaration they explain.
 
 :::example[Import section]
 
@@ -425,8 +425,6 @@ IMPORTS
 
 // DATA
 
-// ICONS
-
 // TYPES
 ```
 
@@ -434,14 +432,14 @@ IMPORTS
 
 ## Maintenance
 
-The repo includes automation to enforce these standards. Use it to keep headers, fences, and import structure aligned after edits or file moves. The `scripts/maintain.mjs` utility automatically enforces these standards across supported source files such as `.ts`, `.tsx`, `.astro`, and `.mdx`.
+Hygiene checks headers, fences, and import structure after edits or file moves. Run `pnpm exec hygiene maintain --all` for source layout and `pnpm exec imports --all` for import groups.
 
-| ⚙️ Feature                  | Description                                                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Header normalisation        | Generates and updates the relative file path docblocks at the top of files.                                                    |
-| Fence formatting            | Ensures that section blocks have exactly 50 slashes and appropriate blank lines around them.                                   |
-| Import organisation         | Alphabetises import groups, splits `import type` into a dedicated `// types` group, and manages multi-line import indentation. |
-| Frontmatter standardisation | Formats YAML frontmatter in `.mdx` files, ensuring clean list collapsing and layout consistency.                               |
+| ⚙️ Feature                  | Description                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| Header normalisation        | Generates and updates the relative file path docblocks at the top of files.                      |
+| Fence formatting            | Ensures that section blocks have exactly 50 slashes and appropriate blank lines around them.     |
+| Import organisation         | Groups bindings by name, splits mixed declarations, and keeps type-only bindings in `// TYPES`.  |
+| Frontmatter standardisation | Formats YAML frontmatter in `.mdx` files, ensuring clean list collapsing and layout consistency. |
 
 Run the maintenance script whenever comment structure or headers may have drifted. It is cheaper to run it early than to fix formatting by hand at review time.
 
@@ -456,7 +454,7 @@ The maintenance script should normalise structure, not compensate for weak comme
 
 ## Validation
 
-Before commit, confirm the comments still deserve to exist. A small validation pass prevents noise from accumulating during refactors. Use this checklist after `scripts/maintain.mjs` has run. It keeps the review focused on purpose, scope, and formatting rather than personal preference.
+Before commit, confirm the comments still deserve to exist. Use this checklist after the Hygiene maintenance and imports commands have run.
 
 | ✅ Check   | What to confirm                                                                    |
 | ---------- | ---------------------------------------------------------------------------------- |

@@ -10,7 +10,7 @@ IMPORTS
 // API
 import ts from 'typescript';
 import { basename, dirname, join, normalize, relative, resolve, sep } from 'node:path';
-import { hasGeneratedSourceHeader, qualityProgress, srcFiles } from '@terra-symposium/hygiene/core';
+import { hasGenSrcHeader, qualityProgress, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
 // TYPES
@@ -60,11 +60,26 @@ const reportProgress = (label: string, idx: number, total: number): void => {
 /**
  * A single-consumer source issue and the safety recommendation for handling it.
  */
-export type SingleUseFinding = { file: string; line: number; name: string; decision: 'INLINE' | 'REVIEW'; autofixable: boolean; reason: string; agentAction: string };
+export type SingleUseFinding = {
+	file: string;
+	line: number;
+	name: string;
+	decision: 'INLINE' | 'REVIEW';
+	autofixable: boolean;
+	reason: string;
+	agentAction: string;
+};
 /**
  * A declaration eligible for consumer counting and possible inlining.
  */
-type Candidate = { file: string; source: ts.SourceFile; statement: ts.Statement; name: ts.Identifier; symbol: ts.Symbol; kind: 'type' | 'interface' | 'variable' | 'function' };
+type Candidate = {
+	file: string;
+	source: ts.SourceFile;
+	statement: ts.Statement;
+	name: ts.Identifier;
+	symbol: ts.Symbol;
+	kind: 'type' | 'interface' | 'variable' | 'function';
+};
 /**
  * Detects authored TSDoc that the single-use fixer must preserve for agent review.
  *
@@ -84,7 +99,13 @@ type Ref = { file: string; source: ts.SourceFile; node: ts.Identifier };
 /**
  * A single-use exception, valid only when it names a declaration and explains its boundary.
  */
-type SingleUseIgnoreDirective = { source: ts.SourceFile; start: number; line: number; reason?: string; candidateKey?: string };
+type SingleUseIgnoreDirective = {
+	source: ts.SourceFile;
+	start: number;
+	line: number;
+	reason?: string;
+	candidateKey?: string;
+};
 const SINGLE_USE_IGNORE_PREFIX_REGEX = /^\/\/\s*hygiene-ignore\s+single-use\b/;
 const SINGLE_USE_IGNORE_DOC_GAP_REGEX = /^[ \t]*\r?\n[ \t]*\/\*\*[\s\S]*?\*\/[ \t]*\r?\n[ \t]*$/;
 const singleUseDirectiveFindingStarts = new WeakMap<SingleUseFinding, number>();
@@ -128,7 +149,10 @@ function singleUseIgnoreDirectives(
 	cfg: QualityCfg,
 	srcs: readonly ts.SourceFile[],
 	candidates: readonly Candidate[],
-): { directives: SingleUseIgnoreDirective[]; byCandidate: Map<string, SingleUseIgnoreDirective> } {
+): {
+	directives: SingleUseIgnoreDirective[];
+	byCandidate: Map<string, SingleUseIgnoreDirective>;
+} {
 	const directives: SingleUseIgnoreDirective[] = [];
 	const byCandidate = new Map<string, SingleUseIgnoreDirective>();
 	for (const src of srcs) {
@@ -157,7 +181,13 @@ function singleUseIgnoreDirectives(
 				);
 			});
 			const candidateKey = attached ? `${attached.file}:${attached.name.getStart(attached.source)}` : undefined;
-			const directive = { source: src, start, line, reason: /^\/\/\s*hygiene-ignore\s+single-use\s+--\s*(\S.*)$/.exec(src.text.slice(range.pos, range.end))?.[1]?.trim(), candidateKey };
+			const directive = {
+				source: src,
+				start,
+				line,
+				reason: /^\/\/\s*hygiene-ignore\s+single-use\s+--\s*(\S.*)$/.exec(src.text.slice(range.pos, range.end))?.[1]?.trim(),
+				candidateKey,
+			};
 			directives.push(directive);
 			if (candidateKey && !byCandidate.has(candidateKey)) byCandidate.set(candidateKey, directive);
 		}
@@ -254,11 +284,11 @@ function collect(cfg: QualityCfg, program: ts.Program, checker: ts.TypeChecker):
 	const refs = new Map<ts.Symbol, Ref[]>();
 	const scopedSrcs = program.getSourceFiles().filter(s => {
 		if (s.isDeclarationFile || !C_M_JS_JSX_TS_TSX_REGEX.test(s.fileName) || !inSingleUseScope(cfg, s.fileName)) return false;
-		return !(cfg.singleUse?.skippedDirectories ?? []).some(s => {
-			const normalized = normalize(s.replaceAll('\\', '/'));
-			if (!normalized || normalized === '.') return false;
-			if (!normalized.includes(sep)) return basename(s.fileName) === normalized || s.fileName.split(sep).includes(normalized);
-			const skippedPath = resolve(cfg.root, normalized);
+		return !(cfg.singleUse?.skippedDirectories ?? []).some(skipDir => {
+			const norm = normalize(skipDir.replaceAll('\\', '/'));
+			if (!norm || norm === '.') return false;
+			if (!norm.includes(sep)) return basename(s.fileName) === norm || s.fileName.split(sep).includes(norm);
+			const skippedPath = resolve(cfg.root, norm);
 			return s.fileName === skippedPath || s.fileName.startsWith(`${skippedPath}${sep}`);
 		});
 	});
@@ -404,7 +434,10 @@ function typeRefs(candidate: Candidate, refs: Map<ts.Symbol, Ref[]>): Ref[] {
  */
 function astroConsumersFor(cfg: QualityCfg, program: ts.Program): Set<string> {
 	const checker = program.getTypeChecker();
-	const astroFiles = srcFiles({ ...cfg, extensions: [...new Set([...cfg.extensions, '.astro'])] }).filter(p => p.endsWith('.astro'));
+	const astroFiles = srcFiles({
+		...cfg,
+		extensions: [...new Set([...cfg.extensions, '.astro'])],
+	}).filter(p => p.endsWith('.astro'));
 	const signature = astroFiles
 		.map(f => {
 			const stats = statSync(f);
@@ -517,7 +550,13 @@ function isPackageEntryExport(cfg: QualityCfg, candidate: Candidate, checker: ts
 		const manifestPath = join(dir, 'package.json');
 		if (!statSync(manifestPath, { throwIfNoEntry: false })?.isFile()) continue;
 		try {
-			const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { exports?: unknown; main?: string; module?: string; types?: string; typings?: string };
+			const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+				exports?: unknown;
+				main?: string;
+				module?: string;
+				types?: string;
+				typings?: string;
+			};
 			const tgts: string[] = [];
 			const pending: unknown[] = [manifest.exports];
 			while (pending.length) {
@@ -1458,7 +1497,7 @@ function findingsFromAnalysis(cfg: QualityCfg, checker: ts.TypeChecker, candidat
 			canInline = false;
 			reason = 'attached TSDoc is authored documentation and requires agent review before changing its declaration boundary';
 		}
-		if (hasGeneratedSourceHeader(c.source.text) || hasGeneratedSourceHeader(use.source.text)) {
+		if (hasGenSrcHeader(c.source.text) || hasGenSrcHeader(use.source.text)) {
 			canInline = false;
 			reason = 'declaration or consumer is in generated source and must be corrected in its generator';
 		} else if (isModuleExport(c, checker) && !isExclusiveDefaultExport(c, checker, use)) {
@@ -1599,7 +1638,10 @@ export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map
 	qualityProgress('TypeScript validation', 0, total);
 	const opts = program.getCompilerOptions();
 	const host = ts.createCompilerHost(opts);
-	const origHostMethods = { getSourceFile: host.getSourceFile.bind(host), fileExists: host.fileExists.bind(host) };
+	const origHostMethods = {
+		getSourceFile: host.getSourceFile.bind(host),
+		fileExists: host.fileExists.bind(host),
+	};
 	const origDiagnostics: ts.Diagnostic[] = [];
 	for (const [fileIndex, file] of files.entries()) {
 		const sourceFile = program.getSourceFile(file);
@@ -1627,7 +1669,11 @@ export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map
 	};
 	host.readFile = fileName => virtualFiles.get(fileName) ?? ts.sys.readFile(fileName);
 	host.fileExists = fileName => virtualFiles.has(fileName) || origHostMethods.fileExists(fileName);
-	const updatedProgram = ts.createProgram({ rootNames: program.getRootFileNames(), options: opts, host });
+	const updatedProgram = ts.createProgram({
+		rootNames: program.getRootFileNames(),
+		options: opts,
+		host,
+	});
 	/**
 	 * Creates a stable comparison key for one TypeScript diagnostic.
 	 *
@@ -1716,9 +1762,15 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 			continue;
 		}
 		const edits = new Map<string, { start: number; end: number; text: string }[]>();
-		const pending: { fileEdits: { file: string; start: number; end: number; text: string }[]; referenceLength: number; nestedReference: boolean; candidateKey: string; jsxFile?: string }[] = [];
+		const pending: {
+			fileEdits: { file: string; start: number; end: number; text: string }[];
+			referenceLength: number;
+			nestedReference: boolean;
+			candidateKey: string;
+			jsxFile?: string;
+		}[] = [];
 		for (const c of candidates) {
-			if (hasGeneratedSourceHeader(c.source.text) || isEagerGlobBinding(c)) continue;
+			if (hasGenSrcHeader(c.source.text) || isEagerGlobBinding(c)) continue;
 			if (hasAstroConsumer(c, astroConsumers, checker) || isCfgdPublicContract(cfg, c, checker) || isPackageEntryExport(cfg, c, checker, program)) continue;
 			if (directivesByCandidate.has(`${c.file}:${c.name.getStart(c.source)}`)) continue;
 			if (hasMeaningfulLeadingTSDoc(c)) continue;
@@ -1727,7 +1779,7 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 			const ref = uses[0]!;
 			if (isRuntimeRepeatedRef(c, ref, checker)) continue;
 			if (isModuleExport(c, checker) && !isExclusiveDefaultExport(c, checker, ref)) continue;
-			if (hasGeneratedSourceHeader(ref.source.text)) continue;
+			if (hasGenSrcHeader(ref.source.text)) continue;
 			if (!inSingleUseScope(cfg, ref.file)) continue;
 			if (isRequiredLifecycleVal(c, ref)) continue;
 			if (c.kind === 'variable' && (ts.isJsxOpeningElement(ref.node.parent) || ts.isJsxSelfClosingElement(ref.node.parent))) continue;
@@ -1788,7 +1840,11 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 					const val = c.source.text.slice(r.pos, r.end);
 					return !(S_REGEX.test(c.source.text.slice(0, r.pos)) && S_S_W_CM_JT_SX_B_REGEX.test(val)) && !/^\/\*\/{10,}/.test(val) && !/^\/\/\s*[A-Z][A-Z _-]*\s*$/.test(val);
 				})
-				.map(r => ({ start: r.pos, end: r.end, text: c.source.text.slice(r.pos, r.end) }));
+				.map(r => ({
+					start: r.pos,
+					end: r.end,
+					text: c.source.text.slice(r.pos, r.end),
+				}));
 			const commentTexts = [
 				...comments.map(({ text: v }) => v).filter(v => !v.startsWith('/**')),
 				...(() => {
@@ -1804,8 +1860,19 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 				})(),
 			];
 			const inlineReplacement = commentTexts.length ? `${commentTexts.map(v => (v.startsWith('//') ? `/* ${v.slice(2).trim()} */` : v)).join(' ')} ${replacement}` : replacement;
-			const candidateEdits: { file: string; start: number; end: number; text: string }[] = [];
-			for (const comment of comments) candidateEdits.push({ file: c.file, start: comment.start, end: comment.end, text: '' });
+			const candidateEdits: {
+				file: string;
+				start: number;
+				end: number;
+				text: string;
+			}[] = [];
+			for (const comment of comments)
+				candidateEdits.push({
+					file: c.file,
+					start: comment.start,
+					end: comment.end,
+					text: '',
+				});
 			const compType = ts.isFunctionDeclaration(c.statement) && c.statement.parameters[0]?.type ? `React.ComponentType<${c.statement.parameters[0].type.getText(c.source)}>` : undefined;
 			const jsxName = (() => {
 				const parent = ref.node.parent;
@@ -1822,17 +1889,31 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 				});
 				if (ts.isJsxElement(el) && el.children.length) props.push(`children: <>${el.children.map(c => c.getText(ref.source)).join('')}</>`);
 				const call = `${reactCreateElName(ref.source)}(${compType ? `(${inlineReplacement} as ${compType})` : inlineReplacement}, { ${props.join(', ')} })`;
-				return { start: el.getStart(ref.source), end: el.getEnd(), text: ts.isJsxElement(el.parent) || ts.isJsxFragment(el.parent) ? `{${call}}` : call };
+				return {
+					start: el.getStart(ref.source),
+					end: el.getEnd(),
+					text: ts.isJsxElement(el.parent) || ts.isJsxFragment(el.parent) ? `{${call}}` : call,
+				};
 			})();
 			let jsxFile: string | undefined;
 			if (jsxName) {
 				candidateEdits.push({ file: ref.file, ...jsxName });
 				jsxFile = ref.file;
 			} else if (ts.isShorthandPropertyAssignment(ref.node.parent)) {
-				candidateEdits.push({ file: ref.file, start: ref.node.getStart(ref.source), end: ref.node.getEnd(), text: `${ref.node.text}: ${inlineReplacement}` });
+				candidateEdits.push({
+					file: ref.file,
+					start: ref.node.getStart(ref.source),
+					end: ref.node.getEnd(),
+					text: `${ref.node.text}: ${inlineReplacement}`,
+				});
 			} else {
 				const tgt = ts.isTypeQueryNode(ref.node.parent) ? ref.node.parent : refTgt(ref.node);
-				candidateEdits.push({ file: ref.file, start: tgt.getStart(ref.source), end: tgt.getEnd(), text: inlineReplacement });
+				candidateEdits.push({
+					file: ref.file,
+					start: tgt.getStart(ref.source),
+					end: tgt.getEnd(),
+					text: inlineReplacement,
+				});
 			}
 			const removedImport = (() => {
 				for (const statement of ref.source.statements) {
@@ -1841,9 +1922,21 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 					if (!bindings || !ts.isNamedImports(bindings)) continue;
 					const specifier = bindings.elements.find(e => canonical(checker, checker.getSymbolAtLocation(e.name)) === c.symbol);
 					if (!specifier) continue;
-					if (bindings.elements.length === 1) return { start: statement.getStart(ref.source), end: statement.getEnd() };
+					if (bindings.elements.length === 1)
+						return {
+							start: statement.getStart(ref.source),
+							end: statement.getEnd(),
+						};
 					const idx = bindings.elements.indexOf(specifier);
-					return idx === 0 ? { start: specifier.getStart(ref.source), end: bindings.elements[1]!.getStart(ref.source) } : { start: bindings.elements[idx - 1]!.getEnd(), end: specifier.getEnd() };
+					return idx === 0
+						? {
+								start: specifier.getStart(ref.source),
+								end: bindings.elements[1]!.getStart(ref.source),
+							}
+						: {
+								start: bindings.elements[idx - 1]!.getEnd(),
+								end: specifier.getEnd(),
+							};
 				}
 				return null;
 			})();
@@ -1853,7 +1946,12 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 			const lineStart = c.source.text.lastIndexOf('\n', statementStart - 1) + 1;
 			const lineEnd = c.source.text.indexOf('\n', statementEnd);
 			const ownsLine = S_U_REGEX.test(c.source.text.slice(lineStart, statementStart)) && S_U_REGEX.test(c.source.text.slice(statementEnd, lineEnd < 0 ? c.source.text.length : lineEnd));
-			candidateEdits.push({ file: c.file, start: ownsLine ? lineStart : statementStart, end: ownsLine ? (lineEnd < 0 ? statementEnd : lineEnd + 1) : statementEnd, text: '' });
+			candidateEdits.push({
+				file: c.file,
+				start: ownsLine ? lineStart : statementStart,
+				end: ownsLine ? (lineEnd < 0 ? statementEnd : lineEnd + 1) : statementEnd,
+				text: '',
+			});
 			const refEdit = candidateEdits.find(e => e.file === ref.file && e.end > e.start)!;
 			pending.push({
 				fileEdits: candidateEdits,
@@ -1865,7 +1963,14 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 		}
 		const selected: typeof pending = [];
 		for (const candidate of pending.sort((l, r) => Number(r.nestedReference) - Number(l.nestedReference) || l.referenceLength - r.referenceLength)) {
-			if (selected.some(o => candidate.fileEdits.some(e => o.fileEdits.some(e => e.file === e.file && e.start < e.end && e.start < e.end)))) continue;
+			if (
+				selected.some(existing =>
+					candidate.fileEdits.some(candidateEdit =>
+						existing.fileEdits.some(existingEdit => candidateEdit.file === existingEdit.file && candidateEdit.start < existingEdit.end && existingEdit.start < candidateEdit.end),
+					),
+				)
+			)
+				continue;
 			selected.push(candidate);
 		}
 		let remaining = selected;
@@ -1876,7 +1981,14 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
 				const source = program.getSourceFile(file)!;
 				const imports = source.statements.filter(ts.isImportDeclaration);
 				const pos = imports.length ? imports[imports.length - 1]!.end : (source.statements[0]?.getStart(source) ?? 0);
-				edits.set(file, [...(edits.get(file) ?? []), { start: pos, end: pos, text: `${pos ? '\n' : ''}import { createElement as ${reactCreateElName(source)} } from 'react';\n` }]);
+				edits.set(file, [
+					...(edits.get(file) ?? []),
+					{
+						start: pos,
+						end: pos,
+						text: `${pos ? '\n' : ''}import { createElement as ${reactCreateElName(source)} } from 'react';\n`,
+					},
+				]);
 			}
 			const invalidFiles = new Set<string>();
 			for (const [file, fileEdits] of edits) {

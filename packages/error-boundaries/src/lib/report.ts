@@ -3,6 +3,9 @@
  * Structured client-side failure reporting shared by React and Astro boundaries.
  */
 
+/**
+ * Structured failure details emitted by a React or Astro boundary.
+ */
 export type BoundaryReport = { site: string; delivery?: 'email'; category: 'render'; component: string; route: string; message: string; stack?: string };
 
 /**

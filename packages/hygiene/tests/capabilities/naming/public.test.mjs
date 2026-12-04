@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/naming/public.test.mjs
+ * Verifies the public naming capability API and its configured replacements.
  */
 
 /*//////////////////////////////////////////////////
@@ -101,7 +102,7 @@ test('callback shortening follows explicit aliases and preserves descriptive par
 	try {
 		mkdirSync(join(root, 'src'));
 		const file = join(root, 'src/main.ts');
-		const orig = 'const values = [{ href: "#" }];\nvalues.map((patient) => patient.href);\n';
+		const orig = 'const records = [{ href: "#" }];\nrecords.map((patient) => patient.href);\n';
 		writeFileSync(file, orig);
 		// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 		const cfg = { root, sourceRoots: [join(root, 'src')], extensions: ['.ts'] };
