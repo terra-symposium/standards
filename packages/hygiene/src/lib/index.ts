@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/src/lib/index.ts
- * Public API for the consolidated Terra quality package.
+ * Public API for the consolidated Terra hygiene package.
  */
 
 export * from '@terra-symposium/hygiene/core';

@@ -8,7 +8,7 @@ Use this skill when auditing, consolidating, or adding package scripts in Terra 
 - A Docs server starts with `pnpm run docs`, including when it is the repository's only server. An application server starts with `pnpm run dev`.
 - Put each server command in the package directory that owns that server. Start a nested application from its directory, such as `cd astro && pnpm run dev` or `cd sanity && pnpm run dev`.
 - Do not add root scripts that proxy a nested package's `dev`, `docs`, `preview`, or other server command. A root `build` may orchestrate builds; it must not start servers.
-- Preserve distinct `quality` and `quality:all` scopes and distinct `docs` (development server) and `docs:build` (static output) actions.
+- Preserve distinct `hygiene` and `hygiene:all` scopes and distinct `docs` (development server) and `docs:build` (static output) actions.
 - Keep one canonical package script for each common action. Pass options to the underlying CLI instead of adding aliases for each option or diagnostic. Run uncommon one-off operations through their existing CLI or Node entrypoint.
 - Preserve lifecycle behavior when removing `prebuild`, `pretest`, or other hooks by moving the required work into the canonical script.
 - Before removing or renaming a script, search package manifests, workflows, hosting configuration, documentation, and repository-owned scripts. Update every active caller in the same change.

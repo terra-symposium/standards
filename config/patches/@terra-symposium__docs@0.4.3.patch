@@ -17,7 +17,7 @@ index c131080ac4b90643fe66ddd9c4d6c2d50be772a2..93275029d0f318cfe91c5f6584c36daa
 --- a/dist/lib/lib/markdown-model.js
 +++ b/dist/lib/lib/markdown-model.js
 @@ -1261,8 +1261,18 @@ function parseMarkdown(markdown, options, blocks) {
-         const marker = token.raw.trim().match(/^DOCSBLOCK(\d+)PLACEHOLDER$/);
+         const marker = token.raw.trim().match(/^Blocks(\d+)PLACEHOLDER$/);
          if (marker) {
              const block = blocks[Number(marker[1])];
 -            if (block)

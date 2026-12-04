@@ -83,7 +83,7 @@ async function repoIdentity(root) {
  * @return Instructions to show or submit for this repository.
  */
 function promptFor(repo, opts) {
-	return `Read and follow the Terra Standards Quality skill for this repository: ${repo.identity.split('/').slice(-2).join('/')}.${opts.push ? '' : ' Do not push.'}`;
+	return `Read and follow the Terra Standards Hygiene skill for this repository: ${repo.identity.split('/').slice(-2).join('/')}.${opts.push ? '' : ' Do not push.'}`;
 }
 
 /**

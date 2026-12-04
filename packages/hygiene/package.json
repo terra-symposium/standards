@@ -1,7 +1,7 @@
 {
 	"name": "@terra-symposium/hygiene",
 	"version": "2.5.9",
-	"description": "Configurable quality checks and maintenance tooling for software repositories",
+	"description": "Configurable repository hygiene checks and maintenance tooling for software repositories",
 	"homepage": "https://standards-docs.netlify.app/",
 	"type": "module",
 	"engines": {
@@ -136,8 +136,8 @@
 		"quality-configs"
 	],
 	"scripts": {
-		"quality": "node \"$(git rev-parse --show-toplevel)/scripts/quality-runner.mjs\" quality",
-		"quality:all": "node \"$(git rev-parse --show-toplevel)/scripts/quality-runner.mjs\" quality --all",
+		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality",
+		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality --all",
 		"build": "tsc -p config/tsconfig.json",
 		"test": "npm run build && mkdir -p tests/results && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=tests/results/junit.xml",
 		"prepare": "npm run build",

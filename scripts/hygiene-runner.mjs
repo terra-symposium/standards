@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * scripts/quality-runner.mjs
+ * scripts/hygiene-runner.mjs
  */
 
 /*//////////////////////////////////////////////////
@@ -24,13 +24,13 @@ if (!baseCfg) throw new Error(`Missing quality.json in ${root}`);
 const args = process.argv.slice(2).filter(a => a !== '--');
 const repoName = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name === 'standards-workspace-adapter' ? 'standards' : basename(root);
 
-if (process.env.QUALITY_RUNNER_SCOPE_ONLY === '1') {
+if (process.env.HYGIENE_RUNNER_SCOPE_ONLY === '1') {
 	console.log(JSON.stringify({ root, repoName, package: packagePath || '.', scope: repoPackage ? 'repository' : 'package', config: baseCfg, args }));
 	process.exit(0);
 }
 
-if ((repoName === 'uni' || repoName === 'standards') && process.env.QUALITY_RUNNER_UV_ACTIVE !== '1') {
-	const env = { ...process.env, QUALITY_RUNNER_UV_ACTIVE: '1' };
+if ((repoName === 'uni' || repoName === 'standards') && process.env.HYGIENE_RUNNER_UV_ACTIVE !== '1') {
+	const env = { ...process.env, HYGIENE_RUNNER_UV_ACTIVE: '1' };
 	if (repoName === 'uni') env.UV_PROJECT_ENVIRONMENT = join(root, 'dist/cache/quality-venv');
 	if (repoName === 'standards') {
 		env.UV_PROJECT_ENVIRONMENT = join(root, 'dist/cache/venv');
@@ -84,7 +84,7 @@ if (!repoPackage) {
 		'documented-cmds': false,
 	};
 }
-const cacheRoot = join(root, 'dist/cache/quality-runner');
+const cacheRoot = join(root, 'dist/cache/hygiene-runner');
 mkdirSync(cacheRoot, { recursive: true });
 const tmpDir = mkdtempSync(join(cacheRoot, 'run-'));
 const cfgPath = join(tmpDir, 'quality.json');

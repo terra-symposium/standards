@@ -1,4 +1,4 @@
-# Quality Package Tests
+# Hygiene Package Tests
 
 This guide helps maintainers find and run tests for Quality.
 
@@ -10,7 +10,7 @@ For validation and pull-request guidance, see the [repository README](../../../R
 
 `pnpm run test` runs `node --test`. Node discovers the test files recursively under this directory exactly once. The folders below separate checks, transforms, runner behavior, and reports; shared fixture helpers live outside discovery in `support/fixtures.mjs`.
 
-From `standards/main/`, run `pnpm --filter @terra-symposium/hygiene test` to validate quality package tests.
+From `standards/main/`, run `pnpm --filter @terra-symposium/hygiene test` to validate hygiene package tests.
 
 ### Dead-code output contract
 

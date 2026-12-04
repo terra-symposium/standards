@@ -171,9 +171,9 @@ async function main(): Promise<void> {
 		// hygiene-ignore single-use -- Prepare the Quality summary before any report lines are emitted.
 		const qualityCounts = report.quality
 			? `${report.quality.clean}/${report.quality.enabled} clean checks, ${report.quality.findings} findings, ${report.quality.total} total checks`
-			: 'Terra Quality report missing';
+			: 'Terra Hygiene report missing';
 		console.info(`Imported local report for ${repo} (${branch}) at ${headSha.slice(0, 9)}.`);
-		console.info(`Terra Quality policy: ${qualityPolicyBranch} branch configuration${qualityPolicyBranch === branch ? '' : ' (the target branch has no config/quality.json)'}.`);
+		console.info(`Terra Hygiene policy: ${qualityPolicyBranch} branch configuration${qualityPolicyBranch === branch ? '' : ' (the target branch has no config/quality.json)'}.`);
 		console.info(`Tests: ${testCounts}; command exit ${testStatus}.`);
 		console.info(`Quality: ${qualityCounts}; command exit ${qualityStatus}.`);
 	} finally {

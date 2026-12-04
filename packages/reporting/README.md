@@ -35,7 +35,7 @@ The package also exports `/playwright` for `visualTest`, `diagnosticsTest`, and 
 
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
-| `pnpm run quality:all` | Full configured Quality scope |
+| `pnpm run hygiene:all` | Full configured Hygiene scope |
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 

@@ -1409,12 +1409,12 @@ test('Knip selects the config root when explicit workspaces target both config a
 	const root = fixtureRoot('hygiene-knip-explicit-config-root-');
 	fixtureFile(root, 'package.json', JSON.stringify({ name: 'workspace-shell', private: true }));
 	fixtureFile(root, 'config/package.json', JSON.stringify({ name: 'nested-app', private: true, devDependencies: { knip: '6.0.0' } }));
-	fixtureFile(root, 'config/quality-runner.mjs', 'export {};');
+	fixtureFile(root, 'config/hygiene-runner.mjs', 'export {};');
 	fixtureFile(root, 'src/pages/index.astro', '<h1>Home</h1>');
 	fixtureFile(
 		root,
 		'config/knip.json',
-		JSON.stringify({ workspaces: { '.': { entry: ['quality-runner.mjs'], project: ['**/*.{js,mjs,ts,tsx}'] }, '..': { entry: ['src/pages/**/*.astro'], project: ['src/**/*.{astro,js,ts,tsx}'] } } }),
+		JSON.stringify({ workspaces: { '.': { entry: ['hygiene-runner.mjs'], project: ['**/*.{js,mjs,ts,tsx}'] }, '..': { entry: ['src/pages/**/*.astro'], project: ['src/**/*.{astro,js,ts,tsx}'] } } }),
 	);
 	// hygiene-ignore single-use -- Keep this executable fixture path named for the command invocation under test.
 	const executable = fixtureFile(
@@ -1579,7 +1579,7 @@ export type Result = RecordData;
 	// hygiene-ignore single-use -- Keep the generated wrapper script path distinct from the Quality runner module before spawning it.
 	const script = fixtureFile(
 		root,
-		'run-quality.mjs',
+		'run-hygiene.mjs',
 		`import { runQualityFromCfg } from ${JSON.stringify(new URL('../../dist/lib/runner.js', import.meta.url).href)};\nawait runQualityFromCfg(new URL('./quality.json', import.meta.url).pathname, process.argv.slice(2));\n`,
 	);
 	/**

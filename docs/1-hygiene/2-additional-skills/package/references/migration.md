@@ -44,7 +44,7 @@ The standalone `@terra-symposium/styling` package remains independent; it was no
 ## Verify the migration
 
 ```sh
-pnpm run quality:all
+pnpm run hygiene:all
 pnpm run build
 pnpm run test
 ```

@@ -47,7 +47,7 @@ For a specific declaration whose identity or evaluation order must remain, place
 
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
-| `pnpm run quality:all` | Full configured Quality scope |
+| `pnpm run hygiene:all` | Full configured Hygiene scope |
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 

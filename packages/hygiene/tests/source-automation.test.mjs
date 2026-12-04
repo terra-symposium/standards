@@ -47,7 +47,7 @@ function verifySafeFixSrcOwnership() {
 	fixtureFile(root, '.prettierrc.json', JSON.stringify({ useTabs: true, tabWidth: 2 }));
 	const workflow = fixtureFile(
 		root,
-		'scripts/run-quality.mjs',
+		'scripts/run-hygiene.mjs',
 		`import { appendFileSync } from 'node:fs';
 import { runQualityFromCfg } from './quality-stub.mjs';
 
@@ -140,7 +140,7 @@ export async function runQualityFromCfg(root, args) {
 	assert.equal(readFileSync(courseDataPath, 'utf8'), beforeCourseData);
 	assert.equal(readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8'), beforeDec);
 	assert.equal(readFileSync(join(root, 'content/viewer/bundle.js'), 'utf8'), beforeMinified);
-	assert.deepEqual(execFileSync('git', ['ls-files', 'scripts/run-quality.mjs'], { cwd: root, encoding: 'utf8' }).trim(), '');
+	assert.deepEqual(execFileSync('git', ['ls-files', 'scripts/run-hygiene.mjs'], { cwd: root, encoding: 'utf8' }).trim(), '');
 	const execution = spawnSync(process.execPath, [workflow, 'quality', '--warn', 'extra'], { cwd: root, encoding: 'utf8' });
 	assert.equal(execution.status, 0, execution.stderr);
 	assert.equal(readFileSync(join(root, 'evaluation-order.log'), 'utf8'), 'root\nargs\n');
