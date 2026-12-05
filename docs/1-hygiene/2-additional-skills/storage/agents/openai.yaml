@@ -1,0 +1,3 @@
+interface:
+  display_name: 'Storage'
+  short_description: 'Free disk space while preserving user data'

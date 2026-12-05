@@ -102,13 +102,14 @@ This inventory is generated from repository Docs pages marked `skill: true`.
 | [standards / repos](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repos/_SKILL.md) | Coordinate a requested workflow across multiple repositories. |
 | [standards / review](https://github.com/terra-symposium/standards/blob/development/docs/4-reporting/skills/review/SKILL.md) | Review Terra repository health or weekly contributor progress. |
 | [standards / security](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/security/_SKILL.md) | Review source security policy and remediate dependency alerts. |
+| [standards / storage](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/storage/SKILL.md) | Audit local disk usage and reclaim space from caches and generated files while preserving user data. |
 | [standards / test](https://github.com/terra-symposium/standards/blob/development/docs/3-testing/0-getting-started/test/SKILL.md) | Create, order, run, repair, and report Terra tests. |
 | [styling / presentation-template](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/2-documents/presentation/_SKILL.md) | Create and revise editable PowerPoint templates and a narrative demo deck. |
 | [styling / ui](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/1-colouring/ui/SKILL.md) | Review Terra UI clarity, accessibility, and responsiveness. |
 | [website / generation-syllabus-alignment](https://github.com/Terra-Symposium/terra-symposium-website/blob/development/docs/agents/skills/generation-syllabus-alignment/SKILL.md) | Run and test Syllabus Analysis, which splits an uploaded syllabus into units and recommends arcs for each one. Use when testing the /dashboard/syllabus page, changing segmentation or matching, or adding a new curriculum authority. |
 | [website / sanity](https://github.com/Terra-Symposium/terra-symposium-website/blob/development/docs/agents/skills/sanity/SKILL.md) | Maintain Website Sanity schemas, query accessors, and field-use audits. |
 
-17 discoverable skills across 4 repositories.
+18 discoverable skills across 4 repositories.
 
 <!-- SKILLS CATALOG END -->
 

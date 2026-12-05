@@ -13,6 +13,7 @@ Skill instructions are authored in Docs. Run `pnpm run skills:prepare` to genera
 | repos | Coordinate a requested workflow across multiple repositories. | [docs/1-hygiene/2-additional-skills/repos/_SKILL.md](../docs/1-hygiene/2-additional-skills/repos/_SKILL.md) |
 | review | Review Terra repository health or weekly contributor progress. | [docs/4-reporting/skills/review/SKILL.md](../docs/4-reporting/skills/review/SKILL.md) |
 | security | Review source security policy and remediate dependency alerts. | [docs/1-hygiene/2-additional-skills/security/_SKILL.md](../docs/1-hygiene/2-additional-skills/security/_SKILL.md) |
+| storage | Audit local disk usage and reclaim space from caches and generated files while preserving user data. | [docs/1-hygiene/2-additional-skills/storage/SKILL.md](../docs/1-hygiene/2-additional-skills/storage/SKILL.md) |
 | test | Create, order, run, repair, and report Terra tests. | [docs/3-testing/0-getting-started/test/SKILL.md](../docs/3-testing/0-getting-started/test/SKILL.md) |
 
-10 skills.
+11 skills.
