@@ -3,6 +3,12 @@
 ## Overview
 Quality helps teams find and safely fix problems in their source code.
 
+- **Features:**
+  - Run configured source checks on changed files or the full repository.
+  - Apply supported fixes and produce reviewable quality reports.
+  - Import focused APIs for formatting, naming, security, and refactoring.
+- **Limitations:** Consumers configure checks, tools, tests, and credentials.
+
 ## Configuration
 ### Installation
 Use Node.js 18.18 or later. Install the package and create a `quality.json` at the repository root (or under `config/`):
@@ -42,6 +48,14 @@ The package exports focused APIs under `/core`, `/reports`, `/ui`, `/languages`,
 For a specific declaration whose identity or evaluation order must remain, place a `// hygiene-ignore single-use -- <concrete reason>` comment immediately before it or its TSDoc. The exemption applies only to that declaration's single-use finding.
 
 ## Development
+
+### Structure
+
+- `src/capabilities/`: focused checks and core utilities.
+- `src/lib/`: aggregate orchestration.
+- `tests/`: behavior fixtures and package coverage.
+- `config/`: package quality and test configuration.
+
 ### Checks
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
@@ -57,14 +71,7 @@ Quality can apply safe fixes; review the diff before committing. No separate bro
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
 ### Documentation
-- [Setup and config][setup-guide]: environment and use.
-- [Package guide](../../docs/1-hygiene/1-packages/packages.mdx)
-- [Package migration guide][migration-guide]: adoption.
-- [Troubleshooting][troubleshooting]: common failures.
-
-[setup-guide]: ../../docs/1-hygiene/0-getting-started/get-started.md
-[migration-guide]: ../../docs/1-hygiene/2-additional-skills/package/references/migration.md
-[troubleshooting]: ../../docs/1-hygiene/2-additional-skills/quality/references/troubleshooting.md
+Keep package guidance aligned with supported checks and configuration behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences.
 
 ## License
 See the repository [LICENSE](../../LICENSE).

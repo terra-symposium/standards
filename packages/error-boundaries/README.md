@@ -5,6 +5,12 @@ Boundaries helps applications recover gracefully when a screen fails to render.
 
 The package exports a React render boundary, an Astro island hydration fallback, status-page copy, and a Next.js route-error digest helper. Applications own their fallback UI, telemetry, routing, and retry policy.
 
+- **Features:**
+  - Catch React render errors and show application-provided fallback UI.
+  - Show a fallback when an Astro island fails during hydration.
+  - Provide HTTP status copy and a Next.js route-error digest helper.
+- **Limitations:** Applications own telemetry and server-side error handling.
+
 ## Configuration
 ### Installation
 React and React DOM `>=18` are peer dependencies when using the React boundary.
@@ -35,6 +41,13 @@ import AstroErrorBoundary from '@terra-symposium/boundaries/astro-boundary';
 Choose fallback text and telemetry in the consuming application. Keep private error details out of user-visible fallback content.
 
 ## Development
+
+### Structure
+
+- `src/components/`: React and Astro error boundaries.
+- `src/lib/`: framework helpers and status-page copy.
+- `tests/`: public API and framework behavior coverage.
+
 ### Checks
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
@@ -52,11 +65,7 @@ Update the public API guide and tests when changing a framework adapter. Add a C
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
 ### Documentation
-The package is published through the Standards Changesets release workflow. Applications deploy their own error pages and telemetry.
-
-The Astro wrapper reacts to `astro:hydration-error` after HTML has reached the browser. It cannot display a fallback for a server failure before HTML is sent. The package does not transmit telemetry.
-
-See the [boundary guide](../../docs/2-boundaries/0-concepts/react-boundaries.mdx) and [package API](../../docs/2-boundaries/4-packages/package-api.mdx).
+Keep public package guidance aligned with current exports and behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences. Publish package changes through the Standards Changesets workflow.
 
 ## License
 Maintained by Terra Symposium. See the repository [LICENSE](../../LICENSE).
