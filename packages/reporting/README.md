@@ -5,6 +5,12 @@ Reporting helps teams collect useful evidence from browser tests.
 
 Reporting normalizes Playwright results and writes review artifacts. The consuming repository owns its scenarios, authentication, browser setup, uploads, and retention policy.
 
+- **Features:**
+  - Normalize Playwright results into reviewable reports.
+  - Capture responsive screenshots and browser evidence.
+  - Generate spreadsheet and slideshow artifacts from test results.
+- **Limitations:** Consumers provide scenarios, authentication, and retention.
+
 ## Configuration
 ### Installation
 Node.js `>=18.18` and `@playwright/test >=1.52.0 <2` for Playwright integration.
@@ -30,6 +36,13 @@ The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`
 `loadTest` reads `loadTesting` from `quality.json` by default. Configure Playwright authentication and storage in the consuming repository. Review screenshots and diagnostics before sharing them because they may contain application data.
 
 ## Development
+
+### Structure
+
+- `src/`: public reporting, viewport, load-test, and artifact helpers.
+- `tests/`: unit and integration coverage for exported helpers.
+- `docs/`: project documentation.
+
 ### Checks
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
@@ -47,11 +60,7 @@ Update the relevant guide and focused tests with changes to artifact formats or 
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
 ### Documentation
-The package is published through the Standards Changesets release workflow. CI must upload or retain generated artifacts according to the consuming repository's policy.
-
-The reporter labels captures from older or partial runs as `HISTORICAL CAPTURE`; it does not count them as current coverage. Repeated scenario and viewport captures replace earlier files. Browser evidence does not prove behavior outside the executed tests and viewports.
-
-See [Playwright evidence](../../docs/4-reporting/0-getting-started/playwright-evidence.mdx), [artifacts](../../docs/4-reporting/0-getting-started/artifacts.mdx), and [load testing](../../docs/4-reporting/0-getting-started/load-testing.mdx).
+Keep public package guidance aligned with current exports and behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences. Publish package changes through the Standards Changesets workflow.
 
 ## License
 Maintained by Terra Symposium. See the repository [LICENSE](../../LICENSE).

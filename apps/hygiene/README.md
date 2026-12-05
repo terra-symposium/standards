@@ -3,6 +3,12 @@
 ## Overview
 Hygiene helps maintainers review test and Quality reports in one dashboard.
 
+- **Features:**
+  - Review repository checks, test reports, and local analysis together.
+  - Track `main` and `development` repository health.
+  - Import reports from local repository checkouts.
+- **Limitations:** Requires configured GitHub, Neon, and Netlify services.
+
 ## Configuration
 ### Installation
 Use the Netlify CLI to run the dashboard and Functions together. Connect a dedicated Neon database and configure the GitHub App and server variables before opening the local site. See [operations](OPERATIONS.md) for callback URLs, permissions, and the local emulator setup.
@@ -15,6 +21,14 @@ For a local checkout, the importers are `history:import` and `reports:import`. T
 Keep database, GitHub App, OAuth, webhook, and report credentials in the linked environment or a local ignored `.env` file. The [environment example](../../config/.env.example) lists required variables. Repository queries recheck the user's current GitHub admin permission; stored report and session tokens are hashed.
 
 ## Development
+
+### Structure
+
+- `src/`: dashboard routes, views, and server functions.
+- `netlify/`: local and deployed function adapters.
+- `tests/`: dashboard, API, and integration coverage.
+- `OPERATIONS.md`: setup, provider configuration, and import procedures.
+
 ### Checks
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
