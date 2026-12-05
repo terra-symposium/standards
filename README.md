@@ -1,8 +1,10 @@
 # Standards
 
-## Purpose
-
+## Overview
 Standards gives project teams shared tools and guidance for reliable development.
+
+- **Features:** Published tools cover checks, errors, reports, and tests.
+- **Limitations:** The Braces fork is private.
 
 This repository publishes four packages and keeps one private Braces fork for internal tooling:
 
@@ -16,8 +18,8 @@ This repository publishes four packages and keeps one private Braces fork for in
 
 Hygiene provides the repository checker and focused APIs through named subpath exports. The published packages also provide React error boundaries, Playwright evidence, and test orchestration. Braces remains private and is not part of the published package set.
 
-## Environment
-
+## Configuration
+### Environment
 Use Node.js 22.23.4 and pnpm 10.30.3 for workspace development. Individual package runtime requirements are documented in their READMEs.
 
 ```sh
@@ -29,10 +31,8 @@ pnpm run test
 
 The repository is organised around `packages/` (publishable code), `config/` (workspace scripts and tool settings), `docs/` (this site and agent guidance), `tests/` (the shared test plan and integration coverage), and `dist/` (generated output).
 
-## Usage
-
-### Installation
-
+### Usage
+#### Installation
 Install only the packages a consuming project needs:
 
 ```sh
@@ -52,8 +52,7 @@ pnpm exec hygiene quality --all --warn
 
 Consumers own their `quality.json`, native tool settings, application policy, credentials, and test services. Keep secrets in the consuming environment. See the [Hygiene setup guide](docs/1-hygiene/0-getting-started/get-started.md) and the [package migration guide](docs/1-hygiene/2-additional-skills/package/references/migration.md).
 
-### Validation
-
+#### Checks
 | Command                | Checks                                                     |
 | ---------------------- | ---------------------------------------------------------- |
 | `pnpm run hygiene`     | Changed and untracked files                                |
@@ -74,29 +73,26 @@ pnpm exec docs preview --port 2050
 
 Use [Hygiene](docs/1-hygiene/0-getting-started/get-started.md) for repository checks, [Boundaries](docs/2-boundaries/0-concepts/boundary-model.mdx) for failure handling, [Testing](docs/3-testing/0-getting-started/test-plan.md) for test plans, and [Reporting](docs/4-reporting/0-getting-started/overview.mdx) for evidence.
 
-## Documentation
-
-### Docs
-
+## Development
+### Documentation
+#### Docs
 Run `pnpm run docs` for the local site and `pnpm run docs:build` for static output. The site is built from `docs/`.
 
-### Skills
-
+#### Skills
 Organise documentation around reader tasks and keep package facts aligned with source. The [Docs leaf guide](https://github.com/Terra-Symposium/docs/blob/main/docs/0-consumer/1-authoring/1-leaf.md) covers audience, hierarchy, and rendered-page review.
 
 Agent skills provide focused workflows for recurring repository tasks. Their canonical instructions live in Docs; generated `.agents/skills/` files make them available to coding agents. Edit the owning Docs page, then regenerate the catalog and executable files from Standards.
 
 <!-- SKILLS CATALOG START -->
 
-### Catalog
-
+#### Catalog
 This inventory is generated from repository Docs pages marked `skill: true`.
 
 | Skill | Use it for |
 | --- | --- |
-| [docs / css-compact](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/0-css-compact/SKILL.md) | Compact CSS and DOM styling hooks with utilities, pruning, and audited renames. |
-| [docs / docs-tree-hygiene](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/2-tree-hygiene/SKILL.md) | Audit and standardise Docs navigation and attachment names before renaming. |
-| [docs / readme-standardisation](https://github.com/Terra-Symposium/docs/blob/development/docs/1-developer/5-agent-tooling/3-readme/SKILL.md) | Write reader-focused repository, package, and folder READMEs. |
+| [docs / css-compact](https://github.com/Terra-Symposium/docs/blob/main/docs/1-developer/5-agent-tooling/0-css-compact/SKILL.md) | Compact CSS and DOM styling hooks with utilities, pruning, and audited renames. |
+| [docs / docs-tree-hygiene](https://github.com/Terra-Symposium/docs/blob/main/docs/1-developer/5-agent-tooling/2-tree-hygiene/SKILL.md) | Audit and standardise Docs navigation and attachment names before renaming. |
+| [docs / readme-standardisation](https://github.com/Terra-Symposium/docs/blob/main/docs/1-developer/5-agent-tooling/3-readme/SKILL.md) | Write reader-focused repository, package, and folder READMEs. |
 | [standards / ci](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/ci/_SKILL.md) | Triage failing CI runs and repair the owning check or workflow. |
 | [standards / deploy](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/deploy/_SKILL.md) | Deploy Terra changes and verify remote behavior. |
 | [standards / git](https://github.com/terra-symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/git/_SKILL.md) | Review and manage Git commits, issues, pull requests, branches, and worktrees. |
@@ -126,20 +122,16 @@ codex plugin add terra-skills@terra-skills-local
 
 The marketplace uses the generated skill bundle in `dist/`. Rebuild it after changing a skill. To make the plugin available to others, publish it to a workspace or a reachable marketplace.
 
-## Publishing
-
-### Packages
-
+### Publishing
+#### Packages
 Published package changes use Changesets and the development-branch release workflow. For a public behavior or metadata change, update implementation, declarations, README, tests, and package metadata together. Build and test the package, run the workspace build and test plan, then create and review a Markdown file under `.changeset/`. Choose patch for a compatible fix, minor for a compatible public addition, and major for a breaking change. Documentation-only changes that do not change the published contract do not need a Changeset.
 
 Review the package as a consumer: confirm its exports resolve to shipped declarations, required files are included, each CLI runs without monorepo-only imports, and consumers install the required runtime and peer dependencies. A workspace build alone does not prove that a tarball is self-contained.
 
-## Integration
-
+### Integration
 Fetch current remote state, rebase the pull-request branch onto its target, run relevant validation and history checks, then push a rewritten branch with `--force-with-lease` when required. Merge into `development` with Rebase and merge; use Squash and merge only for one indivisible change. Promote `development` to `main` through a separate reviewed pull request; do not merge `main` back into `development`.
 
 Open pull requests against `development` and review the results of [`quality.yml`](https://github.com/Terra-Symposium/standards/blob/development/.github/workflows/quality.yml) before merging. Keep unrelated changes out of the pull request. Before discarding changes or rewriting history, inspect the working tree and preserve wanted work.
 
 ## License
-
 Maintained by Terra Symposium. See the repository [LICENSE](https://github.com/Terra-Symposium/standards/blob/development/LICENSE) for license terms.
