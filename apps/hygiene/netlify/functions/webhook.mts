@@ -8,11 +8,11 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { db } from '../../src/lib/server/db.js';
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { db } from "../../src/lib/server/db.js";
 
 // TYPES
-import type { GithubRepo } from '../../src/lib/server/github.js';
+import type { GithubRepo } from "../../src/lib/server/github.js";
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -27,11 +27,17 @@ HELPERS
  * @return The repository owner's login; throws when no owner can be resolved.
  */
 // @terra-test-source hygiene.webhook.repo-owner
-export function repoOwner(repo: GithubRepo, installationOwner?: string): string {
-	const fullNameOwner = repo.full_name?.split('/');
-	const owner = repo.owner?.login ?? (fullNameOwner?.length === 2 ? fullNameOwner[0] : undefined) ?? installationOwner;
-	if (!owner) throw new Error(`Repository ${repo.id} is missing an owner`);
-	return owner;
+export function repoOwner(
+  repo: GithubRepo,
+  installationOwner?: string,
+): string {
+  const fullNameOwner = repo.full_name?.split("/");
+  const owner =
+    repo.owner?.login ??
+    (fullNameOwner?.length === 2 ? fullNameOwner[0] : undefined) ??
+    installationOwner;
+  if (!owner) throw new Error(`Repository ${repo.id} is missing an owner`);
+  return owner;
 }
 
 /**
@@ -44,10 +50,16 @@ export function repoOwner(repo: GithubRepo, installationOwner?: string): string 
  * @return `true` only when the supplied signature matches the body digest.
  */
 // @terra-test-source hygiene.webhook.signature
-export function verifySignature(body: string, signature: string, secret: string): boolean {
-	const expected = Buffer.from(`sha256=${createHmac('sha256', secret).update(body).digest('hex')}`);
-	const actual = Buffer.from(signature);
-	return expected.length === actual.length && timingSafeEqual(expected, actual);
+export function verifySignature(
+  body: string,
+  signature: string,
+  secret: string,
+): boolean {
+  const expected = Buffer.from(
+    `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`,
+  );
+  const actual = Buffer.from(signature);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
 /**
@@ -61,15 +73,20 @@ export function verifySignature(body: string, signature: string, secret: string)
  * @return `true` when the delivery was processed, `false` when an existing claim suppresses it.
  */
 // @terra-test-source hygiene.webhook.accept-delivery
-export async function acceptDelivery(delivery: string | null, claim: () => Promise<boolean>, process: () => Promise<void>, release: () => Promise<void>): Promise<boolean> {
-	if (delivery && !(await claim())) return false;
-	try {
-		await process();
-		return true;
-	} catch (err) {
-		if (delivery) await release();
-		throw err;
-	}
+export async function acceptDelivery(
+  delivery: string | null,
+  claim: () => Promise<boolean>,
+  process: () => Promise<void>,
+  release: () => Promise<void>,
+): Promise<boolean> {
+  if (delivery && !(await claim())) return false;
+  try {
+    await process();
+    return true;
+  } catch (err) {
+    if (delivery) await release();
+    throw err;
+  }
 }
 
 /**
@@ -103,27 +120,32 @@ export default async function handler(req: Request): Promise<Response> {
 			(
 				await sql`INSERT INTO deliveries (id) VALUES (${delivery}) ON CONFLICT (id) DO UPDATE SET received_at = now()
       WHERE deliveries.received_at < now() - INTERVAL '15 minutes' RETURNING id`
-			).length > 0,
-		// @terra-test-source hygiene.webhook.process-callback
-		async () => {
-			if (kind === 'installation' || kind === 'installation_repositories') {
-				for (const repo of event.repositories ?? event.repositories_added ?? []) {
-					await sql`INSERT INTO repositories (id, installation_id, owner, name, private, active) VALUES (${repo.id}, ${installationId}, ${repoOwner(repo, event.installation?.account?.login)}, ${repo.name}, ${repo.private}, true)
+        ).length > 0,
+      // @terra-test-source hygiene.webhook.process-callback
+      async () => {
+        if (kind === "installation" || kind === "installation_repositories") {
+          for (const repo of event.repositories ??
+            event.repositories_added ??
+            []) {
+            await sql`INSERT INTO repositories (id, installation_id, owner, name, private, active) VALUES (${repo.id}, ${installationId}, ${repoOwner(repo, event.installation?.account?.login)}, ${repo.name}, ${repo.private}, true)
             ON CONFLICT (id) DO UPDATE SET installation_id = excluded.installation_id, owner = excluded.owner, name = excluded.name, private = excluded.private, active = true, updated_at = now()`;
-					for (const branch of ['main', 'development']) await sql`INSERT INTO branches (repository_id, name) VALUES (${repo.id}, ${branch}) ON CONFLICT DO NOTHING`;
-				}
-				for (const repo of event.repositories_removed ?? []) await sql`UPDATE repositories SET active = false, updated_at = now() WHERE id = ${repo.id}`;
-				if (event.action === 'deleted') await sql`UPDATE repositories SET active = false, updated_at = now() WHERE installation_id = ${installationId}`;
-			}
-		},
-		// @terra-test-source hygiene.webhook.release-callback
-		async () => {
-			await sql`DELETE FROM deliveries WHERE id = ${delivery}`;
-		},
-	);
-	return new Response(null, { status: 202 });
-	};
-	return handler;
+            for (const branch of ["main", "development"])
+              await sql`INSERT INTO branches (repository_id, name) VALUES (${repo.id}, ${branch}) ON CONFLICT DO NOTHING`;
+          }
+          for (const repo of event.repositories_removed ?? [])
+            await sql`UPDATE repositories SET active = false, updated_at = now() WHERE id = ${repo.id}`;
+          if (event.action === "deleted")
+            await sql`UPDATE repositories SET active = false, updated_at = now() WHERE installation_id = ${installationId}`;
+        }
+      },
+      // @terra-test-source hygiene.webhook.release-callback
+      async () => {
+        await sql`DELETE FROM deliveries WHERE id = ${delivery}`;
+      },
+    );
+    return new Response(null, { status: 202 });
+  };
+  return handler;
 }
 
 export default createWebhookHandler();

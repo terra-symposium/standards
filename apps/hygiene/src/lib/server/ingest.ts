@@ -41,8 +41,28 @@ export function buildReportCounts(input: unknown): { report: BuildReport; tests:
  * @return A positive numeric identifier derived from the report identity hash.
  */
 // @terra-test-source hygiene.ingest.build-run-id
-export function buildRunId(report: Pick<BuildReport, 'repository' | 'branch' | 'headSha' | 'completedAt'>): number {
-	return Number.parseInt(createHash('sha256').update([report.repository.toLowerCase(), report.branch, report.headSha, report.completedAt].join('\0')).digest('hex').slice(0, 13), 16) + 1;
+export function buildRunId(
+  report: Pick<
+    BuildReport,
+    "repository" | "branch" | "headSha" | "completedAt"
+  >,
+): number {
+  return (
+    Number.parseInt(
+      createHash("sha256")
+        .update(
+          [
+            report.repository.toLowerCase(),
+            report.branch,
+            report.headSha,
+            report.completedAt,
+          ].join("\0"),
+        )
+        .digest("hex")
+        .slice(0, 13),
+      16,
+    ) + 1
+  );
 }
 
 /**
