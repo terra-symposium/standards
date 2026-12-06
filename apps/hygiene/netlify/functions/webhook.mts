@@ -122,4 +122,8 @@ export default async function handler(req: Request): Promise<Response> {
 		},
 	);
 	return new Response(null, { status: 202 });
+	};
+	return handler;
 }
+
+export default createWebhookHandler();

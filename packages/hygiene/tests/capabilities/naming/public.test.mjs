@@ -145,7 +145,7 @@ test('callback shortening follows explicit aliases and preserves descriptive par
 	try {
 		mkdirSync(join(root, 'src'));
 		const file = join(root, 'src/main.ts');
-		const orig = 'const records = [{ href: "#" }];\nrecords.map((patient) => patient.href);\n';
+		const orig = 'const patient = { href: "#" };\nconst read = (record) => record.href;\nread(patient);\n';
 		writeFileSync(file, orig);
 		// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 		const cfg = { root, sourceRoots: [join(root, 'src')], extensions: ['.ts'] };

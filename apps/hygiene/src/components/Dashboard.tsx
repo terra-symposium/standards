@@ -8,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 // COMPONENTS
 import { Button, Input, MappedFormFields } from '@terra-symposium/styling/ui';
@@ -91,7 +91,7 @@ HELPERS
  *
  * @returns The rounded percentage string, or an em dash when no rate is available.
  */
-function percent(val: number | null): string {
+export function percent(val: number | null): string {
 	return val === null ? '—' : `${Math.round(val * 100)}%`;
 }
 
@@ -117,7 +117,7 @@ function date(val: string): string {
  *
  * @returns The four-digit year as a string.
  */
-function year(val: string): string {
+export function year(val: string): string {
 	return new Date(val).getUTCFullYear().toString();
 }
 
@@ -134,7 +134,7 @@ COMPONENTS
  *
  * @returns An empty-state message when there is no data, otherwise an SVG line chart.
  */
-function LineChart({ values: vals, color, label }: { values: number[]; color: string; label: string }) {
+export function LineChart({ values: vals, color, label }: { values: number[]; color: string; label: string }) {
 	if (!vals.length) return <div className='empty'>No data yet</div>;
 	const width = 700;
 	const height = 180;

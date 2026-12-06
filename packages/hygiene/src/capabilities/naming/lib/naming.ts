@@ -278,7 +278,14 @@ export function callbackAlias(name: string, reserved: string[] = [], _collection
 	if (!name || name.startsWith('_')) return name;
 	const preferred = replacementFor(name.toLowerCase(), { callback: true });
 	if (preferred && !reserved.includes(preferred)) return preferred;
-	if (_collection) return name;
+	if (_collection) {
+		const alias = identifierTokens(name)
+			.join('')
+			.toLowerCase()
+			.split('')
+			.find(char => /[a-z]/.test(char) && !reserved.includes(char));
+		if (alias) return alias;
+	}
 	return name;
 }
 

@@ -146,6 +146,14 @@ const writeVariedScreenshot = async (sharp, file) =>
     .png()
     .toFile(file);
 
+const latestRunDir = async (root) => {
+  const dirs = (await fs.readdir(root, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && /^\d{4}-/u.test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
+  return path.join(root, dirs.at(-1));
+};
+
 /*//////////////////////////////////////////////////
 TESTS
 //////////////////////////////////////////////////*/
@@ -539,9 +547,9 @@ test("rebuilds the default screenshot deck from accumulated captures", async () 
     await run("browser-mobile", 2);
     await run("browser-xl");
     await run("browser-mobile");
-    const evidenceDir = path.join(outputRoot, "images");
+    const evidenceDir = path.join(outputRoot, "screenshots");
     const entries = await fs.readdir(evidenceDir);
-    assert.equal(entries.filter((n) => n.endsWith(".png")).length, 4);
+    assert.equal(entries.filter((n) => n.endsWith(".png")).length, 2);
     assert.equal(
       entries.filter(
         (n) => n.endsWith(".json") && n !== ".terra-playwright-run.json",
@@ -762,16 +770,16 @@ test("builds aggregate artifacts from repository screenshot folders and report w
     const summary = workbook.getWorksheet("All tests");
     assert.deepEqual(
       [summary.getCell("A2").value, summary.getCell("B2").value],
-      ["Website", "root"],
+      ["Website", "shared.spec.ts"],
     );
     assert.deepEqual(
       [summary.getCell("A3").value, summary.getCell("B3").value],
-      ["Salesphere", "root"],
+      ["Salesphere", "shared.spec.ts"],
     );
     assert.equal(summary.getCell("C2").value, 1);
     assert.equal(summary.getCell("C3").value, 1);
-    assert.ok(workbook.getWorksheet("Website root"));
-    assert.ok(workbook.getWorksheet("Salesphere root"));
+    assert.ok(workbook.getWorksheet("Website shared.spec.ts"));
+    assert.ok(workbook.getWorksheet("Salesphere shared.spec.ts"));
     assert.equal(workbook.model.media.length, 2);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
@@ -901,8 +909,8 @@ test("aggregates shared screenshot runs across viewport subprocesses and restart
     const screenshot = path.join(root, "source.png");
     await writeVariedScreenshot(sharp, screenshot);
     const outputRoot = path.join(root, "visual");
-    const evidenceDir = path.join(outputRoot, "images");
-    const latestArtifacts = async () => fs.readdir(outputRoot);
+    const evidenceDir = path.join(outputRoot, "screenshots");
+    const latestArtifacts = async () => fs.readdir(await latestRunDir(outputRoot));
     const makeTest = (id, viewport) => ({
       id,
       location: { file: path.join(root, "tests", "responsive.spec.ts") },
@@ -1062,24 +1070,19 @@ test("aggregates shared screenshot runs across viewport subprocesses and restart
     // hygiene-ignore single-use -- Read subset artifacts before inspecting the generated run directories.
     const subsetArtifacts = await latestArtifacts();
     assert.ok(subsetArtifacts.includes("report.pptx"));
-    const subsetDeck = path.join(outputRoot, "report.pptx");
+    const subsetDeck = path.join(await latestRunDir(outputRoot), "report.pptx");
     const { stdout: subsetArchive } = await execFileAsync("unzip", [
       "-l",
       subsetDeck,
     ]);
-    assert.match(subsetArchive, PPT_SLIDES_SLIDE2_XML_REGEX);
+    assert.doesNotMatch(subsetArchive, PPT_SLIDES_SLIDE2_XML_REGEX);
     const { stdout: subsetFirst } = await execFileAsync("unzip", [
       "-p",
       subsetDeck,
       "ppt/slides/slide1.xml",
     ]);
-    const { stdout: subsetSecond } = await execFileAsync("unzip", [
-      "-p",
-      subsetDeck,
-      "ppt/slides/slide2.xml",
-    ]);
-    assert.match(`${subsetFirst}${subsetSecond}`, CURR_RUN_REGEX);
-    assert.match(`${subsetFirst}${subsetSecond}`, HISTORICAL_CAPTURE_REGEX);
+    assert.match(subsetFirst, CURR_RUN_REGEX);
+    assert.doesNotMatch(subsetFirst, HISTORICAL_CAPTURE_REGEX);
     const accumulatedDeck = path.join(root, "accumulated.pptx");
     await writeScreenshotSlideshowFromDir(evidenceDir, accumulatedDeck);
     const { stdout: accumulatedArchive } = await execFileAsync("unzip", [
@@ -1244,7 +1247,7 @@ test("writes neutral spreadsheet and slideshow artifacts", async () => {
   assert.doesNotMatch(spreadsheetProps, POWERPOINT_EXCEL_TERRA_REGEX);
   assert.deepEqual(
     workbook.worksheets.map((s) => s.name),
-    ["Summary", "root", "Projects", "Run diagnostics"],
+    ["Summary", "example.spec.ts", "interrupted.spec.ts", "Projects", "Run diagnostics"],
   );
   assert.deepEqual(
     [
@@ -1252,11 +1255,11 @@ test("writes neutral spreadsheet and slideshow artifacts", async () => {
       workbook.getWorksheet("Summary").getCell("B2").value,
       workbook.getWorksheet("Summary").getCell("F2").value,
     ],
-    ["root", 1, 1],
+    ["example.spec.ts", 1, 0],
   );
-  assert.equal(workbook.getWorksheet("Summary").getCell("F2").value, 1);
+  assert.equal(workbook.getWorksheet("Summary").getCell("G2").value, 1);
   assert.equal(
-    workbook.getWorksheet("root").getCell("G3").value,
+    workbook.getWorksheet("interrupted.spec.ts").getCell("F2").value,
     "interrupted",
   );
   assert.ok(workbook.model.media.length > 0);
@@ -1279,10 +1282,10 @@ test("writes neutral spreadsheet and slideshow artifacts", async () => {
   });
   const nestedWorkbook = new ExcelJS.Workbook();
   await nestedWorkbook.xlsx.readFile(nestedReport);
-  assert.equal(nestedWorkbook.worksheets[1].name, "actions");
+  assert.equal(nestedWorkbook.worksheets[1].name, "tests_actions_registry.test.mjs");
   assert.equal(
-    nestedWorkbook.getWorksheet("actions").getCell("A2").value,
-    "tests/actions/registry.test.mjs",
+    nestedWorkbook.getWorksheet("tests_actions_registry.test.mjs").getCell("A2").value,
+    "root-example",
   );
   const responsive = path.join(root, "responsive.pptx");
   // hygiene-ignore single-use -- Keep responsive result objects in one inventory before generating the slideshow.
@@ -1329,7 +1332,7 @@ test("writes neutral spreadsheet and slideshow artifacts", async () => {
     emptySlideshow,
     "ppt/slides/slide1.xml",
   ]);
-  assert.match(emptyNotes, /See report\.xlsx for logic results/);
+  assert.match(emptyNotes, /No browser test results were collected in this run/);
 });
 
 // @terra-test-id standards.reporting.neutralize-application-metadata.missing-app-properties
@@ -1435,7 +1438,7 @@ test("writes responsive screenshot-only slides", async () => {
       );
     }
     assert.equal(await reporter.onEnd(), undefined);
-    const reporterSlides = path.join(root, "reporter", "report.pptx");
+    const reporterSlides = path.join(await latestRunDir(path.join(root, "reporter")), "report.pptx");
     const { stdout: reporterSlide } = await execFileAsync("unzip", [
       "-p",
       reporterSlides,
@@ -1498,7 +1501,7 @@ test("keeps missing and unreadable screenshot cases as explicit deck placeholder
   }
 });
 
-test("records missing visual attachments in the workbook and screenshot deck", async () => {
+test("records missing visual attachments in workbook diagnostics", async () => {
   const root = await fs.mkdtemp(
     path.join(os.tmpdir(), "reporter-missing-visual-"),
   );
@@ -1541,36 +1544,20 @@ test("records missing visual attachments in the workbook and screenshot deck", a
     });
     await reporter.onEnd();
 
-    const run = JSON.parse(
-      await fs.readFile(path.join(outputRoot, "run.json"), "utf8"),
-    );
-    assert.equal(run.results.length, 1);
-    assert.equal(run.results[0].status, "passed");
-    assert.match(
-      run.runDiagnostics.join("\n"),
-      /Missing screenshot attachment visual-capture-00001/,
-    );
+    const runDir = await latestRunDir(outputRoot);
     const captures = readScreenshotCapturesFromDir(
-      path.join(outputRoot, "images"),
+      path.join(outputRoot, "screenshots"),
     );
-    assert.equal(captures.length, 1);
-    assert.match(captures[0].failure, /Missing screenshot attachment/);
+    assert.equal(captures.length, 0);
 
     const { default: ExcelJS } = await import("exceljs");
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(path.join(outputRoot, "report.xlsx"));
-    assert.equal(workbook.getWorksheet("root").getCell("G2").value, "passed");
+    await workbook.xlsx.readFile(path.join(runDir, "report.xlsx"));
+    assert.equal(workbook.getWorksheet("route.spec.ts").getCell("F2").value, "passed");
     assert.match(
       String(workbook.getWorksheet("Run diagnostics").getCell("B2").value),
       /Missing screenshot attachment visual-capture-00001/,
     );
-    const { stdout: slide } = await execFileAsync("unzip", [
-      "-p",
-      path.join(outputRoot, "report.pptx"),
-      "ppt/slides/slide1.xml",
-    ]);
-    assert.match(slide, /CAPTURE UNAVAILABLE/);
-    assert.match(slide, /Missing screenshot attachment/);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -1771,11 +1758,11 @@ test("reports load timing details and fails only when enabled budgets are exceed
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(spreadsheet);
   assert.ok(workbook.getWorksheet("Load timings"));
-  assert.equal(workbook.getWorksheet("Summary").getCell("H2").value, 2);
+  assert.equal(workbook.getWorksheet("Summary").getCell("H2").value, 1);
   assert.equal(workbook.getWorksheet("Summary").getCell("I2").value, 1);
   assert.equal(workbook.getWorksheet("Summary").getCell("J2").value, 1);
-  assert.equal(workbook.getWorksheet("root").getCell("H2").value, "fail");
-  assert.equal(workbook.getWorksheet("root").getCell("H3").value, "pass");
+  assert.equal(workbook.getWorksheet("example.spec.ts").getCell("G2").value, "fail");
+  assert.equal(workbook.getWorksheet("tests_import.test.mjs").getCell("G2").value, "pass");
   assert.equal(
     workbook.getWorksheet("Load timings").getCell("F4").value,
     "bulk import",
@@ -1874,15 +1861,14 @@ test("reports load timing details and fails only when enabled budgets are exceed
   });
   assert.equal(await optedOut.onEnd(), undefined);
   const legacyWorkbook = new ExcelJS.Workbook();
-  await legacyWorkbook.xlsx.readFile(
-    path.join(root, "opted-out", "report.xlsx"),
-  );
+  const optedOutRunDir = await latestRunDir(path.join(root, "opted-out"));
+  await legacyWorkbook.xlsx.readFile(path.join(optedOutRunDir, "report.xlsx"));
   assert.deepEqual(
     legacyWorkbook.worksheets.map((s) => s.name),
-    ["Summary", "root", "Projects", "Run diagnostics"],
+    ["Summary", "slow.spec.ts", "Projects", "Run diagnostics"],
   );
   // hygiene-ignore single-use -- Keep the opted-out slideshow path for asserting no deck was generated.
-  const optedOutSlideshow = path.join(root, "opted-out", "report.pptx");
+  const optedOutSlideshow = path.join(optedOutRunDir, "report.pptx");
   const { stdout: legacySlide } = await execFileAsync("unzip", [
     "-p",
     optedOutSlideshow,

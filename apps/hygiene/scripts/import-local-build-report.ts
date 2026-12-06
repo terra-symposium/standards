@@ -1,72 +1,28 @@
-/**
- * apps/hygiene/scripts/import-local-build-report.ts
- * Imports a local build report into the Hygiene dashboard database.
- */
-
-/*//////////////////////////////////////////////////
-IMPORTS
-//////////////////////////////////////////////////*/
-
-// API
+/** Imports test and Quality results from a verified local checkout. */
 import { basename, join, resolve } from 'node:path';
 import { db } from '../src/lib/server/db.js';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { ingestBuildReport } from '../src/lib/server/ingest.js';
 import { parseBuildReport } from '../src/lib/server/history.js';
 import { tmpdir } from 'node:os';
+import { git, opt, optionalOpt, resRevision, validImportTgt } from './local-import-utils.js';
+import type { db as Db } from '../src/lib/server/db.js';
+import type { ingestBuildReport as Ingest } from '../src/lib/server/ingest.js';
 
-/*//////////////////////////////////////////////////
-CONFIG
-//////////////////////////////////////////////////*/
+type SpawnResult = ReturnType<typeof spawnSync>;
+type Overrides = {
+	db?: typeof Db;
+	run?: (cmd: string, args: string[], cwd: string) => number;
+	ingest?: typeof Ingest;
+	localEnvPath?: string;
+	log?: (message: string) => void;
+};
 
-const args = process.argv.slice(2);
-
-/*//////////////////////////////////////////////////
-HELPERS
-//////////////////////////////////////////////////*/
-
-/**
- * Reads a required command-line option and rejects missing or repeated values.
- *
- * @param name Option name whose following argument supplies the value.
- *
- * @return The option value after validation.
- */
-// @terra-test-source hygiene.import-local-build-report.option
-function opt(name: string): string {
-	const index = args.indexOf(name);
-	const val = args[index + 1];
-	if (index < 0 || !val || val.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
-	return val;
-}
-
-/**
- * Runs Git in a selected checkout and trims its textual output.
- *
- * @param root Working tree in which Git resolves the command.
- * @param args Git subcommand and arguments to execute.
- *
- * @return Standard output without leading or trailing whitespace.
- */
-// @terra-test-source hygiene.import-local-build-report.git
-function git(root: string, args: string[]): string {
-	return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-}
-
-/**
- * Runs a child command quietly with CI mode enabled.
- *
- * @param cmd Executable to start.
- * @param cmdArgs Arguments passed to the executable.
- * @param cwd Working directory used to resolve the command.
- *
- * @return The command's exit status, using `1` when the process has no status.
- */
 // @terra-test-source hygiene.import-local-build-report.run
-function run(cmd: string, cmdArgs: string[], cwd: string): number {
-	const result = spawnSync(cmd, cmdArgs, { cwd, stdio: 'ignore', env: { ...process.env, CI: 'true' } });
+export function run(cmd: string, args: string[], cwd: string, spawn: typeof spawnSync = spawnSync): number {
+	const result = spawn(cmd, args, { cwd, stdio: 'ignore', env: { ...process.env, CI: 'true' } });
 	if (result.error) throw result.error;
 	return result.status ?? 1;
 }
@@ -103,12 +59,7 @@ async function main(): Promise<void> {
 	const repoRow = (await sql`SELECT id FROM repositories WHERE active AND lower(owner || '/' || name) = lower(${repo})`)[0] as { id: number } | undefined;
 	if (!repoRow) throw new Error('Repository is not connected to this dashboard database.');
 	if (!(await sql`SELECT name FROM branches WHERE repository_id = ${repoRow.id} AND name = ${branch} AND enabled`).length) throw new Error(`Branch ${branch} is not enabled for ${repo}.`);
-	let revision: string;
-	try {
-		revision = git(checkout, ['rev-parse', '--verify', `refs/remotes/origin/${branch}^{commit}`]);
-	} catch {
-		revision = git(checkout, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]);
-	}
+	const revision = resRevision(checkout, branch);
 	const tmpRoot = mkdtempSync(join(tmpdir(), 'hygiene-report-'));
 	const worktree = join(tmpRoot, basename(checkout) || 'checkout');
 	const reports = join(tmpRoot, 'reports');
@@ -182,16 +133,15 @@ async function main(): Promise<void> {
 		console.info(`Tests: ${testCounts}; command exit ${testStatus}.`);
 		console.info(`Hygiene: ${hygieneCounts}; command exit ${hygieneStatus}.`);
 	} finally {
-		try {
-			git(checkout, ['worktree', 'remove', '--force', worktree]);
-		} catch {
-			/* Worktree creation may have failed. */
-		}
+		try { git(checkout, ['worktree', 'remove', '--force', worktree]); } catch { /* Worktree creation may have failed. */ }
 		rmSync(tmpRoot, { recursive: true, force: true });
 	}
 }
 
-main().catch(/* @terra-test-source hygiene.import-local-build-report.cli-error */ (e: unknown) => {
-	console.error(e instanceof Error ? e.message : 'Local report import failed.');
+// @terra-test-source hygiene.import-local-build-report.cli-error
+export function handleCliError(error: unknown): void {
+	console.error(error instanceof Error ? error.message : 'Local report import failed.');
 	process.exitCode = 1;
-});
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void main().catch(handleCliError);

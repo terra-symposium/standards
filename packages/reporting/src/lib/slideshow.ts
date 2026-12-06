@@ -429,8 +429,7 @@ export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | 
 				return [];
 			const group = capture.group;
 			const viewport = capture.viewport;
-			const screenshot = path.isAbsolute(capture.screenshot) ? capture.screenshot : [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c));
-			if (!screenshot || !fs.existsSync(screenshot)) return [];
+			const screenshot = path.isAbsolute(capture.screenshot) ? capture.screenshot : [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c)) || path.resolve(dir, capture.screenshot);
 			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
 			const currTest =
 				currCaptureGroups?.size && captureRunId === markerRunId
@@ -654,16 +653,39 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 			h: 0.18,
 		});
 		for (const [index, capture] of ordered.entries()) {
-			if (!fs.existsSync(capture.screenshot)) throw new Error(`Screenshot is missing for ${capture.key} (${capture.viewport}): ${capture.screenshot}`);
-			const { data, info } = await sharp(capture.screenshot)
-				.rotate()
-				.resize({ width: 720, height: 405, fit: 'inside', withoutEnlargement: true })
-				.jpeg({ quality: 62, mozjpeg: true })
-				.toBuffer({ resolveWithObject: true });
-			slide.addImage({
-				data: `data:image/jpeg;base64,${data.toString('base64')}`,
-				...fitImg(info.width, info.height, margin + (index % cols) * (cellWidth + gap), margin + 0.22 + Math.floor(index / cols) * (cellHeight + gap), cellWidth, cellHeight),
-			});
+			const x = margin + (index % cols) * (cellWidth + gap);
+			const y = margin + 0.22 + Math.floor(index / cols) * (cellHeight + gap);
+			let unavailable: string | undefined;
+			if (!fs.existsSync(capture.screenshot)) unavailable = `Screenshot file is missing for ${capture.key} (${capture.viewport}).`;
+			else {
+				try {
+					const { data, info } = await sharp(capture.screenshot)
+						.rotate()
+						.resize({ width: 720, height: 405, fit: 'inside', withoutEnlargement: true })
+						.jpeg({ quality: 62, mozjpeg: true })
+						.toBuffer({ resolveWithObject: true });
+					slide.addImage({
+						data: `data:image/jpeg;base64,${data.toString('base64')}`,
+						...fitImg(info.width, info.height, x, y, cellWidth, cellHeight),
+					});
+				} catch {
+					unavailable = `Screenshot could not be read for ${capture.key} (${capture.viewport}).`;
+				}
+			}
+			if (unavailable) {
+				slide.addText(`CAPTURE UNAVAILABLE\n${capture.title}\n${unavailable}`, {
+					color: colors.secondary,
+					fontFace: 'Authentic Sans',
+					fontSize: 11,
+					fit: 'shrink',
+					margin: 0.12,
+					valign: 'mid',
+					x,
+					y,
+					w: cellWidth,
+					h: cellHeight,
+				});
+			}
 		}
 	}
 	await fs.promises.mkdir(path.dirname(file), { recursive: true });
