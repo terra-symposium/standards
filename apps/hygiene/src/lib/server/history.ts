@@ -121,6 +121,7 @@ export function parseHistReport(input: unknown): HistReport {
  *
  * @throws {Error} If report metadata or nested test, hygiene, or history data is invalid.
  */
+// @terra-test-source hygiene.history.parse-build-report
 export function parseBuildReport(input: unknown): BuildReport {
 	if (!input || typeof input !== 'object') throw new Error('Invalid build report');
 	const report = input as Record<string, unknown>;

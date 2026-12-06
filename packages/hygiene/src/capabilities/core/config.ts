@@ -36,8 +36,10 @@ export function loadHygieneCfg(file?: string): HygieneCfg {
 		...raw,
 		root,
 		configRoot: raw.configRoot ? resolve(root, raw.configRoot) : cfgDir === implicitRoot ? resolve(root, 'config') : cfgDir,
-		sourceRoots: (raw.sourceRoots ?? []).map(p => resolve(root, p)),
-		includeRoots: (raw.includeRoots ?? []).map(p => resolve(root, p)),
+		sourceRoots: (raw.sourceRoots ?? []).map(		// @terra-test-source standards.hygiene.core.config.load-quality-cfg.source-roots
+p => resolve(root, p)),
+		includeRoots: (raw.includeRoots ?? []).map(		// @terra-test-source standards.hygiene.core.config.load-quality-cfg.include-roots
+p => resolve(root, p)),
 		skippedDirectories: raw.skippedDirectories ?? [],
 		skippedFiles: raw.skippedFiles ?? [],
 		extensions: raw.extensions ?? [],
@@ -63,6 +65,7 @@ export function hygieneScope(cfg: HygieneCfg): HygieneScope {
  *
  * @return Whether the selected capability should run under this configuration.
  */
+// @terra-test-source standards.hygiene.core.config.check-enabled
 export function capabilityCheckEnabled(
 	cfg: HygieneCfg,
 	check:
@@ -107,6 +110,7 @@ export function capabilityCheckEnabled(
  *
  * @return Whether the selected fixer may write changes.
  */
+// @terra-test-source standards.hygiene.core.config.autofix-enabled
 export function capabilityAutofixEnabled(
 	cfg: HygieneCfg,
 	fix:

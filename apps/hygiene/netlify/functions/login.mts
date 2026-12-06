@@ -20,6 +20,7 @@ HELPERS
  *
  * @returns A redirect to GitHub's authorization page, or an error if required app configuration is missing.
  */
+// @terra-test-source hygiene.login.handler
 export default async function handler(): Promise<Response> {
 	const state = randomBytes(24).toString('base64url');
 	const origin = process.env.APP_ORIGIN;

@@ -28,6 +28,7 @@ FUNCTIONS
  *
  * @return The framework digest, when present, without exposing the error message.
  */
+// @terra-test-source boundaries.next.err-digest
 export function errDigest(err: NextRouteErr): string | undefined {
 	return err.digest;
 }

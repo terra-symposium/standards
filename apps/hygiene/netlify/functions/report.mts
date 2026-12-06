@@ -24,6 +24,17 @@ HELPERS
 //////////////////////////////////////////////////*/
 
 /**
+ * Reads the bearer credential used to authenticate report requests.
+ *
+ * @param request Request carrying the authorization header.
+ * @return The bearer token or an empty string when the header is absent or malformed.
+ */
+// @terra-test-source hygiene.report-route.bearer
+function bearer(request: Request): string {
+	return /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
+}
+
+/**
  * Finds an active repository only when its stored report-token hash matches.
  *
  * @param repoName Owner/name identifier supplied by the report client.
@@ -31,6 +42,7 @@ HELPERS
  *
  * @return The matching repository row, or `null` when no active authorized repository exists.
  */
+// @terra-test-source hygiene.report-route.authorized-repo
 async function authorizedRepo(repoName: string, token: string) {
 	const repo = (
 		await db()`SELECT id, owner, name, report_token_hash FROM repositories

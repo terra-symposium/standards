@@ -51,7 +51,7 @@ export default async function handler(req: Request): Promise<Response> {
 	if (req.method !== 'GET') return new Response('Method not allowed', { status: 405 });
 	const branches = await sql`SELECT name, enabled, history_head, history_count, history_status, history_updated_at FROM branches WHERE repository_id = ${id} ORDER BY name`;
 	const branch = url.searchParams.get('branch') ?? 'main';
-	const selectedBranch = branches.find(r => r.name === branch && r.enabled) as { history_status: string; history_count: number } | undefined;
+	const selectedBranch = branches.find(/* @terra-test-source hygiene.repo.selected-branch */ r => r.name === branch && r.enabled) as { history_status: string; history_count: number } | undefined;
 	if (!selectedBranch) return Response.json({ error: 'Branch not tracked' }, { status: 404 });
 	// hygiene-ignore single-use -- Complete the runs query before calculating commit pagination and history.
 	const runs =
@@ -73,7 +73,7 @@ export default async function handler(req: Request): Promise<Response> {
 			repository: { id: repo.id, owner: repo.owner, name: repo.name, private: repo.private },
 			branches,
 			branch,
-			runs: runs.map((r: Record<string, unknown>) => ({
+			runs: runs.map(/* @terra-test-source hygiene.repo.run-metrics */ (r: Record<string, unknown>) => ({
 				...r,
 				metrics: score(
 					r.tests_passed === null ? null : { passed: Number(r.tests_passed), failed: Number(r.tests_failed), skipped: Number(r.tests_skipped) },

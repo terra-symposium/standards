@@ -58,6 +58,7 @@ HELPERS
  *
  * @return `true` when the value is a non-array object.
  */
+// @terra-test-source reporting.load-testing.is-record
 const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof val === 'object' && !Array.isArray(val);
 /**
  * Validates one partial budget and returns a fresh object.
@@ -67,6 +68,7 @@ const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof 
  *
  * @return A validated partial budget.
  */
+// @terra-test-source reporting.load-testing.budget-override
 const budgetOverride = (val: unknown, label: string): LoadBudgetOverride => {
 	if (!isRec(val)) throw new Error(`${label} must be an object with optional warnMs and failMs numbers.`);
 	const output: LoadBudgetOverride = {};
@@ -84,6 +86,7 @@ const budgetOverride = (val: unknown, label: string): LoadBudgetOverride => {
  *
  * @return A validated partial budget.
  */
+// @terra-test-source reporting.load-testing.valid-budget-override
 export const validLoadBudgetOverride = (val: LoadBudgetOverride): LoadBudgetOverride => {
 	const result = budgetOverride(val, 'load budget override');
 	if (result.warnMs !== undefined && result.failMs !== undefined && result.failMs <= result.warnMs) throw new Error('load budget override.failMs must be greater than warnMs.');
@@ -97,10 +100,12 @@ export const validLoadBudgetOverride = (val: LoadBudgetOverride): LoadBudgetOver
  *
  * @return A validated map keyed by test identity or measurement name.
  */
+// @terra-test-source reporting.load-testing.budget-map
 const budgetMap = (val: unknown, label: string): Record<string, LoadBudgetOverride> => {
 	if (val === undefined) return {};
 	if (!isRec(val)) throw new Error(`${label} must be an object keyed by test identity or measurement name.`);
-	return Object.fromEntries(Object.entries(val).map(([k, b]) => [k, budgetOverride(b, `${label}.${k}`)]));
+	return Object.fromEntries(Object.entries(val).map(	// @terra-test-source reporting.load-testing.budget-map.entry
+([k, b]) => [k, budgetOverride(b, `${label}.${k}`)]));
 };
 /**
  * Checks that a complete budget has an ordered warning/failure boundary.
@@ -110,6 +115,7 @@ const budgetMap = (val: unknown, label: string): Record<string, LoadBudgetOverri
  *
  * @return The validated budget.
  */
+// @terra-test-source reporting.load-testing.complete-budget
 const completeBudget = (val: LoadBudget, label: string): LoadBudget => {
 	if (val.failMs <= val.warnMs) throw new Error(`${label}.failMs must be greater than warnMs.`);
 	return val;
@@ -124,6 +130,7 @@ const completeBudget = (val: LoadBudget, label: string): LoadBudget => {
  *
  * @return Validated settings with defaults applied.
  */
+// @terra-test-source reporting.load-testing.normalize-config
 export const normLoadTestingCfg = (raw: LoadTestingCfg = {}, overrides: LoadTestingOverrides = {}): NormLoadTestingCfg => {
 	const rawDefault = budgetOverride(raw.defaultBudget ?? {}, 'loadTesting.defaultBudget');
 	const optDefault = budgetOverride(overrides.defaultBudget ?? {}, 'loadTesting options.defaultBudget');
@@ -139,7 +146,8 @@ export const normLoadTestingCfg = (raw: LoadTestingCfg = {}, overrides: LoadTest
 	 *
 	 * @return A new map with additional budgets merged over the base entries.
 	 */
-	const mergeMaps = (base: Record<string, LoadBudgetOverride>, additional: Record<string, LoadBudgetOverride>): Record<string, LoadBudgetOverride> => {
+		// @terra-test-source reporting.load-testing.merge-budget-maps
+const mergeMaps = (base: Record<string, LoadBudgetOverride>, additional: Record<string, LoadBudgetOverride>): Record<string, LoadBudgetOverride> => {
 		const merged: Record<string, LoadBudgetOverride> = { ...base };
 		for (const [key, val] of Object.entries(additional)) merged[key] = { ...merged[key], ...val };
 		return merged;
@@ -163,6 +171,7 @@ export const normLoadTestingCfg = (raw: LoadTestingCfg = {}, overrides: LoadTest
  *
  * @return Validated and normalized settings.
  */
+// @terra-test-source reporting.load-testing.read-config
 export const readLoadTestingCfg = (file: string | undefined = undefined, overrides: LoadTestingOverrides = {}): NormLoadTestingCfg => {
 	const rootCfg = path.resolve(process.cwd(), 'hygiene.json');
 	const cfgFile = path.resolve(file ?? (fs.existsSync(rootCfg) ? rootCfg : path.resolve(process.cwd(), 'config/hygiene.json')));
@@ -192,6 +201,7 @@ export const readLoadTestingCfg = (file: string | undefined = undefined, overrid
  *
  * @return A stable `<file>::<title path>` identifier.
  */
+// @terra-test-source reporting.load-testing.test-id
 export const loadTestId = (file: string, titlePath: readonly string[], root = process.cwd()): string =>
 	`${path.relative(root, path.resolve(file)).split(path.sep).join('/')}::${titlePath.join(' › ')}`;
 /**
@@ -202,6 +212,7 @@ export const loadTestId = (file: string, titlePath: readonly string[], root = pr
  *
  * @return Pass, warning, or failure grade.
  */
+// @terra-test-source reporting.load-testing.grade
 export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => {
 	if (!Number.isFinite(durationMs) || durationMs < 0) throw new Error('Load duration must be a finite non-negative number.');
 	if (durationMs > budget.failMs) return LOAD_GRADES[2];
@@ -218,6 +229,7 @@ export const gradeLoad = (durationMs: number, budget: LoadBudget): LoadGrade => 
  *
  * @return A normalized measurement ready for artifacts.
  */
+// @terra-test-source reporting.load-testing.grade-measurement
 export const gradeLoadMeasurement = (input: LoadMeasurementInput, cfg: NormLoadTestingCfg, testId: string, testOverride?: LoadBudgetOverride): LoadMeasurement => {
 	const configuredBudget = input.kind === 'test' ? cfg.testBudgets[testId] : cfg.operationBudgets[input.name];
 	const budget = completeBudget(
@@ -236,6 +248,7 @@ export const gradeLoadMeasurement = (input: LoadMeasurementInput, cfg: NormLoadT
  *
  * @return Counts including grades that did not occur.
  */
+// @terra-test-source reporting.load-testing.grade-counts
 export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'grade'>[]): Record<LoadGrade, number> => {
 	const counts: Record<LoadGrade, number> = { fail: 0, pass: 0, warning: 0 };
 	for (const item of measurements) counts[item.grade] += 1;
@@ -253,10 +266,12 @@ export const loadGradeCounts = (measurements: readonly Pick<LoadMeasurement, 'gr
  *
  * @return The operation result, or its original rejection after recording elapsed time.
  */
+// @terra-test-source reporting.load-testing.time-operation
 export const timeLoadOp = async <T>(name: string, op: () => T | Promise<T>, rec: (measurement: LoadMeasurementInput) => void, budget?: LoadBudgetOverride): Promise<T> => {
 	if (!name.trim()) throw new Error('A named load measurement is required.');
 	const valid = budget ? validLoadBudgetOverride(budget) : undefined;
-	return await (async start => {
+	return await (	// @terra-test-source reporting.load-testing.time-operation.finalize
+async start => {
 		try {
 			return await op();
 		} finally {

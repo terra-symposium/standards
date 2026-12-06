@@ -82,4 +82,9 @@ export function validateCoveragePlan(value: unknown, root: string): asserts valu
  *
  * @return Counts of passing and failing checks and the selected suite names.
  */
-export function runTestPlan(options: { root: string; manifest?: string; suites?: string[]; sharedOnly?: boolean }): TestPlanResult;
+export function runTestPlan(options: {
+  root: string;
+  manifest?: string;
+  suites?: string[];
+  sharedOnly?: boolean;
+}): TestPlanResult;

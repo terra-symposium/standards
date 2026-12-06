@@ -34,6 +34,7 @@ HELPERS
  *
  * @returns The option value after validation.
  */
+// @terra-test-source hygiene.import-local-history.option
 function opt(name: string): string {
 	const index = args.indexOf(name);
 	const val = args[index + 1];
@@ -49,6 +50,7 @@ function opt(name: string): string {
  *
  * @returns Standard output without leading or trailing whitespace.
  */
+// @terra-test-source hygiene.import-local-history.git
 function git(root: string, args: string[]): string {
 	return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
@@ -60,7 +62,7 @@ function git(root: string, args: string[]): string {
  * worktree at the branch head, ingests its history, and removes the worktree.
  */
 
-void (async (): Promise<void> => {
+void (/* @terra-test-source hygiene.import-local-history.main */ async (): Promise<void> => {
 	const localEnv = resolve(fileURLToPath(new URL('..', import.meta.url)), '.env.local');
 	if (existsSync(localEnv)) process.loadEnvFile(localEnv);
 	const repo = opt('--repository');
@@ -95,7 +97,7 @@ void (async (): Promise<void> => {
 		}
 		rmSync(tmpRoot, { recursive: true, force: true });
 	}
-})().catch((err: unknown) => {
+})().catch(/* @terra-test-source hygiene.import-local-history.cli-error */ (err: unknown) => {
 	console.error(err instanceof Error ? err.message : 'Local history import failed.');
 	process.exitCode = 1;
 });

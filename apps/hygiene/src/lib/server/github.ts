@@ -28,6 +28,7 @@ HELPERS
  *
  * @throws {Error} If the permission request fails for a reason other than a missing resource.
  */
+// @terra-test-source hygiene.github.repo-admin
 export async function repoAdmin(owner: string, name: string, login: string, token: string): Promise<boolean> {
 	try {
 		return (

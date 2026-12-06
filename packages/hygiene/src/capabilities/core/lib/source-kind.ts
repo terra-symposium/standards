@@ -21,6 +21,7 @@ HELPERS
  *
  * @return TypeScript compiler script kind for the filename.
  */
+// @terra-test-source hygiene.core.source-kind
 export function srcKind(fileName: string): ts.ScriptKind {
 	if (/\.[cm]?tsx$/.test(fileName)) return ts.ScriptKind.TSX;
 	if (/\.[cm]?jsx$/.test(fileName)) return ts.ScriptKind.JSX;

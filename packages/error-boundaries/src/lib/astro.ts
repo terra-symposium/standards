@@ -42,6 +42,7 @@ FUNCTIONS
  *
  * @return Shared copy for a supported status, or generic copy for an unknown value.
  */
+// @terra-test-source boundaries.astro.err-status-copy
 export function errStatusCopy(status: number): ErrStatusCopy {
 	return ERR_STATUS_COPY[status as ErrStatus] ?? { title: 'Unknown Error', description: 'Something went wrong.' };
 }
