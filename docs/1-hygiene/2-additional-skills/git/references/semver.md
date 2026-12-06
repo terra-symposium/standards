@@ -1,12 +1,12 @@
 ---
-name: semver-retcon
+name: semver
 description: Rewrite Git history into semantic commits.
 metadata:
   related-files: []
 skill: true
 ---
 
-# Semantic History Rewrite
+# Semver
 
 Use when reconstructing development history from a production baseline or extending an existing rewrite. History work preserves the application tree unless source changes are explicitly requested.
 

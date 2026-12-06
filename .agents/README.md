@@ -9,7 +9,7 @@ Skill instructions are authored in Docs. Run `pnpm run skills:prepare` to genera
 | git | Review and manage Git commits, issues, pull requests, branches, and worktrees. | [docs/1-hygiene/2-additional-skills/git/_SKILL.md](../docs/1-hygiene/2-additional-skills/git/_SKILL.md) |
 | port | Assign and safely acquire Terra development ports. | [docs/1-hygiene/2-additional-skills/port/_SKILL.md](../docs/1-hygiene/2-additional-skills/port/_SKILL.md) |
 | pruning | Prune repository files, output, refs, worktrees, Codex storage, and duplicate skills. | [docs/1-hygiene/2-additional-skills/pruning/_SKILL.md](../docs/1-hygiene/2-additional-skills/pruning/_SKILL.md) |
-| quality | Run Quality, audit repository hygiene, and repair source safely. | [docs/1-hygiene/2-additional-skills/quality/_SKILL.md](../docs/1-hygiene/2-additional-skills/quality/_SKILL.md) |
+| hygiene | Run Hygiene checks, audit repository health, and repair source safely. | [docs/1-hygiene/2-additional-skills/hygiene/_SKILL.md](../docs/1-hygiene/2-additional-skills/hygiene/_SKILL.md) |
 | repos | Coordinate a requested workflow across multiple repositories. | [docs/1-hygiene/2-additional-skills/repos/_SKILL.md](../docs/1-hygiene/2-additional-skills/repos/_SKILL.md) |
 | review | Review Terra repository health or weekly contributor progress. | [docs/4-reporting/skills/review/SKILL.md](../docs/4-reporting/skills/review/SKILL.md) |
 | security | Review source security policy and remediate dependency alerts. | [docs/1-hygiene/2-additional-skills/security/_SKILL.md](../docs/1-hygiene/2-additional-skills/security/_SKILL.md) |

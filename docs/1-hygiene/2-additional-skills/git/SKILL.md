@@ -21,6 +21,6 @@ Do not commit, push, merge, close, or delete refs unless the active request auth
 - For an authorized local commit, follow [commit workflow](references/commits.md).
 - For issue classification or handoff, follow [issue audit](references/issue-audit.md); for ready issue implementation, follow [issue completion](references/issue-completion.md) after auditing.
 - For pull request review, integration, and cleanup, follow [pull request workflow](references/pull-requests.md). For Jules-created PR bundles, also follow [Jules bundling](references/jules-bundling.md).
-- For branch and worktree pruning, follow the [pruning skill](../pruning/_SKILL.md).
-- For port allocation, follow the [port skill](../port/_SKILL.md).
-- For npm access and publishing, follow [npm access and publishing](../package/references/npm.md).
+- For branch and worktree pruning, follow the [pruning skill](/1-hygiene/2-additional-skills/pruning/_SKILL/).
+- For port allocation, follow the [port skill](/1-hygiene/2-additional-skills/port/_SKILL/).
+- For npm access and publishing, follow the [Package skill](/1-hygiene/2-additional-skills/package/_SKILL/) and its npm reference.

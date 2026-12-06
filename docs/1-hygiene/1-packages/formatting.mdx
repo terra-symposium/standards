@@ -25,13 +25,15 @@ Change type: Automatic formatting.
 **Before**
 
 ```ts
-const options = { enabled: true };
+if (!canEdit) {
+	return;
+}
 ```
 
 **After**
 
 ```ts
-const options = { enabled: true };
+if (!canEdit) return;
 ```
 
 :::
@@ -97,8 +99,8 @@ runFormatting(loadQualityConfig(), { fix: false });
 | --- | --- | --- | --- | --- |
 | Source layout | <code>enabledChecks.format</code> and <code>autofix.format</code>. | Headers, imports, section layout, whitespace, and long imports. | Applies supported safe changes and configured Prettier. | Reports without writes. |
 
-=== [Agent workflow: `quality/SKILL.md`]
+=== [Agent workflow: Hygiene skill]
 
-Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
 
 ===

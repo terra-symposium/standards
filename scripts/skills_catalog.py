@@ -78,34 +78,22 @@ def skill_details(path: Path, repo: Path) -> tuple[str, str, list[str]]:
         )
         if heading_name != name:
             raise ValueError(f"Skill heading must match its name in {path}: {name}")
-        if path.parent.parent.name == "additional-skills":
-            leaf = path.parent.parent / f"{name}-guide.mdx"
-            if not leaf.is_file():
-                raise ValueError(f"Missing user-facing skill leaf: {leaf}")
-            leaf_source = leaf.read_text()
-            leaf_match = re.match(r"\A---\n(.*?)\n---\n", leaf_source, re.DOTALL)
-            if not leaf_match:
-                raise ValueError(f"Missing frontmatter in skill leaf: {leaf}")
-            try:
-                leaf_fields = yaml.safe_load(leaf_match.group(1))
-            except yaml.YAMLError as error:
-                raise ValueError(
-                    f"Invalid frontmatter in skill leaf {leaf}: {error}"
-                ) from error
-            title = leaf_fields.get("title") if isinstance(leaf_fields, dict) else None
-            title_slug = (
-                re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-                if isinstance(title, str)
-                else ""
+        if path.parent.parent.name == "2-additional-skills":
+            index = next(
+                (
+                    path.parent / f"index{suffix}"
+                    for suffix in (".md", ".mdx")
+                    if (path.parent / f"index{suffix}").is_file()
+                ),
+                None,
             )
-            if title_slug != leaf.stem:
-                raise ValueError(f"Skill leaf title must match its filename: {leaf}")
-            skill_link = re.search(r"\[[^\]]*SKILL\.md[^\]]*\]\(([^)]+)\)", leaf_source)
-            expected_route = f"/1-hygiene/additional-skills/{name}/"
-            if not skill_link or skill_link.group(1) != expected_route:
-                raise ValueError(
-                    f"Skill leaf must link to its canonical SKILL.md: {leaf}"
-                )
+            if index is None:
+                raise ValueError(f"Missing user-facing skill index beside {path}")
+            index_source = index.read_text()
+            expected_route = f"/1-hygiene/2-additional-skills/{name}/_SKILL/"
+            skill_link = rf"\[[^\]]*SKILL\.md[^\]]*\]\({re.escape(expected_route)}\)"
+            if not re.search(skill_link, index_source):
+                raise ValueError(f"Skill index must link to its canonical SKILL.md: {index}")
     metadata = fields.get("metadata")
     if not isinstance(metadata, dict) or "related-files" not in metadata:
         raise ValueError(f"Missing metadata.related-files: {path}")

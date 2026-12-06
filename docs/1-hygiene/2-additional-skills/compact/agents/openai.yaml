@@ -1,0 +1,3 @@
+interface:
+  display_name: 'Compact'
+  short_description: 'Compact source safely and preserve behavior'

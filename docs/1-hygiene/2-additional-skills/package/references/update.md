@@ -1,4 +1,7 @@
-# Terra package updates
+---
+title: "Terra package updates"
+description: "Guide to terra package updates."
+---
 
 Use this skill to roll released Terra packages such as Docs, Quality, or Styling through every consuming repository under `~/Desktop`, then refresh affected local servers that are already running on the device.
 
@@ -18,7 +21,7 @@ Use this skill to roll released Terra packages such as Docs, Quality, or Styling
 
 ## Restart existing local servers
 
-Read [the local port assignments and acquisition guidance](../../port/SKILL.md) before handling development servers. Include existing Docs servers and other local development servers whose repository consumes an updated package. Use current listener and process evidence; the port table is a guide, not proof that a process still belongs to a particular repository.
+Read [the local port assignments and acquisition guidance](../../port/_SKILL.md) before handling development servers. Include existing Docs servers and other local development servers whose repository consumes an updated package. Use current listener and process evidence; the port table is a guide, not proof that a process still belongs to a particular repository.
 
 1. Before changing dependencies, inventory the device's running local development servers and listeners, including Docs instances. Record each server's port, process, command, and working directory where available. Do not assume the port table lists every running server.
 2. Match each process to its repository and determine whether that repository is an affected consumer. Use the process command, working directory, and current Git worktree evidence together; do not infer ownership from a port number alone. Preserve this before-update inventory for comparison after installation.

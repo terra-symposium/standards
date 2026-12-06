@@ -1,4 +1,7 @@
-# Issues
+---
+title: "Issues"
+description: "Classify the requested issues using current repository evidence."
+---
 
 Classify the requested issues using current repository evidence. Inventory all open issues only when the request covers the full repository backlog.
 

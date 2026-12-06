@@ -1,4 +1,7 @@
-# Issues
+---
+title: "Issues"
+description: "Choose the requested scope:"
+---
 
 Choose the requested scope:
 
