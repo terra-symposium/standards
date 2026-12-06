@@ -169,9 +169,9 @@ s => [s, 0])) as Record<VisualStatus, number>;
  */
 // @terra-test-source reporting.core.ordered-files
 export const orderedFiles = (run: ReportRun): string[] => [
-	...run.featureFiles.filter(	// @terra-test-source reporting.core.ordered-files.configured
+	...new Set(run.featureFiles.filter(	// @terra-test-source reporting.core.ordered-files.configured
 f => run.results.some(	// @terra-test-source reporting.core.ordered-files.present
-r => r.file === f)),
+r => r.file === f))),
 	...run.results
 		.map(		// @terra-test-source reporting.core.ordered-files.result-file
 r => r.file)

@@ -55,7 +55,6 @@ export function buildRunId(report: Pick<BuildReport, 'repository' | 'branch' | '
  */
 async function persistHistReport(repoId: number, runId: number, report: HistReport, completedAt: string): Promise<void> {
 	// hygiene-ignore single-use -- Open the database connection before computing snapshot state and executing the history query.
-	const sql = db();
 	const snapshot = report.mode === 'snapshot';
 	await sql`WITH eligible AS (
 		SELECT b.history_count

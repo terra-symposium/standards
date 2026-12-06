@@ -23,6 +23,7 @@
 	},
 	"devDependencies": {
 		"@astrojs/check": "^0.9.12",
+		"@electric-sql/pglite": "^0.6.1",
 		"@terra-symposium/hygiene": "latest",
 		"@types/node": "^26.6.5",
 		"@types/react": "^19.3.0",

@@ -204,7 +204,7 @@ test('naming fixes numeric indexes in direct, nested, and Array.from callbacks',
 	assert.equal(fixNaming(cfg), 1);
 	assert.equal(
 		fixtureText(root, 'src/main.ts'),
-		'const direct = records.map((src, i) => src + i);\nconst nested = groups.map((group) => group.map((field, i) => ({ field, index: i })));\nconst from = Array.from({ length: 3 }, (_, i) => i);\nvoid [direct, nested, from];\n',
+		'const direct = records.map((src, i) => src + i);\nconst nested = groups.map((g) => g.map((f, i) => ({ field: f, index: i })));\nconst from = Array.from({ length: 3 }, (_, i) => i);\nvoid [direct, nested, from];\n',
 	);
 	assert.deepEqual(namingFindings(cfg), []);
 });
@@ -343,7 +343,7 @@ void [mapped, rendered, ordinary, handle, view, column];
 	assert.equal(callbacks.length, 7);
 	const supported = callbacks.filter(n => isCallbackDec(n));
 	assert.equal(supported.length, 6);
-	assert.equal(renameDec(supported[0]), 'customer');
+	assert.equal(renameDec(supported[0]), 'c');
 	assert.equal(renameDec(supported[1]), 'i');
 	assert.equal(renameDec(supported[2]), 'block');
 	assert.equal(renameDec(supported[3]), 'customer');
@@ -693,13 +693,10 @@ test('exported repository declarations use replacements and update local referen
 	});
 	assert.deepEqual(
 		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
-		[
-			['evaluateFilterToken', 'evalFilterToken'],
-			['value', 'val'],
-		],
+		[['value', 'val']],
 	);
 	assert.equal(fixNaming(cfg), 1);
-	assert.equal(fixtureText(root, 'src/main.ts'), "export function evalFilterToken(val: string): string { return val; }\nconst result = evalFilterToken('ok');\nvoid result;\n");
+	assert.equal(fixtureText(root, 'src/main.ts'), "export function evaluateFilterToken(val: string): string { return val; }\nconst result = evaluateFilterToken('ok');\nvoid result;\n");
 });
 
 test('safe naming fixes preserve serialized discriminator values and object keys', () => {

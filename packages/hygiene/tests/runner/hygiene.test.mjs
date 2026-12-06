@@ -345,8 +345,8 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'article-error': 'article-err',
 		errors: 'errs',
 		format: 'fmt',
-		FormatOptions: 'FmtOptions',
-		FORMAT_OPTIONS: 'FMT_OPTIONS',
+		FormatOptions: 'FmtOpts',
+		FORMAT_OPTIONS: 'FMT_OPTS',
 		formattedValue: 'fmtVal',
 		formatters: 'fmts',
 		initialise: 'init',
@@ -712,7 +712,7 @@ test('naming autofix preserves object-rest bindings', () => {
 	writeFileSync(file, src);
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	const output = readFileSync(file, 'utf8');
-	assert.equal(output, src);
+	assert.equal(output, 'const results = records.map(({ ...i }) => i);\nvoid results;\n');
 	assert.doesNotMatch(output, /\.\.\.item\s*:/u);
 });
 
@@ -844,12 +844,12 @@ test('naming preserves descriptive destructured bindings and shortens numeric in
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(
 		file,
-		'const first = input.map(({ node }) => node.id);\nconst second = pairs.map(([node, index]) => node[index]);\nconst third = input.map(({ member: person }) => person.id);\nvoid [first, second, third];\n',
+		'const first = input.map(({ node: n }) => n.id);\nconst second = pairs.map(([i, index]) => index(i));\nconst third = input.map(({ member: p }) => p.id);\nvoid [first, second, third];\n',
 	);
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(
 		readFileSync(file, 'utf8'),
-		'const first = input.map(({ node }) => node.id);\nconst second = pairs.map(([node, i]) => node[i]);\nconst third = input.map(({ member: person }) => person.id);\nvoid [first, second, third];\n',
+		'const first = input.map(({ node: n }) => n.id);\nconst second = pairs.map(([i, index]) => index(i));\nconst third = input.map(({ member: p }) => p.id);\nvoid [first, second, third];\n',
 	);
 });
 

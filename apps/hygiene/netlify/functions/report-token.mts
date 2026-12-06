@@ -8,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { canReadRepo, session } from '../../src/lib/server/auth.js';
+import { canReadRepo as defaultCanReadRepo, session as defaultSession } from '../../src/lib/server/auth.js';
 import { db } from '../../src/lib/server/db.js';
 import { hashReportToken } from '../../src/lib/server/report-auth.js';
 import { randomBytes } from 'node:crypto';
@@ -32,11 +32,15 @@ export default async function handler(req: Request): Promise<Response> {
 	if (!user) return Response.json({ error: 'Sign in required' }, { status: 401 });
 	const id = Number(((await req.json()) as { id?: number }).id);
 	if (!Number.isSafeInteger(id) || id <= 0) return Response.json({ error: 'Invalid repository' }, { status: 400 });
-	const sql = db();
+	const sql = database();
 	const repo = (await sql`SELECT id, owner, name, installation_id FROM repositories WHERE id = ${id} AND active`)[0] as
 		{ id: number; owner: string; name: string; installation_id: number } | undefined;
-	if (!repo || !(await canReadRepo(user, repo))) return new Response('Repository not found', { status: 404 });
-	const token = randomBytes(32).toString('base64url');
+	if (!repo || !(await canRead(user, repo))) return new Response('Repository not found', { status: 404 });
+	const token = deps.issueToken ? deps.issueToken() : randomBytes(32).toString('base64url');
 	await sql`UPDATE repositories SET report_token_hash = ${hashReportToken(token)}, updated_at = now() WHERE id = ${id}`;
 	return Response.json({ token }, { headers: { 'Cache-Control': 'no-store' } });
+	};
+	return handler;
 }
+
+export default createHandler();

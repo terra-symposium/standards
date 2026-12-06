@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 REGEX
 //////////////////////////////////////////////////*/
 
-const IMPORT_ERRORBOUNDARY_AS_TERRAROOTERRORBOUNDARY_FROM_TERRA_SYMPOSIUM_ST_LTL59V = /import \{ ErrorBoundary as TerraRootErrorBoundary \} from '@terra-symposium\/boundaries\/react'/u;
+const IMPORT_ERRORBOUNDARY_AS_TERRAROOTERRORBOUNDARY_FROM_TERRA_SYMPOSIUM_ST_LTL59V = /import \{ ErrBoundary as TerraRootErrorBoundary \} from '@terra-symposium\/boundaries\/react'/u;
 
 /*//////////////////////////////////////////////////
 TESTS
@@ -69,7 +69,7 @@ test('automatically installs the shared hydration boundary in Astro configs', ()
 	const packageRoot = join(root, 'node_modules/@terra-symposium/boundaries');
 	mkdirSync(join(packageRoot, 'dist/lib'), { recursive: true });
 	writeFileSync(join(packageRoot, 'package.json'), JSON.stringify({ exports: { './astro-integration': './dist/lib/astro-integration.js' } }));
-	writeFileSync(join(packageRoot, 'dist/lib/astro-integration.js'), 'export const terraErrorBoundaryIntegration = () => ({});\n');
+	writeFileSync(join(packageRoot, 'dist/lib/astro-integration.js'), 'export const terraErrBoundaryIntegration = () => ({});\n');
 	writeFileSync(config, "import { defineConfig } from 'astro/config';\nimport react from '@astrojs/react';\nexport default defineConfig({ integrations: [react()] });\n");
 	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
 	assert.equal(errBoundaryFindings(cfg).length, 1);
@@ -134,7 +134,7 @@ test('recognizes the current shared integration and skips static or delegated As
 	writeFileSync(join(root, 'astro/astro.config.mjs'), "export { default } from './config/astro.config.mjs';\n");
 	writeFileSync(
 		join(root, 'astro/config/astro.config.mjs'),
-		"import react from '@astrojs/react';\nimport { terraErrorBoundaryIntegration as boundary } from '@terra-symposium/standards-error-boundaries/astro-integration';\nexport default { integrations: [boundary(), react()] };\n",
+		"import react from '@astrojs/react';\nimport { terraErrBoundaryIntegration as boundary } from '@terra-symposium/standards-error-boundaries/astro-integration';\nexport default { integrations: [boundary(), react()] };\n",
 	);
 	writeFileSync(join(root, 'docs/astro.config.mjs'), "import starlight from '@astrojs/starlight';\nexport default { integrations: [starlight({ title: 'Docs' })] };\n");
 	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });

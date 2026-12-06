@@ -202,8 +202,10 @@ export const readLoadTestingCfg = (file: string | undefined = undefined, overrid
  * @return A stable `<file>::<title path>` identifier.
  */
 // @terra-test-source reporting.load-testing.test-id
-export const loadTestId = (file: string, titlePath: readonly string[], root = process.cwd()): string =>
-	`${path.relative(root, path.resolve(file)).split(path.sep).join('/')}::${titlePath.join(' › ')}`;
+export const loadTestId = (file: string, titlePath: readonly string[], root = process.cwd()): string => {
+	const normalizedFile = path.isAbsolute(file) ? path.relative(root, file) : path.normalize(file);
+	return `${normalizedFile.split(path.sep).join('/')}::${titlePath.join(' › ')}`;
+};
 /**
  * Grades one duration against an ordered budget.
  *

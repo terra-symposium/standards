@@ -8,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { createSession, equalSecret, sessionCookie } from '../../src/lib/server/auth.js';
+import { createSession as defaultCreateSession, equalSecret as defaultEqualSecret, sessionCookie as defaultSessionCookie } from '../../src/lib/server/auth.js';
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -32,7 +32,7 @@ export default async function handler(req: Request): Promise<Response> {
 			.map(/* @terra-test-source hygiene.oauth.callback.cookie-trim */ p => p.trim())
 			.find(/* @terra-test-source hygiene.oauth.callback.state-cookie */ p => p.startsWith('terra_hygiene_state='))
 			?.split('=')[1] ?? '';
-	if (!state || !equalSecret(state, saved)) return new Response('Invalid sign-in state', { status: 400 });
+	if (!state || !compareSecret(state, saved)) return new Response('Invalid sign-in state', { status: 400 });
 	const code = url.searchParams.get('code');
 	if (!code) return new Response('Missing sign-in code', { status: 400 });
 	const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
@@ -53,6 +53,10 @@ export default async function handler(req: Request): Promise<Response> {
 	const user = (await userRes.json()) as { id: number; login: string };
 	return new Response(null, {
 		status: 302,
-		headers: { Location: '/', 'Set-Cookie': sessionCookie(await createSession(user.id, user.login, tokenData.access_token, tokenData.refresh_token, tokenData.expires_in)) },
+		headers: { Location: '/', 'Set-Cookie': makeCookie(await makeSession(user.id, user.login, tokenData.access_token, tokenData.refresh_token, tokenData.expires_in)) },
 	});
+	};
+	return handler;
 }
+
+export default createHandler();

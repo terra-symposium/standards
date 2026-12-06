@@ -8,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { canReadRepo, session } from '../../src/lib/server/auth.js';
+import { canReadRepo as defaultCanReadRepo, session as defaultSession } from '../../src/lib/server/auth.js';
 import { db } from '../../src/lib/server/db.js';
 import { score } from '../../src/lib/server/metrics.js';
 
@@ -35,7 +35,7 @@ export default async function handler(req: Request): Promise<Response> {
 	const url = new URL(req.url);
 	const id = Number(url.searchParams.get('id'));
 	if (!Number.isSafeInteger(id) || id <= 0) return Response.json({ error: 'Invalid repository' }, { status: 400 });
-	const sql = db();
+	const sql = database();
 	const repo = (await sql`SELECT id, owner, name, private, installation_id FROM repositories WHERE id = ${id} AND active`)[0] as
 		{ id: number; owner: string; name: string; private: boolean; installation_id: number } | undefined;
 	if (!repo || !(await canReadRepo(user, repo))) return Response.json({ error: 'Repository not found' }, { status: 404 });
@@ -89,4 +89,8 @@ export default async function handler(req: Request): Promise<Response> {
 		},
 		{ headers: { 'Cache-Control': 'private, no-store' } },
 	);
+	};
+	return handler;
 }
+
+export default createHandler();
