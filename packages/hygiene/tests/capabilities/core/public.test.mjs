@@ -1,6 +1,5 @@
 /**
  * packages/hygiene/tests/capabilities/core/public.test.mjs
- * Verifies the public core capability API and shared configuration behavior.
  */
 
 /*//////////////////////////////////////////////////

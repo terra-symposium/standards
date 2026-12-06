@@ -23,10 +23,13 @@ const ignoredDirs = new Set(['.git', '.next', '.nuxt', '.turbo', '.vercel', '.vi
  *
  * @return Absolute paths to eligible child directories.
  */
+// @terra-test-source standards.typecheck.child-dirs
 function childDirs(dir) {
 	return readdirSync(dir, { withFileTypes: true })
-		.filter(e => e.isDirectory() && !ignoredDirs.has(e.name))
-		.map(e => join(dir, e.name));
+		.filter(		// @terra-test-source standards.typecheck.child-dirs.filter
+e => e.isDirectory() && !ignoredDirs.has(e.name))
+		.map(		// @terra-test-source standards.typecheck.child-dirs.map
+e => join(dir, e.name));
 }
 
 /**
@@ -36,6 +39,7 @@ function childDirs(dir) {
  *
  * @return Whether the workspace contains a source file that needs a typecheck.
  */
+// @terra-test-source standards.typecheck.has-typescript-source
 function hasTypeScriptSrc(dir) {
 	const pending = [dir];
 	while (pending.length) {
@@ -56,6 +60,7 @@ function hasTypeScriptSrc(dir) {
  *
  * @return Sorted workspace commands ready to run.
  */
+// @terra-test-source standards.typecheck.discover-targets
 export function discoverTypecheckTgts(repoRoot = root) {
 	const tgts = [];
 	for (const group of ['packages', 'apps']) {
@@ -65,7 +70,8 @@ export function discoverTypecheckTgts(repoRoot = root) {
 			const manifestPath = join(dir, 'package.json');
 			if (!statSync(manifestPath, { throwIfNoEntry: false })?.isFile()) continue;
 			const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-			const tsconfigPath = [join(dir, 'config', 'tsconfig.json'), join(dir, 'tsconfig.json')].find(p => statSync(p, { throwIfNoEntry: false })?.isFile());
+			const tsconfigPath = [join(dir, 'config', 'tsconfig.json'), join(dir, 'tsconfig.json')].find(			// @terra-test-source standards.typecheck.find-tsconfig
+p => statSync(p, { throwIfNoEntry: false })?.isFile());
 			if (!tsconfigPath && !hasTypeScriptSrc(dir)) continue;
 			if (!tsconfigPath) throw new Error(`${relative(repoRoot, dir)} has TypeScript source but no tsconfig.json`);
 			if (typeof manifest.scripts?.typecheck !== 'string' || !manifest.scripts.typecheck.trim())
@@ -73,7 +79,8 @@ export function discoverTypecheckTgts(repoRoot = root) {
 			tgts.push({ directory: dir, name: manifest.name ?? relative(repoRoot, dir), script: 'typecheck' });
 		}
 	}
-	return tgts.sort((l, r) => l.directory.localeCompare(r.directory));
+	return tgts.sort(	// @terra-test-source standards.typecheck.sort-targets
+(l, r) => l.directory.localeCompare(r.directory));
 }
 
 /**
@@ -85,6 +92,7 @@ export function discoverTypecheckTgts(repoRoot = root) {
  *
  * @return Zero when every workspace passes, otherwise the first nonzero status.
  */
+// @terra-test-source standards.typecheck.run-targets
 export function runTypecheckTgts(tgts, repoRoot = root, spawn = spawnSync) {
 	for (const tgt of tgts) {
 		const result = spawn('pnpm', ['--dir', relative(repoRoot, tgt.directory), 'run', tgt.script], { cwd: repoRoot, stdio: 'inherit' });
@@ -103,6 +111,7 @@ export function runTypecheckTgts(tgts, repoRoot = root, spawn = spawnSync) {
  *
  * @return Zero when all projects pass, or the failing child exit status.
  */
+// @terra-test-source standards.typecheck.main
 export function main(repoRoot = root, spawn = spawnSync) {
 	const tgts = discoverTypecheckTgts(repoRoot);
 	if (!tgts.length) throw new Error('No TypeScript workspaces with typecheck scripts were discovered.');

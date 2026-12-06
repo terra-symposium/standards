@@ -14,12 +14,14 @@ FUNCTIONS
  *
  * @return An Astro integration that handles each failed island without replacing the page.
  */
+// @terra-test-source boundaries.astro.integration
 export function terraErrBoundaryIntegration(reporting?: { endpoint: string; site: string; delivery?: 'http' | 'email' }) {
 	if (reporting && (!reporting.endpoint || !reporting.site)) throw new Error('Error boundary reporting requires an endpoint and site.');
 	return {
 		name: '@terra-symposium/boundaries',
 		hooks: {
-			'astro:config:setup': ({ injectScript }: { injectScript: (stage: 'before-hydration', content: string) => void }) => {
+						// @terra-test-source boundaries.astro.integration.setup-hook
+'astro:config:setup': ({ injectScript }: { injectScript: (stage: 'before-hydration', content: string) => void }) => {
 				if (reporting) injectScript('before-hydration', `window.__terraBoundaryReporting = ${JSON.stringify(reporting)};`);
 				injectScript(
 					'before-hydration',

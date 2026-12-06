@@ -10,19 +10,21 @@ skill: true
 
 # Test
 
-Use for work that creates, expands, orders, repairs, evaluates, or represents Terra test coverage. Read the relevant procedure completely before acting:
+Use this skill to create, expand, organize, repair, run, or report Terra tests. Follow the three policy leaves in order:
 
-For repository-wide restructuring or responsive suite design, read [test ownership, structure, and viewport selection](references/test-structure-and-responsive-evidence.md) before choosing files or projects. This is the single migration procedure; the references below specialize it rather than defining competing test inventories.
+1. [Infrastructure](/3-testing/0-getting-started/guide/) — test levels, source ownership, manifests, and the domain tree.
+2. [Test file structure](/3-testing/1-structure/guide/) — names, file shape, comments, imports, fixtures, and `tests/`-root output rules.
+3. [Coverage and evidence](/3-testing/2-coverage/guide/) — function-to-assertion mapping, reporting contracts, and rerun reconciliation.
 
-1. [Writing](references/writing.md) — add tests, fixtures, contracts, selectors, or coverage.
-2. [Ordering](references/ordering.md) — choose commands, dependency order, workers, and rerun scope.
-3. [Fixing](references/fixing.md) — diagnose and repair failures at their owning boundary.
-4. [Evidence](references/evidence.md) — produce and inspect workbook and PowerPoint evidence.
-5. [Cloud Playwright](references/cloud-playwright.md) — run browser suites in verified Cloud tasks.
+For a cross-repository change, assign one owner per repository. Inspect source, exports, tests, manifests, configs, result artifacts, and current Git changes before editing. Preserve existing work. Move tests with their fixtures and configs, map every in-scope runtime function to an assertion-bearing case or a reasoned owner, and update each repository's `tests/README.md` with verified conventions. Run that repository's manifest and suites; a green run in one repo does not prove another repo's coverage.
 
-For requests spanning modes, work in that order. Evaluation uses `ordering` then `evidence`; “keep fixing until green” uses `fixing`, then `evidence` when visual or browser coverage applies.
+For suite migrations, read [Test ownership, structure, and viewport selection](references/test-structure-and-responsive-evidence.md). Then use only the task-specific procedure needed:
 
-This family is the canonical owner of test-policy guidance: this skill routes work, `writing` owns scenario design and evidence selection, and `ordering` owns run selection and execution. Follow [`references/test-structure-and-responsive-evidence.md`](references/test-structure-and-responsive-evidence.md) for ownership, consolidation, retirement, viewport selection, and programmatic evidence.
+- [Writing](references/writing.md) — scenarios, fixtures, selectors, and assertion quality.
+- [Ordering](references/ordering.md) — commands, dependencies, workers, and rerun scope.
+- [Fixing](references/fixing.md) — diagnosis and repair at the owning boundary.
+- [Evidence](references/evidence.md) — workbook, PowerPoint, screenshots, and merge checks.
+- [Cloud Playwright](references/cloud-playwright.md) — verified Cloud browser execution.
 
 ## Test hierarchy
 

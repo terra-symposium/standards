@@ -7,11 +7,7 @@ Testing helps teams run a repository’s checks in a predictable order.
 The `test-runner` runner executes Standards shared checks and the suites declared in a repository
 test plan. It checks that each test file has one owning suite and rejects duplicate suite commands.
 
-- **Features:**
-  - Run named suites from a repository test plan in order.
-  - Check that every discovered test file has one owning suite.
-  - Run shared Standards checks with or without local suites.
-- **Limitations:** Consumers provide the commands, tools, and test services.
+## Get started
 
 ## Configuration
 
@@ -87,20 +83,56 @@ the reference scope: its manifest covers all runtime declarations in the public 
 compiler, expander, stringifier, utilities, and build script, with public-boundary assertions for
 private callbacks where direct testing would couple to implementation details.
 
-## Development
+## Configuration
 
-### Structure
+Each suite declares one command and exactly one ownership form: `owns` for repository-relative test globs, or `files` for an explicit repository-relative test-file list. `modules` lists imported support files when the manifest format requires an exact inventory. The validator discovers runnable `*.test.*` and `*.spec.*` files, verifies exact entries exist, and checks that every discovered case file has one suite owner. Review commands and working directories before running a plan from an unfamiliar repository. Do not place secrets in the manifest.
 
-- `src/`: test plan runner and public CLI.
-- `action.yml`: GitHub Action interface.
-- `tests/`: runner and ownership validation coverage.
-- `docs/`: project documentation.
+Ownership is not execution proof. If a suite command delegates to a fixed package list, make sure every package whose files it owns is actually in that list, or give the package a separate suite command. The validator cannot infer which files a command executes.
+
+## Source behavior coverage
+
+The coverage validator is implemented in this Standards worktree but is not in the currently published `@terra-symposium/testing@0.3.3`; consumers can enable it only after the pending Changeset is released. After release, add `"coverage": "config/test-coverage.json"` to `config/tests.json`. The coverage manifest declares source globs, then inventories every runtime function-like declaration in those files as tested behavior or a specific exclusion. Every discovered runtime function must link to one or more assertion-bearing tests, including functions classified as callbacks, framework hooks, generated adapters, or owner-covered helpers. Non-runtime declarations such as types do not need function items. Each item maps a stable source ID to one or more stable test IDs and, for exclusions, a category and specific reason:
+
+```json
+{
+  "version": 1,
+  "sources": ["src/**/*.ts"],
+  "items": [
+    {
+      "id": "accounts.create",
+      "source": "src/accounts.ts",
+      "kind": "behavior",
+      "tests": [
+        {
+          "id": "accounts.create.invalid-input",
+          "file": "tests/accounts.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "accounts.id-type",
+      "source": "src/accounts.ts",
+      "kind": "excluded",
+      "category": "type-only",
+      "reason": "Compile-time alias with no runtime behavior."
+    }
+  ]
+}
+```
+
+Put `// @terra-test-source <id>` in the leading comments of every runtime function-like declaration in the declared source globs, including private functions and callbacks. Put `// @terra-test-id <id>` immediately before each corresponding `test()` or `it()` case under `tests/`. The validator parses JavaScript, TypeScript (`.ts`, `.mts`, `.cts`), JSX, and TSX using the matching TypeScript syntax mode. Keep file extensions accurate: parsing a typed test as JavaScript can corrupt its syntax tree and hide a real assertion. A regression fixture covers a typed test callback. TSX JSX attribute calls such as `cn(...)` are not mistaken for method declarations. It rejects unmarked or unlisted functions, stale links, test references outside `tests/`, and IDs that do not mark a runnable `test()` or `it()` case containing a recognized `assert.*` or `expect(...).to*()` assertion directly in its callback body. Test paths are normalized and resolved before acceptance, so `tests/../src/example.test.ts` and a symlink inside `tests/` pointing elsewhere cannot satisfy the boundary. Disabled, focused, describe, and step calls (`skip`, `todo`, `fixme`, `only`, `describe`, `step`, and `fails`) do not count as cases. Assertions found only inside nested function definitions do not qualify. `callback` and `owner-covered` exclusions still require a linked case and a concrete reason. A source behavior may link to multiple tests, and one test may demonstrate multiple related behaviors.
+
+For example, `expect(createAccount()).toEqual({ id: 1 })` is recognized as a direct test assertion. Keep at least one executable assertion in the registered case; assertions hidden only in a helper do not establish coverage.
+
+The parser makes function accounting exhaustive within the declared source globs, but the globs still define the repository boundary. Include every production-owned source root and keep generated or vendored code out through deliberate scope choices. The syntax check proves that a recognized assertion call appears directly in the marked callback, not that the callback runs it conditionally, that its expected value is correct, or that the scenario meaningfully proves the contract; review each test body. Assertions delegated to nested helpers need a direct assertion in the case or a future explicit helper-aware contract. Repositories without the `coverage` field receive only test-file ownership checks and must not claim function coverage.
+
+## Validation
 
 ### Checks
 
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
-| `pnpm run hygiene:all` | Full configured Hygiene scope |
+| `pnpm run quality:all` | Full configured Quality scope |
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 

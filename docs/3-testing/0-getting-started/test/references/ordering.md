@@ -19,11 +19,13 @@ Read the Playwright config, package scripts, test README, selected test files, f
 - authentication, database, CMS, storage, and external-service prerequisites;
 - expected test inventory and artifact directory.
 
+Use the runtime pinned by the repository (`.nvmrc`, Volta, or equivalent) and run its setup verifier before interpreting suite results. In the same shell used for tests, record `node --version`, `command -v node`, `pnpm --version`, and `command -v pnpm`; confirm subprocesses inherit that runtime. A passing run on an unsupported runtime is not repository verification. If the pinned runtime is unavailable, inspect installed runtime managers and versions before treating the environment as blocked.
+
 Never switch a dirty worktree between branches. Use a separate clean worktree or an explicit deployed target when comparing refs. A missing server, expired session, or unavailable dependency is a context blocker, not a passing result.
 
 ## Dependencies
 
-Use this order unless the repository's configuration proves a different dependency graph:
+Use the canonical manifest's suite order when it declares one. Check whether the runner actually orchestrates that order; if it accepts one suite at a time, invoke declared suites manually in order. Distinguish suites selected by CI from browser suites with separate runners and opt-in suites, using the README and CI workflow as evidence. Otherwise, use this order unless repository configuration proves a different dependency graph:
 
 1. diff hygiene and static/source-contract checks;
 2. focused unit and fast integration tests for the changed owner;
@@ -34,7 +36,7 @@ Use this order unless the repository's configuration proves a different dependen
 7. browser checks at the scenario-specific viewports justified by its layout risks;
 8. full configured suite and evidence artifacts.
 
-The order is a dependency graph, not a way to hide failures. If an earlier gate fails, report later gates as unexecuted or blocked. Do not skip earlier contracts because a later browser test happens to pass.
+The order is a dependency graph, not a way to hide failures. If an earlier gate fails, report later gates as unexecuted or blocked. Do not skip earlier contracts because a later browser test happens to pass. Treat Playwright `--list` as collection evidence only; it does not execute browser assertions. Inspect wrapper and config behavior to determine which secrets or services collection needs and which are execution-only prerequisites.
 
 ## Execution
 

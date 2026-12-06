@@ -34,6 +34,7 @@ HELPERS
  *
  * @return The option value after validation.
  */
+// @terra-test-source hygiene.import-local-build-report.option
 function opt(name: string): string {
 	const index = args.indexOf(name);
 	const val = args[index + 1];
@@ -49,6 +50,7 @@ function opt(name: string): string {
  *
  * @return Standard output without leading or trailing whitespace.
  */
+// @terra-test-source hygiene.import-local-build-report.git
 function git(root: string, args: string[]): string {
 	return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
@@ -62,6 +64,7 @@ function git(root: string, args: string[]): string {
  *
  * @return The command's exit status, using `1` when the process has no status.
  */
+// @terra-test-source hygiene.import-local-build-report.run
 function run(cmd: string, cmdArgs: string[], cwd: string): number {
 	const result = spawnSync(cmd, cmdArgs, { cwd, stdio: 'ignore', env: { ...process.env, CI: 'true' } });
 	if (result.error) throw result.error;
@@ -73,6 +76,7 @@ function run(cmd: string, cmdArgs: string[], cwd: string): number {
  *
  * @return Resolves after importing the report and cleaning up its temporary worktree.
  */
+// @terra-test-source hygiene.import-local-build-report.main
 async function main(): Promise<void> {
 	const localEnv = resolve(fileURLToPath(new URL('..', import.meta.url)), '.env.local');
 	if (existsSync(localEnv)) process.loadEnvFile(localEnv);
@@ -90,7 +94,7 @@ async function main(): Promise<void> {
 	if (!/^[A-Za-z0-9._/-]{1,100}$/.test(branch) || branch.includes('..') || branch.startsWith('/')) throw new Error('Invalid branch name.');
 	if (reqCompletedAt && !Number.isFinite(Date.parse(reqCompletedAt))) throw new Error('Invalid report timestamp.');
 	if (
-		(function githubRepo(remote: string): string | null {
+		(/* @terra-test-source hygiene.import-local-build-report.github-repo */ function githubRepo(remote: string): string | null {
 			return /(?:github\.com[:/])([^/]+\/[^/]+?)(?:\.git)?$/i.exec(remote)?.[1]?.toLowerCase() ?? null;
 		})(git(checkout, ['remote', 'get-url', 'origin'])) !== repo.toLowerCase()
 	)
@@ -187,7 +191,7 @@ async function main(): Promise<void> {
 	}
 }
 
-main().catch((e: unknown) => {
+main().catch(/* @terra-test-source hygiene.import-local-build-report.cli-error */ (e: unknown) => {
 	console.error(e instanceof Error ? e.message : 'Local report import failed.');
 	process.exitCode = 1;
 });

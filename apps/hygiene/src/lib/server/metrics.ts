@@ -40,11 +40,13 @@ HELPERS
  *
  * @return Counts of individual passed, failed, and skipped testcases.
  */
+// @terra-test-source hygiene.metrics.junit
 export function parseJUnit(xml: string): TestCounts {
 	// hygiene-ignore single-use -- Parse the XML before creating counters and walking the resulting tree.
 	const root = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', allowBooleanAttributes: true }).parse(xml) as XmlNode;
 	const counts: TestCounts = { passed: 0, failed: 0, skipped: 0 };
-	(function visit(val: unknown): void {
+	(	// @terra-test-source hygiene.metrics.junit.visit
+function visit(val: unknown): void {
 		if (Array.isArray(val)) {
 			for (const item of val) visit(item);
 			return;
@@ -108,6 +110,7 @@ export function parseHygieneReport(input: unknown): HygieneCounts {
  *
  * @return Both input summaries, their rates, and the rounded combined score when calculable.
  */
+// @terra-test-source hygiene.metrics.score
 export function score(
 	tests: TestCounts | null,
 	hygiene: HygieneCounts | null,

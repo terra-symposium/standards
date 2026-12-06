@@ -8,13 +8,27 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { readTestPlan, runTestPlan, validTestPlan } from '../src/index.mjs';
-import { tmpdir } from 'node:os';
+import assert from "node:assert/strict";
+import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import {
+  readCoveragePlan,
+  readTestPlan,
+  runTestPlan,
+  validTestPlan,
+  validateCoveragePlan,
+  validateTestPlan,
+} from "../src/index.mjs";
+import { tmpdir } from "node:os";
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -26,7 +40,7 @@ HELPERS
  * @return Absolute path to the new fixture directory.
  */
 function fixtureRoot() {
-	return mkdtempSync(join(tmpdir(), 'standards-testing-'));
+  return mkdtempSync(join(tmpdir(), "standards-testing-"));
 }
 
 /**
@@ -38,7 +52,7 @@ function fixtureRoot() {
  * @return Trimmed output from the Git command.
  */
 function git(root, ...args) {
-	return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 }
 
 /**
@@ -50,9 +64,18 @@ function git(root, ...args) {
  * @return Full SHA of the fixture commit.
  */
 function commit(root, msg) {
-	git(root, 'add', '.');
-	git(root, '-c', 'user.name=Standards Tests', '-c', 'user.email=standards-tests@example.invalid', 'commit', '-m', msg);
-	return git(root, 'rev-parse', 'HEAD');
+  git(root, "add", ".");
+  git(
+    root,
+    "-c",
+    "user.name=Standards Tests",
+    "-c",
+    "user.email=standards-tests@example.invalid",
+    "commit",
+    "-m",
+    msg,
+  );
+  return git(root, "rev-parse", "HEAD");
 }
 
 /**
@@ -66,20 +89,20 @@ function commit(root, msg) {
  * @return Value returned by the callback.
  */
 function withGitHubEvent(root, eventName, event, run) {
-	const eventPath = join(root, 'event.json');
-	writeFileSync(eventPath, JSON.stringify(event));
-	const prevPath = process.env.GITHUB_EVENT_PATH;
-	const prevName = process.env.GITHUB_EVENT_NAME;
-	process.env.GITHUB_EVENT_PATH = eventPath;
-	process.env.GITHUB_EVENT_NAME = eventName;
-	try {
-		return run();
-	} finally {
-		if (prevPath === undefined) delete process.env.GITHUB_EVENT_PATH;
-		else process.env.GITHUB_EVENT_PATH = prevPath;
-		if (prevName === undefined) delete process.env.GITHUB_EVENT_NAME;
-		else process.env.GITHUB_EVENT_NAME = prevName;
-	}
+  const eventPath = join(root, "event.json");
+  writeFileSync(eventPath, JSON.stringify(event));
+  const prevPath = process.env.GITHUB_EVENT_PATH;
+  const prevName = process.env.GITHUB_EVENT_NAME;
+  process.env.GITHUB_EVENT_PATH = eventPath;
+  process.env.GITHUB_EVENT_NAME = eventName;
+  try {
+    return run();
+  } finally {
+    if (prevPath === undefined) delete process.env.GITHUB_EVENT_PATH;
+    else process.env.GITHUB_EVENT_PATH = prevPath;
+    if (prevName === undefined) delete process.env.GITHUB_EVENT_NAME;
+    else process.env.GITHUB_EVENT_NAME = prevName;
+  }
 }
 
 /**
@@ -88,27 +111,27 @@ function withGitHubEvent(root, eventName, event, run) {
  * @return Fixture root and base commit SHA.
  */
 function initGitFixture() {
-	const root = fixtureRoot();
-	git(root, '-c', 'init.defaultBranch=development', 'init', '-q');
-	git(root, 'config', 'user.name', 'Standards Tests');
-	git(root, 'config', 'user.email', 'standards-tests@example.invalid');
-	writeFileSync(join(root, 'base.txt'), 'base\n');
-	// hygiene-ignore single-use -- Capture the base commit SHA before the test creates later commits.
-	const base = commit(root, 'base');
-	return { root, base };
+  const root = fixtureRoot();
+  git(root, "-c", "init.defaultBranch=development", "init", "-q");
+  git(root, "config", "user.name", "Standards Tests");
+  git(root, "config", "user.email", "standards-tests@example.invalid");
+  writeFileSync(join(root, "base.txt"), "base\n");
+  // hygiene-ignore single-use -- Capture the base commit SHA before the test creates later commits.
+  const base = commit(root, "base");
+  return { root, base };
 }
 
 /*//////////////////////////////////////////////////
 TESTS
 //////////////////////////////////////////////////*/
 
-test('missing consumer manifests produce an empty test plan', () => {
-	const root = fixtureRoot();
-	try {
-		assert.deepEqual(readTestPlan(root), { version: 1, suites: [] });
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
+test("missing consumer manifests produce an empty test plan", () => {
+  const root = fixtureRoot();
+  try {
+    assert.deepEqual(readTestPlan(root), { version: 1, suites: [] });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('default discovery prefers config/tests.json and preserves explicit manifest selection', () => {
@@ -123,11 +146,11 @@ test('default discovery prefers config/tests.json and preserves explicit manifes
 		writeFileSync(join(root, 'config/terra-tests.json'), JSON.stringify({ version: 1, suites: [] }));
 		writeFileSync(join(root, 'tests/tests.json'), JSON.stringify(testsPlan));
 
-		assert.deepEqual(readTestPlan(root), cfgPlan);
-		assert.deepEqual(readTestPlan(root, 'tests/tests.json'), testsPlan);
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
+    assert.deepEqual(readTestPlan(root), cfgPlan);
+    assert.deepEqual(readTestPlan(root, "tests/tests.json"), testsPlan);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('default discovery accepts config/terra-tests.json as a legacy fallback', () => {
@@ -207,33 +230,52 @@ test('manifest validation rejects a legacy test directory before it can be owned
  * @param path Repository-relative test file path.
  */
 function mkdirTest(root, path) {
-	mkdirSync(join(root, path, '..'), { recursive: true });
-	writeFileSync(join(root, path), '');
+  mkdirSync(join(root, path, ".."), { recursive: true });
+  writeFileSync(join(root, path), "");
 }
-test('consumer-defined suites run once each in manifest order and aggregate into one result', () => {
-	const root = fixtureRoot();
-	const logPath = join(root, 'runs.log');
-	const scriptPath = join(root, 'record.mjs');
-	mkdirSync(join(root, 'tests'), { recursive: true });
-	writeFileSync(scriptPath, `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(logPath)}, process.argv[2] + '\\n');\n`);
-	const names = ['contracts', 'unit', 'custom'];
-	writeFileSync(join(root, 'tests/tests.json'), JSON.stringify({ version: 1, suites: names.map(n => ({ name: n, command: process.execPath, args: [scriptPath, n], owns: [`tests/${n}`] })) }));
-	const prevPath = process.env.GITHUB_EVENT_PATH;
-	const prevName = process.env.GITHUB_EVENT_NAME;
-	delete process.env.GITHUB_EVENT_PATH;
-	delete process.env.GITHUB_EVENT_NAME;
-	try {
-		// hygiene-ignore single-use -- Keep the test-plan result named while asserting its suite and exit status.
-		const result = runTestPlan({ root });
-		assert.deepEqual(readFileSync(logPath, 'utf8').trim().split('\n'), names);
-		assert.deepEqual(result, { passed: names.length, failed: 0, selected: ['shared:linear-history', ...names] });
-	} finally {
-		if (prevPath === undefined) delete process.env.GITHUB_EVENT_PATH;
-		else process.env.GITHUB_EVENT_PATH = prevPath;
-		if (prevName === undefined) delete process.env.GITHUB_EVENT_NAME;
-		else process.env.GITHUB_EVENT_NAME = prevName;
-		rmSync(root, { recursive: true, force: true });
-	}
+// @terra-test-id testing.runner.execution
+test("consumer-defined suites run once each in manifest order and aggregate into one result", () => {
+  const root = fixtureRoot();
+  const logPath = join(root, "runs.log");
+  const scriptPath = join(root, "record.mjs");
+  mkdirSync(join(root, "tests"), { recursive: true });
+  writeFileSync(
+    scriptPath,
+    `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(logPath)}, process.argv[2] + '\\n');\n`,
+  );
+  const names = ["contracts", "unit", "custom"];
+  writeFileSync(
+    join(root, "tests/tests.json"),
+    JSON.stringify({
+      version: 1,
+      suites: names.map((n) => ({
+        name: n,
+        command: process.execPath,
+        args: [scriptPath, n],
+        owns: [`tests/${n}`],
+      })),
+    }),
+  );
+  const prevPath = process.env.GITHUB_EVENT_PATH;
+  const prevName = process.env.GITHUB_EVENT_NAME;
+  delete process.env.GITHUB_EVENT_PATH;
+  delete process.env.GITHUB_EVENT_NAME;
+  try {
+    // hygiene-ignore single-use -- Keep the test-plan result named while asserting its suite and exit status.
+    const result = runTestPlan({ root });
+    assert.deepEqual(readFileSync(logPath, "utf8").trim().split("\n"), names);
+    assert.deepEqual(result, {
+      passed: names.length,
+      failed: 0,
+      selected: ["shared:linear-history", ...names],
+    });
+  } finally {
+    if (prevPath === undefined) delete process.env.GITHUB_EVENT_PATH;
+    else process.env.GITHUB_EVENT_PATH = prevPath;
+    if (prevName === undefined) delete process.env.GITHUB_EVENT_NAME;
+    else process.env.GITHUB_EVENT_NAME = prevName;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('linear-history accepts an ancestor-only pull-request range', () => {

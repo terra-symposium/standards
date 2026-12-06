@@ -28,9 +28,9 @@ export default async function handler(req: Request): Promise<Response> {
 	// hygiene-ignore single-use -- Finish the repository query before starting per-repository permission checks.
 	const rows = await db()`SELECT id, owner, name, private, installation_id FROM repositories WHERE active ORDER BY owner, name`;
 	// hygiene-ignore single-use -- Complete every permission check before constructing the JSON response.
-	const allowed = await Promise.all(rows.map(async r => ((await canReadRepo(user, r as { owner: string; name: string; installation_id: number })) ? r : null)));
+	const allowed = await Promise.all(rows.map(/* @terra-test-source hygiene.repos.permission-filter */ async r => ((await canReadRepo(user, r as { owner: string; name: string; installation_id: number })) ? r : null)));
 	return Response.json(
-		{ user: user.github_login, repositories: allowed.filter(Boolean).map(r => ({ id: r?.id, owner: r?.owner, name: r?.name, private: r?.private })) },
+		{ user: user.github_login, repositories: allowed.filter(Boolean).map(/* @terra-test-source hygiene.repos.response-projection */ r => ({ id: r?.id, owner: r?.owner, name: r?.name, private: r?.private })) },
 		{ headers: { 'Cache-Control': 'private, no-store' } },
 	);
 }

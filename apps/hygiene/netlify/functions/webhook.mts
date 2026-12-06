@@ -26,6 +26,7 @@ HELPERS
  *
  * @return The repository owner's login; throws when no owner can be resolved.
  */
+// @terra-test-source hygiene.webhook.repo-owner
 export function repoOwner(repo: GithubRepo, installationOwner?: string): string {
 	const fullNameOwner = repo.full_name?.split('/');
 	const owner = repo.owner?.login ?? (fullNameOwner?.length === 2 ? fullNameOwner[0] : undefined) ?? installationOwner;
@@ -42,6 +43,7 @@ export function repoOwner(repo: GithubRepo, installationOwner?: string): string 
  *
  * @return `true` only when the supplied signature matches the body digest.
  */
+// @terra-test-source hygiene.webhook.signature
 export function verifySignature(body: string, signature: string, secret: string): boolean {
 	const expected = Buffer.from(`sha256=${createHmac('sha256', secret).update(body).digest('hex')}`);
 	const actual = Buffer.from(signature);
@@ -58,6 +60,7 @@ export function verifySignature(body: string, signature: string, secret: string)
  *
  * @return `true` when the delivery was processed, `false` when an existing claim suppresses it.
  */
+// @terra-test-source hygiene.webhook.accept-delivery
 export async function acceptDelivery(delivery: string | null, claim: () => Promise<boolean>, process: () => Promise<void>, release: () => Promise<void>): Promise<boolean> {
 	if (delivery && !(await claim())) return false;
 	try {
@@ -95,11 +98,13 @@ export default async function handler(req: Request): Promise<Response> {
 	const delivery = req.headers.get('x-github-delivery');
 	await acceptDelivery(
 		delivery,
+		// @terra-test-source hygiene.webhook.claim-callback
 		async () =>
 			(
 				await sql`INSERT INTO deliveries (id) VALUES (${delivery}) ON CONFLICT (id) DO UPDATE SET received_at = now()
       WHERE deliveries.received_at < now() - INTERVAL '15 minutes' RETURNING id`
 			).length > 0,
+		// @terra-test-source hygiene.webhook.process-callback
 		async () => {
 			if (kind === 'installation' || kind === 'installation_repositories') {
 				for (const repo of event.repositories ?? event.repositories_added ?? []) {
@@ -111,6 +116,7 @@ export default async function handler(req: Request): Promise<Response> {
 				if (event.action === 'deleted') await sql`UPDATE repositories SET active = false, updated_at = now() WHERE installation_id = ${installationId}`;
 			}
 		},
+		// @terra-test-source hygiene.webhook.release-callback
 		async () => {
 			await sql`DELETE FROM deliveries WHERE id = ${delivery}`;
 		},

@@ -29,8 +29,8 @@ export default async function handler(req: Request): Promise<Response> {
 		req.headers
 			.get('cookie')
 			?.split(';')
-			.map(p => p.trim())
-			.find(p => p.startsWith('terra_hygiene_state='))
+			.map(/* @terra-test-source hygiene.oauth.callback.cookie-trim */ p => p.trim())
+			.find(/* @terra-test-source hygiene.oauth.callback.state-cookie */ p => p.startsWith('terra_hygiene_state='))
 			?.split('=')[1] ?? '';
 	if (!state || !equalSecret(state, saved)) return new Response('Invalid sign-in state', { status: 400 });
 	const code = url.searchParams.get('code');

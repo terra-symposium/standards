@@ -28,6 +28,7 @@ const SUPPORTED = new Set(['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts',
  *
  * @return The token kinds and original token text.
  */
+// @terra-test-source standards.hygiene.formatting.collapse.tokenize
 function srcTokens(text: string, variant: ts.LanguageVariant): string[] {
 	const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, variant, text);
 	const tokens: string[] = [];
@@ -51,11 +52,13 @@ HELPERS
  *
  * @return Collapsible source span, or `undefined` when the node is unsupported or contains JSX.
  */
+// @terra-test-source standards.hygiene.formatting.collapse.candidate-span
 function candidateSpan(n: ts.Node, src: string): { start: number; end: number } | undefined {
 	if (ts.isObjectLiteralExpression(n)) {
 		let containsJsx = false;
 
-		const findJsx = (c: ts.Node): void => {
+				// @terra-test-source standards.hygiene.formatting.collapse.find-jsx
+const findJsx = (c: ts.Node): void => {
 			if (ts.isJsxElement(c) || ts.isJsxSelfClosingElement(c) || ts.isJsxFragment(c)) {
 				containsJsx = true;
 				return;
@@ -86,6 +89,7 @@ EXPORTS
  *
  * @return `true` when an eligible object or type body was collapsed; otherwise `false`.
  */
+// @terra-test-source standards.hygiene.formatting.collapse.rewrite-file
 export function collapseTypesAndObjects(fileName: string): boolean {
 	// ENVIRONMENT
 	if (!SUPPORTED.has(extname(fileName))) return false;
@@ -103,11 +107,13 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	 *
 	 * @return Collapsed node text, or `undefined` when no safe rewrite is available.
 	 */
-	const collapse = (n: ts.Node, start: number, text: string): string | undefined => {
+		// @terra-test-source standards.hygiene.formatting.collapse.collapse-span
+const collapse = (n: ts.Node, start: number, text: string): string | undefined => {
 		if (!/[\r\n]/.test(text)) return undefined;
 		const protectedRanges: { start: number; end: number }[] = [];
 
-		const protectLiterals = (c: ts.Node): void => {
+				// @terra-test-source standards.hygiene.formatting.collapse.protect-literals
+const protectLiterals = (c: ts.Node): void => {
 			if (
 				ts.isStringLiteral(c) ||
 				ts.isRegularExpressionLiteral(c) ||
@@ -133,7 +139,8 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 		 *
 		 * @return Whether the offset belongs to a string, template, regex, or JSX text span.
 		 */
-		const isProtected = (pos: number): boolean => protectedRanges.some(r => pos >= r.start && pos < r.end);
+				// @terra-test-source standards.hygiene.formatting.collapse.is-protected
+const isProtected = (pos: number): boolean => protectedRanges.some(/* @terra-test-source standards.hygiene.formatting.collapse.range-is-protected */ r => pos >= r.start && pos < r.end);
 		const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, parsed.languageVariant, text);
 		let result = '';
 		let whitespace = false;
@@ -158,7 +165,8 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	};
 
 	// ANALYSE
-	const visit = (n: ts.Node): void => {
+		// @terra-test-source standards.hygiene.formatting.collapse.visit
+const visit = (n: ts.Node): void => {
 		const span = candidateSpan(n, orig);
 		if (span) {
 			const text = collapse(n, span.start, orig.slice(span.start, span.end));
@@ -171,12 +179,13 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	};
 	visit(parsed);
 	if (!edits.length) return false;
-	const n = edits.sort((a, b) => b.start - a.start).reduce((t, e) => `${t.slice(0, e.start)}${e.text}${t.slice(e.end)}`, orig);
+	const n = edits.sort(/* @terra-test-source standards.hygiene.formatting.collapse.sort-edits */ (a, b) => b.start - a.start).reduce(/* @terra-test-source standards.hygiene.formatting.collapse.apply-edit */ (t, e) => `${t.slice(0, e.start)}${e.text}${t.slice(e.end)}`, orig);
 	if (n === orig) return false;
 	if (JSON.stringify(srcTokens(orig, parsed.languageVariant)) !== JSON.stringify(srcTokens(n, parsed.languageVariant))) return false;
-	const diagnostics = (file: typeof parsed): string[] => file.parseDiagnostics.map(d => `${d.code}:${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
+		// @terra-test-source standards.hygiene.formatting.collapse.diagnostics
+const diagnostics = (file: typeof parsed): string[] => file.parseDiagnostics.map(/* @terra-test-source standards.hygiene.formatting.collapse.format-diagnostic */ d => `${d.code}:${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 	const prior = diagnostics(parsed);
-	if (diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, srcKind(fileName)) as typeof parsed).some(m => !prior.includes(m))) return false;
+	if (diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, srcKind(fileName)) as typeof parsed).some(/* @terra-test-source standards.hygiene.formatting.collapse.diagnostic-check */ m => !prior.includes(m))) return false;
 	writeFileSync(fileName, n);
 	return true;
 }

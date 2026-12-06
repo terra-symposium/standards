@@ -1,10 +1,10 @@
-# Hygiene Package Tests
+# Hygiene package tests
 
 ## Overview
 
 This guide helps maintainers find and run tests for Quality.
 
-For validation and pull-request guidance, see the [repository README](../../../README.md).
+## Domains
 
 ## Configuration
 
@@ -14,7 +14,7 @@ For validation and pull-request guidance, see the [repository README](../../../R
 
 `pnpm run test` runs `node --test`. Node discovers the test files recursively under this directory exactly once. The folders below separate checks, transforms, runner behavior, and reports; shared fixture helpers live outside discovery in `support/fixtures.mjs`.
 
-From the Standards repository root, run `pnpm --filter @terra-symposium/hygiene test` to validate Hygiene package tests.
+## Contracts
 
 #### Dead-code output contract
 

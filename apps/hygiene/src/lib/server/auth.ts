@@ -38,6 +38,7 @@ HELPERS
  *
  * @return The lowercase hexadecimal SHA-256 digest.
  */
+// @terra-test-source hygiene.auth.digest
 function digest(val: string): string {
 	return createHash('sha256').update(val).digest('hex');
 }
@@ -49,6 +50,7 @@ function digest(val: string): string {
  *
  * @return The cookie attribute, or an empty string for loopback HTTP.
  */
+// @terra-test-source hygiene.auth.cookie-security
 export function cookieSecurityAttr(origin = process.env.APP_ORIGIN): string {
 	if (!origin) return '; Secure';
 	const { hostname, protocol } = new URL(origin);
@@ -62,6 +64,7 @@ export function cookieSecurityAttr(origin = process.env.APP_ORIGIN): string {
  *
  * @throws {Error} If `SESSION_SECRET` is missing or shorter than 32 characters.
  */
+// @terra-test-source hygiene.auth.key
 function key(): Buffer {
 	const secret = process.env.SESSION_SECRET;
 	if (!secret || secret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters');
@@ -75,6 +78,7 @@ function key(): Buffer {
  *
  * @return A base64url-encoded authenticated ciphertext.
  */
+// @terra-test-source hygiene.auth.encrypt
 function encrypt(val: string): string {
 	const iv = randomBytes(12);
 	const cipher = createCipheriv('aes-256-gcm', key(), iv);
@@ -92,6 +96,7 @@ function encrypt(val: string): string {
  *
  * @throws {Error} If the value is malformed or its authentication tag is invalid.
  */
+// @terra-test-source hygiene.auth.decrypt
 function decrypt(val: string): string {
 	const data = Buffer.from(val, 'base64url');
 	const decipher = createDecipheriv('aes-256-gcm', key(), data.subarray(0, 12));
@@ -110,8 +115,10 @@ function sessionToken(req: Request): string | undefined {
 	return req.headers
 		.get('cookie')
 		?.split(';')
-		.map(p => p.trim())
-		.find(p => p.startsWith(`${COOKIE}=`))
+		.map(		// @terra-test-source hygiene.auth.cookie-trim
+p => p.trim())
+		.find(		// @terra-test-source hygiene.auth.cookie-name-match
+p => p.startsWith(`${COOKIE}=`))
 		?.slice(COOKIE.length + 1);
 }
 
@@ -127,6 +134,7 @@ function sessionToken(req: Request): string | undefined {
  *
  * @return The raw random token to place in the user's cookie.
  */
+// @terra-test-source hygiene.auth.create-session
 export async function createSession(userId: number, login: string, accessToken: string, refreshToken?: string, expiresIn?: number): Promise<string> {
 	const token = randomBytes(32).toString('base64url');
 	await db()`INSERT INTO sessions (token_hash, github_user_id, github_login, access_token_ciphertext, refresh_token_ciphertext, token_expires_at, expires_at) VALUES (${digest(token)}, ${userId}, ${login}, ${encrypt(accessToken)}, ${refreshToken ? encrypt(refreshToken) : null}, ${expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null}, now() + interval '7 days')`;
@@ -142,6 +150,7 @@ export async function createSession(userId: number, login: string, accessToken: 
  *
  * @return A `Set-Cookie` header value.
  */
+// @terra-test-source hygiene.auth.session-cookie
 export function sessionCookie(token: string, maxAge = 604800, origin = process.env.APP_ORIGIN): string {
 	return `${COOKIE}=${token}; Path=/; HttpOnly${cookieSecurityAttr(origin)}; SameSite=Lax; Max-Age=${maxAge}`;
 }
@@ -202,6 +211,7 @@ export async function removeSession(req: Request): Promise<void> {
  *
  * @return Whether GitHub reports the user permission as `admin`.
  */
+// @terra-test-source hygiene.auth.can-read-repo
 export async function canReadRepo(user: Session, repo: { owner: string; name: string }): Promise<boolean> {
 	return repoAdmin(repo.owner, repo.name, user.github_login, user.access_token);
 }
@@ -215,6 +225,7 @@ export async function canReadRepo(user: Session, repo: { owner: string; name: st
  *
  * @return Whether the UTF-8 byte sequences are equal.
  */
+// @terra-test-source hygiene.auth.equal-secret
 export function equalSecret(a: string, b: string): boolean {
 	const left = Buffer.from(a);
 	const right = Buffer.from(b);
