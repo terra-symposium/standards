@@ -16,12 +16,19 @@ const { encloseBrace, exceedsLimit, flatten, reduce } = require('./utils');
  *
  * @return Flattened combinations in source order.
  */
+// @terra-test-source braces.expand.append
 const append = (queue = '', stash = '', enclose = false) => {
 	const result = [];
 	queue = [].concat(queue);
 	stash = [].concat(stash);
 	if (!stash.length) return queue;
-	if (!queue.length) return enclose ? flatten(stash).map(e => `{${e}}`) : stash;
+	if (!queue.length)
+		return enclose
+			? flatten(stash).map(
+					// @terra-test-source braces.expand.append-enclose
+					e => `{${e}}`,
+				)
+			: stash;
 	for (const item of queue) {
 		if (Array.isArray(item)) {
 			for (const val of item) {
@@ -44,7 +51,9 @@ const append = (queue = '', stash = '', enclose = false) => {
  *
  * @return Every expanded alternative in source order.
  */
+// @terra-test-source braces.expand
 const expand = (ast, opts = {}) => {
+	// @terra-test-source braces.expand.walk
 	const walk = (node, parent = {}, rangeLimit = opts.rangeLimit === undefined ? 1000 : opts.rangeLimit) => {
 		node.queue = [];
 		let p = parent;

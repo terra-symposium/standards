@@ -38,6 +38,7 @@ const {
  * @return The root syntax-tree node and its parsed children.
  */
 
+// @terra-test-source braces.parse
 const parse = (input, options = {}) => {
 	if (typeof input !== 'string') throw new TypeError('Expected a string');
 	const opts = options || {};
@@ -56,7 +57,9 @@ const parse = (input, options = {}) => {
 	let val;
 
 	// HELPERS
+	// @terra-test-source braces.parse.advance
 	const advance = () => input[index++];
+	// @terra-test-source braces.parse.push
 	const push = node => {
 		if (node.type === 'text' && prev.type === 'dot') prev.type = 'text';
 		if (prev && prev.type === 'text' && node.type === 'text') {
@@ -79,7 +82,10 @@ const parse = (input, options = {}) => {
 
 		// ESCAPED CHARACTERS
 		if (val === CHAR_BACKSLASH) {
-			push({ type: 'text', value: (options.keepEscaping ? val : '') + advance() });
+			push({
+				type: 'text',
+				value: (options.keepEscaping ? val : '') + advance(),
+			});
 			continue;
 		}
 
@@ -167,7 +173,16 @@ const parse = (input, options = {}) => {
 			}
 			nesting++;
 			depth++;
-			block = push({ type: 'brace', open: true, close: false, dollar: (prev.value && prev.value.slice(-1) === '$') || block.dollar === true, depth, commas: 0, ranges: 0, nodes: [] });
+			block = push({
+				type: 'brace',
+				open: true,
+				close: false,
+				dollar: (prev.value && prev.value.slice(-1) === '$') || block.dollar === true,
+				depth,
+				commas: 0,
+				ranges: 0,
+				nodes: [],
+			});
 			stack.push(block);
 			push({ type: 'open', value: val });
 			continue;
@@ -240,14 +255,17 @@ const parse = (input, options = {}) => {
 	do {
 		block = stack.pop();
 		if (block.type !== 'root') {
-			block.nodes.forEach(n => {
-				if (!n.nodes) {
-					if (n.type === 'open') n.isOpen = true;
-					if (n.type === 'close') n.isClose = true;
-					if (!n.nodes) n.type = 'text';
-					n.invalid = true;
-				}
-			});
+			block.nodes.forEach(
+				// @terra-test-source braces.parse.invalid-node
+				n => {
+					if (!n.nodes) {
+						if (n.type === 'open') n.isOpen = true;
+						if (n.type === 'close') n.isClose = true;
+						if (!n.nodes) n.type = 'text';
+						n.invalid = true;
+					}
+				},
+			);
 
 			// get the location of the block on parent.nodes (block's siblings)
 			const parent = stack[stack.length - 1];

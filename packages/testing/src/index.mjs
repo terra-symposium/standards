@@ -11,6 +11,9 @@ IMPORTS
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { readCoveragePlan, validateCoveragePlan } from './coverage.mjs';
+
+export { readCoveragePlan, validateCoveragePlan };
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -134,7 +137,13 @@ function runLinearHist(root) {
 		console.error('[FAIL] shared:linear-history (event is missing its base or head commit)');
 		return 'failed';
 	}
-	const git = (args, opts = {}) => spawnSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+	const git = (args, opts = {}) =>
+		spawnSync('git', args, {
+			cwd: root,
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'pipe'],
+			...opts,
+		});
 	for (const sha of [base, head]) {
 		if (git(['cat-file', '-e', `${sha}^{commit}`]).status === 0) continue;
 		git(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
@@ -211,6 +220,10 @@ export function validTestPlan(val, root) {
 	if (!val || typeof val !== 'object' || Array.isArray(val)) throw new Error('Test plan must be a JSON object.');
 	const plan = /** @type {Record<string, unknown>} */ (val);
 	if (plan.version !== 1 || !Array.isArray(plan.suites)) throw new Error('Test plan must have version 1 and a suites array.');
+	if (plan.coverage !== undefined) {
+		if (typeof plan.coverage !== 'string' || !plan.coverage.trim()) throw new Error('Test plan coverage must be a repository-relative manifest path.');
+		readCoveragePlan(root, plan.coverage);
+	}
 	const names = new Set();
 	const cmds = new Set();
 	const owners = new Map();
@@ -247,6 +260,8 @@ export function validTestPlan(val, root) {
 	if (omitted.length) throw new Error(`Test files are not owned by any suite: ${omitted.join(', ')}`);
 }
 
+export const validateTestPlan = validTestPlan;
+
 /**
  * Runs the requested suites serially and aggregates failures into one process result.
  *
@@ -273,7 +288,12 @@ export function runTestPlan({ root, manifest, suites: req = [], sharedOnly = fal
 	else skipped++;
 	for (const suite of selected) {
 		console.log(`\n[TEST] ${suite.name}`);
-		const result = spawnSync(suite.command, suite.args ?? [], { cwd: resolve(absoluteRoot, suite.cwd ?? '.'), stdio: 'inherit', shell: process.platform === 'win32', env: process.env });
+		const result = spawnSync(suite.command, suite.args ?? [], {
+			cwd: resolve(absoluteRoot, suite.cwd ?? '.'),
+			stdio: 'inherit',
+			shell: process.platform === 'win32',
+			env: process.env,
+		});
 		if (result.error || result.status !== 0) {
 			failed += 1;
 			console.error(`[FAIL] ${suite.name}${result.error ? `: ${result.error.message}` : ` (exit ${result.status ?? 1})`}`);
@@ -283,5 +303,9 @@ export function runTestPlan({ root, manifest, suites: req = [], sharedOnly = fal
 		}
 	}
 	console.log(`\nTest checks: ${passed} passed, ${failed} failed, ${skipped} skipped`);
-	return { passed, failed, selected: ['shared:linear-history', ...selected.map(({ name: n }) => n)] };
+	return {
+		passed,
+		failed,
+		selected: ['shared:linear-history', ...selected.map(({ name: n }) => n)],
+	};
 }

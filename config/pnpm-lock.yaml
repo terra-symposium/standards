@@ -183,7 +183,11 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  ../packages/testing: {}
+  ../packages/testing:
+    dependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
 
 packages:
   '@alloc/quick-lru@5.3.0':

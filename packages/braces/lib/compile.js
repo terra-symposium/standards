@@ -14,7 +14,9 @@ const { isInvalidBrace, reduce } = require('./utils');
  *
  * @return Regular-expression source for the parsed brace expression.
  */
+// @terra-test-source braces.compile
 const compile = (ast, opts = {}) => {
+	// @terra-test-source braces.compile.walk
 	const walk = (node, parent = {}) => {
 		const invalid = isInvalidBrace(parent) === true || (node.invalid === true && opts.escapeInvalid === true);
 		const prefix = opts.escapeInvalid === true ? '\\' : '';
@@ -30,7 +32,12 @@ const compile = (ast, opts = {}) => {
 		if (node.value) return node.value;
 		if (node.nodes && node.ranges > 0) {
 			const args = reduce(node.nodes);
-			const range = fill(...args, { ...opts, wrap: false, toRegex: true, strictZeros: true });
+			const range = fill(...args, {
+				...opts,
+				wrap: false,
+				toRegex: true,
+				strictZeros: true,
+			});
 			if (range.length !== 0) {
 				return args.length > 1 && range.length > 1 ? `(${range})` : range;
 			}

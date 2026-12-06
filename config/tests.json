@@ -1,5 +1,6 @@
 {
 	"version": 1,
+	"coverage": "config/test-coverage.json",
 	"suites": [
 		{
 			"name": "standards-workspace",

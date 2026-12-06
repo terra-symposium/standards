@@ -1,0 +1,481 @@
+{
+	"version": 1,
+	"sources": [
+		"packages/braces/index.js",
+		"packages/braces/lib/compile.js",
+		"packages/braces/lib/constants.js",
+		"packages/braces/lib/expand.js",
+		"packages/braces/lib/parse.js",
+		"packages/braces/lib/stringify.js",
+		"packages/braces/lib/utils.js",
+		"packages/braces/scripts/build.mjs"
+	],
+	"items": [
+		{
+			"id": "braces.api.compile",
+			"source": "packages/braces/index.js",
+			"kind": "behavior",
+			"functions": ["compile"],
+			"tests": [
+				{
+					"id": "braces.compile.ranges-and-alternatives",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.compile.invalid-escape",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.api.all-entrypoints",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.api.create",
+			"source": "packages/braces/index.js",
+			"kind": "behavior",
+			"functions": ["create"],
+			"tests": [
+				{
+					"id": "braces.api.main-default",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.api.all-entrypoints",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.api.expand",
+			"source": "packages/braces/index.js",
+			"kind": "behavior",
+			"functions": ["expand"],
+			"tests": [
+				{
+					"id": "braces.expand.nested-prefixes",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.empty-alternatives",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.range-limit",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.invalid-pattern",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.api.all-entrypoints",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.api.main",
+			"source": "packages/braces/index.js",
+			"kind": "behavior",
+			"functions": ["braces"],
+			"tests": [
+				{
+					"id": "braces.api.main-default",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.api.parse",
+			"source": "packages/braces/index.js",
+			"kind": "behavior",
+			"functions": ["parse"],
+			"tests": [
+				{
+					"id": "braces.parse.max-depth-boundary",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.parse.max-length-boundary",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.api.all-entrypoints",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.api.stringify",
+			"source": "packages/braces/index.js",
+			"kind": "behavior",
+			"functions": ["stringify"],
+			"tests": [
+				{
+					"id": "braces.stringify.nested-ast",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.stringify.malformed-input",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.api.all-entrypoints",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.compile",
+			"source": "packages/braces/lib/compile.js",
+			"kind": "behavior",
+			"tests": [
+				{
+					"id": "braces.compile.ranges-and-alternatives",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.compile.invalid-escape",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.compile.escaped-delimiter",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.compile.walk",
+			"source": "packages/braces/lib/compile.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "The recursive walker is private and its range, alternative, and invalid-node branches are asserted at the public compile boundary.",
+			"tests": [
+				{
+					"id": "braces.compile.ranges-and-alternatives",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.compile.invalid-escape",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.compile.escaped-delimiter",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.expand",
+			"source": "packages/braces/lib/expand.js",
+			"kind": "behavior",
+			"tests": [
+				{
+					"id": "braces.expand.nested-prefixes",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.empty-alternatives",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.range-limit",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.invalid-pattern",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.expand.append",
+			"source": "packages/braces/lib/expand.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "Prefix and alternative queue combination is asserted through nested expansion outputs and empty-alternative behavior at the public API.",
+			"tests": [
+				{
+					"id": "braces.expand.nested-prefixes",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.empty-alternatives",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.expand.append-enclose",
+			"source": "packages/braces/lib/expand.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "Brace enclosure callback output is exercised through the public nested-alternative expansion contract.",
+			"tests": [
+				{
+					"id": "braces.expand.nested-prefixes",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.expand.walk",
+			"source": "packages/braces/lib/expand.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "The private recursive walker is verified through public nested, range-limit, empty-alternative, and malformed-pattern outcomes.",
+			"tests": [
+				{
+					"id": "braces.expand.nested-prefixes",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.empty-alternatives",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.range-limit",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.expand.invalid-pattern",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.parse",
+			"source": "packages/braces/lib/parse.js",
+			"kind": "behavior",
+			"tests": [
+				{
+					"id": "braces.parse.max-depth-boundary",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.parse.max-length-boundary",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.parse.unclosed-brace",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.parse.advance",
+			"source": "packages/braces/lib/parse.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "The input cursor advances only as part of parsing the asserted depth and malformed-brace behaviors.",
+			"tests": [
+				{
+					"id": "braces.parse.max-depth-boundary",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.parse.invalid-node",
+			"source": "packages/braces/lib/parse.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "The final AST repair callback is exercised by the unclosed-brace assertions for text, open, and invalid flags.",
+			"tests": [
+				{
+					"id": "braces.parse.unclosed-brace",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.parse.push",
+			"source": "packages/braces/lib/parse.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "AST node insertion and parent/previous links are implementation details exercised by parser boundary and malformed-brace assertions.",
+			"tests": [
+				{
+					"id": "braces.parse.unclosed-brace",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.parse.parent-prev-links",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.stringify",
+			"source": "packages/braces/lib/stringify.js",
+			"kind": "behavior",
+			"tests": [
+				{
+					"id": "braces.stringify.nested-ast",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.stringify.malformed-input",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.stringify.node",
+			"source": "packages/braces/lib/stringify.js",
+			"kind": "excluded",
+			"category": "owner-covered",
+			"reason": "The private recursive visitor is observed through exact string and parsed-AST round trips plus malformed-input behavior.",
+			"tests": [
+				{
+					"id": "braces.stringify.nested-ast",
+					"file": "packages/braces/tests/public.test.mjs"
+				},
+				{
+					"id": "braces.stringify.malformed-input",
+					"file": "packages/braces/tests/public.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.is-integer",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "excluded",
+			"functions": ["isInteger"],
+			"category": "owner-covered",
+			"reason": "Range values are validated through the public exceedsLimit behavior.",
+			"tests": [
+				{
+					"id": "braces.utils.exceeds-limit",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.exceeds-limit",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "behavior",
+			"functions": ["exceedsLimit"],
+			"tests": [
+				{
+					"id": "braces.utils.exceeds-limit",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.enclose-brace",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "behavior",
+			"functions": ["encloseBrace"],
+			"tests": [
+				{
+					"id": "braces.utils.enclose-brace",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.invalid-brace",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "behavior",
+			"functions": ["isInvalidBrace"],
+			"tests": [
+				{
+					"id": "braces.utils.invalid-brace",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.open-close",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "behavior",
+			"functions": ["isOpenOrClose"],
+			"tests": [
+				{
+					"id": "braces.utils.open-close",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.reduce",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "behavior",
+			"functions": ["reduce"],
+			"tests": [
+				{
+					"id": "braces.utils.reduce",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.reduce-node",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "excluded",
+			"functions": ["<anonymous>"],
+			"category": "owner-covered",
+			"reason": "The reducer callback is asserted through the resulting text list and in-place range normalization.",
+			"tests": [
+				{
+					"id": "braces.utils.reduce",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.flatten",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "behavior",
+			"functions": ["flatten"],
+			"tests": [
+				{
+					"id": "braces.utils.flatten",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.utils.flatten-array",
+			"source": "packages/braces/lib/utils.js",
+			"kind": "excluded",
+			"functions": ["<anonymous>"],
+			"category": "owner-covered",
+			"reason": "Recursive array traversal is asserted through the flattened output.",
+			"tests": [
+				{
+					"id": "braces.utils.flatten",
+					"file": "packages/braces/tests/utils.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.build.js-files",
+			"source": "packages/braces/scripts/build.mjs",
+			"kind": "behavior",
+			"functions": ["<anonymous>"],
+			"tests": [
+				{
+					"id": "braces.build.syntax-check",
+					"file": "packages/braces/tests/build.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.build.lib-paths",
+			"source": "packages/braces/scripts/build.mjs",
+			"kind": "behavior",
+			"functions": ["<anonymous>"],
+			"tests": [
+				{
+					"id": "braces.build.syntax-check",
+					"file": "packages/braces/tests/build.test.mjs"
+				}
+			]
+		}
+	]
+}
