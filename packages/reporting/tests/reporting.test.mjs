@@ -910,7 +910,8 @@ test("aggregates shared screenshot runs across viewport subprocesses and restart
     await writeVariedScreenshot(sharp, screenshot);
     const outputRoot = path.join(root, "visual");
     const evidenceDir = path.join(outputRoot, "screenshots");
-    const latestArtifacts = async () => fs.readdir(await latestRunDir(outputRoot));
+    const latestArtifacts = async () =>
+      fs.readdir(await latestRunDir(outputRoot));
     const makeTest = (id, viewport) => ({
       id,
       location: { file: path.join(root, "tests", "responsive.spec.ts") },
@@ -1247,7 +1248,13 @@ test("writes neutral spreadsheet and slideshow artifacts", async () => {
   assert.doesNotMatch(spreadsheetProps, POWERPOINT_EXCEL_TERRA_REGEX);
   assert.deepEqual(
     workbook.worksheets.map((s) => s.name),
-    ["Summary", "example.spec.ts", "interrupted.spec.ts", "Projects", "Run diagnostics"],
+    [
+      "Summary",
+      "example.spec.ts",
+      "interrupted.spec.ts",
+      "Projects",
+      "Run diagnostics",
+    ],
   );
   assert.deepEqual(
     [
@@ -1282,9 +1289,13 @@ test("writes neutral spreadsheet and slideshow artifacts", async () => {
   });
   const nestedWorkbook = new ExcelJS.Workbook();
   await nestedWorkbook.xlsx.readFile(nestedReport);
-  assert.equal(nestedWorkbook.worksheets[1].name, "tests_actions_registry.test.mjs");
   assert.equal(
-    nestedWorkbook.getWorksheet("tests_actions_registry.test.mjs").getCell("A2").value,
+    nestedWorkbook.worksheets[1].name,
+    "tests_actions_registry.test.mjs",
+  );
+  assert.equal(
+    nestedWorkbook.getWorksheet("tests_actions_registry.test.mjs").getCell("A2")
+      .value,
     "root-example",
   );
   const responsive = path.join(root, "responsive.pptx");
@@ -1332,7 +1343,10 @@ test("writes neutral spreadsheet and slideshow artifacts", async () => {
     emptySlideshow,
     "ppt/slides/slide1.xml",
   ]);
-  assert.match(emptyNotes, /No browser test results were collected in this run/);
+  assert.match(
+    emptyNotes,
+    /No browser test results were collected in this run/,
+  );
 });
 
 // @terra-test-id standards.reporting.neutralize-application-metadata.missing-app-properties
@@ -1438,7 +1452,10 @@ test("writes responsive screenshot-only slides", async () => {
       );
     }
     assert.equal(await reporter.onEnd(), undefined);
-    const reporterSlides = path.join(await latestRunDir(path.join(root, "reporter")), "report.pptx");
+    const reporterSlides = path.join(
+      await latestRunDir(path.join(root, "reporter")),
+      "report.pptx",
+    );
     const { stdout: reporterSlide } = await execFileAsync("unzip", [
       "-p",
       reporterSlides,
@@ -1553,7 +1570,10 @@ test("records missing visual attachments in workbook diagnostics", async () => {
     const { default: ExcelJS } = await import("exceljs");
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(path.join(runDir, "report.xlsx"));
-    assert.equal(workbook.getWorksheet("route.spec.ts").getCell("F2").value, "passed");
+    assert.equal(
+      workbook.getWorksheet("route.spec.ts").getCell("F2").value,
+      "passed",
+    );
     assert.match(
       String(workbook.getWorksheet("Run diagnostics").getCell("B2").value),
       /Missing screenshot attachment visual-capture-00001/,
@@ -1761,8 +1781,14 @@ test("reports load timing details and fails only when enabled budgets are exceed
   assert.equal(workbook.getWorksheet("Summary").getCell("H2").value, 1);
   assert.equal(workbook.getWorksheet("Summary").getCell("I2").value, 1);
   assert.equal(workbook.getWorksheet("Summary").getCell("J2").value, 1);
-  assert.equal(workbook.getWorksheet("example.spec.ts").getCell("G2").value, "fail");
-  assert.equal(workbook.getWorksheet("tests_import.test.mjs").getCell("G2").value, "pass");
+  assert.equal(
+    workbook.getWorksheet("example.spec.ts").getCell("G2").value,
+    "fail",
+  );
+  assert.equal(
+    workbook.getWorksheet("tests_import.test.mjs").getCell("G2").value,
+    "pass",
+  );
   assert.equal(
     workbook.getWorksheet("Load timings").getCell("F4").value,
     "bulk import",

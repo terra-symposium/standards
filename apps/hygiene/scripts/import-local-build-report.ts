@@ -1,30 +1,53 @@
 /** Imports test and Quality results from a verified local checkout. */
-import { basename, join, resolve } from 'node:path';
-import { db } from '../src/lib/server/db.js';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { ingestBuildReport } from '../src/lib/server/ingest.js';
-import { parseBuildReport } from '../src/lib/server/history.js';
-import { tmpdir } from 'node:os';
-import { git, opt, optionalOpt, resRevision, validImportTgt } from './local-import-utils.js';
-import type { db as Db } from '../src/lib/server/db.js';
-import type { ingestBuildReport as Ingest } from '../src/lib/server/ingest.js';
+import { basename, join, resolve } from "node:path";
+import { db } from "../src/lib/server/db.js";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { ingestBuildReport } from "../src/lib/server/ingest.js";
+import { parseBuildReport } from "../src/lib/server/history.js";
+import { tmpdir } from "node:os";
+import {
+  git,
+  opt,
+  optionalOpt,
+  resRevision,
+  validImportTgt,
+} from "./local-import-utils.js";
+import type { db as Db } from "../src/lib/server/db.js";
+import type { ingestBuildReport as Ingest } from "../src/lib/server/ingest.js";
 
 type SpawnResult = ReturnType<typeof spawnSync>;
 type Overrides = {
-	db?: typeof Db;
-	run?: (cmd: string, args: string[], cwd: string) => number;
-	ingest?: typeof Ingest;
-	localEnvPath?: string;
-	log?: (message: string) => void;
+  db?: typeof Db;
+  run?: (cmd: string, args: string[], cwd: string) => number;
+  ingest?: typeof Ingest;
+  localEnvPath?: string;
+  log?: (message: string) => void;
 };
 
 // @terra-test-source hygiene.import-local-build-report.run
-export function run(cmd: string, args: string[], cwd: string, spawn: typeof spawnSync = spawnSync): number {
-	const result = spawn(cmd, args, { cwd, stdio: 'ignore', env: { ...process.env, CI: 'true' } });
-	if (result.error) throw result.error;
-	return result.status ?? 1;
+export function run(
+  cmd: string,
+  args: string[],
+  cwd: string,
+  spawn: typeof spawnSync = spawnSync,
+): number {
+  const result = spawn(cmd, args, {
+    cwd,
+    stdio: "ignore",
+    env: { ...process.env, CI: "true" },
+  });
+  if (result.error) throw result.error;
+  return result.status ?? 1;
 }
 // hygiene-ignore single-use -- Keep the documented import workflow as a named script entry point.
 /**
@@ -140,8 +163,11 @@ async function main(): Promise<void> {
 
 // @terra-test-source hygiene.import-local-build-report.cli-error
 export function handleCliError(error: unknown): void {
-	console.error(error instanceof Error ? error.message : 'Local report import failed.');
-	process.exitCode = 1;
+  console.error(
+    error instanceof Error ? error.message : "Local report import failed.",
+  );
+  process.exitCode = 1;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void main().catch(handleCliError);
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
+  void main().catch(handleCliError);

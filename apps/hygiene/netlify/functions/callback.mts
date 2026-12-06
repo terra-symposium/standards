@@ -8,7 +8,11 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { createSession as defaultCreateSession, equalSecret as defaultEqualSecret, sessionCookie as defaultSessionCookie } from '../../src/lib/server/auth.js';
+import {
+  createSession as defaultCreateSession,
+  equalSecret as defaultEqualSecret,
+  sessionCookie as defaultSessionCookie,
+} from "../../src/lib/server/auth.js";
 
 /*//////////////////////////////////////////////////
 HELPERS

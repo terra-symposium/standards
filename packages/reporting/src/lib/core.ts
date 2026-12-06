@@ -20,7 +20,7 @@ export type LoadGrade = (typeof LOAD_GRADES)[number];
 /**
  * Kind of work timed by the load reporter.
  */
-export type LoadMeasurementKind = 'test' | 'page' | 'operation';
+export type LoadMeasurementKind = "test" | "page" | "operation";
 
 /**
  * Warning and hard-failure thresholds for one measured item, in milliseconds.
@@ -35,66 +35,82 @@ export type LoadBudgetOverride = Partial<LoadBudget>;
 /**
  * Input measurement accepted from a fixture or a supplemental test runner.
  */
-export type LoadMeasurementInput = { name: string; kind: LoadMeasurementKind; durationMs: number; budget?: LoadBudgetOverride };
+export type LoadMeasurementInput = {
+  name: string;
+  kind: LoadMeasurementKind;
+  durationMs: number;
+  budget?: LoadBudgetOverride;
+};
 
 /**
  * Normalized timing measurement rendered in report artifacts.
  */
-export type LoadMeasurement = LoadMeasurementInput & { budget: LoadBudget; grade: LoadGrade };
+export type LoadMeasurement = LoadMeasurementInput & {
+  budget: LoadBudget;
+  grade: LoadGrade;
+};
 
 /**
  * Optional repo-level load testing settings read from hygiene.json.
  */
-export type LoadTestingCfg = { enabled?: boolean; defaultBudget?: LoadBudgetOverride; testBudgets?: Record<string, LoadBudgetOverride>; operationBudgets?: Record<string, LoadBudgetOverride> };
+export type LoadTestingCfg = {
+  enabled?: boolean;
+  defaultBudget?: LoadBudgetOverride;
+  testBudgets?: Record<string, LoadBudgetOverride>;
+  operationBudgets?: Record<string, LoadBudgetOverride>;
+};
 
 /**
  * A completed or interrupted test result independent of a test framework's internal types.
  * Screenshot paths are resolved before the result is passed to artifact writers.
  */
 export type VisualResult = {
-	browserErrors: string;
-	duration: number;
-	error: string;
-	file: string;
-	groups: string;
-	project: string;
-	retry: number;
-	screenshot: string;
-	status: VisualStatus;
-	terminalErrors: string;
-	title: string;
-	visual: string;
-	viewport: string;
-	viewportSize: string;
-	/**
-	 * Timings collected for this test; absent for legacy/direct writer inputs.
-	 */
-	loadMeasurements?: readonly LoadMeasurement[];
-	/**
-	 * Stable repo-relative key used to match per-test load budgets.
-	 */
-	loadTestId?: string;
+  browserErrors: string;
+  duration: number;
+  error: string;
+  file: string;
+  groups: string;
+  project: string;
+  retry: number;
+  screenshot: string;
+  status: VisualStatus;
+  terminalErrors: string;
+  title: string;
+  visual: string;
+  viewport: string;
+  viewportSize: string;
+  /**
+   * Timings collected for this test; absent for legacy/direct writer inputs.
+   */
+  loadMeasurements?: readonly LoadMeasurement[];
+  /**
+   * Stable repo-relative key used to match per-test load budgets.
+   */
+  loadTestId?: string;
 };
 
 /**
  * Playwright project files used to populate the project summary sheet.
  */
-export type ProjectDefinition = { name: string; configuredFiles: readonly string[] };
+export type ProjectDefinition = {
+  name: string;
+  configuredFiles: readonly string[];
+};
 
 /**
  * All normalized evidence and run-level diagnostics for one report directory.
  */
 export type ReportRun = {
-	results: readonly VisualResult[];
-	runDiagnostics: readonly string[];
-	featureFiles: readonly string[];
-	projects: readonly ProjectDefinition[];
-	/**
-	 * Whether the reporter should render load timing sections, including an empty summary.
-	 */
-	loadTestingEnabled?: boolean;
-	/** Internal machine state embedded in a hidden workbook sheet. */
-	workspaceState?: unknown;
+  results: readonly VisualResult[];
+  runDiagnostics: readonly string[];
+  featureFiles: readonly string[];
+  projects: readonly ProjectDefinition[];
+  /**
+   * Whether the reporter should render load timing sections, including an empty summary.
+   */
+  loadTestingEnabled?: boolean;
+  /** Internal machine state embedded in a hidden workbook sheet. */
+  workspaceState?: unknown;
 };
 
 /*//////////////////////////////////////////////////
@@ -123,7 +139,10 @@ HELPERS
  * @return A supported reporting status, defaulting to `failed` for unknown values.
  */
 // @terra-test-source reporting.core.norm-visual-status
-export const normVisualStatus = (val: string): VisualStatus => (VISUAL_STATUSES.includes(val as VisualStatus) ? (val as VisualStatus) : 'failed');
+export const normVisualStatus = (val: string): VisualStatus =>
+  VISUAL_STATUSES.includes(val as VisualStatus)
+    ? (val as VisualStatus)
+    : "failed";
 
 /**
  * Converts internal status casing into the label shown in artifacts.
@@ -133,7 +152,8 @@ export const normVisualStatus = (val: string): VisualStatus => (VISUAL_STATUSES.
  * @return The human-readable artifact label.
  */
 // @terra-test-source reporting.core.status-label
-export const statusLabel = (status: VisualStatus): string => (status === 'timedOut' ? 'timed out' : status);
+export const statusLabel = (status: VisualStatus): string =>
+  status === "timedOut" ? "timed out" : status;
 
 /**
  * Counts newline-delimited diagnostic messages while treating an empty value as zero.
@@ -143,7 +163,8 @@ export const statusLabel = (status: VisualStatus): string => (status === 'timedO
  * @return The number of non-empty diagnostic lines.
  */
 // @terra-test-source reporting.core.diagnostic-count
-export const diagnosticCount = (val: string): number => (val ? val.split('\n').filter(Boolean).length : 0);
+export const diagnosticCount = (val: string): number =>
+  val ? val.split("\n").filter(Boolean).length : 0;
 
 /**
  * Returns one count for every supported status, including statuses absent from the run.
@@ -153,11 +174,17 @@ export const diagnosticCount = (val: string): number => (val ? val.split('\n').f
  * @return A complete status-to-count map.
  */
 // @terra-test-source reporting.core.status-counts
-export const statusCounts = (results: readonly VisualResult[]): Record<VisualStatus, number> => {
-	const counts = Object.fromEntries(VISUAL_STATUSES.map(	// @terra-test-source reporting.core.status-counts.initialize-status
-s => [s, 0])) as Record<VisualStatus, number>;
-	for (const result of results) counts[result.status] += 1;
-	return counts;
+export const statusCounts = (
+  results: readonly VisualResult[],
+): Record<VisualStatus, number> => {
+  const counts = Object.fromEntries(
+    VISUAL_STATUSES.map(
+      // @terra-test-source reporting.core.status-counts.initialize-status
+      (s) => [s, 0],
+    ),
+  ) as Record<VisualStatus, number>;
+  for (const result of results) counts[result.status] += 1;
+  return counts;
 };
 
 /**
@@ -169,16 +196,29 @@ s => [s, 0])) as Record<VisualStatus, number>;
  */
 // @terra-test-source reporting.core.ordered-files
 export const orderedFiles = (run: ReportRun): string[] => [
-	...new Set(run.featureFiles.filter(	// @terra-test-source reporting.core.ordered-files.configured
-f => run.results.some(	// @terra-test-source reporting.core.ordered-files.present
-r => r.file === f))),
-	...run.results
-		.map(		// @terra-test-source reporting.core.ordered-files.result-file
-r => r.file)
-		.filter(		// @terra-test-source reporting.core.ordered-files.unconfigured
-f => !run.featureFiles.includes(f))
-		.filter(		// @terra-test-source reporting.core.ordered-files.unique
-(f, i, v) => v.indexOf(f) === i),
+  ...new Set(
+    run.featureFiles.filter(
+      // @terra-test-source reporting.core.ordered-files.configured
+      (f) =>
+        run.results.some(
+          // @terra-test-source reporting.core.ordered-files.present
+          (r) => r.file === f,
+        ),
+    ),
+  ),
+  ...run.results
+    .map(
+      // @terra-test-source reporting.core.ordered-files.result-file
+      (r) => r.file,
+    )
+    .filter(
+      // @terra-test-source reporting.core.ordered-files.unconfigured
+      (f) => !run.featureFiles.includes(f),
+    )
+    .filter(
+      // @terra-test-source reporting.core.ordered-files.unique
+      (f, i, v) => v.indexOf(f) === i,
+    ),
 ];
 
 /**
@@ -190,5 +230,8 @@ f => !run.featureFiles.includes(f))
  * @return Results associated with the requested feature file.
  */
 // @terra-test-source reporting.core.results-for-file
-export const resultsForFile = (run: ReportRun, file: string): VisualResult[] => run.results.filter(// @terra-test-source reporting.core.results-for-file.match
-r => r.file === file);
+export const resultsForFile = (run: ReportRun, file: string): VisualResult[] =>
+  run.results.filter(
+    // @terra-test-source reporting.core.results-for-file.match
+    (r) => r.file === file,
+  );

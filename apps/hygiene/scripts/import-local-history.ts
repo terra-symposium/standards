@@ -11,11 +11,11 @@ import type { HistoryReport } from '../src/lib/server/history.js';
 import type { db as Db } from '../src/lib/server/db.js';
 
 type Overrides = {
-	db?: typeof Db;
-	createReport?: typeof createHistoryReport;
-	ingest?: typeof ingestHistoryReport;
-	localEnvPath?: string;
-	log?: (message: string) => void;
+  db?: typeof Db;
+  createReport?: typeof createHistoryReport;
+  ingest?: typeof ingestHistoryReport;
+  localEnvPath?: string;
+  log?: (message: string) => void;
 };
 
 // @terra-test-source hygiene.import-local-history.main
@@ -48,8 +48,11 @@ export async function main(args: string[] = process.argv.slice(2), overrides: Ov
 
 // @terra-test-source hygiene.import-local-history.cli-error
 export function handleCliError(error: unknown): void {
-	console.error(error instanceof Error ? error.message : 'Local history import failed.');
-	process.exitCode = 1;
+  console.error(
+    error instanceof Error ? error.message : "Local history import failed.",
+  );
+  process.exitCode = 1;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void main().catch(handleCliError);
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
+  void main().catch(handleCliError);
