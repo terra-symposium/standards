@@ -1,4 +1,7 @@
-# Issue completion
+---
+title: "Issue completion"
+description: "Use after an issue audit to implement issues that are ready for agentic work."
+---
 
 Use after an issue audit to implement issues that are ready for agentic work.
 

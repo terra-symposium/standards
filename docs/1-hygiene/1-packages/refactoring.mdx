@@ -99,12 +99,12 @@ const findings = objectForwardingFindings(loadQualityConfig());
 
 | Check | Configuration | Finding | Fix mode | Read-only mode |
 | --- | --- | --- | --- | --- |
-| Object forwarding | <code>enabledChecks.forward</code>; <code>autofix.forward</code>. | Three or more exact forwarded properties from the same source. | Removes exact redundant fields after an existing spread. | Reports without writes. |
+| Object forwarding | <code>enabledChecks.forward</code>; <code>autofix.forward</code>. | Exact duplicate properties after a spread, plus complete type-safe JSX prop projections from one source. | Removes duplicate props and replaces complete JSX projections with a spread when the source has no unrelated properties. | Reports without writes. |
 | Single-use declarations | <code>enabledChecks.dead-code</code>; <code>autofix.dead-code</code>. | Eligible declarations with one in-scope consumer. | May inline syntax-checked declarations and clean generated grouping comments. | Reports without writes. |
 | Private unused functions | <code>enabledChecks.dead-code</code>. | Private functions not found reachable by static analysis. | No automatic removal. | Reports without writes. |
 
-=== [Agent workflow: `quality/SKILL.md`]
+=== [Agent workflow: Hygiene skill]
 
-Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
 
 ===

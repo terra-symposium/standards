@@ -18,25 +18,27 @@ description: Analyze performance, repeated classes, regular expressions, and Tai
 - Performance suggestions are not benchmark results.
 - It does not rewrite loops or make cross-file design decisions automatically.
 
-:::example[Before and after: Extract repeated class strings]
+:::example[Before and after: Deduplicate a regular expression]
 
 Change type: Automatic fix when safe.
 
 **Before**
 
 ```tsx
-<div className="flex items-center gap-2" />
-<div className="flex items-center gap-2" />
+const firstName = /^[a-z]+$/;
+const secondName = /^[a-z]+$/;
 ```
 
 **After**
 
 ```tsx
-const CLASSES = { compact: "flex items-center gap-2" };
+const NAME_PATTERN = /^[a-z]+$/;
 
-<div className={CLASSES.compact} />
-<div className={CLASSES.compact} />
+const firstName = NAME_PATTERN;
+const secondName = NAME_PATTERN;
 ```
+
+Repeated class strings can be reported by this check, but shared-component styling belongs in the component's `variant`, `size`, or defaults. Do not extract a private class map to bypass that API.
 
 :::
 
@@ -105,8 +107,8 @@ const findings = repeatedClassFindings(loadQualityConfig());
 | Tailwind canonical | <code>enabledChecks.tailwind-canonical</code>; <code>autofix.tailwindCanonical</code>. | Classes checked by installed design system. | Applies exact replacements when available. | Reports without writes. |
 | UI patterns | <code>enabledChecks.ui-patterns</code>; <code>uiPatterns.forbidden</code>. | Advisory findings with a shared Terra Styling recommendation. | No fixer. | Read-only; non-blocking. |
 
-=== [Agent workflow: `quality/SKILL.md`]
+=== [Agent workflow: Hygiene skill]
 
-Use the [canonical `quality/SKILL.md`](/1-hygiene/additional-skills/quality/) for agent-led work on this capability.
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
 
 ===

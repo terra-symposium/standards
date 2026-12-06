@@ -1,4 +1,7 @@
-# Repository file and script audit guide
+---
+title: "Repository file and script audit guide"
+description: "Treat every file as a cost that must justify its existence."
+---
 
 Treat every file as a cost that must justify its existence. A file stays only when it has one identifiable owner, one active purpose, and one canonical location. When asked to run this skill, make the clear moves, merges, and deletions; do not stop at recommendations. Work read-only only when the user explicitly asks for a report.
 
@@ -68,7 +71,7 @@ Do not retain misplaced files merely to avoid editing references. Move each impl
 
 - Inventory `package.json` `scripts` and `bin` entries, shell/Node/Python scripts, SQL files, generators, one-off tools, hooks, and commands embedded in CI or deployment configuration. Record each entry's owner, exact invocation path, and lifecycle.
 - Build the invocation graph before deleting anything. Follow package-script aliases, workspace commands, imports and child-process calls, `pre*`/`post*` lifecycle hooks, Git hooks, CI workflows, deployment/scheduler config, docs/runbooks, tool-specific discovery globs, and generated indexes. Check dynamic command construction where names or paths are assembled at runtime.
-- Treat repository agent skills and playbooks (for example `docs/1-hygiene/additional-skills/**/SKILL.md`, `docs/4-reporting/skills/**/SKILL.md`, or `.agents/skills/**/SKILL.md`) as executable operator workflows. Follow every script path, output-format fallback, and dynamically assembled command they describe or invoke; a call hidden in a skill is a real caller even when ordinary source import searches find none.
+- Treat repository agent skills and playbooks (for example `docs/1-hygiene/2-additional-skills/**/SKILL.md`, `docs/4-reporting/skills/**/SKILL.md`, or `.agents/skills/**/SKILL.md`) as executable operator workflows. Follow every script path, output-format fallback, and dynamically assembled command they describe or invoke; a call hidden in a skill is a real caller even when ordinary source import searches find none.
 - Record each script's exact path, owner, caller/discovery mechanism, lifecycle, disposition, and evidence. For each migration also record the runner, ledger/checksum behavior, and baseline or replay role.
 - A script's presence in a manifest or generated inventory does not prove that it is needed. Keep a script only when an executable caller, framework discovery rule, or documented operator/recovery role owns it. A hypothetical external caller is not evidence and does not block removal; only a verifiable supported contract does. If no owner exists after the full search, delete the script and its dead package alias, wrapper, docs, inventory, or generated reference.
 - A test that imports a removed or missing symbol is not sufficient evidence to restore the implementation. Trace the behavior to current runtime callers or an explicit supported contract; if neither exists, remove or rewrite the stale test and its fixture along with the orphan.
