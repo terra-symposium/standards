@@ -17,7 +17,7 @@ import { diagnosticCount, normVisualStatus } from './core.js';
 import { gradeLoadMeasurement, loadGradeCounts, loadTestId, readLoadTestingCfg, timeLoadOp, validLoadBudgetOverride } from './load-testing.js';
 import { test as base } from '@playwright/test';
 import { writeScreenshotSlideshowFromDir, writeSlideshow } from './slideshow.js';
-import { writeSpreadsheet } from './spreadsheet.js';
+import { readWorkspaceState, writeSpreadsheet } from './spreadsheet.js';
 
 // DATA
 import { VISUAL_VIEWPORTS } from './viewports.js';
@@ -625,7 +625,7 @@ const redactEvidence = (val: unknown): string => {
  * Creates the reusable Playwright reporter with application-specific output configuration.
  */
 export default class ProgressReporter {
-	private readonly options: Required<Pick<ReportingOpts, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile' | 'screenshotsDirectory'>> &
+	private readonly options: Required<Pick<ReportingOpts, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile' | 'screenshotsDirectory' | 'playwrightOutputDir'>> &
 		Pick<ReportingOpts, 'supplementalResultsFile'> & { loadTesting: ReturnType<typeof readLoadTestingCfg>; screenshotOnlySlideshow: boolean };
 	private readonly results: VisualResult[] = [];
 	private readonly screenshotCaptures: ScreenshotCapture[] = [];
@@ -644,12 +644,16 @@ export default class ProgressReporter {
 	 * @param opts Application-specific reporter configuration.
 	 */
 	constructor(opts: ReportingOpts = {}) {
+		const outputRoot = opts.outputRoot || 'tests/results';
+		const canonicalRoot = path.basename(path.resolve(outputRoot)) === 'results' && path.basename(path.dirname(path.resolve(outputRoot))) === 'tests';
+		const runFolder = this.screenshotRunId.replace(/[^a-zA-Z0-9_-]/g, '-');
 		this.options = {
 			featureFiles: opts.featureFiles || [],
 			projects: opts.projects || [],
 			viewportCatalog: opts.viewportCatalog || VISUAL_VIEWPORTS,
-			outputRoot: opts.outputRoot || 'tests/results/visual',
-			screenshotsDirectory: opts.screenshotsDirectory || path.join(opts.outputRoot || 'tests/results/visual', 'screenshots'),
+			outputRoot,
+			playwrightOutputDir: opts.playwrightOutputDir || (canonicalRoot ? path.join(path.dirname(path.resolve(outputRoot)), '.staging', 'playwright-output') : path.join(outputRoot, 'playwright-output')),
+			screenshotsDirectory: opts.screenshotsDirectory || (canonicalRoot ? path.join(path.dirname(path.resolve(outputRoot)), '.staging', 'reporting', runFolder, 'screenshots') : path.join(outputRoot, 'screenshots')),
 			reportFile: opts.reportFile || 'report.xlsx',
 			slideshowFile: opts.slideshowFile || 'report.pptx',
 			supplementalResultsFile: opts.supplementalResultsFile,
@@ -749,6 +753,123 @@ export default class ProgressReporter {
 	}
 
 	/**
+	 * Merges this collection into the repository's durable workbook and deck.
+	 * Screenshots remain embedded in the workbook ledger so later partial runs can
+	 * rebuild the complete deck without retaining image or timestamped report files.
+	 */
+	private async writeCanonicalArtifacts(results: VisualResult[]): Promise<void> {
+		const outputRoot = path.resolve(this.options.outputRoot);
+		const workbook = path.join(outputRoot, this.options.reportFile);
+		const slideshow = path.join(outputRoot, this.options.slideshowFile);
+		const staging = path.join(path.dirname(outputRoot), '.staging', `reporting-${process.pid}-${randomUUID()}`);
+		const previousRaw = await readWorkspaceState(workbook);
+		const previous = previousRaw && typeof previousRaw === 'object' ? previousRaw as Partial<ReporterWorkspaceState> : {};
+		const resultMap = new Map((Array.isArray(previous.results) ? previous.results : []).filter((item): item is VisualResult => !!item && typeof item === 'object').map(result => [reportResultKey(result), { ...result, screenshot: '' }]));
+		const imageData = { ...(previous.screenshotData && typeof previous.screenshotData === 'object' ? previous.screenshotData : {}) };
+		for (const result of results) {
+			const key = reportResultKey(result);
+			const saved = { ...result, screenshot: '' };
+			if (result.screenshot && fs.existsSync(result.screenshot)) {
+				imageData[key] = fs.readFileSync(result.screenshot).toString('base64');
+				saved.visual = 'Embedded';
+			} else delete imageData[key];
+			resultMap.set(key, saved);
+		}
+
+		const captures = new Map<string, StoredScreenshotCapture>();
+		for (const capture of Array.isArray(previous.captures) ? previous.captures : [])
+			if (capture && typeof capture === 'object' && typeof capture.screenshotData === 'string') captures.set(reportCaptureKey(capture), capture);
+		for (const testId of this.completedTests) {
+			const test = this.expectedTests.get(testId);
+			if (!test) continue;
+			const configuredProject = test.parent.project()?.name || test.titlePath().find(v => v.startsWith('root-')) || 'unknown';
+			const group = screenshotTestGroup(test, configuredProject, this.options.viewportCatalog);
+			const viewport = projectViewportName(configuredProject, this.options.viewportCatalog);
+			for (const [key, capture] of captures)
+				if (capture.group.startsWith(`${group}\u0000`) && capture.viewport === viewport) captures.delete(key);
+		}
+		for (const capture of this.screenshotCaptures) {
+			if (!capture.screenshot || !fs.existsSync(capture.screenshot)) continue;
+			const { screenshot, ...metadata } = capture;
+			captures.set(reportCaptureKey(capture), { ...metadata, screenshotData: fs.readFileSync(screenshot).toString('base64') });
+		}
+
+		const currentFeatureFiles = [...new Set([...this.options.featureFiles, ...results.map(result => result.file)])];
+		const featureFiles = [...new Set([...(Array.isArray(previous.featureFiles) ? previous.featureFiles : []), ...currentFeatureFiles])].sort();
+		const projectMap = new Map<string, Set<string>>();
+		for (const project of [...(Array.isArray(previous.projects) ? previous.projects : []), ...this.options.projects]) {
+			const files = projectMap.get(project.name) || new Set<string>();
+			for (const file of project.configuredFiles) files.add(file);
+			projectMap.set(project.name, files);
+		}
+		const projects = [...projectMap].map(([name, files]) => ({ name, configuredFiles: [...files].sort() }));
+		const runDiagnostics = [...new Set([...(Array.isArray(previous.runDiagnostics) ? previous.runDiagnostics : []), ...this.runDiagnostics.map(redactEvidence)])];
+		const storedResults = [...resultMap.values()];
+		const storedCaptures = [...captures.values()];
+		const workspaceState: ReporterWorkspaceState = { version: 1, results: storedResults, screenshotData: imageData, captures: storedCaptures, featureFiles, projects, runDiagnostics };
+		fs.mkdirSync(staging, { recursive: true });
+		const materialize = (data: string, name: string): string => {
+			const file = path.join(staging, name);
+			fs.writeFileSync(file, Buffer.from(data, 'base64'));
+			return file;
+		};
+		const reportResults = storedResults.map(result => {
+			const key = reportResultKey(result);
+			const data = imageData[key];
+			return data ? { ...result, screenshot: materialize(data, `row-${createHash('sha256').update(key).digest('hex')}.png`) } : result;
+		});
+		const captureDir = path.join(staging, 'captures');
+		fs.mkdirSync(captureDir, { recursive: true });
+		const canonicalRunId = 'canonical';
+		const expectedCaptureGroups = new Map<string, Set<string>>();
+		for (const [index, stored] of storedCaptures.entries()) {
+			const screenshot = materialize(stored.screenshotData, `capture-${index}.png`);
+			const { screenshotData: _screenshotData, ...metadata } = stored;
+			persistScreenshotCapture(captureDir, { ...metadata, screenshot, runId: canonicalRunId });
+			const captureGroup = stored.group.slice(0, stored.group.lastIndexOf('\u0000'));
+			const viewports = expectedCaptureGroups.get(captureGroup) || new Set<string>();
+			viewports.add(stored.viewport);
+			expectedCaptureGroups.set(captureGroup, viewports);
+		}
+		writeScreenshotRun(captureDir, {
+			runId: canonicalRunId,
+			startedAt: new Date().toISOString(),
+			expectedTestCount: storedResults.length,
+			completedTestCount: storedResults.length,
+			expectedTestIds: [...resultMap.keys()].sort(),
+			completedTestIds: [...resultMap.keys()].sort(),
+			expectedCaptureGroups: [...expectedCaptureGroups].map(([group, viewports]) => ({ group, viewports: [...viewports] })),
+			collectionFinished: true,
+		});
+
+		const workbookTemp = path.join(staging, this.options.reportFile);
+		const slideshowTemp = path.join(staging, this.options.slideshowFile);
+		try {
+			await writeSpreadsheet(workbookTemp, {
+				featureFiles,
+				projects,
+				results: reportResults,
+				runDiagnostics,
+				loadTestingEnabled: this.options.loadTesting.enabled,
+				workspaceState,
+			});
+			if (this.options.screenshotOnlySlideshow) {
+				await writeScreenshotSlideshowFromDir(captureDir, slideshowTemp, { currentRunId: canonicalRunId });
+				if (!fs.existsSync(slideshowTemp)) await writeSlideshow(slideshowTemp, [], { loadTestingEnabled: this.options.loadTesting.enabled });
+			} else await writeSlideshow(slideshowTemp, reportResults, { loadTestingEnabled: this.options.loadTesting.enabled });
+			fs.mkdirSync(outputRoot, { recursive: true });
+			fs.renameSync(workbookTemp, workbook);
+			fs.renameSync(slideshowTemp, slideshow);
+		} finally {
+			fs.rmSync(staging, { recursive: true, force: true });
+		}
+		if (this.finalizeScreenshotRun) {
+			fs.rmSync(this.options.screenshotsDirectory, { recursive: true, force: true });
+			fs.rmSync(this.options.playwrightOutputDir, { recursive: true, force: true });
+		}
+	}
+
+	/**
 	 * Retains reporter-level errors in the run diagnostics.
 	 *
 	 * @param err Reporter-level error emitted by Playwright.
@@ -774,7 +895,7 @@ export default class ProgressReporter {
 		const attch = screenshotAttch(result.attachments);
 		let screenshot = attch?.path || '';
 		if (!screenshot && attch?.body) {
-			screenshot = path.resolve(`tests/results/playwright-output/${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-screenshot.png`);
+			screenshot = path.resolve(this.options.playwrightOutputDir, `${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-screenshot.png`);
 			fs.mkdirSync(path.dirname(screenshot), { recursive: true });
 			fs.writeFileSync(screenshot, attch.body);
 		}
@@ -824,7 +945,7 @@ export default class ProgressReporter {
 			}
 			let capturePath = img.path || '';
 			if (!capturePath && img.body) {
-				capturePath = path.resolve('tests/results/playwright-output', `${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-${capture.attachmentName}.${capture.contentType === 'image/png' ? 'png' : 'jpg'}`);
+				capturePath = path.resolve(this.options.screenshotsDirectory, 'attachments', `${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-${capture.attachmentName}.${capture.contentType === 'image/png' ? 'png' : 'jpg'}`);
 				fs.mkdirSync(path.dirname(capturePath), { recursive: true });
 				fs.writeFileSync(capturePath, img.body);
 			}
@@ -932,7 +1053,10 @@ export default class ProgressReporter {
 				startedAt: sameRun?.startedAt || this.screenshotRunStartedAt,
 			});
 		}
-		const runDir = path.resolve(this.options.outputRoot, new Date().toISOString().replace(/[:.]/g, '-'));
+		const canonicalRoot = path.resolve(this.options.outputRoot);
+		const isCanonicalRoot = path.basename(canonicalRoot) === 'results' && path.basename(path.dirname(canonicalRoot)) === 'tests';
+		const runTempRoot = isCanonicalRoot ? path.join(path.dirname(canonicalRoot), '.staging', `reporting-run-${process.pid}-${randomUUID()}`) : this.options.outputRoot;
+		const runDir = path.resolve(runTempRoot, new Date().toISOString().replace(/[:.]/g, '-'));
 		fs.mkdirSync(runDir, { recursive: true });
 		fs.mkdirSync(path.join(runDir, 'images'), { recursive: true });
 		const browserResults = this.results.map((r, i) => {
@@ -1034,6 +1158,15 @@ export default class ProgressReporter {
 		}
 		// hygiene-ignore single-use -- Snapshot combined results before asynchronous report writes and final budget grading.
 		const results = [...browserResults, ...supplemental.results];
+		const loadCounts = loadGradeCounts(results.flatMap(r => r.loadMeasurements || []));
+		if (isCanonicalRoot) {
+			await this.writeCanonicalArtifacts(results);
+			fs.rmSync(runTempRoot, { recursive: true, force: true });
+			process.stdout.write(`Test slideshow: ${path.join(canonicalRoot, this.options.slideshowFile)}\n`);
+			process.stdout.write(`Test spreadsheet: ${path.join(canonicalRoot, this.options.reportFile)}\n`);
+			if (this.options.loadTesting.enabled) process.stdout.write(`Load budgets: ${loadCounts.pass} pass, ${loadCounts.warning} warning, ${loadCounts.fail} fail.\n`);
+			return loadCounts.fail ? 'failed' : undefined;
+		}
 		const spreadsheet = path.join(runDir, this.options.reportFile);
 		const slideshow = path.join(runDir, this.options.slideshowFile);
 		await writeSpreadsheet(spreadsheet, {
@@ -1058,7 +1191,6 @@ export default class ProgressReporter {
 			process.stdout.write(`Test slideshow: ${slideshow}\n`);
 		}
 		process.stdout.write(`Test spreadsheet: ${spreadsheet}\n`);
-		const loadCounts = loadGradeCounts(results.flatMap(r => r.loadMeasurements || []));
 		if (this.options.loadTesting.enabled) process.stdout.write(`Load budgets: ${loadCounts.pass} pass, ${loadCounts.warning} warning, ${loadCounts.fail} fail.\n`);
 		return loadCounts.fail ? 'failed' : undefined;
 	}

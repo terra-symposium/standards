@@ -23,12 +23,20 @@ def repositories() -> Iterator[Path]:
     Yields:
         Path: Each repository directory found beneath a configured root.
     """
+    seen_remotes: set[str] = set()
     for area in ROOTS:
         folder = DESKTOP / area
         if not folder.exists():
             continue
         for repo in sorted(folder.iterdir()):
             if repo.is_dir() and (repo / ".git").exists():
+                # A task checkout is still the same repository, not a second
+                # skill namespace. Prefer the first (normally canonical) path.
+                base = github_base(repo)
+                identity = base.casefold() if base else repo.name.casefold()
+                if identity in seen_remotes:
+                    continue
+                seen_remotes.add(identity)
                 yield repo
 
 

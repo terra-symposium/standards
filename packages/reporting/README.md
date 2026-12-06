@@ -30,9 +30,7 @@ Add the responsive project helper to an existing Playwright config:
 import { defineConfig } from '@playwright/test';
 import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
 
-export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chromium' }] }), {
-	outputRoot: 'tests/results/visual',
-});
+export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chromium' }] }));
 ```
 
 The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`, and `/core`. See the [reporting guide](../../docs/4-reporting/0-getting-started/overview.mdx) for options and examples.

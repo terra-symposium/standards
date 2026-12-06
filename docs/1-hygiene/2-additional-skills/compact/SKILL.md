@@ -1,6 +1,9 @@
 ---
 name: compact
 description: Compact source structure, shared UI classes, and generated files safely.
+metadata:
+  related-files:
+    - docs/1-hygiene/2-additional-skills/pruning/SKILL.md
 skill: true
 ---
 

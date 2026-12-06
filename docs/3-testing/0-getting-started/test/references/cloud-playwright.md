@@ -1,6 +1,6 @@
 # Cloud Playwright
 
-Use for browser tests in an authorized Terra Codex Cloud task. Apply the repository's own Cloud test instructions after the shared task and access checks below.
+Use for browser tests in an authorized Terra Codex Cloud task. Apply the repository's own Cloud test instructions after the shared task and access checks below. For the Website's resumable, multi-domain Cloud repair, also follow [Cloud Workflow Evidence](cloud-workflow.md).
 
 ## Preflight
 

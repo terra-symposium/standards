@@ -108,9 +108,7 @@ All test output belongs **inside the repository's `tests/` directory**. Never cr
 tests/
 ├── results/
 │   ├── report.xlsx       # canonical workbook, grouped by repository/domain
-│   ├── report.pptx       # canonical deck, grouped by repository/domain
-│   ├── report.xlsx       # domain rows and embedded incremental ledger
-│   └── report.pptx       # domain sections and visual evidence
+│   └── report.pptx       # canonical deck, grouped by repository/domain
 └── dashboard/stimulus/
 ```
 

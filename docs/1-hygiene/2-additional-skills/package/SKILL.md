@@ -16,7 +16,7 @@ Use [script conventions](references/scripts.md) to audit, add, rename, or remove
 
 For release preparation and registry access, use [npm access and publishing](references/npm.md) and the [direct Terra publishing workflow](references/publishing.md). Publish from the package's owning repository; do not dispatch the central GitHub Actions publisher. For legacy standards-* imports, use the [package migration guide](references/migration.md).
 
-Use the [package update workflow](references/update.md) to roll shared packages through consumers, regenerate lockfiles, verify changes, and restart affected servers that were already running. For Git commits, branches, pull requests, and issues involved in package work, use the [Git skill](../git/_SKILL.md). Read the relevant reference completely before editing.
+Use the [package update workflow](references/update.md) to roll shared packages through consumers, regenerate lockfiles, verify changes, and restart affected servers that were already running. For Git commits, branches, pull requests, and issues involved in package work, use the [Git skill](../git/SKILL.md). Read the relevant reference completely before editing.
 
 ## Verification
 
@@ -29,4 +29,4 @@ Verify the exact package name and version, packed files, owning publish workflow
 - [Direct publishing workflow](references/publishing.md)
 - [Package migration](references/migration.md)
 - [Consumer updates](references/update.md)
-- [Git workflows](../git/_SKILL.md)
+- [Git workflows](../git/SKILL.md)
