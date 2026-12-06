@@ -13,7 +13,7 @@ Wrap the existing config with `withResponsivePlaywright`:
 import { defineConfig } from '@playwright/test';
 import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
 
-export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chromium', testMatch: '**/*.spec.ts' }] }), { outputRoot: 'tests/results/visual' });
+export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chromium', testMatch: '**/*.spec.ts' }] }));
 ```
 
 Regular projects expand across `mobile` (390 × 844), `sm` (640 × 800), `md` (768 × 900), `lg` (1024 × 768), `xl` (1280 × 720), and `2xl` (1536 × 864). Setup and dependency projects run once. Restrict a run with `PW_VIEWPORTS=mobile,lg pnpm exec playwright test`. Aliases include `phone`, `tablet`, `desktop` or `default`, and `wide`.
@@ -36,6 +36,6 @@ Keep capture keys stable across viewports and unique within a test result. The d
 
 ## Review outputs
 
-The reporter writes a workbook, copied screenshots, and keyed capture metadata under `tests/results/visual`. The default deck groups responsive screenshots by test. The workbook includes results, diagnostics, and enabled load timings.
+Finalized runs persist exactly `tests/results/report.xlsx` and `tests/results/report.pptx`. Screenshot files and intermediate run data stage under `tests/.staging/`; the reporter removes them after aggregation. The workbook embeds screenshot bytes and the keyed merge state, so a partial run updates matching result and capture identities while preserving unexecuted domains and rebuilding the complete deck. The workbook includes results, diagnostics, and enabled load timings.
 
 For parallel viewport processes, share `TERRA_SCREENSHOT_RUN_ID`. Set `TERRA_SCREENSHOT_RUN_FINALIZE=0` for intermediate processes and `1` for the final process, which combines captures into one deck. Reuse the run ID after an interruption; matching test and viewport captures replace earlier images. See the [package API](/4-reporting/1-packages/reporting/) and [artifact reference](/4-reporting/0-getting-started/artifacts/).

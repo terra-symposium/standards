@@ -5,20 +5,28 @@ metadata:
   related-files:
     - config/tests.json
     - packages/hygiene/package.json
+    - packages/testing/src/coverage.mjs
+    - packages/testing/tests/coverage-expect.test.mjs
+    - packages/reporting/src/lib/playwright.ts
+    - packages/reporting/tests/reporting.test.mjs
+    - packages/reporting/src/lib/spreadsheet.ts
+    - docs/3-testing/0-getting-started/guide.md
+    - docs/3-testing/1-structure/guide.md
+    - docs/3-testing/2-coverage/guide.md
 skill: true
 ---
 
 # Test
 
-Use this skill to create, expand, organize, repair, run, or report Terra tests. Follow the three policy leaves in order:
+Use this skill to create, expand, organize, repair, run, or report Terra tests. Follow these three policy leaves in order:
 
 1. [Infrastructure](/3-testing/0-getting-started/guide/) — test levels, source ownership, manifests, and the domain tree.
 2. [Test file structure](/3-testing/1-structure/guide/) — names, file shape, comments, imports, fixtures, and `tests/`-root output rules.
 3. [Coverage and evidence](/3-testing/2-coverage/guide/) — function-to-assertion mapping, reporting contracts, and rerun reconciliation.
 
-For a cross-repository change, assign one owner per repository. Inspect source, exports, tests, manifests, configs, result artifacts, and current Git changes before editing. Preserve existing work. Move tests with their fixtures and configs, map every in-scope runtime function to an assertion-bearing case or a reasoned owner, and update each repository's `tests/README.md` with verified conventions. Run that repository's manifest and suites; a green run in one repo does not prove another repo's coverage.
+For a cross-repository change, assign one owner per repository. Inspect source, exports, tests, manifests, configs, result artifacts, CI, and current Git changes before editing. Preserve existing work. Move tests with their fixtures and configs, map every in-scope runtime function to an assertion-bearing case or an explicit, justified exclusion, and update each repository's `tests/README.md` with verified conventions. When runs are part of the task, record the exact command, scope, timestamp, counts, skips, exclusions, blockers, and failures there; do not present collection or a partial run as a passing execution.
 
-For suite migrations, read [Test ownership, structure, and viewport selection](references/test-structure-and-responsive-evidence.md). Then use only the task-specific procedure needed:
+When the user explicitly requests Cloud browser execution, also read [Cloud Playwright](references/cloud-playwright.md) and follow its access, usage, environment, and network gates. For ordinary local work, the three policy leaves contain the complete workflow.
 
 - [Writing](references/writing.md) — scenarios, fixtures, selectors, and assertion quality.
 - [Ordering](references/ordering.md) — commands, dependencies, workers, and rerun scope.

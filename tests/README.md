@@ -82,7 +82,11 @@ OAuth route tests in [`apps/hygiene/tests/oauth.test.ts`](../apps/hygiene/tests/
 
 ## Results
 
-The root command maintains `tests/results/run.json`, `report.xlsx`, and `report.pptx`. The Standards runner enables Node's built-in JUnit reporter beside the progress and package spec reporters. The aggregator consumes those executed cases, prunes empty package-local result folders, and removes noncanonical root output after a successful merge while retaining `images/`. Browser runs use `tests/results/playwright-output/` for transient Playwright output; keep it under `tests/` and apply the owning runner's cleanup policy. If a screenshot record exists but its image is missing or unreadable, the workbook keeps the test result and the deck emits a `CAPTURE UNAVAILABLE` placeholder with the failure reason; never silently drop the visual identity or imply the missing image passed. Workbook/deck rows are evidence indexes, not coverage proof.
+Persist only `tests/results/report.xlsx` and `tests/results/report.pptx`. The workbook ledger stores result and screenshot state; a partial run replaces only matching test identities and preserves unexecuted domains and their slides.
+
+JUnit files, screenshots, traces, and temporary report files stage under `tests/.staging/` or package-local `tests/results/`. The aggregator merges them and removes them with empty staging folders. Never retain image folders, timestamped report bundles, `run.json`, or per-domain report pairs in `tests/results/`.
+
+If a screenshot record exists but its image is missing or unreadable, keep the result row and add a `CAPTURE UNAVAILABLE` slide with the failure reason. Workbook and deck rows are evidence indexes, not coverage proof.
 
 The source-owned inventory and known gaps are in the [coverage gap ledger](./todo.md). An inventory row is complete only when its linked assertion reaches and checks the behavior; declarations, callbacks, package exports, and passing counts alone are insufficient.
 

@@ -525,7 +525,7 @@ export async function aggregateWorkspaceResults(
     }
     await pruneEmptyWorkspaceResultDirs(root);
     for (const entry of await readdir(outputDir))
-      if (!reportNames.has(entry) && entry !== "images")
+      if (!reportNames.has(entry))
         await rm(path.join(outputDir, entry), { recursive: true, force: true });
   } finally {
     await Promise.all(

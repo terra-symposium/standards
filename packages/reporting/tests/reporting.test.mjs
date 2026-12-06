@@ -426,7 +426,10 @@ test("expands regular Playwright projects and preserves single-run setup/capture
       "manual-capture",
     ],
   );
-  assert.equal(cfg.outputDir, "tests/results/playwright-output");
+  assert.equal(
+    cfg.outputDir,
+    path.join(process.cwd(), "tests/.staging/playwright-output"),
+  );
   assert.deepEqual(cfg.use.screenshot, {
     mode: "on",
     fullPage: true,
@@ -507,6 +510,79 @@ test('collects only declared viewport scenarios and passes custom dimensions to 
 });
 
 // SCREENSHOT RUN COLLECTION AND AGGREGATION
+// @terra-test-id standards.reporting.canonical-partial-runs
+test("canonical Playwright reports merge partial runs and persist only the workbook and deck", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "reporting-canonical-"));
+  const testsRoot = path.join(root, "tests");
+  const outputRoot = path.join(testsRoot, "results");
+  try {
+    const { default: sharp } = await import("sharp");
+    const screenshot = path.join(root, "source.png");
+    await writeVariedScreenshot(sharp, screenshot);
+    const run = async (file, title, status) => {
+      const reporter = new ProgressReporter({
+        outputRoot,
+        loadTesting: { enabled: false },
+      });
+      const selectedTest = {
+        id: `${file}-${title}`,
+        location: { file: path.join(testsRoot, file) },
+        title,
+        titlePath: () => [file, title],
+        parent: { project: () => ({ name: "browser-mobile" }) },
+      };
+      reporter.onBegin({}, { allTests: () => [selectedTest] });
+      reporter.onTestEnd(selectedTest, {
+        attachments: [
+          { name: "screenshot", contentType: "image/png", path: screenshot },
+        ],
+        duration: 5,
+        error: status === "failed" ? { message: "expected failure" } : undefined,
+        retry: 0,
+        status,
+      });
+      assert.equal(await reporter.onEnd(), undefined);
+      assert.deepEqual((await fs.readdir(outputRoot)).sort(), [
+        "report.pptx",
+        "report.xlsx",
+      ]);
+    };
+
+    await run("domain-a.spec.ts", "keeps domain A", "passed");
+    await run("domain-b.spec.ts", "keeps domain B", "passed");
+    await run("domain-a.spec.ts", "keeps domain A", "failed");
+
+    const state = await readWorkspaceState(path.join(outputRoot, "report.xlsx"));
+    assert.equal(state.results.length, 2);
+    assert.equal(
+      state.results.find((result) => result.file === "domain-a.spec.ts").status,
+      "failed",
+    );
+    assert.equal(
+      state.results.find((result) => result.file === "domain-b.spec.ts").status,
+      "passed",
+    );
+    assert.equal(Object.keys(state.screenshotData).length, 2);
+    assert.equal(state.captures.length, 2);
+    const { stdout: deckListing } = await execFileAsync("unzip", [
+      "-l",
+      path.join(outputRoot, "report.pptx"),
+    ]);
+    assert.match(deckListing, /ppt\/slides\/slide2\.xml/u);
+    const stageRoot = path.join(testsRoot, ".staging");
+    const stageEntries = await fs.readdir(stageRoot, { recursive: true });
+    for (const entry of stageEntries) {
+      assert.equal(
+        await fs.stat(path.join(stageRoot, entry)).then((item) => item.isFile()),
+        false,
+        `temporary reporting file remains: ${entry}`,
+      );
+    }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("rebuilds the default screenshot deck from accumulated captures", async () => {
   const root = await fs.mkdtemp(
     path.join(os.tmpdir(), "reporting-capture-folder-"),
@@ -2092,6 +2168,8 @@ test("workspace aggregation writes canonical artifacts, upserts partial runs, an
     await fs.mkdir(path.dirname(untouchedReport), { recursive: true });
     await fs.mkdir(path.dirname(retainedArtifact), { recursive: true });
     await fs.mkdir(reportDir, { recursive: true });
+    await fs.mkdir(path.join(reportDir, "images"), { recursive: true });
+    await fs.writeFile(path.join(reportDir, "images", "stale.png"), "stale image");
     await fs.writeFile(
       path.join(reportDir, "old-run.log"),
       "discard after canonical update",

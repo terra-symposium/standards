@@ -97,6 +97,42 @@ Keep source-controlled documentation aligned with implementation and record cons
 
 ### Agent skills
 
+<!-- SKILLS CATALOG START -->
+
+### Catalog
+
+This inventory is generated from repository Docs pages marked `skill: true`.
+
+| Skill | Use it for |
+| --- | --- |
+| [docs / css-compact](https://github.com/terra-symposium/docs/blob/development/docs/1-developer/5-agent-tooling/0-css-compact/SKILL.md) | Compact CSS and DOM styling hooks with utilities, pruning, and audited renames. |
+| [docs / docs-tree-hygiene](https://github.com/terra-symposium/docs/blob/development/docs/1-developer/5-agent-tooling/2-tree-hygiene/SKILL.md) | Audit and standardise Docs navigation and attachment names before renaming. |
+| [docs / readme-standardisation](https://github.com/terra-symposium/docs/blob/development/docs/1-developer/5-agent-tooling/3-readme/SKILL.md) | Write reader-focused repository, package, and folder READMEs. |
+| [salesphere / salesphere-standup](https://github.com/salesphere-vh/salesphere/blob/development/docs/agents/skills/standup/SKILL.md) | Review the previous seven calendar days of Salesphere Git activity across every local and remote branch, then create a verified standup deck and an atomic feature register. |
+| [scraping / canvas](https://github.com/terra-symposium/scraping/blob/development/docs/agents/skills/canvas/SKILL.md) | Collect authorized Canvas course materials and transcripts with source provenance. |
+| [scraping / syllabus](https://github.com/terra-symposium/scraping/blob/development/docs/agents/skills/syllabus/SKILL.md) | Collect and verify public curriculum source records for local scraping projects. |
+| [standards / ci](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/ci/SKILL.md) | Triage failing CI runs and repair the owning check or workflow. |
+| [standards / compact](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/compact/SKILL.md) | Compact source structure, shared UI classes, and generated files safely. |
+| [standards / deploy](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/deploy/SKILL.md) | Deploy Terra changes and verify remote behavior. |
+| [standards / git](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/git/SKILL.md) | Review and manage Git commits, issues, pull requests, branches, and worktrees. |
+| [standards / hygiene](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/hygiene/SKILL.md) | Review repository health, security, UI, source, browser, and workflow with Hygiene. |
+| [standards / port](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/port/SKILL.md) | Assign and safely acquire Terra development ports. |
+| [standards / pruning](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/pruning/SKILL.md) | Prune repository files, output, refs, worktrees, Codex storage, and duplicate skills. |
+| [standards / repo](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repo/SKILL.md) | Structure a traditional Terra Symposium Astro repository and place routes, actions, features, and shared UI clearly. |
+| [standards / repos](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repos/SKILL.md) | Coordinate a requested workflow across multiple repositories. |
+| [standards / review](https://github.com/Terra-Symposium/standards/blob/development/docs/4-reporting/skills/review/SKILL.md) | Review Terra repository health or weekly contributor progress. |
+| [standards / security](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/security/SKILL.md) | Review source security policy and remediate dependency alerts. |
+| [standards / test](https://github.com/Terra-Symposium/standards/blob/development/docs/3-testing/0-getting-started/test/SKILL.md) | Create, order, run, repair, and report Terra tests. |
+| [styling / presentation-template](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/2-documents/presentation/_SKILL.md) | Create and revise editable PowerPoint templates and a narrative demo deck. |
+| [styling / ui](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/1-colouring/ui/SKILL.md) | Review Terra UI clarity, accessibility, and responsiveness. |
+| [uni / uni-canvas-scraping](https://github.com/kaimacann/uni/blob/development/docs/agents/skills/uni-canvas-scraping/SKILL.md) | Reconcile authorized Canvas captures with existing Uni course notes. |
+| [website / generation-syllabus-alignment](https://github.com/terra-symposium/website/blob/development/docs/agents/skills/generation-syllabus-alignment/SKILL.md) | Run and test Syllabus Analysis, which splits an uploaded syllabus into units and recommends arcs for each one. Use when testing the /dashboard/syllabus page, changing segmentation or matching, or adding a new curriculum authority. |
+| [website / sanity](https://github.com/terra-symposium/website/blob/development/docs/agents/skills/sanity/SKILL.md) | Maintain Website Sanity schemas, query accessors, and field-use audits. |
+
+23 discoverable skills across 7 repositories.
+
+<!-- SKILLS CATALOG END -->
+
 Build the local marketplace and add it to Codex:
 
 ```sh

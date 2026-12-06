@@ -273,10 +273,12 @@ v => ({
 			use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
 		}));
 	});
+	const outputDir = opts.outputDir || path.join(path.dirname(path.resolve(opts.outputRoot || 'tests/results')), '.staging', 'playwright-output');
 	// hygiene-ignore single-use -- Capture reporting options before filtering configured reporters.
 	const reportingOpts = {
 		viewportCatalog: opts.viewportCatalog,
 		outputRoot: opts.outputRoot,
+		playwrightOutputDir: outputDir,
 		screenshotsDirectory: opts.screenshotsDirectory,
 		supplementalResultsFile: opts.supplementalResultsFile,
 		hygieneConfigFile: opts.hygieneConfigFile,
@@ -296,7 +298,7 @@ r => {
 		...cfg,
 		metadata: { ...(cfg.metadata || {}), terraLoadTestingEnabled: loadTesting.enabled },
 		build: { ...(cfg.build || {}), external },
-		outputDir: opts.outputDir || 'tests/results/playwright-output',
+		outputDir,
 		projects: responsiveProjects,
 		reporter: reporters,
 		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },

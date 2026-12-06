@@ -7,7 +7,7 @@ metadata:
 skill: true
 ---
 
-# Repo structure
+# Repo
 
 Use this skill when creating or restructuring a traditional Terra Symposium app repository. For work across several repositories, use [Repos](/1-hygiene/2-additional-skills/repos/_SKILL/). Read the repository's `AGENTS.md`, package scripts, and existing tree first; follow established framework requirements and preserve unrelated work.
 
