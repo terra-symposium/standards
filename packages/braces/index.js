@@ -26,6 +26,7 @@ const parse = require('./lib/parse');
  * @api public
  */
 
+// @terra-test-source braces.api.main
 const braces = (input, opts = {}) => {
 	let output = [];
 	if (Array.isArray(input)) {
@@ -58,7 +59,8 @@ const braces = (input, opts = {}) => {
  * @api public
  */
 
-braces.parse = (input, opts = {}) => parse(input, opts);
+braces.parse = // @terra-test-source braces.api.parse
+	(input, opts = {}) => parse(input, opts);
 
 /*
  * Creates a braces string from an AST, or an AST node.
@@ -74,10 +76,11 @@ braces.parse = (input, opts = {}) => parse(input, opts);
  * @api public
  */
 
-braces.stringify = (input, opts = {}) => {
-	if (typeof input === 'string') return stringify(braces.parse(input, opts), opts);
-	return stringify(input, opts);
-};
+braces.stringify = // @terra-test-source braces.api.stringify
+	(input, opts = {}) => {
+		if (typeof input === 'string') return stringify(braces.parse(input, opts), opts);
+		return stringify(input, opts);
+	};
 
 /*
  * Compiles a brace pattern into a regex-compatible, optimized string.
@@ -94,10 +97,11 @@ braces.stringify = (input, opts = {}) => {
  * @api public
  */
 
-braces.compile = (input, opts = {}) => {
-	if (typeof input === 'string') input = braces.parse(input, opts);
-	return compile(input, opts);
-};
+braces.compile = // @terra-test-source braces.api.compile
+	(input, opts = {}) => {
+		if (typeof input === 'string') input = braces.parse(input, opts);
+		return compile(input, opts);
+	};
 
 /*
  * Expands a brace pattern into an array. This method is called by the
@@ -116,17 +120,18 @@ braces.compile = (input, opts = {}) => {
  * @api public
  */
 
-braces.expand = (input, opts = {}) => {
-	if (typeof input === 'string') input = braces.parse(input, opts);
-	let result = expand(input, opts);
+braces.expand = // @terra-test-source braces.api.expand
+	(input, opts = {}) => {
+		if (typeof input === 'string') input = braces.parse(input, opts);
+		let result = expand(input, opts);
 
-	// filter out empty strings if specified
-	if (opts.noempty === true) result = result.filter(Boolean);
+		// filter out empty strings if specified
+		if (opts.noempty === true) result = result.filter(Boolean);
 
-	// filter out duplicates if specified
-	if (opts.nodupes === true) result = [...new Set(result)];
-	return result;
-};
+		// filter out duplicates if specified
+		if (opts.nodupes === true) result = [...new Set(result)];
+		return result;
+	};
 
 /*
  * Processes a brace pattern and returns either an expanded array
@@ -144,10 +149,11 @@ braces.expand = (input, opts = {}) => {
  * @api public
  */
 
-braces.create = (input, opts = {}) => {
-	if (input === '' || input.length < 3) return [input];
-	return opts.expand !== true ? braces.compile(input, opts) : braces.expand(input, opts);
-};
+braces.create = // @terra-test-source braces.api.create
+	(input, opts = {}) => {
+		if (input === '' || input.length < 3) return [input];
+		return opts.expand !== true ? braces.compile(input, opts) : braces.expand(input, opts);
+	};
 
 /*
  * Expose "braces"

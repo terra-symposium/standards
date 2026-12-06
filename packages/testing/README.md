@@ -4,7 +4,8 @@
 
 Testing helps teams run a repository’s checks in a predictable order.
 
-The `test-runner` runner executes Standards shared checks and the suites declared in a repository test plan. It checks that each test file has one owning suite and rejects duplicate suite commands.
+The `test-runner` runner executes Standards shared checks and the suites declared in a repository
+test plan. It checks that each test file has one owning suite and rejects duplicate suite commands.
 
 - **Features:**
   - Run named suites from a repository test plan in order.
@@ -27,6 +28,7 @@ Create `config/tests.json`:
 ```json
 {
 	"version": 1,
+	"coverage": "config/test-coverage.json",
 	"suites": [
 		{
 			"name": "unit",
@@ -46,9 +48,44 @@ Run the plan from the consuming repository root:
 pnpm exec test-runner run --manifest config/tests.json
 ```
 
-`--suites unit,contracts` selects named local suites while retaining shared checks. `--shared-only` runs Standards checks without local suites. The runner prefers `config/tests.json`, then accepts legacy `config/terra-tests.json`, followed by `tests/tests.json`, `tests/terra-tests.json`, `.tests.json`, and `.terra-tests.json` when no manifest is specified. A repository with no custom suites may omit the manifest.
+`--suites unit,contracts` selects named local suites while retaining shared checks. `--shared-only`
+runs Standards checks without local suites. The runner prefers `config/tests.json`, then accepts
+legacy `config/terra-tests.json`, followed by `tests/tests.json`, `tests/terra-tests.json`,
+`.tests.json`, and `.terra-tests.json` when no manifest is specified. A repository with no custom
+suites may omit the manifest.
 
-Each suite declares one command and an `owns` list of repository-relative test globs. Review commands and working directories before running a plan from an unfamiliar repository. Do not place secrets in the manifest.
+Each suite declares one command and an `owns` list of repository-relative test globs. Review
+commands and working directories before running a plan from an unfamiliar repository. Do not place
+secrets in the manifest.
+
+## Source-function coverage
+
+Test-file ownership proves that every test file belongs to a suite. It does not prove that source
+behavior has tests. To require that for a source scope, add a repository-relative coverage manifest
+to `config/tests.json`:
+
+Set `coverage` alongside `version` and `suites` in the same test plan. The suite list and test
+ownership rules remain unchanged.
+
+The coverage manifest lists production source globs and accounts for every runtime function-like
+declaration in those files, including private helpers and callbacks. Add
+`// @terra-test-source <id>` to each declaration, then map that ID to one or more test references.
+Put `// @terra-test-id <id>` immediately before each corresponding `test()` or `it()` case. The
+validator parses JavaScript, JSX, TypeScript, and TSX with the correct syntax mode and requires a
+recognized `assert.*` or `expect(...).to*()` call directly inside the registered test callback.
+
+Classify a declaration as tested behavior when the case asserts its contract. Use an `excluded` item
+only for a concrete reason, such as a callback whose output is observed through its owning public
+behavior; callback and owner-covered exclusions still need linked assertion-bearing cases. Type-only
+declarations and source files with no runtime functions need no function item. Every production
+source root must be included in the declared globs; the validator cannot find files outside those
+globs.
+
+This enforces an auditable source-to-test map, not a coverage percentage or assertion-quality score.
+Review that each expected value and scenario meaningfully proves the intended behavior. Braces is
+the reference scope: its manifest covers all runtime declarations in the public API, parser,
+compiler, expander, stringifier, utilities, and build script, with public-boundary assertions for
+private callbacks where direct testing would couple to implementation details.
 
 ## Development
 
@@ -67,13 +104,18 @@ Each suite declares one command and an `owns` list of repository-relative test g
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 
-Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
+Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright
+test command is defined here.
 
 ### Contributing
 
 `src/` owns the CLI and public API. `action.yml` exposes the GitHub Action. Standards is the source of truth; update the public Action mirror when publishing an implementation change.
 
-Keep the manifest as the single suite inventory. When reorganizing tests, account for moved, merged, or retired assertions and update the guide. Add a Changeset for a published behavior change.
+`src/` owns the CLI and public API. `action.yml` exposes the GitHub Action. Standards is the source
+of truth; update the public Action mirror when publishing an implementation change.
+
+Keep the manifest as the single suite inventory. When reorganizing tests, account for moved, merged,
+or retired assertions and update the guide. Add a Changeset for a published behavior change.
 
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
