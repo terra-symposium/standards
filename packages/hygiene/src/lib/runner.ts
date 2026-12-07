@@ -567,6 +567,21 @@ function printSkippedCheckStatus(name: string): void {
 }
 
 /**
+ * Prints the advisory status used by GitHub reporting, which never blocks local work.
+ *
+ * @return Nothing; the warning and agent guidance are written to standard error.
+ */
+function printGitHubWarning(): void {
+	const guidance = 'GitHub findings are advisory. Fix actionable issues where possible; unavailable or unresolved findings do not block committing or pushing.';
+	if (outputPhase && outputPhase !== 'PREPARING SAFE FIXES') {
+		stopQualitySpinner();
+		console.error(`  ⚠ ${qualityLabel('github')} (warning)`);
+		recordQualityDetail(guidance);
+		printQualityDetails();
+	} else if (!outputPhase) console.warn(`  ⚠ ${guidance}`);
+}
+
+/**
  * Starts a terminal spinner outside the blocked main JavaScript thread.
  *
  * @param label Readable check name shown in the terminal.
@@ -4293,8 +4308,6 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 			(function optVals(args: string[], flag: string): string[] {
 				return args.flatMap((a, i) => (a === flag && args[i + 1] ? [args[i + 1]!] : []));
 			})(args, '--repository'),
-			true,
-			args.includes('--warn'),
 		);
 		return;
 	}
