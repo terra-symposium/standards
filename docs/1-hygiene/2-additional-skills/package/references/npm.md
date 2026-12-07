@@ -1,6 +1,6 @@
 ---
-title: "npm access and publishing"
-description: "Guide to npm access and publishing."
+title: 'npm access and publishing'
+description: 'Guide to npm access and publishing.'
 ---
 
 Use this skill for npm registry authentication, package installs, package access, and publishing.

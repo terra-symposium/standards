@@ -17,6 +17,20 @@ import { basename, dirname, resolve } from 'node:path';
 import type { QualityCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * One React root that is mounted without a top-level error boundary.
+ */
+export type ErrBoundaryFinding = { file: string; line: number; column: number; message: string; fixable: boolean };
+
+/**
+ * Describes one JSX render call that can receive the configured boundary wrapper.
+ */
+type RenderSite = { call: ts.CallExpression; expression: ts.Expression; index: number };
+
+/*//////////////////////////////////////////////////
 REGEX
 //////////////////////////////////////////////////*/
 
@@ -24,14 +38,6 @@ const ERR_BOUNDAR_IU_REGEX = /error.?boundar/iu;
 const ERR_BOUNDARY_IU_REGEX = /error.?boundary$/iu;
 const BINTEGRATIONS_S_S_U_REGEX = /\bintegrations\s*:\s*\[/u;
 
-/**
- * One React root that is mounted without a top-level error boundary.
- */
-export type ErrBoundaryFinding = { file: string; line: number; column: number; message: string; fixable: boolean };
-/**
- * Describes one JSX render call that can receive the configured boundary wrapper.
- */
-type RenderSite = { call: ts.CallExpression; expression: ts.Expression; index: number };
 const SRC_EXTS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts']);
 const FIXABLE_EXTS = new Set(['.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts']);
 const ASTRO_CFG = /^astro\.config\.(?:js|mjs|cjs|ts|mts|cts)$/u;
@@ -235,17 +241,17 @@ export function fixErrBoundaries(cfg: QualityCfg): number {
 		if (!unguarded.length || !FIXABLE_EXTS.has(info.file.slice(info.file.lastIndexOf('.')).toLowerCase())) continue;
 		const ext = info.file.slice(info.file.lastIndexOf('.')).toLowerCase();
 		const supportsJsx = ext === '.jsx' || ext === '.tsx';
-		const identifiers = new Set<string>();
-		const collectIdentifiers = (node: ts.Node): void => {
-			if (ts.isIdentifier(node)) identifiers.add(node.text);
-			ts.forEachChild(node, collectIdentifiers);
+		const ids = new Set<string>();
+		const collectIds = (node: ts.Node): void => {
+			if (ts.isIdentifier(node)) ids.add(node.text);
+			ts.forEachChild(node, collectIds);
 		};
-		collectIdentifiers(info.source);
+		collectIds(info.source);
 		const uniqueName = (base: string): string => {
 			let candidate = base;
 			let suffix = 2;
-			while (identifiers.has(candidate)) candidate = `${base}${suffix++}`;
-			identifiers.add(candidate);
+			while (ids.has(candidate)) candidate = `${base}${suffix++}`;
+			ids.add(candidate);
 			return candidate;
 		};
 		const needsBoundaryImport = info.boundaries.size === 0;

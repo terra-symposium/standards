@@ -23,6 +23,15 @@ import { VISUAL_STATUSES } from './core.js';
 import type { ReportRun, VisualResult } from './core.js';
 
 /*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * A report workbook and its repository label for an aggregate evidence workbook.
+ */
+export type SpreadsheetSrc = { label: string; file: string };
+
+/*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
@@ -260,10 +269,6 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 	await book.xlsx.writeFile(file);
 	await neutralizeApplicationMetadata(file);
 };
-/**
- * A report workbook and its repository label for an aggregate evidence workbook.
- */
-export type SpreadsheetSrc = { label: string; file: string };
 
 // AGGREGATE WORKBOOK
 /**

@@ -54,6 +54,7 @@ if (multiple) { first(); second(); }
 	);
 	assert.equal(collapseInlineIfs(file), false);
 });
+
 test('collapseInlineIfs preserves the historical nested-if else owner and runtime behavior', () => {
 	const root = fixtureRoot('hygiene-inline-if-else-owner-');
 	// hygiene-ignore single-use -- Keep this source fixture path named so the test can identify the exact file under inspection.

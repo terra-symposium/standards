@@ -15,6 +15,54 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
 // TYPES
 import type { QualityCfg } from '@terra-symposium/hygiene/core';
+
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * A single-consumer source issue and the safety recommendation for handling it.
+ */
+export type SingleUseFinding = {
+	file: string;
+	line: number;
+	name: string;
+	decision: 'INLINE' | 'REVIEW';
+	autofixable: boolean;
+	reason: string;
+	agentAction: string;
+};
+
+/**
+ * A declaration eligible for consumer counting and possible inlining.
+ */
+type Candidate = {
+	file: string;
+	source: ts.SourceFile;
+	statement: ts.Statement;
+	name: ts.Identifier;
+	symbol: ts.Symbol;
+	kind: 'type' | 'interface' | 'variable' | 'function';
+};
+
+/**
+ * One resolved use of a candidate declaration.
+ */
+type Ref = { file: string; source: ts.SourceFile; node: ts.Identifier };
+
+/**
+ * A single-use exception, valid only when it names a declaration and explains its boundary.
+ */
+type SingleUseIgnoreDirective = {
+	source: ts.SourceFile;
+	start: number;
+	line: number;
+	reason?: string;
+	candidateKey?: string;
+};
+
+const ASTRO_JSX_TSX_U_REGEX = /\.(?:astro|jsx|tsx)$/u;
+
 const S_U_REGEX = /^\s*$/u;
 
 const S_S_W_CM_JT_SX_B_REGEX = /^\/\*\*\s*(?:\*\s*)?[\w./-]+\.[cm]?[jt]sx?\b/;
@@ -58,29 +106,6 @@ const reportProgress = (label: string, idx: number, total: number): void => {
 	if (idx === 0 || idx === total || idx % Math.max(1, Math.ceil(total / 20)) === 0) qualityProgress(label, idx, total);
 };
 /**
- * A single-consumer source issue and the safety recommendation for handling it.
- */
-export type SingleUseFinding = {
-	file: string;
-	line: number;
-	name: string;
-	decision: 'INLINE' | 'REVIEW';
-	autofixable: boolean;
-	reason: string;
-	agentAction: string;
-};
-/**
- * A declaration eligible for consumer counting and possible inlining.
- */
-type Candidate = {
-	file: string;
-	source: ts.SourceFile;
-	statement: ts.Statement;
-	name: ts.Identifier;
-	symbol: ts.Symbol;
-	kind: 'type' | 'interface' | 'variable' | 'function';
-};
-/**
  * Detects authored TSDoc that the single-use fixer must preserve for agent review.
  *
  * @param candidate Declaration whose leading comments are inspected.
@@ -92,20 +117,6 @@ const hasMeaningfulLeadingTSDoc = (candidate: Candidate): boolean =>
 		const comment = candidate.source.text.slice(r.pos, r.end);
 		return comment.startsWith('/**') && !S_S_W_CM_JT_SX_B_REGEX.test(comment);
 	});
-/**
- * One resolved use of a candidate declaration.
- */
-type Ref = { file: string; source: ts.SourceFile; node: ts.Identifier };
-/**
- * A single-use exception, valid only when it names a declaration and explains its boundary.
- */
-type SingleUseIgnoreDirective = {
-	source: ts.SourceFile;
-	start: number;
-	line: number;
-	reason?: string;
-	candidateKey?: string;
-};
 const SINGLE_USE_IGNORE_PREFIX_REGEX = /^\/\/\s*hygiene-ignore\s+single-use\b/;
 const SINGLE_USE_IGNORE_DOC_GAP_REGEX = /^[ \t]*\r?\n[ \t]*\/\*\*[\s\S]*?\*\/[ \t]*\r?\n[ \t]*$/;
 const singleUseDirectiveFindingStarts = new WeakMap<SingleUseFinding, number>();
@@ -1159,18 +1170,18 @@ function initSafeToInline(candidate: Candidate, checker: ts.TypeChecker, ref?: R
 			ts.isPropertyAccessExpression(init.expression) &&
 			init.expression.name.text === 'closest'
 		) {
-			const property = ref.node.parent;
+			const prop = ref.node.parent;
 			if (
 				ts.isIdentifier(init.expression.expression) &&
 				init.arguments.length === 1 &&
 				ts.isStringLiteral(init.arguments[0]!) &&
 				checker.getResolvedSignature(init)?.declaration?.getSourceFile().fileName.endsWith('/lib.dom.d.ts') &&
-				((ts.isPropertyAssignment(property) && property.initializer === ref.node) || (ts.isShorthandPropertyAssignment(property) && property.name === ref.node)) &&
-				ts.isObjectLiteralExpression(property.parent) &&
-				property.parent.properties[property.parent.properties.length - 1] === property &&
-				ts.isReturnStatement(property.parent.parent) &&
-				property.parent.parent.expression === property.parent &&
-				property.parent.properties.slice(0, -1).every(p => ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && isStaticLiteralExpr(p.initializer)) &&
+				((ts.isPropertyAssignment(prop) && prop.initializer === ref.node) || (ts.isShorthandPropertyAssignment(prop) && prop.name === ref.node)) &&
+				ts.isObjectLiteralExpression(prop.parent) &&
+				prop.parent.properties[prop.parent.properties.length - 1] === prop &&
+				ts.isReturnStatement(prop.parent.parent) &&
+				prop.parent.parent.expression === prop.parent &&
+				prop.parent.properties.slice(0, -1).every(p => ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && isStaticLiteralExpr(p.initializer)) &&
 				useStatement &&
 				candidateIndex >= 0 &&
 				statements?.[candidateIndex + 1] === useStatement &&
@@ -1556,7 +1567,73 @@ export function singleUseFindings(cfg: QualityCfg): SingleUseFinding[] {
 	const program = programFor(cfg);
 	const checker = program.getTypeChecker();
 	const { candidates, references: refs } = collect(cfg, program, checker);
-	return findingsFromAnalysis(cfg, checker, candidates, refs, astroConsumersFor(cfg, program), program);
+	return [...findingsFromAnalysis(cfg, checker, candidates, refs, astroConsumersFor(cfg, program), program), ...singleUseComponentFindings(cfg)];
+}
+
+/**
+ * Finds local UI component modules that have exactly one importing consumer.
+ *
+ * @param cfg Quality configuration defining the source roots.
+ *
+ * @return Review findings for one-consumer component modules.
+ */
+function singleUseComponentFindings(cfg: QualityCfg): SingleUseFinding[] {
+	const exts = ['.astro', '.jsx', '.tsx'];
+	const files = srcFiles({ ...cfg, extensions: exts });
+	const componentFiles = new Set(files.filter(file => file.split(sep).includes('_components') && ASTRO_JSX_TSX_U_REGEX.test(file)));
+	const consumers = new Map<string, Set<string>>();
+	const componentIgnore = /hygiene-ignore\s+component-single-use\s+--\s+\S/u;
+	const resComponent = (importer: string, specifier: string): string | undefined => {
+		if (!specifier.startsWith('.')) return undefined;
+		const base = resolve(dirname(importer), specifier);
+		return [base, ...exts.map(ext => `${base}${ext}`), ...exts.map(ext => join(base, `index${ext}`))].map(file => normalize(file)).find(file => componentFiles.has(file));
+	};
+	const addConsumer = (component: string, consumer: string): void => {
+		const componentConsumers = consumers.get(component) ?? new Set<string>();
+		componentConsumers.add(consumer);
+		consumers.set(component, componentConsumers);
+	};
+	for (const file of files) {
+		const raw = readFileSync(file, 'utf8');
+		const frontmatter = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(raw);
+		const script = frontmatter?.[1] ?? raw;
+		const parsed = ts.createSourceFile(file, script, ts.ScriptTarget.Latest, true, file.endsWith('.jsx') ? ts.ScriptKind.JSX : ts.ScriptKind.TSX);
+		const markup = frontmatter ? raw.slice(frontmatter[0].length) : '';
+		for (const statement of parsed.statements) {
+			if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || !statement.importClause) continue;
+			const component = resComponent(file, statement.moduleSpecifier.text);
+			if (!component) continue;
+			const clause = statement.importClause;
+			const bindings = [clause.name, ...(clause.namedBindings && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements.map(element => element.name) : [])].filter(
+				(name): name is ts.Identifier => Boolean(name),
+			);
+			if (bindings.some(name => new RegExp(`<\\s*${name.text}\\b`, 'u').test(markup))) addConsumer(component, file);
+			else if (!frontmatter) {
+				let referenced = false;
+				const visit = (node: ts.Node): void => {
+					if (node !== statement && ts.isIdentifier(node) && bindings.some(name => name.text === node.text)) referenced = true;
+					if (!referenced) ts.forEachChild(node, visit);
+				};
+				visit(parsed);
+				if (referenced) addConsumer(component, file);
+			}
+		}
+	}
+	return [...componentFiles]
+		.filter(file => consumers.get(file)?.size === 1 && !componentIgnore.test(readFileSync(file, 'utf8')))
+		.sort((left, right) => left.localeCompare(right))
+		.map(file => {
+			return {
+				file: relative(cfg.root, file),
+				line: 1,
+				name: basename(file).replace(ASTRO_JSX_TSX_U_REGEX, ''),
+				decision: 'REVIEW',
+				autofixable: false,
+				reason: 'local component module has one importing consumer; inline a small wrapper unless it protects a concrete state, behavior, or domain boundary',
+				agentAction:
+					'Inline a one-use wrapper at its consumer. Retain this module only for a concrete component boundary, and add a reasoned hygiene-ignore component-single-use directive when that boundary is deliberate.',
+			};
+		});
 }
 
 /**
@@ -1649,14 +1726,14 @@ export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map
 		qualityProgress('TypeScript validation', fileIndex + 1, total);
 	}
 	const virtualFiles = new Map([...updates].map(([f, t]) => [f, t]));
-	host.getSourceFile = (fileName, langVersion, onErr, shouldCreateNewSrcFile) => {
+	host.getSourceFile = (fileName, langVer, onErr, shouldCreateNewSrcFile) => {
 		const text = virtualFiles.get(fileName);
 		return text === undefined
-			? origHostMethods.getSourceFile(fileName, langVersion, onErr, shouldCreateNewSrcFile)
+			? origHostMethods.getSourceFile(fileName, langVer, onErr, shouldCreateNewSrcFile)
 			: ts.createSourceFile(
 					fileName,
 					text,
-					langVersion,
+					langVer,
 					true,
 					fileName.endsWith('.tsx')
 						? ts.ScriptKind.TSX

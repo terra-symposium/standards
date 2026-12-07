@@ -4,13 +4,14 @@
  */
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
 /**
  * Next.js route error with the optional framework-provided diagnostic digest.
  */
 export type NextRouteErr = Error & { digest?: string };
+
 /**
  * Props used by a Next.js route error component that can retry rendering.
  */

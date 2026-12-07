@@ -16,11 +16,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadQualityCfg } from '@terra-symposium/hygiene/core';
 import { spawnSync } from 'node:child_process';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('public API exports the capability contract', () => {
 	assert.ok('objectForwardingFindings' in api, 'exports objectForwardingFindings');
 	assert.ok('singleUseFindings' in api, 'exports singleUseFindings');
 	assert.ok('fixSingleUseDecs' in api, 'exports fixSingleUseDecs');
 });
+
 test('public single-use API batches safe declaration inlining without the aggregate runner', () => {
 	const root = mkdtempSync(join(tmpdir(), 'refactoring-public-'));
 	try {
@@ -48,6 +54,7 @@ export const status = [label, retryCount, available];
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('public single-use API batches static literals only at the first effect-safe consumer', () => {
 	const root = mkdtempSync(join(tmpdir(), 'refactoring-literal-'));
 	try {
@@ -102,6 +109,7 @@ console.log(JSON.stringify({ object: runObject(), array: runArray(), delayed: ru
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('standalone CLI exposes shared help', () => {
 	// hygiene-ignore single-use -- Keep the generated script fixture path separate from the command that executes it.
 	const script = new URL('../../../dist/capabilities/refactoring/cli.js', import.meta.url);

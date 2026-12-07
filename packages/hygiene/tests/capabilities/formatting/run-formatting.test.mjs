@@ -180,6 +180,25 @@ test('format check reports missing section spacing after JSX without editing the
 	assert.equal(readFileSync(file, 'utf8'), original);
 });
 
+test('formatting requires and inserts a blank line between test cases', t => {
+	const root = mkdtempSync(join(tmpdir(), 'formatting-test-spacing-'));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const src = join(root, 'src');
+	const file = join(src, 'sample.test.mjs');
+	const prettier = join(root, 'prettier-noop.mjs');
+	mkdirSync(src);
+	const original = 'test("first", () => {});\ntest("second", () => {});\n';
+	writeFileSync(file, original);
+	writeFileSync(prettier, '#!/usr/bin/env node\nif (process.argv.includes("--version")) process.stdout.write("prettier 3\\n");\n');
+	chmodSync(prettier, 0o755);
+	const cfg = { root, sourceRoots: [src], extensions: ['.mjs'], tools: { prettier } };
+	assert.equal(runFmt(cfg, { fix: false }), 1);
+	assert.equal(readFileSync(file, 'utf8'), original);
+	assert.equal(runFmt(cfg, { fix: true }), 0);
+	assert.equal(readFileSync(file, 'utf8'), 'test("first", () => {});\n\ntest("second", () => {});\n');
+	assert.equal(runFmt(cfg, { fix: true }), 0, 'test spacing fix is idempotent');
+});
+
 test('format check preserves section comments that continue an inline JSX expression', t => {
 	const root = mkdtempSync(join(tmpdir(), 'formatting-tsx-inline-section-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));

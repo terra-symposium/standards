@@ -26,6 +26,7 @@ test('exports the shared boundary lifecycle and HOC', () => {
 	assert.equal(typeof ErrBoundary, 'function');
 	assert.equal(typeof withErrBoundary, 'function');
 });
+
 test('Astro integration injects a pre-hydration page boundary', () => {
 	let injected;
 	terraErrBoundaryIntegration().hooks['astro:config:setup']({
@@ -38,6 +39,7 @@ test('Astro integration injects a pre-hydration page boundary', () => {
 	assert.match(injected.content, /data-terra-hydration-fallback/u);
 	assert.match(injected.content, /role', 'alert'/u);
 });
+
 test('captures component metadata and exposes reset-key recovery state', () => {
 	const reports = [];
 	const err = new Error('broken');
@@ -61,14 +63,15 @@ test('captures component metadata and exposes reset-key recovery state', () => {
 		'withErrBoundary(Panel)',
 	);
 });
+
 test('reports only after the configured receiver accepts a boundary failure', async () => {
 	// hygiene-ignore single-use -- The browser globals must be restored after this test's mocks.
 	const origGlobals = { window: globalThis.window, fetch: globalThis.fetch };
 	const submissions = [];
 	try {
 		globalThis.window = { location: { pathname: '/docs/example/' }, __terraBoundaryReporting: { endpoint: '/api/error-report', site: 'docs' } };
-		globalThis.fetch = async (url, request) => {
-			submissions.push({ url, body: JSON.parse(request.body) });
+		globalThis.fetch = async (url, req) => {
+			submissions.push({ url, body: JSON.parse(req.body) });
 			return { ok: true };
 		};
 		assert.equal(await reportBoundaryErr(new Error('broken'), 'Panel'), true);

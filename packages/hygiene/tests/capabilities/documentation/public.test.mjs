@@ -15,11 +15,17 @@ import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('public API exports the capability contract', () => {
 	assert.ok('docFindings' in api, 'exports docFindings');
 	assert.ok('docSrcFile' in api, 'exports docSrcFile');
 	assert.ok('docCmdFindings' in api, 'exports docCmdFindings');
 });
+
 test('standalone CLI exposes shared help', () => {
 	// hygiene-ignore single-use -- Keep the generated script fixture path separate from the command that executes it.
 	const script = new URL('../../../dist/capabilities/documentation/cli.js', import.meta.url);
@@ -27,6 +33,7 @@ test('standalone CLI exposes shared help', () => {
 	assert.equal(result.status, 0, result.stderr);
 	assert.match(result.stdout, /Usage:/);
 });
+
 test('documentation checks stay read-only in warn and fix modes', () => {
 	const root = mkdtempSync(join(tmpdir(), 'documentation-cli-'));
 	try {

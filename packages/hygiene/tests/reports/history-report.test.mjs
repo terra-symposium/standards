@@ -10,7 +10,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHistoryReport, isHistorySrcPath } from '../../dist/lib/index.js';
+import { createHistReport, isHistSrcPath } from '../../dist/lib/index.js';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,7 +37,7 @@ function git(root, args, date) {
  *
  * @return A temporary Git repository and cleanup helper.
  */
-function historyFixture() {
+function histFixture() {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-history-'));
 	git(root, ['init', '-q']);
 	git(root, ['config', 'user.name', 'Terra Test']);
@@ -70,10 +70,15 @@ function historyFixture() {
 	const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 	return { root, firstSha, secondSha, headSha };
 }
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('full snapshots include dates, source totals, and source-only changes across renames', () => {
-	const { root, firstSha, headSha } = historyFixture();
+	const { root, firstSha, headSha } = histFixture();
 	try {
-		const report = createHistoryReport(root, { repository: 'owner/repo', branch: 'main' });
+		const report = createHistReport(root, { repository: 'owner/repo', branch: 'main' });
 		assert.equal(report.schemaVersion, 1);
 		assert.equal(report.mode, 'snapshot');
 		assert.equal(report.headSha, headSha);
@@ -93,20 +98,21 @@ test('full snapshots include dates, source totals, and source-only changes acros
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('history scope includes tests and excludes generated, vendor, documentation, dependency, build and configuration files', () => {
-	assert.equal(isHistorySrcPath('src/main.ts'), true);
-	assert.equal(isHistorySrcPath('tests/main.test.ts'), true);
-	for (const path of ['node_modules/a.ts', 'vendor/a.py', 'dist/a.js', 'docs/example.ts', 'src/generated/a.ts', 'src/vite.config.ts', 'tsconfig.json'])
-		assert.equal(isHistorySrcPath(path), false, path);
+	assert.equal(isHistSrcPath('src/main.ts'), true);
+	assert.equal(isHistSrcPath('tests/main.test.ts'), true);
+	for (const path of ['node_modules/a.ts', 'vendor/a.py', 'dist/a.js', 'docs/example.ts', 'src/generated/a.ts', 'src/vite.config.ts', 'tsconfig.json']) assert.equal(isHistSrcPath(path), false, path);
 });
+
 test('push deltas contain commits after the supplied base and the CLI writes schema version 1', () => {
-	const { root, secondSha, headSha } = historyFixture();
+	const { root, secondSha, headSha } = histFixture();
 	const oldRepo = process.env.GITHUB_REPOSITORY;
 	const oldBranch = process.env.GITHUB_REF_NAME;
 	// hygiene-ignore single-use -- Snapshot the working directory before changing it so cleanup restores the original directory.
 	const prevCwd = process.cwd();
 	try {
-		const delta = createHistoryReport(root, { repository: 'owner/repo', branch: 'main', baseSha: secondSha });
+		const delta = createHistReport(root, { repository: 'owner/repo', branch: 'main', baseSha: secondSha });
 		assert.equal(delta.mode, 'delta');
 		assert.equal(delta.baseSha, secondSha);
 		assert.equal(delta.headSha, headSha);
@@ -134,6 +140,7 @@ test('push deltas contain commits after the supplied base and the CLI writes sch
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('merge commits count source changes against their first parent', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-merge-'));
 	try {
@@ -159,7 +166,7 @@ test('merge commits count source changes against their first parent', () => {
 		git(root, ['commit', '-qm', 'main change']);
 		git(root, ['merge', '--no-ff', '-qm', 'merge feature', 'feature']);
 		const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-		const merge = createHistoryReport(root, { repository: 'owner/repo', branch: 'main' }).commits.find(c => c.sha === headSha);
+		const merge = createHistReport(root, { repository: 'owner/repo', branch: 'main' }).commits.find(c => c.sha === headSha);
 		assert.ok(merge);
 		assert.equal(merge.additions, 1);
 		assert.equal(merge.deletions, 0);

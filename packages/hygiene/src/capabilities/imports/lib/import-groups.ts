@@ -17,18 +17,24 @@ import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import type { QualityCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
-const GROUPS = ['API', 'COMPONENTS', 'DATA', 'STYLES', 'TYPES'] as const;
 /**
  * Canonical semantic groups used to order imports in a source file.
  */
 type ImportGroup = (typeof GROUPS)[number];
+
 /**
  * A reported source location and reason for a noncanonical import section.
  */
 export type ImportGroupFinding = { file: string; line: number; reason: string };
+
+/*//////////////////////////////////////////////////
+CONFIG
+//////////////////////////////////////////////////*/
+
+const GROUPS = ['API', 'COMPONENTS', 'DATA', 'STYLES', 'TYPES'] as const;
 const SRC_EXTS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.astro']);
 
 /*//////////////////////////////////////////////////

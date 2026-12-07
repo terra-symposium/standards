@@ -1,6 +1,6 @@
 ---
-title: "Terra package publishing"
-description: "Publish packages directly to npm from their owning repository."
+title: 'Terra package publishing'
+description: 'Publish packages directly to npm from their owning repository.'
 ---
 
 Publish packages directly to npm from their owning repository. Do not dispatch the central GitHub Actions publisher for package releases.

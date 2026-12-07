@@ -28,7 +28,7 @@ Keep route files thin. Put route-specific React/Astro page components next to th
 
 Split a large feature file when it combines distinct page sections, dialogs, state ownership, or view modes. Keep each extracted file with that feature and give it one clear responsibility; do not replace one monolith with an abstraction layer or a deep folder tree.
 
-Use Astro Actions for server operations initiated by the app's forms or UI. Define input validation and authorization at the action boundary, then call focused feature or database code. Keep `src/pages/api` for stable HTTP contracts such as webhooks, external callbacks, or endpoints that must remain public APIs; do not build a second private mutation API for ordinary app forms.
+Use `src/actions/<feature>.ts` as the default home for app-owned server operations initiated by the UI. Keep the action schema, authorization, request checks, database reads and writes, and action-specific transformations with the action so the full operation is easy to review in one place. Do not create a one-use `*.server.ts` service module just to hold an action's implementation; put that implementation in the action module. Extract server helpers only when multiple actions or a non-action boundary genuinely share them, or when an independent adapter has its own lifecycle or contract. Keep pure types and logic outside actions when the browser also needs them. Keep `src/pages/api` for stable HTTP contracts such as webhooks, external callbacks, or endpoints that must remain public APIs; do not build a second private mutation API for ordinary app forms.
 
 Use shared Terra components, variants, and Tailwind utilities for interface structure and styling. Do not create app-specific CSS files or a large global stylesheet when Tailwind and shared components can express the design. Keep unavoidable CSS to a small integration boundary, such as a required vendor override or global browser behavior, and record why a utility or shared component cannot express it.
 
@@ -37,6 +37,7 @@ Use shared Terra components, variants, and Tailwind utilities for interface stru
 - Name folders for product features or stable technical boundaries, not vague buckets such as `misc`, `common`, or `stuff`.
 - Keep related route, action, and feature names consistent (`events`, `invites`, `boards`).
 - Add a directory when it gives a group of related files a clear owner; avoid deep nesting and one-file folders without a real boundary.
+- Create feature-local `components` or `lib` subfolders only when they contain at least three directly owned files. With fewer than three, keep each private file in the feature directory and prefix its name with `_` (for example, `src/pages/event/_EventRsvp.tsx`). Remove the empty subfolder after moving its files. This threshold does not apply to shared roots such as `src/lib` or framework-required directories.
 - Keep feature-only types and constants with that feature. Do not grow one `domain.ts`, `types.ts`, `helpers.ts`, or `utils.ts` into a repository-wide dumping ground.
 - Keep page/document titles as short as clarity allows. Prefer one word when it accurately names the page; use a short phrase only when one word would be vague. Keep the document title and primary heading aligned.
 

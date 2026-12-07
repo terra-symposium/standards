@@ -13,13 +13,18 @@ import { db } from './db.js';
 import { repoAdmin } from './github.js';
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
 /**
  * GitHub identity and decrypted access token associated with an authenticated session.
  */
 export type Session = { github_user_id: number; github_login: string; access_token: string };
+
+/*//////////////////////////////////////////////////
+CONFIG
+//////////////////////////////////////////////////*/
+
 const COOKIE = 'terra_hygiene_session';
 
 /*//////////////////////////////////////////////////
@@ -97,12 +102,12 @@ function decrypt(val: string): string {
 /**
  * Reads the session token from the request's cookie header.
  *
- * @param request Incoming request whose cookie header may contain the session cookie.
+ * @param req Incoming request whose cookie header may contain the session cookie.
  *
  * @return The raw session token, or `undefined` when no session cookie is present.
  */
-function sessionToken(request: Request): string | undefined {
-	return request.headers
+function sessionToken(req: Request): string | undefined {
+	return req.headers
 		.get('cookie')
 		?.split(';')
 		.map(p => p.trim())
@@ -144,12 +149,12 @@ export function sessionCookie(token: string, maxAge = 604800, origin = process.e
 /**
  * Loads a valid session and refreshes its GitHub access token near expiration.
  *
- * @param request Request that may carry a session cookie.
+ * @param req Request that may carry a session cookie.
  *
  * @return The authenticated GitHub identity and access token, or `null` when the session is absent or invalid.
  */
-export async function session(request: Request): Promise<Session | null> {
-	const raw = sessionToken(request);
+export async function session(req: Request): Promise<Session | null> {
+	const raw = sessionToken(req);
 	if (!raw) return null;
 	const sql = db();
 	const row = (
@@ -159,7 +164,7 @@ export async function session(request: Request): Promise<Session | null> {
 	let accessToken = decrypt(row.access_token_ciphertext);
 	if (row.token_expires_at && new Date(row.token_expires_at).getTime() < Date.now() + 60_000) {
 		if (!row.refresh_token_ciphertext) return null;
-		const response = await fetch('https://github.com/login/oauth/access_token', {
+		const res = await fetch('https://github.com/login/oauth/access_token', {
 			method: 'POST',
 			headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
 			body: JSON.stringify({
@@ -169,8 +174,8 @@ export async function session(request: Request): Promise<Session | null> {
 				refresh_token: decrypt(row.refresh_token_ciphertext),
 			}),
 		});
-		if (!response.ok) return null;
-		const data = (await response.json()) as { access_token?: string; refresh_token?: string; expires_in?: number };
+		if (!res.ok) return null;
+		const data = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number };
 		if (!data.access_token) return null;
 		accessToken = data.access_token;
 		await sql`UPDATE sessions SET access_token_ciphertext = ${encrypt(accessToken)}, refresh_token_ciphertext = ${data.refresh_token ? encrypt(data.refresh_token) : row.refresh_token_ciphertext}, token_expires_at = ${data.expires_in ? new Date(Date.now() + data.expires_in * 1000).toISOString() : null} WHERE token_hash = ${digest(raw)}`;
@@ -182,10 +187,10 @@ export async function session(request: Request): Promise<Session | null> {
 /**
  * Deletes the current session from the database when its cookie contains a token.
  *
- * @param request Request whose session token should be removed.
+ * @param req Request whose session token should be removed.
  */
-export async function removeSession(request: Request): Promise<void> {
-	const raw = sessionToken(request);
+export async function removeSession(req: Request): Promise<void> {
+	const raw = sessionToken(req);
 	if (raw) await db()`DELETE FROM sessions WHERE token_hash = ${digest(raw)}`;
 }
 

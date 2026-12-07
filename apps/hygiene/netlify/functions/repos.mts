@@ -18,12 +18,12 @@ HELPERS
 /**
  * Lists the active repositories the signed-in GitHub user can read.
  *
- * @param request Repository-list request carrying the user's session cookie.
+ * @param req Repository-list request carrying the user's session cookie.
  *
  * @return A private no-store JSON response containing the user login and accessible repositories.
  */
-export default async function handler(request: Request): Promise<Response> {
-	const user = await session(request);
+export default async function handler(req: Request): Promise<Response> {
+	const user = await session(req);
 	if (!user) return Response.json({ error: 'Sign in required' }, { status: 401 });
 	// hygiene-ignore single-use -- Finish the repository query before starting per-repository permission checks.
 	const rows = await db()`SELECT id, owner, name, private, installation_id FROM repositories WHERE active ORDER BY owner, name`;

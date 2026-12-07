@@ -15,6 +15,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { discoverTypecheckTgts, runTypecheckTgts } from '../../../../config/scripts/typecheck.mjs';
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('typecheck discovery finds configured package and app projects and rejects missing scripts', () => {
 	const root = mkdtempSync(join(tmpdir(), 'typecheck-discovery-'));
 	try {

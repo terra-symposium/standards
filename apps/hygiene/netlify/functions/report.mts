@@ -43,17 +43,17 @@ async function authorizedRepo(repoName: string, token: string) {
 /**
  * Handles report status lookups and authenticated build-report ingestion.
  *
- * @param request GET status request or POST report body authenticated by a repository token.
+ * @param req GET status request or POST report body authenticated by a repository token.
  *
  * @return A status JSON response, a no-content response after ingestion, or an HTTP error response.
  */
-async function handle(request: Request): Promise<Response> {
-	const token = (function bearer(request: Request): string {
-		return /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
-	})(request);
+async function handle(req: Request): Promise<Response> {
+	const token = (function bearer(req: Request): string {
+		return /^Bearer (\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ?? '';
+	})(req);
 	if (!token) return new Response('Unauthorized', { status: 401 });
-	if (request.method === 'GET') {
-		const url = new URL(request.url);
+	if (req.method === 'GET') {
+		const url = new URL(req.url);
 		// hygiene-ignore single-use -- Snapshot the repository parameter before the authorization request.
 		const repoName = url.searchParams.get('repository') ?? '';
 		// hygiene-ignore single-use -- Snapshot the branch parameter before the authorization request and database query.
@@ -76,9 +76,9 @@ async function handle(request: Request): Promise<Response> {
 			{ headers: { 'Cache-Control': 'no-store' } },
 		);
 	}
-	if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-	if (Number(request.headers.get('content-length') ?? 0) > MAX_REPORT_BYTES) return new Response('Report too large', { status: 413 });
-	const body = await request.text();
+	if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+	if (Number(req.headers.get('content-length') ?? 0) > MAX_REPORT_BYTES) return new Response('Report too large', { status: 413 });
+	const body = await req.text();
 	if (Buffer.byteLength(body, 'utf8') > MAX_REPORT_BYTES) return new Response('Report too large', { status: 413 });
 	let report: ReturnType<typeof parseBuildReport>;
 	try {
@@ -100,13 +100,13 @@ async function handle(request: Request): Promise<Response> {
 /**
  * Provides the report endpoint's common error boundary.
  *
- * @param request Incoming GET or POST report request.
+ * @param req Incoming GET or POST report request.
  *
  * @return The report response, or a sanitized 500 response when processing throws.
  */
-export default async function handler(request: Request): Promise<Response> {
+export default async function handler(req: Request): Promise<Response> {
 	try {
-		return await handle(request);
+		return await handle(req);
 	} catch (err) {
 		// hygiene-ignore single-use -- Read the error code before evaluating the error name for logging.
 		const code = err && typeof err === 'object' && 'code' in err && typeof err.code === 'string' ? err.code : 'no-code';

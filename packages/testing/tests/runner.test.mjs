@@ -110,6 +110,7 @@ test('missing consumer manifests produce an empty test plan', () => {
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('default discovery prefers config/tests.json and preserves explicit manifest selection', () => {
 	const root = fixtureRoot();
 	try {
@@ -128,6 +129,7 @@ test('default discovery prefers config/tests.json and preserves explicit manifes
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('default discovery accepts config/terra-tests.json as a legacy fallback', () => {
 	const root = fixtureRoot();
 	try {
@@ -139,6 +141,7 @@ test('default discovery accepts config/terra-tests.json as a legacy fallback', (
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('manifest validation rejects duplicate commands, overlapping file ownership, omitted tests, and paths outside the repository', () => {
 	const root = fixtureRoot();
 	try {
@@ -177,6 +180,7 @@ test('manifest validation rejects duplicate commands, overlapping file ownership
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('manifest validation rejects a legacy test directory before it can be owned', () => {
 	const root = fixtureRoot();
 	try {
@@ -231,6 +235,7 @@ test('consumer-defined suites run once each in manifest order and aggregate into
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('linear-history accepts an ancestor-only pull-request range', () => {
 	const { root, base } = initGitFixture();
 	try {
@@ -243,6 +248,7 @@ test('linear-history accepts an ancestor-only pull-request range', () => {
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('linear-history rejects merge commits in a pull-request range', () => {
 	const { root, base } = initGitFixture();
 	try {

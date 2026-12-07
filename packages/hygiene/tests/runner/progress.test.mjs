@@ -65,6 +65,7 @@ test('progress updates always include a bar and rewrite one line even without a 
 		[false, false, true],
 	);
 });
+
 test('quiet output suppresses progress writes', () => {
 	const writes = [];
 	setQualityProgressSuppressed(true);

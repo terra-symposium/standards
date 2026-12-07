@@ -21,14 +21,20 @@ import { tmpdir } from 'node:os';
 import { QualityPlaywrightReporter } from '../../dist/index.js';
 
 // DATA
-import { DOC_DESCRIPTION_NOTICE } from '../../dist/index.js';
+import { DOC_DESC_NOTICE } from '../../dist/index.js';
 
 afterEach(() => {
 	process.exitCode = undefined;
 });
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('consolidated quality modules expose their behavior from the public package entrypoint', () => {
 	for (const check of [aliasFindings, createQualityAnalysis, docFindings, QualityPlaywrightReporter, qualityNodeReporter, regexFindings, runTailwindCanonical]) assert.equal(typeof check, 'function');
 });
+
 test('source skip settings normalize and appear in the published schema', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-source-skip-config-'));
 	const cfg = createQualityCfg({
@@ -49,9 +55,11 @@ test('source skip settings normalize and appear in the published schema', () => 
 		['singleUse', 'skippedDirectories', 'skippedFiles'],
 	);
 });
+
 test('the published runtime dependency stays within the supported TypeScript API major', () => {
 	assert.equal(JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).dependencies.typescript, '^5.0.0');
 });
+
 test('documentation warnings identify missing summary and tag descriptions without generating prose', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-doc-warnings-'));
 	writeFileSync(
@@ -71,9 +79,10 @@ function read(value: string): string { return value; }
 	const findings = docFindings(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.ts'] }));
 	assert.deepEqual(new Set(findings.map(f => f.kind)), new Set(['summary', 'param', 'return']));
 	assert.ok(findings.every(f => f.severity === 'error'));
-	assert.match(DOC_DESCRIPTION_NOTICE, /Ask an agent/);
-	assert.match(DOC_DESCRIPTION_NOTICE, /never generates them in bulk/);
+	assert.match(DOC_DESC_NOTICE, /Ask an agent/);
+	assert.match(DOC_DESC_NOTICE, /never generates them in bulk/);
 });
+
 test('quality fix leaves empty documentation comments for an agent to review', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-empty-doc-comment-'));
 	mkdirSync(join(root, 'src'));
@@ -114,6 +123,7 @@ test('quality fix leaves empty documentation comments for an agent to review', (
 	assert.equal(readFileSync(file, 'utf8'), orig);
 	assert.ok(docFindings(cfg).some(({ kind: k }) => k === 'summary'));
 });
+
 test('quality scans generated source but does not apply naming edits to it', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-generated-name-'));
 	mkdirSync(join(root, 'src'));
@@ -154,6 +164,7 @@ test('quality scans generated source but does not apply naming edits to it', () 
 	runQualityCli(cfg, ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), orig);
 });
+
 test('documentation findings fail quality as errors', () => {
 	// hygiene-ignore single-use -- Snapshot the process exit code before the test changes it so cleanup restores the exact prior value.
 	const prevExitCode = process.exitCode;
@@ -167,6 +178,7 @@ test('documentation findings fail quality as errors', () => {
 		process.exitCode = prevExitCode;
 	}
 });
+
 test('performance pattern findings are reported as advisory and do not fail quality', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-performance-advisory-'));
 	writeFileSync(
@@ -216,6 +228,7 @@ test('performance pattern findings are reported as advisory and do not fail qual
 		process.exitCode = prevExitCode;
 	}
 });
+
 test('regex advisories fail full quality by default', () => {
 	// hygiene-ignore single-use -- Snapshot the process exit code before the test changes it so cleanup restores the exact prior value.
 	const prevExitCode = process.exitCode;
@@ -258,10 +271,6 @@ test('regex advisories fail full quality by default', () => {
 	}
 });
 
-/*//////////////////////////////////////////////////
-TESTS
-//////////////////////////////////////////////////*/
-
 test('resolves aliases and extensionless relative imports', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -269,6 +278,7 @@ test('resolves aliases and extensionless relative imports', () => {
 	writeFileSync(join(root, 'src', 'main.ts'), "import { ok } from './helper';\nimport { ok as alias } from '@/helper';\nvoid ok; void alias;\n");
 	assert.deepEqual(checkImports(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], aliases: { '@/': 'src/' } })), []);
 });
+
 test('does not recommend shape-changing forwarding or persistence payload rewrites', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-object-forwarding-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -278,6 +288,7 @@ test('does not recommend shape-changing forwarding or persistence payload rewrit
 	);
 	assert.deepEqual(objectForwardingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), []);
 });
+
 test('quality accepts individual changed files as scoped source roots', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-file-root-'));
 	mkdirSync(join(root, 'src'));
@@ -285,6 +296,7 @@ test('quality accepts individual changed files as scoped source roots', () => {
 	writeFileSync(file, 'const value = true;\n');
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: [file], extensions: ['.ts'] })), [file]);
 });
+
 test('source discovery honors configured skips and prunes generated build folders at every depth', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-source-skips-'));
 	const retained = join(root, 'src', 'retained.ts');
@@ -311,12 +323,14 @@ test('source discovery honors configured skips and prunes generated build folder
 		[retained],
 	);
 });
+
 test('reports concise-name drift without changing source', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
 	writeFileSync(join(root, 'src', 'main.ts'), 'const organization = true;\nvoid organization;\n');
 	assert.equal(namingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }))[0].suggestion, 'org');
 });
+
 test('renames requested words across casing, separators, compounds, plurals, and inflections', () => {
 	const cases = {
 		error: 'err',
@@ -364,42 +378,39 @@ test('renames requested words across casing, separators, compounds, plurals, and
 		'category',
 		'component',
 		'configuration',
-		'description',
-		'document',
 		'element',
 		'environment',
 		'event',
 		'index',
 		'maximum',
-		'message',
 		'minimum',
 		'number',
 		'original',
 		'parameter',
-		'property',
 		'reference',
-		'request',
-		'requestId',
-		'response',
 		'temp',
 		'temporary',
 		'temporaryPath',
 	])
 		assert.equal(renameId(name), name, `${name} remains a complete domain or API name`);
+	assert.equal(renameId('description'), 'desc');
 	assert.equal(renameId('image'), 'img');
 });
+
 test('does not rename substrings, protected platform names, or underscore placeholders', () => {
 	for (const name of ['terror', 'deformat', 'resourcePath', 'documentation', 'componentize', 'FormData', 'NextResponse', '_']) {
 		assert.equal(renameId(name), name, name);
 	}
 	assert.equal(renameId('repositoryFactory'), 'repoFactory');
 });
+
 test('does not collapse comment-only blocks before else', () => {
 	const file = join(mkdtempSync(join(tmpdir(), 'hygiene-')), 'main.ts');
 	writeFileSync(file, 'if (ok) { /* keep this comment */ } else { fail(); }\n');
 	assert.equal(collapseInlineIfs(file), false);
 	assert.equal(readFileSync(file, 'utf8'), 'if (ok) { /* keep this comment */ } else { fail(); }\n');
 });
+
 test('collapses multiline object literals, type literals, mapped types, and interfaces', () => {
 	const file = join(mkdtempSync(join(tmpdir(), 'hygiene-collapse-')), 'main.ts');
 	writeFileSync(
@@ -430,6 +441,7 @@ interface Contract {
 	);
 	assert.equal(collapseTypesAndObjects(file), false);
 });
+
 test('collapse preserves comments and whitespace inside strings, templates, and regex literals', () => {
 	const file = join(mkdtempSync(join(tmpdir(), 'hygiene-collapse-')), 'main.ts');
 	writeFileSync(
@@ -464,6 +476,7 @@ third  fourth\`, url: 'https://example.com/a  b', };
 `,
 	);
 });
+
 test('collapse handles CRLF and ignores unsupported files and already-inline constructs', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-collapse-'));
 	const tsFile = join(root, 'main.ts');
@@ -474,6 +487,7 @@ test('collapse handles CRLF and ignores unsupported files and already-inline con
 	assert.equal(readFileSync(tsFile, 'utf8'), 'const inline = { ok: true };\r\nconst wrapped = { value: 1, };\r\n');
 	assert.equal(collapseTypesAndObjects(jsonFile), false);
 });
+
 test('format collapses objects before invoking Prettier', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-format-order-'));
 	const srcRoot = join(root, 'src');
@@ -495,6 +509,7 @@ writeFileSync(${JSON.stringify(marker)}, 'ok');
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], tools: { prettier: fmt } }), ['format', '--all', '--fix']);
 	assert.equal(readFileSync(marker, 'utf8'), 'ok');
 });
+
 test('format fix leaves source unchanged when Prettier is unavailable', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-missing-prettier-'));
 	const srcRoot = join(root, 'src');
@@ -505,6 +520,7 @@ test('format fix leaves source unchanged when Prettier is unavailable', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], tools: { prettier: 'prettier-that-does-not-exist' } }), ['format', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), orig);
 });
+
 test('format fix restores source when Prettier rejects a candidate', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-rejected-prettier-'));
 	const srcRoot = join(root, 'src');
@@ -530,6 +546,7 @@ process.exit(7);
 	assert.equal(readFileSync(marker, 'utf8'), 'candidate received');
 	assert.equal(readFileSync(file, 'utf8'), orig);
 });
+
 test(
 	'Prettier keeps short objects and types inline while wrapping constructs over print width',
 	{ skip: !existsSync(fileURLToPath(new URL('../../../../config/node_modules/.bin/prettier', import.meta.url))) },
@@ -565,6 +582,7 @@ void [short, long];
 		assert.match(result, /const long = \{\n/);
 	},
 );
+
 test('formatting preserves comment prose and separates structural section labels', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-no-comment-authoring-'));
 	mkdirSync(join(root, 'src'));
@@ -583,6 +601,7 @@ test('formatting preserves comment prose and separates structural section labels
 	assert.equal(maintainSrcFile(root, file), false);
 	assert.equal(readFileSync(file, 'utf8'), fmt);
 });
+
 test('documentation reports an empty section fence left by a source rewrite', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-empty-section-fence-'));
 	const srcDir = join(root, 'src');
@@ -597,6 +616,7 @@ test('documentation reports an empty section fence left by a source rewrite', ()
 		[['CONFIG', 'remove the empty section heading or add its source content']],
 	);
 });
+
 test('protects long one-line imports from Prettier wrapping', () => {
 	const file = join(mkdtempSync(join(tmpdir(), 'hygiene-')), 'main.ts');
 	const src = `import { ${'VeryLongTypeName, '.repeat(18)}result } from '@terra-symposium/a-very-long-package-name';\n`;
@@ -605,6 +625,7 @@ test('protects long one-line imports from Prettier wrapping', () => {
 	assert.equal(readFileSync(file, 'utf8'), `// prettier-ignore\n${src}`);
 	assert.equal(protectLongImports(file, 80), false);
 });
+
 test('domain runs one configured quality command', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	const marker = join(root, 'marker.txt');
@@ -619,6 +640,7 @@ test('domain runs one configured quality command', () => {
 	);
 	assert.equal(readFileSync(marker, 'utf8'), 'ok');
 });
+
 test('alias fixer preserves generic aliases and generic references', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-alias-'));
 	mkdirSync(join(root, 'src'));
@@ -628,6 +650,7 @@ test('alias fixer preserves generic aliases and generic references', () => {
 	assert.deepEqual(aliasFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), true), []);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
+
 test('naming supports read-only and automatic-fix modes', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -640,6 +663,7 @@ test('naming supports read-only and automatic-fix modes', () => {
 	runQualityCli(cfg, ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const org = true;\nconst genPattern = /ok/;\nconst img = { src: "hero.png" };\nexport const result = [org, genPattern, img];\n');
 });
+
 test('naming safe fixes report and skip parameter renames that capture default references', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-naming-default-collision-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -653,6 +677,7 @@ test('naming safe fixes report and skip parameter renames that capture default r
 	runQualityCli(cfg, ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
+
 test('naming retains descriptive collection parameters and preserves empty documentation errors', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-initials-fix-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -680,6 +705,7 @@ void read;
 		['summary', 'param', 'return'],
 	);
 });
+
 test('naming autofix preserves object-rest bindings', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-object-rest-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -691,6 +717,7 @@ test('naming autofix preserves object-rest bindings', () => {
 	assert.equal(output, src);
 	assert.doesNotMatch(output, /\.\.\.item\s*:/u);
 });
+
 test('naming does not add imports for unresolved inline import types', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-inline-import-type-'));
 	mkdirSync(join(root, 'src/types'), { recursive: true });
@@ -701,6 +728,7 @@ test('naming does not add imports for unresolved inline import types', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
+
 test('naming applies explicit meaningful replacements and retains one-letter prefix words', () => {
 	assert.equal(renameId('image'), 'img');
 	assert.equal(renameId('Image'), 'Img');
@@ -717,6 +745,7 @@ test('naming applies explicit meaningful replacements and retains one-letter pre
 	assert.equal(renameId('isClean'), 'isClean');
 	assert.equal(renameId('isSafe'), 'isSafe');
 });
+
 test('naming leaves Astro frontmatter, framework properties, and markup unchanged', () => {
 	const root = mkdtempSync(join(tmpdir(), 'quality-naming-astro-'));
 	mkdirSync(join(root, 'src'));
@@ -725,6 +754,7 @@ test('naming leaves Astro frontmatter, framework properties, and markup unchange
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.astro'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(join(root, 'src', 'Page.astro'), 'utf8'), src);
 });
+
 test('naming preserves shorthand property keys while renaming their values', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -733,14 +763,16 @@ test('naming preserves shorthand property keys while renaming their values', () 
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'function result(err: Error) { return { error: err }; }\nvoid result;\n');
 });
+
 test('naming preserves full request parameters and their call punctuation', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-shorthand-param-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, 'function result({ request }: { request: Request }) { return handle(request, true); }\nvoid result;\n');
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'function result({ request }: { request: Request }) { return handle(request, true); }\nvoid result;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'function result({ request: req }: { request: Request }) { return handle(req, true); }\nvoid result;\n');
 });
+
 test('naming retains descriptive map callback parameters and shortens numeric indexes', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
@@ -751,6 +783,7 @@ test('naming retains descriptive map callback parameters and shortens numeric in
 	assert.equal(readFileSync(file, 'utf8'), 'const output = input.map((node, i) => ({ node, index: i }));\nvoid output;\n');
 	assert.deepEqual(namingFindings(cfg), []);
 });
+
 test('naming leaves unconfigured callback parameters descriptive', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-initials-'));
 	mkdirSync(join(root, 'src'));
@@ -759,6 +792,7 @@ test('naming leaves unconfigured callback parameters descriptive', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const output = content.map((line) => (line ? ` * ${line}` : " *"));\nvoid output;\n');
 });
+
 test('naming preserves parameters on object property render callbacks', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-render-callback-'));
 	mkdirSync(join(root, 'src'));
@@ -767,6 +801,7 @@ test('naming preserves parameters on object property render callbacks', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const spec = { render: (member) => member.signature };\nvoid spec;\n');
 });
+
 test('naming preserves TypeScript traversal callback parameters', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
@@ -775,6 +810,7 @@ test('naming preserves TypeScript traversal callback parameters', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'ts.forEachChild(file, (node) => { if (ts.isIdentifier(node)) output.push(node.text); });\n');
 });
+
 test('naming preserves descriptive callback parameters when a short alias would collide', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
@@ -783,6 +819,7 @@ test('naming preserves descriptive callback parameters when a short alias would 
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const n = 1;\nconst v = 2;\nconst output = input.map((node) => node + n + v);\nvoid output;\n');
 });
+
 test('naming keeps descriptive callback names in independent map scopes', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
@@ -791,6 +828,7 @@ test('naming keeps descriptive callback names in independent map scopes', () => 
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const first = input.map((node) => node.id);\nconst second = input.flatMap((node) => node.children);\nvoid [first, second];\n');
 });
+
 test('naming keeps descriptive callback names when sibling scopes use short names', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-sibling-scope-'));
 	mkdirSync(join(root, 'src'));
@@ -801,6 +839,7 @@ test('naming keeps descriptive callback names when sibling scopes use short name
 	assert.equal(readFileSync(file, 'utf8'), 'function unrelated() { const v = 1; return v; }\nconst output = input.map((val) => val);\nvoid [unrelated, output];\n');
 	assert.deepEqual(namingFindings(cfg), []);
 });
+
 test('naming preserves descriptive destructured bindings and shortens numeric indexes', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
@@ -815,6 +854,7 @@ test('naming preserves descriptive destructured bindings and shortens numeric in
 		'const first = input.map(({ node }) => node.id);\nconst second = pairs.map(([node, i]) => node[i]);\nconst third = input.map(({ member: person }) => person.id);\nvoid [first, second, third];\n',
 	);
 });
+
 test('naming preserves valid object rest syntax with its descriptive binding', () => {
 	const root = mkdtempSync(join(tmpdir(), 'quality-naming-object-rest-'));
 	mkdirSync(join(root, 'src'));
@@ -825,6 +865,7 @@ test('naming preserves valid object rest syntax with its descriptive binding', (
 	assert.equal(readFileSync(file, 'utf8'), 'const result = attachments.map(({ passed, ...item }) => item);\nvoid result;\n');
 	assert.deepEqual(namingFindings(cfg), []);
 });
+
 test('naming allocates distinct aliases across one destructured callback parameter', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-collisions-'));
 	mkdirSync(join(root, 'src'));
@@ -833,6 +874,7 @@ test('naming allocates distinct aliases across one destructured callback paramet
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const output = pairs.map(([item, i]) => i(item));\nvoid output;\n');
 });
+
 test('naming avoids collisions between callback aliases and existing short parameters', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-param-collisions-'));
 	mkdirSync(join(root, 'src'));
@@ -841,6 +883,7 @@ test('naming avoids collisions between callback aliases and existing short param
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const output = pairs.map((item, i) => item[i]);\nvoid output;\n');
 });
+
 test('callback renames do not alter unrelated JSDoc parameters with the same name', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
@@ -849,6 +892,7 @@ test('callback renames do not alter unrelated JSDoc parameters with the same nam
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), '/** @param name */\nfunction retain(name: string) { return name; }\nconst output = input.map((name) => name.id);\nvoid [retain, output];\n');
 });
+
 test('naming leaves node unchanged outside configured map callbacks', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
@@ -858,6 +902,7 @@ test('naming leaves node unchanged outside configured map callbacks', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
+
 test('naming fix mode leaves protected component paths unchanged', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-protected-path-'));
 	mkdirSync(join(root, 'src', 'components', 'ui'), { recursive: true });
@@ -867,6 +912,7 @@ test('naming fix mode leaves protected component paths unchanged', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], protectedPathParts: ['src/components/ui'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
+
 test('naming applies meaningful configured identifiers in callback parameters', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-coercion-'));
 	mkdirSync(join(root, 'src'));
@@ -875,6 +921,7 @@ test('naming applies meaningful configured identifiers in callback parameters', 
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const output = input.map((img) => img.src);\nvoid output;\n');
 });
+
 test('naming preserves callback identifiers when a configured replacement would capture an outer name', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-coercion-collision-'));
 	mkdirSync(join(root, 'src'));
@@ -883,6 +930,7 @@ test('naming preserves callback identifiers when a configured replacement would 
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const img = {};\nconst output = input.map((image) => [image, img]);\nvoid output;\n');
 });
+
 test('naming fixes PascalCase declarations, catch variables, and destructuring without changing property keys', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-naming-cases-'));
 	mkdirSync(join(root, 'src'));
@@ -909,6 +957,7 @@ void [articleErr, ErrBoundary];
 	);
 	assert.deepEqual(namingFindings(cfg), []);
 });
+
 test('naming honors configured protected identifiers', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-naming-protected-'));
 	mkdirSync(join(root, 'src'));
@@ -920,6 +969,7 @@ test('naming honors configured protected identifiers', () => {
 	assert.equal(readFileSync(file, 'utf8'), src);
 	assert.deepEqual(namingFindings(cfg), []);
 });
+
 test('naming shortens value parameters and updates their JSDoc tags', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -928,6 +978,7 @@ test('naming shortens value parameters and updates their JSDoc tags', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), '/** @param val - Input value. */\nfunction result(val: string) { return val; }\nvoid result;\n');
 });
+
 test('naming preserves explicitly unused underscore parameters', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -939,6 +990,7 @@ test('naming preserves explicitly unused underscore parameters', () => {
 	assert.equal(readFileSync(file, 'utf8'), src);
 	assert.deepEqual(namingFindings(cfg), []);
 });
+
 test('naming refuses file-level destination collisions', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -948,6 +1000,7 @@ test('naming refuses file-level destination collisions', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
+
 test('naming autofix does not create a same-file collision across function scopes', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-naming-sibling-collision-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -959,6 +1012,7 @@ test('naming autofix does not create a same-file collision across function scope
 	assert.equal(readFileSync(file, 'utf8'), src);
 	assert.deepEqual(namingFindings(cfg), []);
 });
+
 test('naming avoids repository helper shadowing in initializers', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-shadow-'));
 	const file = join(root, 'main.ts');
@@ -968,6 +1022,7 @@ test('naming avoids repository helper shadowing in initializers', () => {
 	assert.match(src, /function repository\(\)/);
 	assert.match(src, /const repo = repository\(\)/);
 });
+
 test('naming preserves parameter properties and their constructor references', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-parameter-property-'));
 	const file = join(root, 'main.ts');
@@ -977,6 +1032,7 @@ test('naming preserves parameter properties and their constructor references', (
 	assert.match(src, /readonly destination: string/);
 	assert.match(src, /\$\{destination\}/);
 });
+
 test('naming keeps distinct aliases for adjacent parameters', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-parameter-collisions-'));
 	mkdirSync(join(root, 'src'));
@@ -985,6 +1041,7 @@ test('naming keeps distinct aliases for adjacent parameters', () => {
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'function run(cfg: object, cmd: string) { return [cfg, cmd]; }\nvoid run;\n');
 });
+
 test('naming reuses aliases in sibling function scopes and updates their TSDoc', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-function-scopes-'));
 	mkdirSync(join(root, 'src'));
@@ -993,6 +1050,7 @@ test('naming reuses aliases in sibling function scopes and updates their TSDoc',
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), '/** @param cfg */\nexport function first(cfg: object) { return cfg; }\n/** @param cfg */\nexport function second(cfg: object) { return cfg; }\n');
 });
+
 test('naming ignores external types, JSX attributes, properties, and exported contracts', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
@@ -1002,6 +1060,7 @@ test('naming ignores external types, JSX attributes, properties, and exported co
 	);
 	assert.deepEqual(namingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })), []);
 });
+
 test('naming preserves intrinsic JSX tags when component symbols are unresolved', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-jsx-tags-'));
 	mkdirSync(join(root, 'src'));
@@ -1012,6 +1071,7 @@ test('naming preserves intrinsic JSX tags when component symbols are unresolved'
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), src);
 });
+
 test('naming shortens declarations exported through export lists and preserves the exported name', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-'));
 	mkdirSync(join(root, 'src'), { recursive: true });

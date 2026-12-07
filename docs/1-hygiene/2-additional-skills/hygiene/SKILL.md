@@ -53,7 +53,8 @@ For multi-repository tasks, use the Repos skill, rediscover repositories under t
 - When authoring or compacting Terra Docs content, read the Docs Leaf and Blocks guidance and inspect the Nodes fixture and target host before writing presentation markup. Use the registered `<Nodes>` block for a real process flow, dependency, hand-off, or state transition; do not replace it with styled HTML, text arrows, or SVG. Follow the documented syntax for the file type: Markdown uses JSON array attributes; MDX uses JavaScript array props. Keep node and edge objects on one line and use the matching Prettier ignore only when needed. Verify the host's component registration or Markdown parser, then inspect a rendered screenshot for labels, connections, and errors.
 - Keep `@terra-symposium/hygiene` implementation in `packages/hygiene/src` and tests in `packages/hygiene/tests`.
 - For authorized public API changes, verify runtime and TypeScript imports from a consumer, run package checks, and add a Changeset when publishable.
-- For UI changes, run `hygiene ui-recommendations`, then review all shared-component `className` callers in scope.
+- For UI changes, run `hygiene ui-recommendations` and `hygiene mapped-form-fields` across the full touched UI source scope, then review all shared-component `className` callers in scope.
+  - Consolidate sibling Terra Styling fields in one `MappedFormFields` array, retaining field behavior, accessibility names, layout, and specialized control props. Use a nearby `hygiene-ignore mapped-form-fields -- reason` only when keeping the sibling fields separate is required.
   - Prefer shared `variant`, size, and named props for styles the component owns.
   - Keep caller layout and deliberate overrides; inspect component code before removing classes.
 - Keep comments, TSDoc, and semantic decisions agent-authored.
@@ -456,19 +457,19 @@ For shared principles, see [Developer Practices](/1-hygiene/0-getting-started/id
 
 Use these checks when Hygiene cannot find its configuration, select files, or run an expected command.
 
-| Problem                                         | Resolution                                                                                                                                                                                    |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `quality.json` was not found                    | From the repository root, the CLI loads `quality.json` first and falls back to `config/quality.json`. If the file is elsewhere, pass its path with `--config PATH`.                           |
-| A check reports no selected files               | Confirm `sourceRoots` and `extensions`. Changed-file mode only includes tracked changes and untracked files that are not ignored; use `--all` to select the complete configured source scope. |
-| Lint says an ESLint flat config is required     | Add a supported flat config file at `root` or under `configRoot` (for example, `eslint.config.mjs`) or set `enabledChecks.lint` to `false` until the repository has one.                      |
-| A configured executable cannot be found         | Install that tool in the consuming repository. A configured executable name first checks `<root>/node_modules/.bin`; a configured path containing a slash is used as provided.                |
-| The formatter changes a file unexpectedly       | Re-run with `--warn` to review without source autofixes, then inspect the repository's Prettier configuration and the specific fixer that ran.                                                |
-| A command runs from the wrong directory         | Set `root` to the repository root. Hygiene and recommendation commands run with `root` as their working directory and inherit the calling process environment.                                |
-| A tool or command should not run in one mode    | Use `--skip-commands` or `--skip-recommendations` for one run, or use `enabledChecks`, `enabledCommands`, or `enabledRecommendations` in configuration.                                       |
-| A local import is treated as unresolved         | Add the internal path mapping to `aliases`, or add a narrow `externalPrefixes` entry for a genuinely external namespace.                                                                      |
-| Knip reports a framework entry point as unused  | Review Knip's entry model first. Where supported, list stable framework-discovered exports under `frameworkEntryExports`; do not suppress unrelated findings.                                 |
-| TypeScript reports that JSX is disabled         | Set effective `compilerOptions.jsx` (`react-jsx` for React) and run `tsc --noEmit -p tsconfig.json`.<br />Restart TypeScript if diagnostics stay stale.                                       |
-| A changed-file run fails outside a Git worktree | Run with `--all` or create a Git worktree so the CLI can determine the changed-file set.                                                                                                      |
+| Problem | Resolution |
+| --- | --- |
+| `quality.json` was not found | From the repository root, the CLI loads `quality.json` first and falls back to `config/quality.json`. If the file is elsewhere, pass its path with `--config PATH`. |
+| A check reports no selected files | Confirm `sourceRoots` and `extensions`. Changed-file mode only includes tracked changes and untracked files that are not ignored; use `--all` to select the complete configured source scope. |
+| Lint says an ESLint flat config is required | Add a supported flat config file at `root` or under `configRoot` (for example, `eslint.config.mjs`) or set `enabledChecks.lint` to `false` until the repository has one. |
+| A configured executable cannot be found | Install that tool in the consuming repository. A configured executable name first checks `<root>/node_modules/.bin`; a configured path containing a slash is used as provided. |
+| The formatter changes a file unexpectedly | Re-run with `--warn` to review without source autofixes, then inspect the repository's Prettier configuration and the specific fixer that ran. |
+| A command runs from the wrong directory | Set `root` to the repository root. Hygiene and recommendation commands run with `root` as their working directory and inherit the calling process environment. |
+| A tool or command should not run in one mode | Use `--skip-commands` or `--skip-recommendations` for one run, or use `enabledChecks`, `enabledCommands`, or `enabledRecommendations` in configuration. |
+| A local import is treated as unresolved | Add the internal path mapping to `aliases`, or add a narrow `externalPrefixes` entry for a genuinely external namespace. |
+| Knip reports a framework entry point as unused | Review Knip's entry model first. Where supported, list stable framework-discovered exports under `frameworkEntryExports`; do not suppress unrelated findings. |
+| TypeScript reports that JSX is disabled | Set effective `compilerOptions.jsx` (`react-jsx` for React) and run `tsc --noEmit -p tsconfig.json`.<br />Restart TypeScript if diagnostics stay stale. |
+| A changed-file run fails outside a Git worktree | Run with `--all` or create a Git worktree so the CLI can determine the changed-file set. |
 
 To inspect configured checks without applying source fixes, use the repository's local CLI and point it at the actual config:
 
@@ -511,17 +512,13 @@ All repos use the same public axes and names. Map each color to that repo's appr
 Terra's `astro/src/lib/types.tsx` supplies these axes and family variants:
 
 ```ts
-type UiColor = "primary" | "secondary" | "gray" | "destructive";
-type UiType =
-  "default" | "outline" | "ghost" | "tonal" | "saturated" | "underline";
-type UiSize = "xs" | "sm" | "md" | "lg" | "xl";
+type UiColor = 'primary' | 'secondary' | 'gray' | 'destructive';
+type UiType = 'default' | 'outline' | 'ghost' | 'tonal' | 'saturated' | 'underline';
+type UiSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
-type ActionVariant =
-  UiColor | `${UiColor}-${Exclude<UiType, "default" | "saturated">}`;
-type ControlVariant =
-  UiColor | `${UiColor}-${Extract<UiType, "outline" | "ghost" | "tonal">}`;
-type SurfaceVariant =
-  UiColor | `${UiColor}-${Exclude<UiType, "default" | "underline">}`;
+type ActionVariant = UiColor | `${UiColor}-${Exclude<UiType, 'default' | 'saturated'>}`;
+type ControlVariant = UiColor | `${UiColor}-${Extract<UiType, 'outline' | 'ghost' | 'tonal'>}`;
+type SurfaceVariant = UiColor | `${UiColor}-${Exclude<UiType, 'default' | 'underline'>}`;
 ```
 
 | Family  | Supported treatment                                                                  |
@@ -566,17 +563,8 @@ Follow the same ownership: `Button`, `ButtonLink`, and `SubmitButton` share acti
 Build the missing shared action component and variant function before migrating callers. Keep `SubmitButton`'s `useFormStatus` and pending label, but delegate the rendered control to `Button`:
 
 ```tsx
-<Button
-  type="submit"
-  variant={variant}
-  size={size}
-  disabled={pending || disabled}
->
-  {pending ? (
-    <SalespherePendingLabel>{pendingText}</SalespherePendingLabel>
-  ) : (
-    children
-  )}
+<Button type='submit' variant={variant} size={size} disabled={pending || disabled}>
+	{pending ? <SalespherePendingLabel>{pendingText}</SalespherePendingLabel> : children}
 </Button>
 ```
 
@@ -593,19 +581,16 @@ Do not pass color, border, background, text, typography, or control dimensions t
 Salesphere's current `WinTodayAskDrawer.tsx` call:
 
 ```tsx
-<button
-  type="submit"
-  className="salesphere-button-signal min-h-11 px-5 py-2.5 text-sm sm:col-span-2"
->
-  Add to today and reprioritise
+<button type='submit' className='salesphere-button-signal min-h-11 px-5 py-2.5 text-sm sm:col-span-2'>
+	Add to today and reprioritise
 </button>
 ```
 
 After the shared API exists, migrate it to:
 
 ```tsx
-<Button type="submit" variant="primary" size="lg" className="sm:col-span-2">
-  Add to today and reprioritise
+<Button type='submit' variant='primary' size='lg' className='sm:col-span-2'>
+	Add to today and reprioritise
 </Button>
 ```
 

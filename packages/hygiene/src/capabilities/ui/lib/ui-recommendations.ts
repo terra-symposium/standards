@@ -16,10 +16,8 @@ import { readFileSync } from 'node:fs';
 import type { QualityCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
-REGEX
+TYPES
 //////////////////////////////////////////////////*/
-
-const S_U_REGEX = /\s+/u;
 
 /**
  * One configured native JSX element and its suggested shared component.
@@ -58,6 +56,13 @@ export type UiComponentRecommendation = {
 	reason: string;
 	styled?: boolean;
 };
+
+/*//////////////////////////////////////////////////
+REGEX
+//////////////////////////////////////////////////*/
+
+const S_U_REGEX = /\s+/u;
+
 // hygiene-ignore single-use -- Reuse this module-level rule array across scans rather than allocating it on each invocation.
 const DEFAULT_RULES: UiRecommendationRule[] = [
 	{

@@ -34,6 +34,7 @@ test('requires error boundaries around direct React app roots', () => {
 	assert.equal(qualityCheckEnabled(cfg, 'error-boundaries'), true);
 	assert.equal(errBoundaryFindings(cfg).length, 1);
 });
+
 test('automatically wraps React roots with the shared boundary and clears the finding', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-error-boundary-fix-'));
 	mkdirSync(join(root, 'src'));
@@ -45,6 +46,7 @@ test('automatically wraps React roots with the shared boundary and clears the fi
 	assert.match(readFileSync(file, 'utf8'), /root\.render\(<TerraRootErrorBoundary name="Application root"><App \/><\/TerraRootErrorBoundary>\)/u);
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 });
+
 test('automatically wraps JavaScript createElement roots without breaking directives', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-error-boundary-js-'));
 	mkdirSync(join(root, 'src'));
@@ -59,6 +61,7 @@ test('automatically wraps JavaScript createElement roots without breaking direct
 	assert.match(output, /root\.render\(terraCreateElement\(TerraRootErrorBoundary, \{ name: 'Application root' \}, \(React\.createElement\(App\)\)\)\)/u);
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 });
+
 test('automatically installs the shared hydration boundary in Astro configs', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-astro-boundary-'));
 	const config = join(root, 'astro.config.mjs');
@@ -77,6 +80,7 @@ test('automatically installs the shared hydration boundary in Astro configs', ()
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 	assert.equal(fixErrBoundaries(cfg), 0);
 });
+
 test('Astro integration autofix stays read-only when no installed dependency exports the integration', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-astro-boundary-missing-dependency-'));
 	const config = join(root, 'astro.config.mjs');
@@ -89,6 +93,7 @@ test('Astro integration autofix stays read-only when no installed dependency exp
 	assert.equal(fixErrBoundaries(cfg), 0);
 	assert.equal(readFileSync(config, 'utf8'), orig);
 });
+
 test('accepts an existing top-level boundary, including a local alias', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-error-boundary-existing-'));
 	mkdirSync(join(root, 'src'));
@@ -100,6 +105,7 @@ test('accepts an existing top-level boundary, including a local alias', () => {
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 });
+
 test('recognizes the Quality compatibility re-export for existing Astro configs', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-astro-boundary-compat-'));
 	writeFileSync(join(root, 'package.json'), JSON.stringify({ devDependencies: { '@terra-symposium/hygiene': '2.4.5' } }));
@@ -115,6 +121,7 @@ test('recognizes the Quality compatibility re-export for existing Astro configs'
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 	assert.equal(fixErrBoundaries(cfg), 0);
 });
+
 test('recognizes the current shared integration and skips static or delegated Astro configs', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-astro-boundary-current-'));
 	mkdirSync(join(root, 'astro/config'), { recursive: true });
@@ -134,6 +141,7 @@ test('recognizes the current shared integration and skips static or delegated As
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 	assert.equal(fixErrBoundaries(cfg), 0);
 });
+
 test('runs the focused boundary command without requiring an ESLint config', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-error-boundary-cli-'));
 	writeFileSync(join(root, 'quality.json'), JSON.stringify({ sourceRoots: ['src'], extensions: ['.tsx'] }));

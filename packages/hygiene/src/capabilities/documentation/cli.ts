@@ -12,6 +12,11 @@ IMPORTS
 // API
 import { capabilityAutofixEnabled, capabilityCheckEnabled, runCapabilityCli } from '@terra-symposium/hygiene/core';
 import { docFindings, docCmdFindings, fixDocCmds } from './index.js';
+
+/*//////////////////////////////////////////////////
+CLI
+//////////////////////////////////////////////////*/
+
 runCapabilityCli('documentation', (c, o) => {
 	const cmdsEnabled = capabilityCheckEnabled(c, 'documented-cmds');
 	if (cmdsEnabled && capabilityAutofixEnabled(c, 'documentedCmds', o.fix) && c.documentation?.cmdRoots?.length) fixDocCmds(c);

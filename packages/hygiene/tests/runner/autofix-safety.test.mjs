@@ -19,6 +19,10 @@ import { runQualityFromCfg } from '../../dist/lib/runner.js';
 // DATA
 import { QUALITY_CHECK_NAMES } from '../../dist/capabilities/core/index.js';
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('autofix restores a file when a formatter introduces syntax errors', async () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-safety-'));
 	const src = join(root, 'src/main.js');

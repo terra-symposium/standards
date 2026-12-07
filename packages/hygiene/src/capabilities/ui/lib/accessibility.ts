@@ -29,7 +29,14 @@ TYPES
 /**
  * A source location whose interactive JSX element has no known accessible name.
  */
-export type AccessibilityFinding = { file: string; line: number; column: number; element: string; message: string; fixable: boolean };
+export type AccessibilityFinding = {
+	file: string;
+	line: number;
+	column: number;
+	element: string;
+	message: string;
+	fixable: boolean;
+};
 
 /**
  * Classification used while resolving an element's computed accessible name.
@@ -47,11 +54,19 @@ type ElRef = ts.JsxElement | ts.JsxSelfClosingElement;
 /**
  * Candidate title value and source attribute used to name an interactive element.
  */
-type NameCandidate = { parsed: ts.SourceFile; opening: ts.JsxOpeningLikeElement; title: Extract<StaticVal, { state: 'static' }>; emptyAriaLabel?: ts.JsxAttribute };
+type NameCandidate = {
+	parsed: ts.SourceFile;
+	opening: ts.JsxOpeningLikeElement;
+	title: Extract<StaticVal, { state: 'static' }>;
+	emptyAriaLabel?: ts.JsxAttribute;
+};
 /**
  * JSX icon candidate whose decorative status can be inferred from its attributes.
  */
-type DecorativeIconCandidate = { parsed: ts.SourceFile; opening: ts.JsxOpeningLikeElement };
+type DecorativeIconCandidate = {
+	parsed: ts.SourceFile;
+	opening: ts.JsxOpeningLikeElement;
+};
 
 /*//////////////////////////////////////////////////
 CONSTANTS
@@ -158,8 +173,8 @@ function attrOf(el: ElRef, name: string): ts.JsxAttribute | undefined {
 function staticAttr(attr: ts.JsxAttribute | undefined): StaticVal {
 	if (!attr?.initializer) return { state: 'empty' };
 	if (ts.isStringLiteral(attr.initializer)) {
-		const value = attr.initializer.text;
-		return meaningful(value) ? { state: 'static', value, source: attr.initializer.getText() } : { state: 'empty' };
+		const val = attr.initializer.text;
+		return meaningful(val) ? { state: 'static', value: val, source: attr.initializer.getText() } : { state: 'empty' };
 	}
 	if (!ts.isJsxExpression(attr.initializer) || !attr.initializer.expression) return { state: 'unknown' };
 	const expr = attr.initializer.expression;
@@ -167,7 +182,12 @@ function staticAttr(attr: ts.JsxAttribute | undefined): StaticVal {
 		const value = expr.text;
 		return meaningful(value) ? { state: 'static', value, source: attr.initializer.getText() } : { state: 'empty' };
 	}
-	if (expr.kind === ts.SyntaxKind.TrueKeyword) return { state: 'static', value: 'true', source: attr.initializer.getText() };
+	if (expr.kind === ts.SyntaxKind.TrueKeyword)
+		return {
+			state: 'static',
+			value: 'true',
+			source: attr.initializer.getText(),
+		};
 	if (expr.kind === ts.SyntaxKind.FalseKeyword || expr.kind === ts.SyntaxKind.NullKeyword) return { state: 'empty' };
 	return { state: 'unknown' };
 }
@@ -434,7 +454,12 @@ function elNameState(
 	kind: { element: string; labelable: boolean },
 	labels: Map<string, NameState>,
 	nestedLabel: NameState,
-): { state: NameState; title?: StaticVal; emptyAriaLabel?: ts.JsxAttribute; iconOnly: boolean } {
+): {
+	state: NameState;
+	title?: StaticVal;
+	emptyAriaLabel?: ts.JsxAttribute;
+	iconOnly: boolean;
+} {
 	const aria = ariaNameState(el);
 	if (aria !== 'empty') return { state: aria, iconOnly: false };
 	const id = kind.labelable ? staticAttr(attrOf(el, 'id')) : { state: 'empty' as const };
@@ -470,7 +495,12 @@ function elNameState(
 	if (attrsOf(el).properties.some(ts.isJsxSpreadAttribute)) return { state: 'unknown', iconOnly: false };
 	const title = literalTitle(attrOf(el, 'title'));
 	if (title.state === 'unknown') return { state: 'unknown', title, iconOnly: false };
-	return { state: 'empty', title, emptyAriaLabel: attrOf(el, 'aria-label'), iconOnly: true };
+	return {
+		state: 'empty',
+		title,
+		emptyAriaLabel: attrOf(el, 'aria-label'),
+		iconOnly: true,
+	};
 }
 
 /**
@@ -483,26 +513,26 @@ function elNameState(
 function decorativeIcons(el: ElRef): ElRef[] {
 	const icons: ElRef[] = [];
 
-	const visit = (node: ts.Node): void => {
-		if (!ts.isJsxElement(node) && !ts.isJsxSelfClosingElement(node)) {
-			ts.forEachChild(node, visit);
+	const visit = (n: ts.Node): void => {
+		if (!ts.isJsxElement(n) && !ts.isJsxSelfClosingElement(n)) {
+			ts.forEachChild(n, visit);
 			return;
 		}
-		const tag = tagOf(node);
+		const tag = tagOf(n);
 		if (tag === 'svg') {
 			if (
-				staticAttr(attrOf(node, 'role')).state === 'empty' &&
-				ariaNameState(node) === 'empty' &&
-				literalTitle(attrOf(node, 'title')).state === 'empty' &&
-				contentState(node) === 'empty' &&
-				hiddenState(node) === 'empty' &&
-				!(attrsOf(node).properties.some(ts.isJsxSpreadAttribute) || ['focusable', 'tabIndex'].some(n => attrOf(node, n)))
+				staticAttr(attrOf(n, 'role')).state === 'empty' &&
+				ariaNameState(n) === 'empty' &&
+				literalTitle(attrOf(n, 'title')).state === 'empty' &&
+				contentState(n) === 'empty' &&
+				hiddenState(n) === 'empty' &&
+				!(attrsOf(n).properties.some(ts.isJsxSpreadAttribute) || ['focusable', 'tabIndex'].some(name => attrOf(n, name)))
 			)
-				icons.push(node);
+				icons.push(n);
 			return;
 		}
-		if (!A_Z_A_Z_D_REGEX.test(tag) || hiddenState(node) !== 'empty') return;
-		if (ts.isJsxElement(node)) node.children.forEach(visit);
+		if (!A_Z_A_Z_D_REGEX.test(tag) || hiddenState(n) !== 'empty') return;
+		if (ts.isJsxElement(n)) n.children.forEach(visit);
 	};
 	childrenOf(el).forEach(visit);
 	return icons;
@@ -517,7 +547,15 @@ function decorativeIcons(el: ElRef): ElRef[] {
  *
  * @return Accessibility findings and the source edits that can safely repair them.
  */
-function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { findings: AccessibilityFinding[]; candidates: NameCandidate[]; decorativeCandidates: DecorativeIconCandidate[] } {
+function inspectFile(
+	cfg: QualityCfg,
+	file: string,
+	parsed: ts.SourceFile,
+): {
+	findings: AccessibilityFinding[];
+	candidates: NameCandidate[];
+	decorativeCandidates: DecorativeIconCandidate[];
+} {
 	if ((parsed as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length) return { findings: [], candidates: [], decorativeCandidates: [] };
 	// hygiene-ignore single-use -- Build the label map once before the JSX visitor looks up each element.
 	const labels = associatedLabels(parsed);
@@ -527,13 +565,13 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 	const candidates: NameCandidate[] = [];
 	const decorativeCandidates: DecorativeIconCandidate[] = [];
 
-	const visit = (node: ts.Node, hidden: boolean, nestedLabel: NameState): void => {
-		if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+	const visit = (n: ts.Node, hidden: boolean, nestedLabel: NameState): void => {
+		if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) {
 			// hygiene-ignore single-use -- Inspect this element even when an ancestor is already hidden.
-			const elHidden = hiddenState(node);
+			const elHidden = hiddenState(n);
 			const currHidden = hidden || elHidden !== 'empty';
 			let childLabel = nestedLabel;
-			if (tagOf(node) === 'label') childLabel = contentState(node, true);
+			if (tagOf(n) === 'label') childLabel = contentState(n, true);
 			const kind = (function tgtKind(el: ElRef): { element: string; labelable: boolean } | undefined {
 				const tag = tagOf(el);
 				if (A_Z_A_Z_D_REGEX.test(tag) && (INTERACTIVE_NATIVE.has(tag) || tag === 'progress')) {
@@ -546,11 +584,15 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 				if (A_Z_A_Z_D_REGEX.test(tag) && tag === 'a' && attrOf(el, 'href')) return { element: '<a>', labelable: false };
 				if (A_Z_A_Z_D_REGEX.test(tag) && tag === 'area' && attrOf(el, 'href')) return { element: '<area>', labelable: false };
 				const role = staticAttr(attrOf(el, 'role'));
-				if (role.state === 'static' && INTERACTIVE_ROLES.has(role.value.toLowerCase())) return { element: `<${tag}>[role="${role.value}"]`, labelable: false };
+				if (role.state === 'static' && INTERACTIVE_ROLES.has(role.value.toLowerCase()))
+					return {
+						element: `<${tag}>[role="${role.value}"]`,
+						labelable: false,
+					};
 				return undefined;
-			})(node);
+			})(n);
 			if (!currHidden && kind) {
-				const ariaLabel = ariaNameState(node);
+				const ariaLabel = ariaNameState(n);
 				const ariaName =
 					ariaLabel === 'empty'
 						? (function labelledByState(el: ElRef, ids: Map<string, NameState>): NameState {
@@ -559,12 +601,12 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 								const refs = val.value.trim().split(/\s+/).filter(Boolean);
 								if (!refs.length) return 'empty';
 								return combine(refs.map(i => ids.get(i) ?? 'empty'));
-							})(node, ids)
+							})(n, ids)
 						: ariaLabel;
-				const name = ariaName === 'empty' ? elNameState(node, kind, labels, nestedLabel) : { state: ariaName, iconOnly: false };
+				const name = ariaName === 'empty' ? elNameState(n, kind, labels, nestedLabel) : { state: ariaName, iconOnly: false };
 				if (name.state === 'empty') {
 					const titleCanFix = name.title?.state === 'static' && name.iconOnly;
-					const position = parsed.getLineAndCharacterOfPosition(node.getStart(parsed));
+					const position = parsed.getLineAndCharacterOfPosition(n.getStart(parsed));
 					findings.push({
 						file: displayPath(cfg, file),
 						line: position.line + 1,
@@ -576,10 +618,15 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 						fixable: titleCanFix,
 					});
 					if (name.title?.state === 'static') {
-						candidates.push({ parsed, opening: ts.isJsxElement(node) ? node.openingElement : node, title: name.title, emptyAriaLabel: name.emptyAriaLabel });
+						candidates.push({
+							parsed,
+							opening: ts.isJsxElement(n) ? n.openingElement : n,
+							title: name.title,
+							emptyAriaLabel: name.emptyAriaLabel,
+						});
 					}
 				} else if (name.state === 'named') {
-					for (const icon of decorativeIcons(node)) {
+					for (const icon of decorativeIcons(n)) {
 						const position = parsed.getLineAndCharacterOfPosition(icon.getStart(parsed));
 						findings.push({
 							file: displayPath(cfg, file),
@@ -589,14 +636,17 @@ function inspectFile(cfg: QualityCfg, file: string, parsed: ts.SourceFile): { fi
 							message: 'Decorative SVG inside an already named control is exposed to assistive technology; add aria-hidden="true".',
 							fixable: true,
 						});
-						decorativeCandidates.push({ parsed, opening: ts.isJsxElement(icon) ? icon.openingElement : icon });
+						decorativeCandidates.push({
+							parsed,
+							opening: ts.isJsxElement(icon) ? icon.openingElement : icon,
+						});
 					}
 				}
 			}
-			ts.forEachChild(node, c => visit(c, currHidden, childLabel));
+			ts.forEachChild(n, c => visit(c, currHidden, childLabel));
 			return;
 		}
-		ts.forEachChild(node, c => visit(c, hidden, nestedLabel));
+		ts.forEachChild(n, c => visit(c, hidden, nestedLabel));
 	};
 	visit(parsed, false, 'empty');
 	return { findings, candidates, decorativeCandidates };
@@ -624,7 +674,10 @@ function jsxFiles(cfg: QualityCfg, analysis?: QualityAnalysis): string[] {
  */
 function srcFor(file: string, analysis?: QualityAnalysis): { text: string; parsed: ts.SourceFile } {
 	const text = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
-	return { text, parsed: analysis?.sources.get(file) ?? ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file)) };
+	return {
+		text,
+		parsed: analysis?.sources.get(file) ?? ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file)),
+	};
 }
 
 /*//////////////////////////////////////////////////
@@ -663,19 +716,38 @@ export function fixAccessibleNames(cfg: QualityCfg): { fixed: number } {
 		if (!candidates.length && !decorativeCandidates.length) continue;
 		const edits: { start: number; end: number; text: string }[] = candidates.map(c => {
 			const text = `aria-label=${c.title.source}`;
-			if (c.emptyAriaLabel) return { start: c.emptyAriaLabel.getStart(c.parsed), end: c.emptyAriaLabel.end, text };
+			if (c.emptyAriaLabel)
+				return {
+					start: c.emptyAriaLabel.getStart(c.parsed),
+					end: c.emptyAriaLabel.end,
+					text,
+				};
 			const attrs = c.opening.attributes;
 			const insertion = attrs.properties.length ? attrs.properties.at(-1)!.end : c.opening.tagName.end;
 			return { start: insertion, end: insertion, text: ` ${text}` };
 		});
-		for (const candidate of decorativeCandidates) {
-			const attrs = candidate.opening.attributes;
-			const insertion = attrs.properties.length ? attrs.properties.at(-1)!.end : candidate.opening.tagName.end;
-			edits.push({ start: insertion, end: insertion, text: ' aria-hidden="true"' });
+		for (const c of decorativeCandidates) {
+			const attrs = c.opening.attributes;
+			const insertion = attrs.properties.length ? attrs.properties.at(-1)!.end : c.opening.tagName.end;
+			edits.push({
+				start: insertion,
+				end: insertion,
+				text: ' aria-hidden="true"',
+			});
 		}
 		let updated = text;
 		for (const edit of edits.sort((a, b) => b.start - a.start)) updated = `${updated.slice(0, edit.start)}${edit.text}${updated.slice(edit.end)}`;
-		if (ts.transpileModule(updated, { fileName: file, reportDiagnostics: true, compilerOptions: { allowJs: true, jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext } }).diagnostics?.length)
+		if (
+			ts.transpileModule(updated, {
+				fileName: file,
+				reportDiagnostics: true,
+				compilerOptions: {
+					allowJs: true,
+					jsx: ts.JsxEmit.Preserve,
+					target: ts.ScriptTarget.ESNext,
+				},
+			}).diagnostics?.length
+		)
 			continue;
 		writeFileSync(file, updated);
 		fixed += edits.length;

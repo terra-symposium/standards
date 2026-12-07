@@ -23,6 +23,10 @@ const ESLINT_BIN = fileURLToPath(new URL('../../../../config/node_modules/.bin/e
 // hygiene-ignore single-use -- Keep the built Quality runner path for the isolated consumer fixture.
 const RUNNER = fileURLToPath(new URL('../../dist/lib/runner.js', import.meta.url));
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('Knip source ownership counts only declared dependencies imported by mapped parent sources', () => {
 	const root = mkdtempSync(join(tmpdir(), 'knip-package-mapping-'));
 	try {

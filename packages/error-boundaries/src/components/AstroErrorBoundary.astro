@@ -1,4 +1,9 @@
 ---
+
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
 /**
  * packages/error-boundaries/src/components/AstroErrorBoundary.astro
  * Keeps Astro island hydration failures inside a visible, recoverable boundary.
@@ -8,6 +13,10 @@ type Props = {
 	description?: string;
 	reloadLabel?: string;
 };
+
+/*//////////////////////////////////////////////////
+CONFIG
+//////////////////////////////////////////////////*/
 
 const { title = 'This section could not load', description: desc = 'The interactive interface failed to start. Reload to try again.', reloadLabel = 'Reload page' } = Astro.props;
 ---

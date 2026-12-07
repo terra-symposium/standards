@@ -1,6 +1,6 @@
 ---
-title: "Dependabot remediation"
-description: "Triage Dependabot alerts and update affected dependencies safely."
+title: 'Dependabot remediation'
+description: 'Triage Dependabot alerts and update affected dependencies safely.'
 ---
 
 ## Workflow

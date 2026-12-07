@@ -24,6 +24,11 @@ REGEX
 
 const EXPORT_TYPE_PAYLOAD_REGEX = /export type Payload/;
 const EXPORT_FN_PARSEREPORT_REGEX = /export function parseReport/;
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('single-use fixing inlines typed DOM closest as the final returned record field', () => {
 	const root = fixtureRoot('hygiene-single-use-dom-closest-record-');
 	fixtureFile(
@@ -42,6 +47,7 @@ test('single-use fixing inlines typed DOM closest as the final returned record f
 	assert.match(updated, /return \{ action: 'submit', form: \(target\.closest<HTMLFormElement>\('form'\)\) \}/);
 	assert.equal(fixSingleUseDecs(cfg), 0, 'the transform is idempotent');
 });
+
 test('single-use fixing keeps a DOM closest binding when earlier record fields can run code', () => {
 	const root = fixtureRoot('hygiene-single-use-dom-closest-effect-');
 	const original = `function context(target: Element, action: () => string) {
@@ -55,6 +61,7 @@ test('single-use fixing keeps a DOM closest binding when earlier record fields c
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), original);
 });
+
 test('single-use fixing keeps a closest binding with authored comments or non-DOM types', () => {
 	const root = fixtureRoot('hygiene-single-use-closest-review-boundaries-');
 	const commented = `function context(target: Element) {
@@ -76,6 +83,7 @@ test('single-use fixing keeps a closest binding with authored comments or non-DO
 	assert.equal(fixtureText(root, 'src/commented.ts'), commented);
 	assert.equal(fixtureText(root, 'src/custom.ts'), custom);
 });
+
 test('single-use fixing inlines the exact awaited boolean fallback into its guard', () => {
 	const root = fixtureRoot('hygiene-single-use-awaited-fallback-');
 	fixtureFile(
@@ -94,6 +102,7 @@ test('single-use fixing inlines the exact awaited boolean fallback into its guar
 	assert.match(updated, /if \(!\(await run\(\)\.then\(\(\) => true\)\.catch\(\(\) => false\)\)\) throw/);
 	assert.equal(fixSingleUseDecs(cfg), 0, 'the transform is idempotent');
 });
+
 test('single-use fixing keeps modified promise fallback chains for review', () => {
 	const root = fixtureRoot('hygiene-single-use-awaited-fallback-boundary-');
 	const original = `async function verify(run: () => Promise<void>) {
@@ -107,6 +116,7 @@ test('single-use fixing keeps modified promise fallback chains for review', () =
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), original);
 });
+
 test('root-wide single-use fixes ignore dependency files loaded by TypeScript', () => {
 	const root = fixtureRoot('hygiene-single-use-node-modules-');
 	const dependencyPath = 'node_modules/.pnpm/sample-package@1.0.0/node_modules/sample-package/index.ts';
@@ -119,6 +129,7 @@ test('root-wide single-use fixes ignore dependency files loaded by TypeScript', 
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, dependencyPath), dependencyText);
 });
+
 test('single-use functions with attached prose require review and remain unchanged', () => {
 	const root = fixtureRoot('hygiene-single-use-comments-');
 	fixtureFile(
@@ -147,6 +158,7 @@ describe('fixture', () => {
 	assert.equal((result.match(/Walks configured source roots/g) ?? []).length, 1);
 	assert.equal(ts.createSourceFile('main.ts', result, ts.ScriptTarget.Latest, true).parseDiagnostics.length, 0);
 });
+
 test('single-use fixing preserves attached TSDoc for constants and types', () => {
 	const root = fixtureRoot('hygiene-single-use-comment-kinds-');
 	const orig = `/** Explains the displayed value. */
@@ -161,6 +173,7 @@ void result;
 	assert.equal(fixtureText(root, 'src/main.ts'), orig);
 	assert.equal(ts.createSourceFile('main.ts', orig, ts.ScriptTarget.Latest, true).parseDiagnostics.length, 0);
 });
+
 test('single-use analysis blocks function inlining and preserves attached TSDoc', () => {
 	const root = fixtureRoot('hygiene-single-use-callable-tsdoc-');
 	fixtureFile(
@@ -194,6 +207,7 @@ void transformed;
 	assert.match(result, /const transformValue/);
 	assert.equal(ts.createSourceFile('main.ts', result, ts.ScriptTarget.Latest, true).parseDiagnostics.length, 0);
 });
+
 test('single-use analysis counts recursive function and arrow references', () => {
 	const root = fixtureRoot('hygiene-single-use-recursion-');
 	fixtureFile(
@@ -212,6 +226,7 @@ test('single-use analysis counts recursive function and arrow references', () =>
 		[],
 	);
 });
+
 test('single-use analysis excludes callback-captured and loop-repeated runtime references', () => {
 	const root = fixtureRoot('hygiene-single-use-repeated-runtime-');
 	fixtureFile(
@@ -245,6 +260,7 @@ void copyRuntime('/src');
 	assert.equal(fixSingleUseDecs(cfg), 1);
 	assert.doesNotMatch(fixtureText(root, 'src/main.ts'), /const suffix/);
 });
+
 test('single-use analysis blocks hook calls and other effectful initializers', () => {
 	const root = fixtureRoot('hygiene-single-use-effects-');
 	fixtureFile(
@@ -265,6 +281,7 @@ export function View({ enabled }: { enabled: boolean }) {
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/view.tsx'), /const memo = useMemo/);
 });
+
 test('single-use analysis preserves eager Vite glob registries at module scope', () => {
 	const root = fixtureRoot('hygiene-single-use-eager-glob-');
 	const src = `const eagerPages = import.meta.glob('./pages/**/index.md', { eager: true });
@@ -283,6 +300,7 @@ function loadPage(path: string) { return lazyPages[path]; }
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/local-development.ts'), src);
 });
+
 test('single-use agent actions name the actual unsafe boundary without irrelevant React guidance', () => {
 	const root = fixtureRoot('hygiene-single-use-agent-actions-');
 	fixtureFile(root, 'src/script.mjs', `const setting = process.env.SETTING;\nconsole.log(setting);\n`);
@@ -296,10 +314,6 @@ test('single-use agent actions name the actual unsafe boundary without irrelevan
 	assert.match(crossFileAction, /declaring module/);
 	assert.match(crossFileAction, /module-local dependencies/);
 });
-
-/*//////////////////////////////////////////////////
-TESTS
-//////////////////////////////////////////////////*/
 
 test('single-use analysis classifies pure data, runtime boundaries, callable declarations, large values, and type consumers', () => {
 	const root = fixtureRoot('hygiene-single-use-classify-');
@@ -347,6 +361,7 @@ void twice;
 	assert.equal(findings.has('twice'), false);
 	assert.equal(findings.has('unused'), false);
 });
+
 test('single-use fixes inline literals nested in exported functions', () => {
 	const root = fixtureRoot('hygiene-single-use-nested-public-function-');
 	// hygiene-ignore single-use -- Capture the original fixture text before the tested transformation changes or compares it.
@@ -367,6 +382,7 @@ export const documentWidth = createDocument();
 	assert.doesNotMatch(updated, /const tableWidth/);
 	assert.match(updated, /return \(9706\);/);
 });
+
 test('single-use analysis marks generated declarations for generator review', () => {
 	const root = fixtureRoot('hygiene-single-use-generated-source-');
 	const orig = `/**\n * This file has been generated by FixtureBuilder.\n */
@@ -383,6 +399,7 @@ void payload;
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/generated.ts'), orig);
 });
+
 test('single-use analysis marks module exports for contract review', () => {
 	const root = fixtureRoot('hygiene-single-use-module-export-');
 	const orig = `export type PublicPayload = { value: string };
@@ -398,6 +415,7 @@ void payload;
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/public.ts'), orig);
 });
+
 test('single-use analysis counts cross-file consumers but ignores import syntax itself and honors include roots', () => {
 	const root = fixtureRoot('hygiene-single-use-scope-');
 	fixtureFile(root, 'src/types.ts', 'export type Payload = { value: string };\nexport const data = { value: true };\n');
@@ -414,6 +432,7 @@ test('single-use analysis counts cross-file consumers but ignores import syntax 
 		false,
 	);
 });
+
 test('single-use type fixing preserves exported aliases and interfaces with one consumer', () => {
 	const root = fixtureRoot('hygiene-single-use-fix-');
 	fixtureFile(root, 'src/types.ts', `export type Payload = { value: string };\nexport interface Result { ok: boolean; }\n`);
@@ -508,6 +527,7 @@ test('single-use type fixing preserves exported declarations in grouped imports'
 		[],
 	);
 });
+
 test('single-use type analysis distinguishes same-named declarations by resolved symbol', () => {
 	const root = fixtureRoot('hygiene-single-use-same-name-');
 	fixtureFile(root, 'src/first.ts', `export type Payload = { first: string };\n`);
@@ -525,6 +545,7 @@ test('single-use type analysis distinguishes same-named declarations by resolved
 	assert.match(fixtureText(root, 'src/second.ts'), EXPORT_TYPE_PAYLOAD_REGEX);
 	assert.match(fixtureText(root, 'src/consumer.ts'), /: Payload/);
 });
+
 test('single-use type fixing substitutes generic alias and interface arguments', () => {
 	const root = fixtureRoot('hygiene-single-use-generic-');
 	fixtureFile(root, 'src/types.ts', `export type Prepared<T> = { value: T };\nexport interface Wrapped<T> { item: T; }\n`);
@@ -539,6 +560,7 @@ test('single-use type fixing substitutes generic alias and interface arguments',
 	assert.match(consumer, /Wrapped<number>/);
 	assert.equal(ts.createSourceFile('consumer.ts', consumer, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS).parseDiagnostics.length, 0);
 });
+
 test('single-use type fixing expands generic references through namespace imports', () => {
 	const root = fixtureRoot('hygiene-single-use-namespace-generic-');
 	fixtureFile(root, 'src/types.ts', `export type Prepared<T> = { value: T };\n`);
@@ -548,6 +570,7 @@ test('single-use type fixing expands generic references through namespace import
 	assert.match(consumer, /Types\.Prepared<string>/);
 	assert.equal(ts.createSourceFile('consumer.ts', consumer, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS).parseDiagnostics.length, 0);
 });
+
 test('single-use export consumers include namespace members used in Astro markup', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-namespace-markup-');
 	fixtureFile(root, 'src/lib/ui-classes.ts', `export const CLASS_USED = 'used';\nexport const CLASS_UNUSED = 'unused';\n`);
@@ -557,6 +580,7 @@ test('single-use export consumers include namespace members used in Astro markup
 	assert.match(classes, /CLASS_USED/);
 	assert.match(classes, /CLASS_UNUSED/);
 });
+
 test('single-use fixing inlines only primitive constants and leaves object identity intact', () => {
 	const root = fixtureRoot('hygiene-single-use-no-fix-');
 	// hygiene-ignore single-use -- Keep this source fixture path named so the test can identify the exact file under inspection.
@@ -584,6 +608,7 @@ void { sharedItem, nested: { ...sharedItem } };
 	assert.equal(fixSingleUseTypes(cfg), 0);
 	assert.equal(file.endsWith('src/main.ts'), true);
 });
+
 test('single-use fixing inlines stable const aliases but preserves mutable and shadowed bindings', () => {
 	const root = fixtureRoot('hygiene-single-use-stable-alias-');
 	fixtureFile(
@@ -663,6 +688,7 @@ consume(alias);
 	assert.match(fixtureText(root, 'src/tdz.ts'), /const alias = source/u);
 	assert.match(fixtureText(root, 'src/import-alias.ts'), /const alias = source/u);
 });
+
 test('single-use fixing moves initializers only to an immediate first-evaluation use', () => {
 	const root = fixtureRoot('hygiene-single-use-immediate-value-');
 	fixtureFile(
@@ -831,6 +857,7 @@ function build() {
 	assert.match(fixtureText(root, 'src/commented.ts'), /Keep this declaration boundary visible/u);
 	assert.equal(ts.createSourceFile('direct.ts', fixtureText(root, 'src/direct.ts'), ts.ScriptTarget.Latest, true).parseDiagnostics.length, 0);
 });
+
 test('single-use fixing inlines data-only object arguments only at module call boundaries', () => {
 	const root = fixtureRoot('hygiene-single-use-call-literal-');
 	fixtureFile(
@@ -917,6 +944,7 @@ test('single-use analysis rejects default-export inlining across execution or co
 	assert.match(fixtureText(root, 'src/commented.mjs'), /preserve authored note/u);
 	assert.match(fixtureText(root, 'src/gapped-comment.mjs'), /preserve boundary note/u);
 });
+
 test('single-use autofix batches every independent safe declaration in one pass', () => {
 	const root = fixtureRoot('hygiene-single-use-batch-');
 	fixtureFile(
@@ -938,6 +966,7 @@ export const status = [label, retryCount, available];
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), updated);
 });
+
 test('single-use fixing inlines static queries from actual Playwright receiver types', () => {
 	const root = fixtureRoot('hygiene-single-use-playwright-query-');
 	fixtureFile(root, 'node_modules/playwright-core/package.json', JSON.stringify({ name: 'playwright-core', types: 'types.d.ts' }));
@@ -983,6 +1012,7 @@ async function runInspection(page: Page) {
 	assert.match(updated, /const dynamic = page\.locator\(selector\)\.first\(\)/u);
 	assert.match(updated, /const localButton = page\.getByRole\('button', \{ name: 'Save' \}\)/u);
 });
+
 test('single-use inlining removes the declaration line without leaving indentation whitespace', () => {
 	const root = fixtureRoot('hygiene-single-use-line-removal-');
 	fixtureFile(
@@ -1000,6 +1030,7 @@ function run() {
 	assert.match(updated, /function run\(\) \{\n\twrite\(\('ready'\)\);\n\}/u);
 	assert.doesNotMatch(updated, /^[\t ]+$/mu);
 });
+
 test('single-use fixing leaves typed variables that depend on imported types intact', () => {
 	const root = fixtureRoot('hygiene-single-use-imported-type-');
 	fixtureFile(root, 'src/types.ts', `export type ReportRun = { results: string[] };\n`);
@@ -1012,6 +1043,7 @@ test('single-use fixing leaves typed variables that depend on imported types int
 	assert.match(fixtureText(root, 'src/main.ts'), /import type \{ ReportRun \}/);
 	assert.match(fixtureText(root, 'src/main.ts'), /const run: ReportRun/);
 });
+
 test('single-use fixing preserves explicit annotations that select overloads', () => {
 	const root = fixtureRoot('hygiene-single-use-explicit-overload-type-');
 	fixtureFile(
@@ -1029,6 +1061,7 @@ test('single-use fixing preserves explicit annotations that select overloads', (
 	assert.match(fixtureText(root, 'src/main.ts'), /const value: string = 'ready'/);
 	assert.equal(singleUseFindings(cfg).find(f => f.name === 'value')?.reason, 'inlining could change overload or generic call resolution');
 });
+
 test('single-use fixing leaves nested object identities behind for review', () => {
 	const root = fixtureRoot('hygiene-single-use-nested-');
 	fixtureFile(
@@ -1049,6 +1082,7 @@ test('single-use fixing leaves nested object identities behind for review', () =
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/main.ts'), /const improvementCards/);
 });
+
 test('single-use analysis does not move awaited initializers into callback bodies', () => {
 	const root = fixtureRoot('hygiene-single-use-await-');
 	fixtureFile(root, 'src/main.ts', `const externalNews = await loadNews();\nsetBrief(current => current ? { ...current, externalNews } : current);\n`);
@@ -1057,6 +1091,7 @@ test('single-use analysis does not move awaited initializers into callback bodie
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/main.ts'), /const externalNews = await loadNews\(\)/);
 });
+
 test('single-use fixing retains module values until a nested component has moved', () => {
 	const root = fixtureRoot('hygiene-single-use-component-default-');
 	fixtureFile(
@@ -1076,6 +1111,7 @@ test('single-use fixing retains module values until a nested component has moved
 	assert.match(updated, /value: 'ready'/);
 	assert.equal(ts.createSourceFile('main.tsx', updated, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX).parseDiagnostics.length, 0);
 });
+
 test('single-use fixing preserves exported functions consumed by Astro frontmatter', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-consumer-');
 	fixtureFile(root, 'src/admin.tsx', `export function AdminPage() { return null; }\n`);
@@ -1088,6 +1124,7 @@ test('single-use fixing preserves exported functions consumed by Astro frontmatt
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/admin.tsx'), /export function AdminPage/);
 });
+
 test('single-use analysis preserves an aliased export consumed by Astro frontmatter and markup', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-alias-markup-');
 	fixtureFile(root, 'src/constants.ts', `export const APP_LABEL = 'Salesphere';\n`);
@@ -1101,6 +1138,7 @@ test('single-use analysis preserves an aliased export consumed by Astro frontmat
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/constants.ts'), `export const APP_LABEL = 'Salesphere';\n`);
 });
+
 test('single-use analysis preserves namespace exports consumed by Astro markup', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-namespace-markup-');
 	fixtureFile(root, 'src/ui-classes.ts', `export const CLASS_MX_AUTO_W_FULL_MAX_W_5XL_PX_5_PB_20_PT_28_SM_PX_8_LG_PX_12 = 'classes';\n`);
@@ -1117,6 +1155,7 @@ test('single-use analysis preserves namespace exports consumed by Astro markup',
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/ui-classes.ts'), /export const CLASS_MX_AUTO_W_FULL_MAX_W_5XL_PX_5_PB_20_PT_28_SM_PX_8_LG_PX_12/u);
 });
+
 test('single-use analysis discovers Astro named imports outside the configured TypeScript extensions', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-configured-extensions-');
 	fixtureFile(root, 'src/SiteLayout.tsx', `export function SiteLayout({ children }: { children: unknown }) { return children; }\n`);
@@ -1129,6 +1168,7 @@ test('single-use analysis discovers Astro named imports outside the configured T
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/SiteLayout.tsx'), /export function SiteLayout/);
 });
+
 test('single-use analysis recognizes default exports consumed by Astro frontmatter', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-default-import-');
 	fixtureFile(root, 'src/Marquee.tsx', `export default function Marquee() { return null; }\n`);
@@ -1142,6 +1182,7 @@ test('single-use analysis recognizes default exports consumed by Astro frontmatt
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/Marquee.tsx'), /export default function Marquee/);
 });
+
 test('unused Astro import syntax is not a framework consumer', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-import-only-');
 	fixtureFile(root, 'src/admin.tsx', `export function AdminPage() { return null; }\nvoid AdminPage;\n`);
@@ -1151,6 +1192,7 @@ test('unused Astro import syntax is not a framework consumer', () => {
 		true,
 	);
 });
+
 test('single-use analysis includes exports unless an external framework consumer is configured', () => {
 	const root = fixtureRoot('hygiene-single-use-public-export-');
 	fixtureFile(root, 'src/main.ts', `export function parseReport() { return { ok: true }; }\nwrite(parseReport());\n`);
@@ -1162,6 +1204,7 @@ test('single-use analysis includes exports unless an external framework consumer
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/main.ts'), EXPORT_FN_PARSEREPORT_REGEX);
 });
+
 test('package entry exports are preserved without exempting private declarations in the same module', () => {
 	const root = fixtureRoot('hygiene-single-use-package-entry-');
 	fixtureFile(root, 'src/main.ts', `export function parseReport() { return { ok: true }; }\nfunction formatInternal() { return 'ready'; }\nwrite(parseReport(), formatInternal());\n`);
@@ -1175,6 +1218,7 @@ test('package entry exports are preserved without exempting private declarations
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/main.ts'), EXPORT_FN_PARSEREPORT_REGEX);
 });
+
 test('package entry barrels protect declarations re-exported from their source modules', () => {
 	const root = fixtureRoot('hygiene-single-use-package-entry-barrel-');
 	fixtureFile(root, 'src/lib/api.ts', `export function parseReport() { return { ok: true }; }\nconst report = parseReport();\nvoid report;\n`);
@@ -1189,6 +1233,7 @@ test('package entry barrels protect declarations re-exported from their source m
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/lib/api.ts'), EXPORT_FN_PARSEREPORT_REGEX);
 });
+
 test('package-local tsconfig remains preferred over the shared configRoot tsconfig', () => {
 	const root = fixtureRoot('hygiene-single-use-package-config-root-');
 	fixtureFile(root, 'packages/widget/src/main.ts', `export function parseReport() { return { ok: true }; }\nfunction formatInternal() { return 'ready'; }\nwrite(parseReport(), formatInternal());\n`);
@@ -1200,6 +1245,7 @@ test('package-local tsconfig remains preferred over the shared configRoot tsconf
 		['formatInternal'],
 	);
 });
+
 test('single-use fixing never removes a multi-use explicit-any compatibility alias', () => {
 	const root = fixtureRoot('hygiene-single-use-any-alias-');
 	fixtureFile(
@@ -1217,6 +1263,7 @@ test('single-use fixing never removes a multi-use explicit-any compatibility ali
 	assert.match(updated, /type UncheckedActionRow = any/);
 	assert.doesNotMatch(updated, /row: any/);
 });
+
 test('single-use scope includes every configured directory and reports manual cases explicitly', () => {
 	const root = fixtureRoot('hygiene-single-use-skip-');
 	fixtureFile(root, 'src/components/button.tsx', 'export function Button() { return null; }\nvoid Button;\n');
@@ -1229,6 +1276,7 @@ test('single-use scope includes every configured directory and reports manual ca
 	assert.ok(findings.some(f => f.name === 'SharedByComponents'));
 	assert.ok(findings.every(f => ['INLINE', 'REVIEW'].includes(f.decision)));
 });
+
 test('single-use directory skips exclude candidates but retain their references', () => {
 	const root = fixtureRoot('hygiene-single-use-skipped-reference-');
 	fixtureFile(root, 'src/shared.ts', 'export const sharedValue = 1;\n');
@@ -1239,6 +1287,7 @@ test('single-use directory skips exclude candidates but retain their references'
 		false,
 	);
 });
+
 test('single-use analysis includes candidates in every configured directory', () => {
 	const root = fixtureRoot('hygiene-single-use-all-directories-');
 	fixtureFile(root, 'src/hygiene/internal.ts', 'const internalOnly = 1;\nvoid internalOnly;\n');
@@ -1248,6 +1297,7 @@ test('single-use analysis includes candidates in every configured directory', ()
 	assert.ok(names.includes('internalOnly'));
 	assert.ok(names.includes('sharedValue'));
 });
+
 test('single-use fixer does not treat an export specifier as a local consumer', () => {
 	const root = fixtureRoot('hygiene-single-use-export-');
 	fixtureFile(root, 'src/module.ts', `function Action() { return true; }\nexport { Action };\n`);
@@ -1259,6 +1309,7 @@ test('single-use fixer does not treat an export specifier as a local consumer', 
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.match(fixtureText(root, 'src/module.ts'), /export \{ Action \}/);
 });
+
 test('single-use analysis ignores destructuring bindings as declaration consumers', () => {
 	const root = fixtureRoot('hygiene-single-use-binding-');
 	fixtureFile(root, 'src/main.ts', `function summarize() { return true; }\nconst { summarize: localSummarize } = source;\nvoid localSummarize;\n`);
@@ -1267,6 +1318,7 @@ test('single-use analysis ignores destructuring bindings as declaration consumer
 		false,
 	);
 });
+
 test('single-use analysis preserves currentTarget snapshots captured by inline and named callbacks', () => {
 	const root = fixtureRoot('hygiene-current-target-snapshot-');
 	fixtureFile(
@@ -1291,6 +1343,7 @@ void [updateInline, updateNamed];
 		false,
 	);
 });
+
 test('single-use analysis keeps cross-file closures and write-target values intact', () => {
 	const root = fixtureRoot('hygiene-single-use-context-safety-');
 	fixtureFile(root, 'src/helpers.ts', `const offset = 1;\nexport function addOffset(value: number) { return value + offset; }\nexport let position = 0;\n`);
@@ -1308,6 +1361,7 @@ test('single-use analysis keeps cross-file closures and write-target values inta
 	assert.ok(fixSingleUseDecs(cfg) <= 2);
 	assert.match(fixtureText(root, 'src/consumer.ts'), /position\+\+/);
 });
+
 test('single-use analysis preserves values captured from event currentTarget for callbacks', () => {
 	const root = fixtureRoot('hygiene-single-use-current-target-');
 	fixtureFile(
@@ -1325,6 +1379,7 @@ void onChange;
 		false,
 	);
 });
+
 test('single-use analysis preserves event currentTarget snapshots referenced by named callbacks', () => {
 	const root = fixtureRoot('hygiene-single-use-current-target-named-');
 	fixtureFile(
@@ -1345,6 +1400,7 @@ void onChange;
 		false,
 	);
 });
+
 test('single-use fixing retains object values referenced through typeof', () => {
 	const root = fixtureRoot('hygiene-single-use-value-type-query-');
 	fixtureFile(root, 'src/main.ts', `const value = { status: 'ready' as const };\ntype Value = typeof value;\nvoid (null as unknown as Value);\n`);
@@ -1354,6 +1410,7 @@ test('single-use fixing retains object values referenced through typeof', () => 
 	assert.match(updated, /const value = \{ status: 'ready' as const \}/);
 	assert.equal(ts.createSourceFile('main.ts', updated, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS).parseDiagnostics.length, 0);
 });
+
 test('single-use fixing leaves documented type declarations and their comments intact', () => {
 	const root = fixtureRoot('hygiene-single-use-documented-type-');
 	const orig = `/** Canonical groups used to order and label source imports. */\ntype ImportGroup = 'API' | 'COMPONENTS' | 'DATA' | 'TYPES';\nexport const selected: ImportGroup = 'API';\n/** Context-menu target and its optional node or edge identifier. */\ntype FlowMenuContext = { type: 'pane' | '_node' | 'e'; id: string | null };\nfunction selectMenu(context: FlowMenuContext) { return context; }\nconst selectedMenu = selectMenu({ type: 'pane', id: null });\nvoid selectedMenu;\n`;
@@ -1370,6 +1427,7 @@ test('single-use fixing leaves documented type declarations and their comments i
 	assert.equal(ctxFinding?.autofixable, false);
 	assert.match(ctxFinding?.reason ?? '', /authored documentation and requires agent review/);
 });
+
 test('single-use fixer reports functions in call, JSX, and type-query positions for review', () => {
 	const root = fixtureRoot('hygiene-single-use-context-');
 	fixtureFile(
@@ -1395,6 +1453,7 @@ void built;
 	assert.doesNotMatch(updated, /__hygieneCreateElement/);
 	assert.equal(ts.createSourceFile('main.tsx', updated, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX).parseDiagnostics.length, 0);
 });
+
 test('reasoned trailing single-use exceptions suppress one finding and prevent autofix', () => {
 	const root = fixtureRoot('hygiene-single-use-inline-ignore-');
 	const orig = `function keepBoundary() { return 'ready'; } // hygiene-ignore single-use -- The named boundary preserves a stable stack frame for the caller.\nexport const result = keepBoundary();\n`;
@@ -1404,6 +1463,7 @@ test('reasoned trailing single-use exceptions suppress one finding and prevent a
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), orig);
 });
+
 test('reasoned preceding single-use exceptions remain discoverable after template literals', () => {
 	const root = fixtureRoot('hygiene-single-use-inline-ignore-template-');
 	const orig = `const route = \`/resource/${'${id}'}\`;\n// hygiene-ignore single-use -- The named function preserves its stack frame and captures route at this point.\nfunction keepBoundary() { return route; }\nexport const result = keepBoundary();\n`;
@@ -1415,6 +1475,7 @@ test('reasoned preceding single-use exceptions remain discoverable after templat
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), orig);
 });
+
 test('a single-use exception applies only to its adjacent declaration', () => {
 	const root = fixtureRoot('hygiene-single-use-adjacent-ignore-');
 	fixtureFile(
@@ -1426,6 +1487,7 @@ test('a single-use exception applies only to its adjacent declaration', () => {
 	assert.ok(!findings.some(f => f.name === 'keep' || f.name === 'single-use-ignore'));
 	assert.ok(findings.some(f => f.name === 'inline'));
 });
+
 test('a package-local single-use exception remains valid when a repository scan finds another module consumer', () => {
 	const root = fixtureRoot('hygiene-single-use-cross-scope-ignore-');
 	fixtureFile(root, 'src/helper.ts', '// hygiene-ignore single-use -- Keep the exported helper as a named boundary for both callers.\nexport function helper() { return 1; }\n');
@@ -1438,6 +1500,7 @@ test('a package-local single-use exception remains valid when a repository scan 
 		);
 	}
 });
+
 test('a package-local exception remains valid when its only consumer is outside the package scan', () => {
 	const root = fixtureRoot('hygiene-single-use-external-only-ignore-');
 	fixtureFile(root, 'src/helper.ts', '// hygiene-ignore single-use -- Keep the helper as a named API for the root integration test.\nexport function helper() { return 1; }\n');
@@ -1453,6 +1516,7 @@ test('a package-local exception remains valid when its only consumer is outside 
 	fixtureFile(staleRoot, 'tests/other.ts', 'export const other = 1;\n');
 	assert.ok(singleUseFindings(createQualityCfg({ root: staleRoot, sourceRoots: ['src', 'tests'], extensions: ['.ts'] })).some(f => f.name === 'single-use-ignore'));
 });
+
 test('a single-use exception before TSDoc preserves the documented declaration', () => {
 	const root = fixtureRoot('hygiene-single-use-tsdoc-ignore-');
 	const orig = `// hygiene-ignore single-use -- Keep the named helper and its documented parameter contract.\n/** Reads the value.\n * @param value Input value.\n * @return The same value.\n */\nfunction readValue(value: number): number { return value; }\nexport const result = readValue(1);\n`;
@@ -1462,6 +1526,7 @@ test('a single-use exception before TSDoc preserves the documented declaration',
 	assert.equal(fixSingleUseDecs(cfg), 0);
 	assert.equal(fixtureText(root, 'src/main.ts'), orig);
 });
+
 test('malformed, detached, and stale single-use exceptions remain findings', () => {
 	const root = fixtureRoot('hygiene-single-use-inline-ignore-stale-');
 	fixtureFile(
@@ -1484,6 +1549,7 @@ test('malformed, detached, and stale single-use exceptions remain findings', () 
 		'detached markers do not hide the candidate',
 	);
 });
+
 test('autofix removes only attached stale or duplicate single-use markers', () => {
 	const root = fixtureRoot('hygiene-single-use-ignore-autofix-');
 	// hygiene-ignore single-use -- Keep the multi-marker fixture text intact for post-fix assertions.
@@ -1500,6 +1566,7 @@ test('autofix removes only attached stale or duplicate single-use markers', () =
 	assert.match(updated, /const malformed = 3; \/\/ hygiene-ignore single-use --\n/);
 	assert.equal(fixSingleUseDecs(cfg), 0, 'the cleanup is idempotent');
 });
+
 test('autofix removes a duplicate trailing marker while retaining the active marker', () => {
 	const root = fixtureRoot('hygiene-single-use-ignore-duplicate-');
 	// hygiene-ignore single-use -- Keep the duplicate-marker fixture text intact for post-fix assertions.
@@ -1513,6 +1580,7 @@ test('autofix removes a duplicate trailing marker while retaining the active mar
 	assert.doesNotMatch(updated, /Duplicate marker/);
 	assert.equal(fixSingleUseDecs(cfg), 0, 'the cleanup is idempotent');
 });
+
 test('inline markers remain agent-owned and block automatic declaration edits', () => {
 	const root = fixtureRoot('hygiene-single-use-malformed-inline-');
 	const orig = `const safe = 3; // hygiene-ignore single-use --\nexport const result = safe;\n`;

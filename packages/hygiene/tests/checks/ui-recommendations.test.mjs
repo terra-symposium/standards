@@ -72,6 +72,7 @@ test('UI recommendations report native buttons with or without classes', () => {
 		],
 	);
 });
+
 test('UI recommendations scan Astro markup and recognize the docs sidebar ButtonLink opportunity', () => {
 	const root = fixtureRoot('hygiene-ui-recommendation-astro-');
 	fixtureFile(
@@ -90,6 +91,7 @@ test('UI recommendations scan Astro markup and recognize the docs sidebar Button
 		[{ file: 'src/DocsLayout.astro', line: 2, element: 'a', component: 'ButtonLink', variant: 'primary-underline' }],
 	);
 });
+
 test('UI recommendation rules override defaults and honor input types and ignored source paths', () => {
 	const root = fixtureRoot('hygiene-ui-recommendation-policy-');
 	fixtureFile(root, 'src/view.tsx', '<><button>Use custom action</button><input type="checkbox" /></>\n');
@@ -117,6 +119,7 @@ test('UI recommendation rules override defaults and honor input types and ignore
 		],
 	);
 });
+
 test('UI recommendations report native textareas regardless of classes', () => {
 	const root = fixtureRoot('hygiene-ui-textarea-');
 	fixtureFile(root, 'src/view.tsx', '<textarea />\n');

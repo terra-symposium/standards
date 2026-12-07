@@ -19,6 +19,39 @@ import { pathToFileURL } from 'node:url';
 // TYPES
 import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
 
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * Counts exact edits applied and conservative candidates left for review.
+ */
+export type PatternFixResult = { fixed: number; skipped: number };
+
+/**
+ * A repeated collection lookup inside another collection callback.
+ */
+export type PerformancePatternFinding = {
+	file: string;
+	line: number;
+	column: number;
+	method: string;
+	receiver: string;
+	recommendation: string;
+};
+
+/**
+ * Parsed regular-expression candidate and the source context needed to rewrite it safely.
+ */
+type RegexCandidate = {
+	file: string;
+	source: string;
+	expression: string;
+	node: ts.Node;
+	ast: ts.SourceFile;
+	rewritable: boolean;
+};
+
 /**
  * Matches TSDoc blocks so generated declarations can preserve authored comments.
  *
@@ -60,22 +93,6 @@ const EXPORT_CONST_A_ZA_Z_W_B_GM_REGEX = () => /^export const ([A-Za-z_$][\w$]*)
  */
 const S_G_REGEX = () => /\s+/g;
 
-/**
- * Counts exact edits applied and conservative candidates left for review.
- */
-export type PatternFixResult = { fixed: number; skipped: number };
-
-/**
- * A repeated collection lookup inside another collection callback.
- */
-export type PerformancePatternFinding = {
-	file: string;
-	line: number;
-	column: number;
-	method: string;
-	receiver: string;
-	recommendation: string;
-};
 const COLLECTION_CALLBACKS = new Set(['filter', 'flatMap', 'forEach', 'map', 'reduce', 'some']);
 const REPEATED_LOOKUPS = new Set(['find', 'filter', 'includes', 'indexOf', 'some']);
 
@@ -462,12 +479,12 @@ function resTailwindNodeImport(consumerRequire: NodeRequire, root: string, style
 	const stylesheetDir = dirname(stylesheetPath);
 	const paths = [root, resolve(root, 'astro'), stylesheetDir, resolve(stylesheetDir, '..')];
 	try {
-		return consumerRequire.resolve('tailwindcss', { paths });
+		return consumerRequire.resolve('@tailwindcss/node', { paths });
 	} catch {
-		// Try the v4 Node runtime exposed by the installed integration below.
+		// Try the Tailwind v4 package entry if the Node runtime is not directly installed.
 	}
 	try {
-		return consumerRequire.resolve('@tailwindcss/node', { paths });
+		return consumerRequire.resolve('tailwindcss', { paths });
 	} catch {
 		// The Node runtime is usually a transitive dependency of the selected v4 integration.
 	}
@@ -495,7 +512,7 @@ export async function runTailwindCanonical(
 	fix = false,
 	output: {
 		quiet?: boolean;
-		onFinding?: (message: string) => void;
+		onFinding?: (msg: string) => void;
 		onSkip?: () => void;
 	} = {},
 ): Promise<number> {
@@ -518,7 +535,8 @@ export async function runTailwindCanonical(
 		}>;
 	};
 	try {
-		tailwind = (await import(pathToFileURL(resTailwindNodeImport(consumerRequire, cfg.root, stylesheetPath)).href)) as typeof tailwind;
+		const imported = await import(pathToFileURL(resTailwindNodeImport(consumerRequire, cfg.root, stylesheetPath)).href);
+		tailwind = (imported.__unstable__loadDesignSystem ? imported : (imported.default ?? imported)) as typeof tailwind;
 	} catch {
 		throw new Error('Tailwind canonical check could not load the consumer repository Tailwind v4 Node runtime.');
 	}
@@ -534,9 +552,8 @@ export async function runTailwindCanonical(
 			let importedPath = resolve(base, id);
 			if (!existsSync(importedPath)) {
 				try {
-					importedPath = consumerRequire.resolve(id, {
-						paths: [base, cfg.root, resolve(cfg.root, 'astro'), dirname(stylesheetPath), resolve(dirname(stylesheetPath), '..')],
-					});
+					const paths = [base, cfg.root, resolve(cfg.root, 'astro'), dirname(stylesheetPath), resolve(dirname(stylesheetPath), '..')];
+					importedPath = consumerRequire.resolve(id === 'tailwindcss' ? 'tailwindcss/index.css' : id, { paths });
 				} catch {
 					throw new Error(`Tailwind stylesheet import not found: ${id}`);
 				}
@@ -562,7 +579,7 @@ export async function runTailwindCanonical(
 		const arbitrary = /^(?<utility>.+)-\[(?<value>-?\d+(?:\.\d+)?(?:px|rem))\](?<important>!)?$/.exec(orig);
 		const valInPixels = arbitrary?.groups?.value ? lengthInPixels(arbitrary.groups.value) : undefined;
 		const ratio = valInPixels !== undefined && spacingInPixels ? valInPixels / spacingInPixels : undefined;
-		if (!arbitrary?.groups?.utility || valInPixels === undefined || valInPixels <= 0 || !spacingInPixels || !ratio || !Number.isInteger(ratio) || !designSystem.candidatesToAst) {
+		if (!arbitrary?.groups?.utility || valInPixels === undefined || valInPixels <= 0 || !spacingInPixels || !ratio || !Number.isFinite(ratio) || !designSystem.candidatesToAst) {
 			spacingSuggestions.set(orig, undefined);
 			return undefined;
 		}
@@ -647,6 +664,49 @@ export async function runTailwindCanonical(
 						value: value.slice(segmentStart),
 					});
 			}
+			const classListPattern = /\bclass:list\s*=\s*\{/g;
+			for (const attr of src.matchAll(classListPattern)) {
+				const bodyStart = attr.index! + attr[0].length;
+				let depth = 1;
+				let quote = '';
+				let escaped = false;
+				let lineComment = false;
+				let blockComment = false;
+				let cursor = bodyStart;
+				while (cursor < src.length && depth > 0) {
+					const curr = src[cursor]!;
+					const next = src[cursor + 1];
+					if (lineComment) {
+						if (curr === '\n') lineComment = false;
+					} else if (blockComment) {
+						if (curr === '*' && next === '/') {
+							blockComment = false;
+							cursor++;
+						}
+					} else if (quote) {
+						if (escaped) escaped = false;
+						else if (curr === '\\') escaped = true;
+						else if (curr === quote) quote = '';
+					} else if (curr === '/' && next === '/') {
+						lineComment = true;
+						cursor++;
+					} else if (curr === '/' && next === '*') {
+						blockComment = true;
+						cursor++;
+					} else if (curr === "'" || curr === '"' || curr === '`') quote = curr;
+					else if (curr === '{') depth++;
+					else if (curr === '}') depth--;
+					cursor++;
+				}
+				const body = src.slice(bodyStart, depth === 0 ? cursor - 1 : src.length);
+				for (const value of body.matchAll(/(['"`])((?:\\.|(?!\1)[\s\S])*)\1/g)) {
+					if (!value[2]!.includes('${'))
+						vals.push({
+							start: bodyStart + value.index! + 1,
+							value: value[2]!,
+						});
+				}
+			}
 			const callPattern = /\b(?:cn|clsx|classnames|cva)\s*\(/g;
 			for (const call of src.matchAll(callPattern)) {
 				let depth = 1;
@@ -701,9 +761,9 @@ export async function runTailwindCanonical(
 		return 0;
 	}
 	for (const finding of uniqueFindings) {
-		const message = `${relative(cfg.root, finding.file)}:${finding.line}:${finding.column} ${finding.original} -> ${finding.replacement}`;
-		if (output.onFinding) output.onFinding(message);
-		else console.error(message);
+		const msg = `${relative(cfg.root, finding.file)}:${finding.line}:${finding.column} ${finding.original} -> ${finding.replacement}`;
+		if (output.onFinding) output.onFinding(msg);
+		else console.error(msg);
 	}
 	if (uniqueFindings.length) throw new Error(`Tailwind canonical class check failed with ${uniqueFindings.length} suggestion${uniqueFindings.length === 1 ? '' : 's'}.`);
 	if (!output.quiet) console.info(`Tailwind canonical class check passed: ${files.length} source files scanned.`);
@@ -749,17 +809,6 @@ function genFilePrefix(src: string, marker: string): string {
 	const leadingDocumentation = src.slice(0, markerIndex);
 	return `${leadingDocumentation}${leadingDocumentation && !leadingDocumentation.endsWith('\n') ? '\n' : ''}${marker}\n`;
 }
-/**
- * Parsed regular-expression candidate and the source context needed to rewrite it safely.
- */
-type RegexCandidate = {
-	file: string;
-	source: string;
-	expression: string;
-	node: ts.Node;
-	ast: ts.SourceFile;
-	rewritable: boolean;
-};
 
 /**
  * Selects the TypeScript parser mode for the given source extension.
@@ -1468,7 +1517,7 @@ function insertNamespaceImport(src: string, ast: ts.SourceFile, alias: string, s
  *
  * @return Identifier names used for collision checks.
  */
-function identifierNames(ast: ts.SourceFile): Set<string> {
+function idNames(ast: ts.SourceFile): Set<string> {
 	const names = new Set<string>();
 	/**
 	 * Adds each identifier spelling found in the source tree.
@@ -1533,7 +1582,7 @@ export function fixRegexDedup(cfg: QualityCfg, analysis?: QualityAnalysis): Patt
 		const localGroups = new Map<string, RegexCandidate[]>();
 		for (const candidate of candidates) localGroups.set(candidate.source, [...(localGroups.get(candidate.source) ?? []), candidate]);
 		const matches = [...localGroups].filter(([, n]) => n.length >= min);
-		const used = identifierNames(candidates[0]!.ast);
+		const used = idNames(candidates[0]!.ast);
 		const decs: string[] = [];
 		const edits: Array<{ start: number; end: number; replacement: string }> = [];
 		for (const [, nodes] of matches) {
@@ -1668,7 +1717,7 @@ function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): Patte
 				// hygiene-ignore single-use -- Capture source bytes before resolving imports and choosing a collision-free alias.
 				const source = analysis?.texts.get(candidate.file) ?? readFileSync(candidate.file, 'utf8');
 				const existingAlias = namespaceImport(candidate.ast, candidate.file, modulePath);
-				const names = identifierNames(candidate.ast);
+				const names = idNames(candidate.ast);
 				let alias = existingAlias ?? 'HygieneRegex';
 				let suffix = 2;
 				while (!existingAlias && names.has(alias)) alias = `HygieneRegex${suffix++}`;

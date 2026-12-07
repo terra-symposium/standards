@@ -44,6 +44,7 @@ void [local, alias, indexed, lazy, asset, dynamic, twoArgRequire];
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], aliases: { '@/': 'src/' } });
 	assert.deepEqual(checkImports(cfg), [{ importer: 'src/main.ts', specifier: './missing.js' }]);
 });
+
 test('import validation ignores module-looking examples in Markdown prose', () => {
 	const root = fixtureRoot('hygiene-imports-markdown-prose-');
 	fixtureFile(root, 'docs/archived.md', '```tsx\nimport Nodes from "@src/pages/docs/components/_Nodes";\n```\n');
@@ -52,6 +53,7 @@ test('import validation ignores module-looking examples in Markdown prose', () =
 		{ importer: 'src/main.ts', specifier: './missing' },
 	]);
 });
+
 test('import validation respects external prefixes, explicit unsupported extensions, and missing index targets', () => {
 	const root = fixtureRoot('hygiene-import-policy-');
 	fixtureFile(
@@ -68,6 +70,7 @@ void external;
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], aliases: { '~/': 'vendor/' }, externalPrefixes: ['~/'] });
 	assert.deepEqual(checkImports(cfg), [{ importer: 'src/main.ts', specifier: './missing.css' }]);
 });
+
 test('import validation resolves installed packages and Node builtins while reporting missing packages', () => {
 	const root = fixtureRoot('hygiene-package-imports-');
 	fixtureFile(
@@ -87,6 +90,7 @@ void [assert, available, missing, actions];
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(checkImports(cfg), [{ importer: 'src/main.ts', specifier: 'not-installed-fixture' }]);
 });
+
 test('import validation resolves package-exported assets and CSS package entrypoints', () => {
 	const root = fixtureRoot('hygiene-package-assets-');
 	fixtureFile(

@@ -65,6 +65,21 @@ export type SkippedLangCheck = { name: string; profileId: string; reason: string
 export type LangProfileResolution = { checks: (LangProfileCheck & { profileId: LangProfileId; files: string[] })[]; skipped: SkippedLangCheck[]; failed: SkippedLangCheck[] };
 
 /**
+ * Support status and explanation for one quality capability in a language profile.
+ */
+export type LangCapability = { status: 'supported' | 'not-applicable'; provider: string; reason?: string };
+
+/**
+ * Union of the profile identifiers distributed by this package.
+ */
+export type LangProfileId = (typeof LANG_PROFILE_IDS)[number];
+
+/**
+ * Profile command after source discovery and placeholder expansion.
+ */
+export type ResolvedLangCheck = LangProfileCheck & { profileId: LangProfileId; files: string[] };
+
+/**
  * Built-in check names that every language must explicitly support or explain as inapplicable.
  */
 export const QUALITY_CAPABILITY_CHECKS: readonly QualityCheckName[] = [
@@ -113,11 +128,6 @@ export const QUALITY_CAPABILITY_AUTOFIXES: readonly LangAutofixName[] = [
 	'displayName',
 	'documentedCmds',
 ];
-
-/**
- * Support status and explanation for one quality capability in a language profile.
- */
-export type LangCapability = { status: 'supported' | 'not-applicable'; provider: string; reason?: string };
 
 /**
  * Creates a capability entry implemented by shared runner behavior.
@@ -268,14 +278,6 @@ DATA
  * Installed profile identifiers accepted by `quality.json`.
  */
 export const LANG_PROFILE_IDS = ['c', 'java', 'python'] as const;
-/**
- * Union of the profile identifiers distributed by this package.
- */
-export type LangProfileId = (typeof LANG_PROFILE_IDS)[number];
-/**
- * Profile command after source discovery and placeholder expansion.
- */
-export type ResolvedLangCheck = LangProfileCheck & { profileId: LangProfileId; files: string[] };
 
 /**
  * Opinionated starter checks and install guidance, kept as data for easy extension.
@@ -579,14 +581,14 @@ export function inspectLangProfileTool(tool: LangProfileTool, cwd: string): { ve
 	const result = spawnSync(tool.command, tool.versionArgs, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 	if (result.error) return { error: `Required tool "${tool.command}" is unavailable. ${tool.install}` };
 	if (result.status !== 0) return { error: `Could not read the version of "${tool.command}". ${tool.install}` };
-	const detected = (function parseVersion(output: string): [number, number, number] | undefined {
+	const detected = (function parseVer(output: string): [number, number, number] | undefined {
 		const match = output.match(/(?:^|\D)(\d+)\.(\d+)(?:\.(\d+))?/u);
 		if (!match) return undefined;
 		return [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
 	})(`${result.stdout ?? ''}\n${result.stderr ?? ''}`);
 	if (!detected) return { error: `Could not parse the version reported by "${tool.command}". ${tool.install}` };
 	if (
-		(function compVersions(detected: [number, number, number], min: [number, number, number]): number {
+		(function compVers(detected: [number, number, number], min: [number, number, number]): number {
 			for (let index = 0; index < detected.length; index++) {
 				if (detected[index] !== min[index]) return detected[index]! - min[index]!;
 			}

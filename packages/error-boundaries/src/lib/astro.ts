@@ -4,17 +4,23 @@
  */
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
 /**
  * Supported HTTP statuses with shared user-facing error-page copy.
  */
 export type ErrStatus = 400 | 401 | 403 | 404 | 500 | 502 | 503;
+
 /**
  * Heading and description shown for one supported error status.
  */
 export type ErrStatusCopy = { title: string; description: string };
+
+/*//////////////////////////////////////////////////
+CONFIG
+//////////////////////////////////////////////////*/
+
 export const ERR_STATUS_COPY: Readonly<Record<ErrStatus, ErrStatusCopy>> = Object.freeze({
 	400: { title: 'Bad Request', description: 'The server could not understand the request due to invalid syntax.' },
 	401: { title: 'Unauthorized', description: 'You need to authenticate to access this resource.' },

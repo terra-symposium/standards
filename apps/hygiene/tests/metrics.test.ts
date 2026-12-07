@@ -14,7 +14,7 @@ import { acceptDelivery, repoOwner, verifySignature } from '../netlify/functions
 import { buildReportCounts, buildRunId } from '../src/lib/server/ingest.js';
 import { createHmac } from 'node:crypto';
 import { hashReportToken, matchesReportToken } from '../src/lib/server/report-auth.js';
-import { parseBuildReport, parseHistoryReport, reportTgtsTrackedBranch } from '../src/lib/server/history.js';
+import { parseBuildReport, parseHistReport, reportTgtsTrackedBranch } from '../src/lib/server/history.js';
 import { parseJUnit, parseQualityReport, score } from '../src/lib/server/metrics.js';
 import { repoAdmin } from '../src/lib/server/github.js';
 
@@ -114,7 +114,7 @@ test('build reports reject unknown versions, mismatched history heads, and anoth
 	assert.equal(parseBuildReport(report).branch, 'development');
 	assert.throws(() => parseBuildReport({ ...report, schemaVersion: 2 }), UNSUPPORTED_REGEX);
 	const otherHead = 'c'.repeat(40);
-	const otherHistory = {
+	const otherHist = {
 		schemaVersion: 1,
 		mode: 'snapshot',
 		repository: 'owner/repo',
@@ -124,8 +124,8 @@ test('build reports reject unknown versions, mismatched history heads, and anoth
 		generatedAt: report.completedAt,
 		commits: [{ sha: otherHead, authorDate: report.completedAt, additions: 0, deletions: 0, sourceLines: 1 }],
 	};
-	assert.throws(() => parseBuildReport({ ...report, history: otherHistory }), /does not match/);
-	assert.throws(() => parseHistoryReport({ ...otherHistory, commits: [] }), /at least one commit/);
+	assert.throws(() => parseBuildReport({ ...report, history: otherHist }), /does not match/);
+	assert.throws(() => parseHistReport({ ...otherHist, commits: [] }), /at least one commit/);
 	assert.equal(
 		reportTgtsTrackedBranch(
 			{
@@ -149,8 +149,8 @@ test('build reports reject unknown versions, mismatched history heads, and anoth
 test('empty history deltas are valid only when the base already equals the head', () => {
 	const sha = 'd'.repeat(40);
 	const delta = { schemaVersion: 1, mode: 'delta', repository: 'owner/repo', branch: 'main', headSha: sha, baseSha: sha, generatedAt: '2026-01-01T00:00:00.000Z', commits: [] };
-	assert.deepEqual(parseHistoryReport(delta).commits, []);
-	assert.throws(() => parseHistoryReport({ ...delta, baseSha: 'e'.repeat(40) }), /Empty delta/);
+	assert.deepEqual(parseHistReport(delta).commits, []);
+	assert.throws(() => parseHistReport({ ...delta, baseSha: 'e'.repeat(40) }), /Empty delta/);
 });
 
 // BUILD IDENTITY AND SCORING
@@ -176,11 +176,11 @@ test('history reports reject unknown versions and are scoped to enabled reposito
 		generatedAt: '2026-01-01T00:00:00.000Z',
 		commits: [{ sha: 'a'.repeat(40), authorDate: '2026-01-01T00:00:00.000Z', additions: 1, deletions: 0, sourceLines: 1 }],
 	};
-	assert.equal(parseHistoryReport(report).headSha, 'a'.repeat(40));
-	assert.throws(() => parseHistoryReport({ ...report, schemaVersion: 2 }), UNSUPPORTED_REGEX);
-	assert.equal(reportTgtsTrackedBranch(parseHistoryReport(report), 'terra/repo', ['main']), true);
-	assert.equal(reportTgtsTrackedBranch(parseHistoryReport(report), 'terra/repo', ['development']), false);
-	assert.equal(reportTgtsTrackedBranch(parseHistoryReport(report), 'other/repo', ['main']), false);
+	assert.equal(parseHistReport(report).headSha, 'a'.repeat(40));
+	assert.throws(() => parseHistReport({ ...report, schemaVersion: 2 }), UNSUPPORTED_REGEX);
+	assert.equal(reportTgtsTrackedBranch(parseHistReport(report), 'terra/repo', ['main']), true);
+	assert.equal(reportTgtsTrackedBranch(parseHistReport(report), 'terra/repo', ['development']), false);
+	assert.equal(reportTgtsTrackedBranch(parseHistReport(report), 'other/repo', ['main']), false);
 });
 
 // WEBHOOK AUTHENTICATION AND DELIVERY

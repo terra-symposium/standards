@@ -1,6 +1,6 @@
 ---
-title: "Commit"
-description: "Use only when the user explicitly authorizes commits."
+title: 'Commit'
+description: 'Use only when the user explicitly authorizes commits.'
 ---
 
 Use only when the user explicitly authorizes commits. Otherwise, propose the groups without staging or committing.

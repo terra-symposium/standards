@@ -12,6 +12,11 @@ IMPORTS
 // API
 import { capabilityAutofixEnabled, capabilityCheckEnabled, runCapabilityCli } from '@terra-symposium/hygiene/core';
 import { fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './index.js';
+
+/*//////////////////////////////////////////////////
+CLI
+//////////////////////////////////////////////////*/
+
 runCapabilityCli('patterns', async (c, o) => {
 	if (capabilityCheckEnabled(c, 'repeated-classes') && capabilityAutofixEnabled(c, 'repeatedClasses', o.fix)) fixRepeatedClasses(c);
 	if (capabilityCheckEnabled(c, 'regex-dedup') && capabilityAutofixEnabled(c, 'regexDedup', o.fix)) fixRegexDedup(c);

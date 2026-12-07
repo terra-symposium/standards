@@ -18,11 +18,9 @@ import * as ts from 'typescript';
 import type { QualityCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
-REGEX
+TYPES
 //////////////////////////////////////////////////*/
 
-const ENV_REGEX = /(^|\/)\.env(?:\.|$)/;
-const PROCESS_ENV_SRC_REGEX = /\.(?:astro|cjs|cts|js|jsx|mjs|mts|ts|tsx)$/iu;
 /**
  * A source or repository-boundary issue found by a configured security policy.
  */
@@ -33,6 +31,13 @@ export type SecurityFinding = { file?: string; message: string };
  * Source-level environment behavior found outside comments and literal text.
  */
 type EnvAccess = { readsProcessEnv: boolean; loadsEnvFile: boolean };
+
+/*//////////////////////////////////////////////////
+REGEX
+//////////////////////////////////////////////////*/
+
+const ENV_REGEX = /(^|\/)\.env(?:\.|$)/;
+const PROCESS_ENV_SRC_REGEX = /\.(?:astro|cjs|cts|js|jsx|mjs|mts|ts|tsx)$/iu;
 
 /*//////////////////////////////////////////////////
 HELPERS

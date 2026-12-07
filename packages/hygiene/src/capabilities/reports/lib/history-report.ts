@@ -13,22 +13,18 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /*//////////////////////////////////////////////////
-REGEX
+TYPES
 //////////////////////////////////////////////////*/
-
-const S_REGEX = /\s+/;
-const GIT_I_REGEX = /\.git$/i;
-const A_F_D_40_I_REGEX = /^[a-f\d]{40}$/i;
 
 /**
  * Per-commit history data that is safe to persist in the dashboard.
  */
-export type HistoryCommitReport = { sha: string; authorDate: string; additions: number; deletions: number; sourceLines: number };
+export type HistCommitReport = { sha: string; authorDate: string; additions: number; deletions: number; sourceLines: number };
 
 /**
  * Versioned local Git history snapshot or push delta.
  */
-export type HistoryReport = {
+export type HistReport = {
 	schemaVersion: 1;
 	mode: 'snapshot' | 'delta';
 	repository: string;
@@ -36,8 +32,17 @@ export type HistoryReport = {
 	headSha: string;
 	baseSha: string | null;
 	generatedAt: string;
-	commits: HistoryCommitReport[];
+	commits: HistCommitReport[];
 };
+
+/*//////////////////////////////////////////////////
+REGEX
+//////////////////////////////////////////////////*/
+
+const S_REGEX = /\s+/;
+const GIT_I_REGEX = /\.git$/i;
+const A_F_D_40_I_REGEX = /^[a-f\d]{40}$/i;
+
 // hygiene-ignore single-use -- Compile the source-extension matcher once for every history entry.
 const SRC_EXT = /\.(?:astro|c|cc|cpp|cs|css|go|html|java|js|jsx|jsonl|kt|less|m|mdx|php|py|rb|rs|scss|sh|sql|svelte|swift|ts|tsx|vue)$/i;
 const EXCLUDED_DIR =
@@ -45,7 +50,7 @@ const EXCLUDED_DIR =
 // hygiene-ignore single-use -- Compile the excluded-file matcher once for every history entry.
 const EXCLUDED_FILE =
 	/^(?:package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig(?:\.[^.]+)?\.json|(?:astro|eslint|prettier|vite|vitest|webpack|rollup|tailwind|postcss|jest|playwright|babel|next|netlify)\.config\.[^.]+|Dockerfile|Makefile)$/i;
-const HISTORY_BATCH_SIZE = 50;
+const HIST_BATCH_SIZE = 50;
 const BLOB_BATCH_SIZE = 250;
 const GIT_OUTPUT_LIMIT = 128 * 1024 * 1024;
 
@@ -56,7 +61,7 @@ const GIT_OUTPUT_LIMIT = 128 * 1024 * 1024;
  *
  * @return Whether the path contributes to history metrics.
  */
-export function isHistorySrcPath(path: string): boolean {
+export function isHistSrcPath(path: string): boolean {
 	const parts = path.split('/');
 	if (!parts.length || parts.some(p => p === '..' || p === '')) return false;
 	if (parts.slice(0, -1).some(p => EXCLUDED_DIR.test(p))) return false;
@@ -122,7 +127,7 @@ function srcChanges(root: string, head: string, parents: string[], stats: Map<st
 		const firstTab = line.indexOf('\t');
 		const secondTab = line.indexOf('\t', firstTab + 1);
 		if (firstTab < 0 || secondTab < 0) continue;
-		if (!isHistorySrcPath(line.slice(secondTab + 1))) continue;
+		if (!isHistSrcPath(line.slice(secondTab + 1))) continue;
 		const curr = stats.get(head) ?? { additions: 0, deletions: 0 };
 		curr.additions += line.slice(0, firstTab) === '-' ? 0 : Number(line.slice(0, firstTab));
 		curr.deletions += line.slice(firstTab + 1, secondTab) === '-' ? 0 : Number(line.slice(firstTab + 1, secondTab));
@@ -156,7 +161,7 @@ function readNumstatLog(root: string, range: string, stats: Map<string, { additi
 		for (const entry of (headerEnd < 0 ? '' : block.slice(headerEnd + 1)).split('\x00')) {
 			const firstTab = entry.indexOf('\t');
 			const secondTab = entry.indexOf('\t', firstTab + 1);
-			if (firstTab < 0 || secondTab < 0 || !isHistorySrcPath(entry.slice(secondTab + 1))) continue;
+			if (firstTab < 0 || secondTab < 0 || !isHistSrcPath(entry.slice(secondTab + 1))) continue;
 			const added = entry.slice(0, firstTab);
 			const removed = entry.slice(firstTab + 1, secondTab);
 			curr.additions += added === '-' ? 0 : Number(added);
@@ -182,7 +187,7 @@ function parseTree(root: string, sha: string): string[] {
 		const tab = entry.indexOf('\t');
 		if (tab < 0) continue;
 		const [mode, type, blob] = entry.slice(0, tab).split(' ');
-		if (type === 'blob' && mode !== '120000' && isHistorySrcPath(entry.slice(tab + 1))) blobs.push(blob);
+		if (type === 'blob' && mode !== '120000' && isHistSrcPath(entry.slice(tab + 1))) blobs.push(blob);
 	}
 	return blobs;
 }
@@ -214,7 +219,7 @@ function isAncestor(root: string, base: string, head: string): boolean {
  *
  * @return A versioned history report with normalized commit counts.
  */
-export function createHistoryReport(root: string, opts: { repository?: string; branch?: string; baseSha?: string | null } = {}): HistoryReport {
+export function createHistReport(root: string, opts: { repository?: string; branch?: string; baseSha?: string | null } = {}): HistReport {
 	const headSha = git(root, ['rev-parse', 'HEAD']).trim();
 	const branch = opts.branch ?? process.env.GITHUB_REF_NAME ?? git(root, ['branch', '--show-current']).trim();
 	if (!branch) throw new Error('Set GITHUB_REF_NAME or pass a checked-out branch to generate a history report.');
@@ -236,9 +241,9 @@ export function createHistoryReport(root: string, opts: { repository?: string; b
 	const merges = readNumstatLog(root, range, changes);
 	for (const commit of commits) if (merges.has(commit.sha)) srcChanges(root, commit.sha, commit.parents, changes);
 	const lineCounts = new Map<string, number>();
-	const reportCommits: HistoryCommitReport[] = [];
-	for (let start = 0; start < commits.length; start += HISTORY_BATCH_SIZE) {
-		const batch = commits.slice(start, start + HISTORY_BATCH_SIZE).map(c => ({ commit: c, blobs: parseTree(root, c.sha) }));
+	const reportCommits: HistCommitReport[] = [];
+	for (let start = 0; start < commits.length; start += HIST_BATCH_SIZE) {
+		const batch = commits.slice(start, start + HIST_BATCH_SIZE).map(c => ({ commit: c, blobs: parseTree(root, c.sha) }));
 		(function blobLineCounts(root: string, blobs: string[], cache: Map<string, number>): void {
 			const unknown = [...new Set(blobs)].filter(s => !cache.has(s));
 			for (let start = 0; start < unknown.length; start += BLOB_BATCH_SIZE) {
@@ -311,8 +316,8 @@ export function createHistoryReport(root: string, opts: { repository?: string; b
  *
  * @return The generated history report.
  */
-export function writeHistoryReport(root: string, path: string, opts?: { repository?: string; branch?: string; baseSha?: string | null }): HistoryReport {
-	const report = createHistoryReport(root, opts);
+export function writeHistReport(root: string, path: string, opts?: { repository?: string; branch?: string; baseSha?: string | null }): HistReport {
+	const report = createHistReport(root, opts);
 	writeFileSync(resolve(root, path), `${JSON.stringify(report, null, 2)}\n`);
 	return report;
 }

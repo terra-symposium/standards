@@ -1,6 +1,6 @@
 ---
-title: "Package Scripts"
-description: "Guide to package scripts."
+title: 'Package Scripts'
+description: 'Guide to package scripts.'
 ---
 
 Use this skill when auditing, consolidating, or adding package scripts in Terra repositories.

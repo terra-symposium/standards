@@ -15,17 +15,24 @@ import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('public API exports the capability contract', () => {
 	assert.ok('namingFindings' in api, 'exports namingFindings');
 	assert.ok('aliasFindings' in api, 'exports aliasFindings');
 	assert.ok('fixNaming' in api, 'exports fixNaming');
 	assert.ok('renameId' in api, 'exports renameId');
 });
+
 test('standalone CLI exposes shared help', () => {
 	const result = spawnSync(process.execPath, [new URL('../../../dist/capabilities/naming/cli.js', import.meta.url).pathname, '--help'], { encoding: 'utf8' });
 	assert.equal(result.status, 0, result.stderr);
 	assert.match(result.stdout, /Usage:/);
 });
+
 test('naming fixes are safe and idempotent', () => {
 	const root = mkdtempSync(join(tmpdir(), 'naming-package-'));
 	try {
@@ -42,6 +49,24 @@ test('naming fixes are safe and idempotent', () => {
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+test('compound response names use the canonical replacement map without renaming contract fields', () => {
+	const root = mkdtempSync(join(tmpdir(), 'naming-response-'));
+	try {
+		mkdirSync(join(root, 'src'));
+		const file = join(root, 'src/main.ts');
+		writeFileSync(
+			file,
+			'type GoogleTokenResponse = { response: string };\nconst tokenResponse: GoogleTokenResponse = { response: "ok" };\nconst response = tokenResponse.response;\nconsume(response);\n',
+		);
+		const cfg = { root, sourceRoots: [join(root, 'src')], extensions: ['.ts'] };
+		assert.equal(api.fixNaming(cfg), 1);
+		assert.equal(readFileSync(file, 'utf8'), 'type GoogleTokenRes = { response: string };\nconst tokenRes: GoogleTokenRes = { response: "ok" };\nconst res = tokenRes.response;\nconsume(res);\n');
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 test('naming checks ignore Markdown prose in a full-repository source scope', () => {
 	const root = mkdtempSync(join(tmpdir(), 'naming-markdown-scope-'));
 	try {
@@ -66,6 +91,7 @@ test('naming checks ignore Markdown prose in a full-repository source scope', ()
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('parameter shortening preserves free identifiers in default initializers', () => {
 	const root = mkdtempSync(join(tmpdir(), 'naming-parameter-default-collision-'));
 	try {
@@ -92,9 +118,12 @@ test('parameter shortening preserves free identifiers in default initializers', 
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('callback shortening follows explicit aliases and preserves descriptive parameters', () => {
 	assert.equal(api.renameId('item', { callback: true }), 'item');
 	assert.equal(api.renameId('index', { callback: true }), 'i');
+	assert.equal(api.renameId('index'), 'index');
+	assert.equal(api.renameId('index', { numericIndex: true }), 'i');
 	assert.equal(api.renameId('patient', { callback: true }), 'patient');
 	assert.equal(api.renameId('href', { callback: true }), 'href');
 	assert.equal(api.renameId('item', { callback: true, reserved: ['i'] }), 'item');
@@ -112,6 +141,7 @@ test('callback shortening follows explicit aliases and preserves descriptive par
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
 test('technical suffix replacements keep local Error and Repository names concise', () => {
 	assert.equal(api.renameId('attachmentPickerOpen'), 'attchPickerOpen');
 	assert.equal(api.renameId('attachments'), 'attchs');
@@ -127,7 +157,24 @@ test('technical suffix replacements keep local Error and Repository names concis
 	assert.equal(api.renameId('sonnerUsesAccessibleErrorSurface'), 'sonnerUsesAccessibleErrSurface');
 	assert.equal(api.renameId('normalizesApiPitchers'), 'normApiPitchers');
 	assert.equal(api.renameId('compareBrightness'), 'compBrightness');
+	assert.equal(api.renameId('tokenResponse'), 'tokenRes');
+	assert.equal(api.renameId('GoogleTokenResponse'), 'GoogleTokenRes');
+	assert.equal(api.renameId('responses'), 'resps');
+	assert.equal(api.renameId('version'), 'ver');
+	assert.equal(api.renameId('schedule'), 'sch');
+	assert.equal(api.renameId('history'), 'hist');
+	assert.equal(api.renameId('description'), 'desc');
+	assert.equal(api.renameId('requestId'), 'reqId');
+	assert.equal(api.renameId('requestedBy'), 'reqBy');
+	assert.equal(api.renameId('document'), 'doc');
+	assert.equal(api.renameId('message'), 'msg');
+	assert.equal(api.renameId('identifier'), 'id');
+	assert.equal(api.renameId('maintenanceFailure'), 'maintFail');
+	assert.equal(api.renameId('readErrorProperty'), 'readErrProp');
+	assert.equal(api.renameId('serializeErrorValue'), 'serializeErrVal');
+	assert.equal(api.renameId('descriptionErrors'), 'descErrs');
 });
+
 test('concise replacements do not invent initials for syntax or local vocabulary', () => {
 	assert.equal(api.renameId('Formatter'), 'Fmt');
 	assert.equal(api.renameId('RuntimeError'), 'RuntimeErr');
@@ -137,11 +184,13 @@ test('concise replacements do not invent initials for syntax or local vocabulary
 	assert.equal(api.renameId('next'), 'next');
 	assert.equal(api.renameId('newSyntax'), 'newSyntax');
 });
+
 test('identifier replacement lookup ignores inherited object property names', () => {
 	assert.equal(api.renameId('constructor'), 'constructor');
 	assert.equal(api.renameId('errorConstructor'), 'errConstructor');
 	assert.equal(api.renameId('errorToString'), 'errToString');
 });
+
 test('command shortening preserves authored comment bytes while renaming local bindings', () => {
 	const root = mkdtempSync(join(tmpdir(), 'naming-command-comment-'));
 	try {

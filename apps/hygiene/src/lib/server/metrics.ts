@@ -11,17 +11,19 @@ IMPORTS
 import { XMLParser } from 'fast-xml-parser';
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
 /**
  * Passed, failed, and skipped testcase totals parsed from a JUnit report.
  */
 export type TestCounts = { passed: number; failed: number; skipped: number };
+
 /**
  * Total, enabled, clean, and finding counts parsed from a Terra Hygiene report.
  */
 export type QualityCounts = { total: number; enabled: number; clean: number; findings: number };
+
 /**
  * Generic XML node used while traversing parsed JUnit content.
  */

@@ -12,6 +12,11 @@ IMPORTS
 // API
 import { capabilityCheckEnabled, runCapabilityCli, srcFiles } from '@terra-symposium/hygiene/core';
 import { checkImports, duplicateImportFindings, fixImportGroups, importGroupFindings } from './index.js';
+
+/*//////////////////////////////////////////////////
+CLI
+//////////////////////////////////////////////////*/
+
 runCapabilityCli('imports', (c, opts) => {
 	if (!capabilityCheckEnabled(c, 'import')) return [];
 	if (opts.fix) fixImportGroups(c);
