@@ -13,16 +13,15 @@ When compacting Docs Markdown or MDX, preserve registered blocks and their data.
 ## Prefer shared styling components
 
 Before adding CSS or hand-built markup for a familiar UI pattern, inspect the established Terra Styling components and use the matching component. For example,
-render an `Avatar` with `AvatarFallback` for initials instead of a styled badge or custom circle. Terra components are already styled: use their variants, sizes, and
-default typography without adding utility classes that restate their appearance. Add `className` to a Terra component only for necessary outer layout or geometry
-that its API does not expose. Put local layout and product-specific presentation utilities on native elements. Keep custom CSS only for a genuine requirement that
-neither the Terra API nor utilities express.
+render an `Avatar` with `AvatarFallback` for initials instead of a styled badge or custom circle. Terra components are pre-styled: use their variants, sizes, and
+defaults without passing `className` or other styling props such as `fieldClassName`, `controlClassName`, or `labelClassName`. This is absolute, including for
+layout, width, spacing, responsive geometry, and screen-reader utilities. Put necessary layout on native HTML wrappers or children; put an accessibility utility on
+a native element inside the component. Keep custom CSS only for a genuine requirement that neither the Terra API nor native-element utilities express.
 
-Treat this as a required whole-scope audit, not a one-example fix. Before finishing a touched feature, inventory every `className` on Terra components and every
-feature-specific CSS selector. For each one, check the component API first; remove redundant classes and delete the CSS they replace. Remove style-only class names
-even when they are used once. Retain a local class only when it expresses necessary native-element layout, responsive geometry, a genuine interaction state, or an
-integration contract that cannot be stated inline. Check all views, dialogs, empty/error states, and breakpoints in the feature, then search again for stale
-feature-specific selectors. Do not claim the audit is complete while a redundant class or its CSS remains elsewhere in scope.
+Treat this as a required whole-scope audit, not a one-example fix. Before finishing a touched feature, inventory every styling prop on Terra components and every
+feature-specific CSS selector. Remove all styling props from Terra components, move necessary layout to native HTML wrappers or children, and delete replaced CSS.
+Remove style-only class names even when they are used once. Check all views, dialogs, empty/error states, and breakpoints in the feature, then search again for
+stale feature-specific selectors and styling props on Terra components. Do not claim the audit is complete while any remain in scope.
 
 ## Remove style-only wrappers
 
@@ -40,7 +39,7 @@ For related inputs, selects, and checkboxes in a form, dialog, or popover, prefe
       ? [
           {
             label: "Saved views",
-            labelClassName: "sr-only",
+            label: <span className="sr-only">Saved views</span>,
             control: (
               <FormSelect
                 ariaLabel="Saved views"
@@ -72,7 +71,7 @@ For related inputs, selects, and checkboxes in a form, dialog, or popover, prefe
       ? [
           {
             label: "Start from a template",
-            labelClassName: "sr-only",
+            label: <span className="sr-only">Start from a template</span>,
             control: (
               <FormSelect
                 ariaLabel="Start from a template"
@@ -80,7 +79,6 @@ For related inputs, selects, and checkboxes in a form, dialog, or popover, prefe
                 variant="gray-tonal"
                 value={currTemplate}
                 placeholder="Start from a template…"
-                className="max-[760px]:[width:100%]"
                 onValueChange={useTemplate}
                 options={board.templates.map((template) => ({
                   value: template.id,
