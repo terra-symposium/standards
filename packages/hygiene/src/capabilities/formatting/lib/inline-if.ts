@@ -28,8 +28,8 @@ export function collapseInlineIfs(fileName: string): boolean {
 	const parsed = ts.createSourceFile(fileName, src, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 	const edits: { start: number; end: number; text: string }[] = [];
 
-		// @terra-test-source hygiene.formatting.inline-if.visit
-const visit = (node: ts.Node): void => {
+	// @terra-test-source hygiene.formatting.inline-if.visit
+	const visit = (node: ts.Node): void => {
 		if (ts.isIfStatement(node) && ts.isBlock(node.thenStatement) && node.thenStatement.statements.length === 1) {
 			const statement = node.thenStatement.statements[0]!;
 			const body = src.slice(node.thenStatement.getStart(parsed) + 1, node.thenStatement.end - 1);
@@ -48,9 +48,16 @@ const visit = (node: ts.Node): void => {
 		if (!ts.isIfStatement(node)) ts.forEachChild(node, visit);
 	};
 	visit(parsed);
-	const n = edits.sort(	// @terra-test-source hygiene.formatting.inline-if.sort
-(a, b) => b.start - a.start).reduce(	// @terra-test-source hygiene.formatting.inline-if.reduce
-(t, e) => `${t.slice(0, e.start)}${e.text}${t.slice(e.end)}`, src);
+	const n = edits
+		.sort(
+			// @terra-test-source hygiene.formatting.inline-if.sort
+			(a, b) => b.start - a.start,
+		)
+		.reduce(
+			// @terra-test-source hygiene.formatting.inline-if.reduce
+			(t, e) => `${t.slice(0, e.start)}${e.text}${t.slice(e.end)}`,
+			src,
+		);
 	if (n === src) return false;
 	writeFileSync(fileName, n);
 	return true;

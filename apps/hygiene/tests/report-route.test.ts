@@ -11,12 +11,12 @@ import type { db } from '../src/lib/server/db.js';
 
 const auth = { authorization: 'Bearer report-token' };
 
-function database(respond: (query: string, values: unknown[]) => unknown[]) {
+function database(respond: (query: string, vals: unknown[]) => unknown[]) {
 	const calls: { query: string; values: unknown[] }[] = [];
-	const sql = (strings: TemplateStringsArray, ...values: unknown[]) => {
+	const sql = (strings: TemplateStringsArray, ...vals: unknown[]) => {
 		const query = strings.join('?');
-		calls.push({ query, values });
-		return Promise.resolve(respond(query, values));
+		calls.push({ query, values: vals });
+		return Promise.resolve(respond(query, vals));
 	};
 	return { db: (() => sql) as unknown as typeof db, calls };
 }
@@ -24,56 +24,28 @@ function database(respond: (query: string, values: unknown[]) => unknown[]) {
 // @terra-test-id hygiene.report-route.bearer-auth
 test('report endpoint requires bearer auth and accepts only GET or POST', async () => {
 	assert.equal((await handler(new Request('https://app.test/api/report'))).status, 401);
-	assert.equal(
-		(
-			await handler(
-				new Request('https://app.test/api/report', {
-					method: 'PATCH',
-					headers: auth,
-				}),
-			)
-		).status,
-		405,
-	);
+	assert.equal((await handler(new Request('https://app.test/api/report', { method: 'PATCH', headers: auth }))).status, 405);
 });
 
 test('report endpoint enforces declared and actual body size limits', async () => {
-	const declared = await handler(
-		new Request('https://app.test/api/report', {
-			method: 'POST',
-			headers: { ...auth, 'content-length': '5500001' },
-			body: '{}',
-		}),
-	);
+	const declared = await handler(new Request('https://app.test/api/report', { method: 'POST', headers: { ...auth, 'content-length': '5500001' }, body: '{}' }));
 	assert.equal(declared.status, 413);
 	assert.equal(await declared.text(), 'Report too large');
 
 	const body = ' '.repeat(5_500_001);
-	const actual = await handler(
-		new Request('https://app.test/api/report', {
-			method: 'POST',
-			headers: auth,
-			body,
-		}),
-	);
+	const actual = await handler(new Request('https://app.test/api/report', { method: 'POST', headers: auth, body }));
 	assert.equal(actual.status, 413);
 });
 
 test('report endpoint rejects malformed reports before database access and sanitizes storage failures', async () => {
-	const previousDatabaseUrl = process.env.DATABASE_URL;
-	const previousNetlifyDatabaseUrl = process.env.NETLIFY_DATABASE_URL;
-	const previousError = console.error;
+	const prevDatabaseUrl = process.env.DATABASE_URL;
+	const prevNetlifyDatabaseUrl = process.env.NETLIFY_DATABASE_URL;
+	const prevErr = console.error;
 	delete process.env.DATABASE_URL;
 	delete process.env.NETLIFY_DATABASE_URL;
 	console.error = () => {};
 	try {
-		const invalid = await handler(
-			new Request('https://app.test/api/report', {
-				method: 'POST',
-				headers: { ...auth, 'content-type': 'application/json' },
-				body: '{not-json',
-			}),
-		);
+		const invalid = await handler(new Request('https://app.test/api/report', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{not-json' }));
 		assert.equal(invalid.status, 400);
 		assert.match((await invalid.json()).error, /JSON/u);
 
@@ -95,47 +67,27 @@ test('report endpoint rejects malformed reports before database access and sanit
 			}),
 		);
 		assert.equal(validShape.status, 500);
-		assert.deepEqual(await validShape.json(), {
-			error: 'Report request failed',
-		});
+		assert.deepEqual(await validShape.json(), { error: 'Report request failed' });
 	} finally {
-		console.error = previousError;
-		if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
-		else process.env.DATABASE_URL = previousDatabaseUrl;
-		if (previousNetlifyDatabaseUrl === undefined) delete process.env.NETLIFY_DATABASE_URL;
-		else process.env.NETLIFY_DATABASE_URL = previousNetlifyDatabaseUrl;
+		console.error = prevErr;
+		if (prevDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+		else process.env.DATABASE_URL = prevDatabaseUrl;
+		if (prevNetlifyDatabaseUrl === undefined) delete process.env.NETLIFY_DATABASE_URL;
+		else process.env.NETLIFY_DATABASE_URL = prevNetlifyDatabaseUrl;
 	}
 });
 
 // @terra-test-id hygiene.report-route.status
 test('authorized report status returns snapshot state without caching', async () => {
-	const repo = {
-		id: 9,
-		owner: 'terra',
-		name: 'docs',
-		report_token_hash: hashReportToken('report-token'),
-	};
+	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const headSha = 'a'.repeat(40);
-	const state = database(query =>
-		query.includes('FROM repositories')
-			? [repo]
-			: [
-					{
-						history_status: 'complete',
-						history_head: headSha,
-						snapshot_at: new Date().toISOString(),
-					},
-				],
-	);
+	const state = database(query => (query.includes('FROM repositories') ? [repo] : [{ history_status: 'complete', history_head: headSha, snapshot_at: new Date().toISOString() }]));
 	const route = createHandler({ db: state.db, ingestBuildReport: async () => {} });
 	const response = await route(new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=main', { headers: auth }));
 
 	assert.equal(response.status, 200);
 	assert.equal(response.headers.get('cache-control'), 'no-store');
-	assert.deepEqual(await response.json(), {
-		snapshotRequired: false,
-		baseSha: headSha,
-	});
+	assert.deepEqual(await response.json(), { snapshotRequired: false, baseSha: headSha });
 	assert.equal(state.calls.length, 2);
 	assert.deepEqual(state.calls[0].values, ['terra/docs']);
 	assert.deepEqual(state.calls[1].values, [9, 'main']);
@@ -143,26 +95,15 @@ test('authorized report status returns snapshot state without caching', async ()
 
 // @terra-test-id hygiene.report-route.status-denial
 test('report status hides repositories with a mismatched token and rejects disabled branches', async () => {
-	const repo = {
-		id: 9,
-		owner: 'terra',
-		name: 'docs',
-		report_token_hash: hashReportToken('report-token'),
-	};
+	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const deniedState = database(() => [repo]);
-	const deniedRoute = createHandler({
-		db: deniedState.db,
-		ingestBuildReport: async () => {},
-	});
+	const deniedRoute = createHandler({ db: deniedState.db, ingestBuildReport: async () => {} });
 	const denied = await deniedRoute(new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=main', { headers: { authorization: 'Bearer wrong-token' } }));
 	assert.equal(denied.status, 404);
 	assert.equal(deniedState.calls.length, 1);
 
 	const disabledState = database(query => (query.includes('FROM repositories') ? [repo] : []));
-	const disabledRoute = createHandler({
-		db: disabledState.db,
-		ingestBuildReport: async () => {},
-	});
+	const disabledRoute = createHandler({ db: disabledState.db, ingestBuildReport: async () => {} });
 	const disabled = await disabledRoute(new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=retired', { headers: auth }));
 	assert.equal(disabled.status, 404);
 	assert.equal(await disabled.text(), 'Branch is not enabled');
@@ -171,18 +112,13 @@ test('report status hides repositories with a mismatched token and rejects disab
 
 // @terra-test-id hygiene.report-route.ingestion-success
 test('authenticated report ingestion stores the parsed report and returns no content', async () => {
-	const repo = {
-		id: 9,
-		owner: 'terra',
-		name: 'docs',
-		report_token_hash: hashReportToken('report-token'),
-	};
+	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
 	const ingested: { repositoryId: number; report: unknown }[] = [];
 	const route = createHandler({
 		db: state.db,
-		ingestBuildReport: async (repositoryId, report) => {
-			ingested.push({ repositoryId, report });
+		ingestBuildReport: async (repoId, report) => {
+			ingested.push({ repositoryId: repoId, report });
 		},
 	});
 	const report = {
@@ -197,13 +133,7 @@ test('authenticated report ingestion stores the parsed report and returns no con
 		history: null,
 	};
 
-	const response = await route(
-		new Request('https://app.test/api/report', {
-			method: 'POST',
-			headers: { ...auth, 'content-type': 'application/json' },
-			body: JSON.stringify(report),
-		}),
-	);
+	const response = await route(new Request('https://app.test/api/report', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(report) }));
 
 	assert.equal(response.status, 204);
 	assert.equal(await response.text(), '');
@@ -220,12 +150,7 @@ test('authenticated report ingestion stores the parsed report and returns no con
 
 // @terra-test-id hygiene.report-route.ingestion-disabled
 test('report ingestion maps a disabled-branch error to not found', async () => {
-	const repo = {
-		id: 9,
-		owner: 'terra',
-		name: 'docs',
-		report_token_hash: hashReportToken('report-token'),
-	};
+	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
 	const route = createHandler({
 		db: state.db,
@@ -258,12 +183,7 @@ test('report ingestion maps a disabled-branch error to not found', async () => {
 
 // @terra-test-id hygiene.report-route.ingestion-failure
 test('report ingestion hides unexpected persistence errors', async () => {
-	const repo = {
-		id: 9,
-		owner: 'terra',
-		name: 'docs',
-		report_token_hash: hashReportToken('report-token'),
-	};
+	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
 	const route = createHandler({
 		db: state.db,
@@ -290,8 +210,6 @@ test('report ingestion hides unexpected persistence errors', async () => {
 	);
 
 	assert.equal(response.status, 500);
-	assert.deepEqual(await response.json(), {
-		error: 'Could not process report',
-	});
+	assert.deepEqual(await response.json(), { error: 'Could not process report' });
 	assert.equal(state.calls.length, 1);
 });

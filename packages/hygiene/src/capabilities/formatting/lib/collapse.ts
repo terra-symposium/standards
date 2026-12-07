@@ -57,8 +57,8 @@ function candidateSpan(n: ts.Node, src: string): { start: number; end: number } 
 	if (ts.isObjectLiteralExpression(n)) {
 		let containsJsx = false;
 
-				// @terra-test-source standards.hygiene.formatting.collapse.find-jsx
-const findJsx = (c: ts.Node): void => {
+		// @terra-test-source standards.hygiene.formatting.collapse.find-jsx
+		const findJsx = (c: ts.Node): void => {
 			if (ts.isJsxElement(c) || ts.isJsxSelfClosingElement(c) || ts.isJsxFragment(c)) {
 				containsJsx = true;
 				return;
@@ -107,13 +107,13 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	 *
 	 * @return Collapsed node text, or `undefined` when no safe rewrite is available.
 	 */
-		// @terra-test-source standards.hygiene.formatting.collapse.collapse-span
-const collapse = (n: ts.Node, start: number, text: string): string | undefined => {
+	// @terra-test-source standards.hygiene.formatting.collapse.collapse-span
+	const collapse = (n: ts.Node, start: number, text: string): string | undefined => {
 		if (!/[\r\n]/.test(text)) return undefined;
 		const protectedRanges: { start: number; end: number }[] = [];
 
-				// @terra-test-source standards.hygiene.formatting.collapse.protect-literals
-const protectLiterals = (c: ts.Node): void => {
+		// @terra-test-source standards.hygiene.formatting.collapse.protect-literals
+		const protectLiterals = (c: ts.Node): void => {
 			if (
 				ts.isStringLiteral(c) ||
 				ts.isRegularExpressionLiteral(c) ||
@@ -139,8 +139,8 @@ const protectLiterals = (c: ts.Node): void => {
 		 *
 		 * @return Whether the offset belongs to a string, template, regex, or JSX text span.
 		 */
-				// @terra-test-source standards.hygiene.formatting.collapse.is-protected
-const isProtected = (pos: number): boolean => protectedRanges.some(/* @terra-test-source standards.hygiene.formatting.collapse.range-is-protected */ r => pos >= r.start && pos < r.end);
+		// @terra-test-source standards.hygiene.formatting.collapse.is-protected
+		const isProtected = (pos: number): boolean => protectedRanges.some(/* @terra-test-source standards.hygiene.formatting.collapse.range-is-protected */ r => pos >= r.start && pos < r.end);
 		const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, parsed.languageVariant, text);
 		let result = '';
 		let whitespace = false;
@@ -165,8 +165,8 @@ const isProtected = (pos: number): boolean => protectedRanges.some(/* @terra-tes
 	};
 
 	// ANALYSE
-		// @terra-test-source standards.hygiene.formatting.collapse.visit
-const visit = (n: ts.Node): void => {
+	// @terra-test-source standards.hygiene.formatting.collapse.visit
+	const visit = (n: ts.Node): void => {
 		const span = candidateSpan(n, orig);
 		if (span) {
 			const text = collapse(n, span.start, orig.slice(span.start, span.end));
@@ -179,13 +179,21 @@ const visit = (n: ts.Node): void => {
 	};
 	visit(parsed);
 	if (!edits.length) return false;
-	const n = edits.sort(/* @terra-test-source standards.hygiene.formatting.collapse.sort-edits */ (a, b) => b.start - a.start).reduce(/* @terra-test-source standards.hygiene.formatting.collapse.apply-edit */ (t, e) => `${t.slice(0, e.start)}${e.text}${t.slice(e.end)}`, orig);
+	const n = edits
+		.sort(/* @terra-test-source standards.hygiene.formatting.collapse.sort-edits */ (a, b) => b.start - a.start)
+		.reduce(/* @terra-test-source standards.hygiene.formatting.collapse.apply-edit */ (t, e) => `${t.slice(0, e.start)}${e.text}${t.slice(e.end)}`, orig);
 	if (n === orig) return false;
 	if (JSON.stringify(srcTokens(orig, parsed.languageVariant)) !== JSON.stringify(srcTokens(n, parsed.languageVariant))) return false;
-		// @terra-test-source standards.hygiene.formatting.collapse.diagnostics
-const diagnostics = (file: typeof parsed): string[] => file.parseDiagnostics.map(/* @terra-test-source standards.hygiene.formatting.collapse.format-diagnostic */ d => `${d.code}:${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
+	// @terra-test-source standards.hygiene.formatting.collapse.diagnostics
+	const diagnostics = (file: typeof parsed): string[] =>
+		file.parseDiagnostics.map(/* @terra-test-source standards.hygiene.formatting.collapse.format-diagnostic */ d => `${d.code}:${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 	const prior = diagnostics(parsed);
-	if (diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, srcKind(fileName)) as typeof parsed).some(/* @terra-test-source standards.hygiene.formatting.collapse.diagnostic-check */ m => !prior.includes(m))) return false;
+	if (
+		diagnostics(ts.createSourceFile(fileName, n, ts.ScriptTarget.Latest, true, srcKind(fileName)) as typeof parsed).some(
+			/* @terra-test-source standards.hygiene.formatting.collapse.diagnostic-check */ m => !prior.includes(m),
+		)
+	)
+		return false;
 	writeFileSync(fileName, n);
 	return true;
 }

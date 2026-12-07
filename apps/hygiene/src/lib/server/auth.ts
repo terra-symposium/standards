@@ -115,10 +115,14 @@ function sessionToken(req: Request): string | undefined {
 	return req.headers
 		.get('cookie')
 		?.split(';')
-		.map(		// @terra-test-source hygiene.auth.cookie-trim
-p => p.trim())
-		.find(		// @terra-test-source hygiene.auth.cookie-name-match
-p => p.startsWith(`${COOKIE}=`))
+		.map(
+			// @terra-test-source hygiene.auth.cookie-trim
+			p => p.trim(),
+		)
+		.find(
+			// @terra-test-source hygiene.auth.cookie-name-match
+			p => p.startsWith(`${COOKIE}=`),
+		)
 		?.slice(COOKIE.length + 1);
 }
 

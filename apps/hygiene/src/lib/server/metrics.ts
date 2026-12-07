@@ -45,24 +45,26 @@ export function parseJUnit(xml: string): TestCounts {
 	// hygiene-ignore single-use -- Parse the XML before creating counters and walking the resulting tree.
 	const root = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', allowBooleanAttributes: true }).parse(xml) as XmlNode;
 	const counts: TestCounts = { passed: 0, failed: 0, skipped: 0 };
-	(	// @terra-test-source hygiene.metrics.junit.visit
-function visit(val: unknown): void {
-		if (Array.isArray(val)) {
-			for (const item of val) visit(item);
-			return;
-		}
-		if (!val || typeof val !== 'object') return;
-		const node = val as XmlNode;
-		if ('testcase' in node) {
-			for (const test of [node.testcase].flat() as XmlNode[]) {
-				if ('failure' in test || 'error' in test) counts.failed++;
-				else if ('skipped' in test) counts.skipped++;
-				else counts.passed++;
+	(
+		// @terra-test-source hygiene.metrics.junit.visit
+		function visit(val: unknown): void {
+			if (Array.isArray(val)) {
+				for (const item of val) visit(item);
+				return;
 			}
+			if (!val || typeof val !== 'object') return;
+			const node = val as XmlNode;
+			if ('testcase' in node) {
+				for (const test of [node.testcase].flat() as XmlNode[]) {
+					if ('failure' in test || 'error' in test) counts.failed++;
+					else if ('skipped' in test) counts.skipped++;
+					else counts.passed++;
+				}
+			}
+			if ('testsuite' in node) visit(node.testsuite);
+			if ('testsuites' in node) visit(node.testsuites);
 		}
-		if ('testsuite' in node) visit(node.testsuite);
-		if ('testsuites' in node) visit(node.testsuites);
-	})(root);
+	)(root);
 	return counts;
 }
 

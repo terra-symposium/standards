@@ -24,10 +24,10 @@ type SqlQuery = { statement: string; values: unknown[] };
 /** Build a recorded SQL tag with a test-selected response for each statement. */
 function captureSql(respond: (query: SqlQuery) => Promise<unknown[]> | unknown[] = () => []) {
 	const queries: SqlQuery[] = [];
-	const tag = async (strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> => {
+	const tag = async (strings: TemplateStringsArray, ...vals: unknown[]): Promise<unknown[]> => {
 		const query = {
 			statement: strings.join(' ').replace(/\s+/gu, ' ').trim(),
-			values,
+			values: vals,
 		};
 		queries.push(query);
 		return respond(query);
@@ -52,13 +52,13 @@ function signedWebhookRequest(payload: unknown, eventName: string, delivery: str
 
 /** Restore the process secret after one signed-handler scenario. */
 async function withWebhookSecret<T>(secret: string, run: () => Promise<T>): Promise<T> {
-	const previous = process.env.GITHUB_WEBHOOK_SECRET;
+	const prev = process.env.GITHUB_WEBHOOK_SECRET;
 	process.env.GITHUB_WEBHOOK_SECRET = secret;
 	try {
 		return await run();
 	} finally {
-		if (previous === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
-		else process.env.GITHUB_WEBHOOK_SECRET = previous;
+		if (prev === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
+		else process.env.GITHUB_WEBHOOK_SECRET = prev;
 	}
 }
 
@@ -289,7 +289,7 @@ test('webhook handler rejects non-POST requests before reading or processing an 
 });
 // @terra-test-id hygiene.webhook.signature.reject-invalid
 test('webhook handler rejects missing and incorrect signatures before database access', async () => {
-	const previousSecret = process.env.GITHUB_WEBHOOK_SECRET;
+	const prevSecret = process.env.GITHUB_WEBHOOK_SECRET;
 	process.env.GITHUB_WEBHOOK_SECRET = 'test-webhook-secret';
 	try {
 		const body = JSON.stringify({ installation: { id: 4 } });
@@ -306,13 +306,13 @@ test('webhook handler rejects missing and incorrect signatures before database a
 		);
 		assert.equal(incorrect.status, 401);
 	} finally {
-		if (previousSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
-		else process.env.GITHUB_WEBHOOK_SECRET = previousSecret;
+		if (prevSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
+		else process.env.GITHUB_WEBHOOK_SECRET = prevSecret;
 	}
 });
 // @terra-test-id hygiene.webhook.handler.installation-required
 test('webhook handler rejects a validly signed event without an installation before database access', async () => {
-	const previousSecret = process.env.GITHUB_WEBHOOK_SECRET;
+	const prevSecret = process.env.GITHUB_WEBHOOK_SECRET;
 	const secret = 'test-webhook-secret';
 	process.env.GITHUB_WEBHOOK_SECRET = secret;
 	try {
@@ -328,43 +328,36 @@ test('webhook handler rejects a validly signed event without an installation bef
 		assert.equal(response.status, 400);
 		assert.equal(await response.text(), 'Missing installation');
 	} finally {
-		if (previousSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
-		else process.env.GITHUB_WEBHOOK_SECRET = previousSecret;
+		if (prevSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
+		else process.env.GITHUB_WEBHOOK_SECRET = prevSecret;
 	}
 });
 // @terra-test-id hygiene.webhook.default-sql-factory.lazy
 test('default webhook SQL factory is not created until a valid event reaches persistence', async () => {
-	const previousSecret = process.env.GITHUB_WEBHOOK_SECRET;
-	const previousDatabaseUrl = process.env.DATABASE_URL;
-	const previousNetlifyDatabaseUrl = process.env.NETLIFY_DATABASE_URL;
+	const prevSecret = process.env.GITHUB_WEBHOOK_SECRET;
+	const prevDatabaseUrl = process.env.DATABASE_URL;
+	const prevNetlifyDatabaseUrl = process.env.NETLIFY_DATABASE_URL;
 	process.env.GITHUB_WEBHOOK_SECRET = 'test-webhook-secret';
 	delete process.env.DATABASE_URL;
 	delete process.env.NETLIFY_DATABASE_URL;
 	try {
 		await assert.rejects(
-			webhookHandler(
-				signedWebhookRequest(
-					{ action: 'created', installation: { id: 9 }, repositories: [] },
-					'installation',
-					'delivery-default-factory',
-					'test-webhook-secret',
-				),
-			),
+			webhookHandler(signedWebhookRequest({ action: 'created', installation: { id: 9 }, repositories: [] }, 'installation', 'delivery-default-factory', 'test-webhook-secret')),
 			/DATABASE_URL or NETLIFY_DATABASE_URL is required/u,
 		);
 	} finally {
-		if (previousSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
-		else process.env.GITHUB_WEBHOOK_SECRET = previousSecret;
-		if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
-		else process.env.DATABASE_URL = previousDatabaseUrl;
-		if (previousNetlifyDatabaseUrl === undefined) delete process.env.NETLIFY_DATABASE_URL;
-		else process.env.NETLIFY_DATABASE_URL = previousNetlifyDatabaseUrl;
+		if (prevSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
+		else process.env.GITHUB_WEBHOOK_SECRET = prevSecret;
+		if (prevDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+		else process.env.DATABASE_URL = prevDatabaseUrl;
+		if (prevNetlifyDatabaseUrl === undefined) delete process.env.NETLIFY_DATABASE_URL;
+		else process.env.NETLIFY_DATABASE_URL = prevNetlifyDatabaseUrl;
 	}
 });
 // @terra-test-id hygiene.webhook.repositories.created
 test('signed installation event upserts repositories and seeds both tracked branches', async () => {
 	const secret = 'test-webhook-secret';
-	const captured = captureSql((query) => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
+	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
 	const handler = createWebhookHandler(() => captured.tag);
 	const request = signedWebhookRequest(
 		{
@@ -384,7 +377,7 @@ test('signed installation event upserts repositories and seeds both tracked bran
 	assert.match(captured.queries[1].statement, /INSERT INTO repositories.*ON CONFLICT \(id\) DO UPDATE/u);
 	assert.deepEqual(captured.queries[1].values, [21, 7, 'terra', 'site', true]);
 	assert.deepEqual(
-		captured.queries.slice(2).map((query) => query.values),
+		captured.queries.slice(2).map(q => q.values),
 		[
 			[21, 'main'],
 			[21, 'development'],
@@ -394,7 +387,7 @@ test('signed installation event upserts repositories and seeds both tracked bran
 // @terra-test-id hygiene.webhook.repositories.added
 test('signed repository-added event uses the repositories_added fallback payload', async () => {
 	const secret = 'test-webhook-secret';
-	const captured = captureSql((query) => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
+	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
 	const handler = createWebhookHandler(() => captured.tag);
 	const request = signedWebhookRequest(
 		{
@@ -414,7 +407,7 @@ test('signed repository-added event uses the repositories_added fallback payload
 	assert.match(captured.queries[1].statement, /INSERT INTO repositories.*ON CONFLICT \(id\) DO UPDATE/u);
 	assert.deepEqual(captured.queries[1].values, [34, 8, 'terra-org', 'docs', false]);
 	assert.deepEqual(
-		captured.queries.slice(2).map((query) => query.values),
+		captured.queries.slice(2).map(q => q.values),
 		[
 			[34, 'main'],
 			[34, 'development'],
@@ -424,7 +417,7 @@ test('signed repository-added event uses the repositories_added fallback payload
 // @terra-test-id hygiene.webhook.repositories.deactivated
 test('signed repository removal and installation deletion deactivate the intended records', async () => {
 	const secret = 'test-webhook-secret';
-	const captured = captureSql((query) => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
+	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
 	const handler = createWebhookHandler(() => captured.tag);
 	await withWebhookSecret(secret, async () => {
 		const removed = await handler(
@@ -461,7 +454,7 @@ test('signed repository removal and installation deletion deactivate the intende
 // @terra-test-id hygiene.webhook.delivery.duplicate
 test('duplicate signed delivery is acknowledged without replaying repository mutations', async () => {
 	const secret = 'test-webhook-secret';
-	const captured = captureSql((query) => (query.statement.startsWith('INSERT INTO deliveries') ? [] : []));
+	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [] : []));
 	const handler = createWebhookHandler(() => captured.tag);
 	await withWebhookSecret(secret, async () => {
 		const response = await handler(
@@ -485,8 +478,8 @@ test('duplicate signed delivery is acknowledged without replaying repository mut
 test('failed signed event removes its delivery claim so a retry can process repositories', async () => {
 	const secret = 'test-webhook-secret';
 	let claimed = false;
-	let failRepositoryWrite = true;
-	const captured = captureSql((query) => {
+	let failRepoWrite = true;
+	const captured = captureSql(query => {
 		if (query.statement.startsWith('INSERT INTO deliveries')) {
 			if (claimed) return [];
 			claimed = true;
@@ -496,8 +489,8 @@ test('failed signed event removes its delivery claim so a retry can process repo
 			claimed = false;
 			return [];
 		}
-		if (query.statement.startsWith('INSERT INTO repositories') && failRepositoryWrite) {
-			failRepositoryWrite = false;
+		if (query.statement.startsWith('INSERT INTO repositories') && failRepoWrite) {
+			failRepoWrite = false;
 			throw new Error('simulated repository write failure');
 		}
 		return [];
@@ -518,11 +511,11 @@ test('failed signed event removes its delivery claim so a retry can process repo
 		const retry = await handler(request);
 		assert.equal(retry.status, 202);
 	});
-	assert.equal(captured.queries.filter((query) => query.statement.startsWith('INSERT INTO deliveries')).length, 2);
-	assert.equal(captured.queries.filter((query) => query.statement.startsWith('DELETE FROM deliveries')).length, 1);
-	assert.equal(captured.queries.filter((query) => query.statement.startsWith('INSERT INTO repositories')).length, 2);
+	assert.equal(captured.queries.filter(q => q.statement.startsWith('INSERT INTO deliveries')).length, 2);
+	assert.equal(captured.queries.filter(q => q.statement.startsWith('DELETE FROM deliveries')).length, 1);
+	assert.equal(captured.queries.filter(q => q.statement.startsWith('INSERT INTO repositories')).length, 2);
 	assert.deepEqual(
-		captured.queries.slice(-2).map((query) => query.values),
+		captured.queries.slice(-2).map(q => q.values),
 		[
 			[21, 'main'],
 			[21, 'development'],
@@ -569,7 +562,7 @@ test('concurrent duplicate webhook deliveries are claimed once', async () => {
 	};
 	const process = async (): Promise<void> => {
 		processCalls++;
-		await new Promise<void>((res) => {
+		await new Promise<void>(res => {
 			finishProcessing = res;
 		});
 	};
@@ -640,7 +633,7 @@ test('installation repository payloads can omit the owner object', () => {
 test('repository admin check denies another repository administrator', async () => {
 	// hygiene-ignore single-use -- Save the original fetch function so the test restores the exact global binding.
 	const prev = globalThis.fetch;
-	globalThis.fetch = async (input) =>
+	globalThis.fetch = async input =>
 		new Response(
 			JSON.stringify({
 				permission: String(input).includes('/repos/owner/own/') ? 'admin' : 'read',

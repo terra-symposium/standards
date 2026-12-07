@@ -55,7 +55,7 @@ function globRegex(pattern) {
  * Finds runtime function-like declarations and their leading source markers.
  *
  * @param {string} file Repository-relative source path.
- * @param {string} source Source text.
+ * @param {string} src Source text.
  * @return {{marker: string|undefined, name: string, line: number}[]} Function inventory.
  */
 // @terra-test-source testing.coverage.discover-functions
@@ -119,7 +119,7 @@ function discoverFunctionMarkers(file, source) {
  * Returns test IDs attached to registered test cases that contain an assertion.
  *
  * @param {string} file Repository-relative test path.
- * @param {string} source Test source text.
+ * @param {string} src Test source text.
  * @return {Set<string>} IDs declared on assertion-bearing `test` or `it` calls.
  */
 // @terra-test-source testing.coverage.assertion-test-ids
@@ -203,7 +203,7 @@ function assertionTestIds(file, source) {
 /**
  * Validates complete function accounting in source scopes and links behavioral cases.
  *
- * @param {unknown} value Parsed coverage manifest.
+ * @param {unknown} val Parsed coverage manifest.
  * @param {string} root Repository root.
  * @return {asserts value is {version: 1, sources: string[], items: Array<object>}} Nothing when the manifest is valid.
  */

@@ -13,18 +13,16 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { canReadRepo, cookieSecurityAttr, createSession, equalSecret, removeSession, session, sessionCookie } from '../src/lib/server/auth.js';
 
-type EnvironmentValues = Record<string, string | undefined>;
-
-async function withEnvironment<T>(values: EnvironmentValues, run: () => Promise<T>): Promise<T> {
-	const previous = new Map(Object.keys(values).map((key) => [key, process.env[key]]));
-	for (const [key, value] of Object.entries(values)) {
+async function withEnvironment<T>(vals: Record<string, string | undefined>, run: () => Promise<T>): Promise<T> {
+	const prev = new Map(Object.keys(vals).map(k => [k, process.env[k]]));
+	for (const [key, value] of Object.entries(vals)) {
 		if (value === undefined) delete process.env[key];
 		else process.env[key] = value;
 	}
 	try {
 		return await run();
 	} finally {
-		for (const [key, value] of previous) {
+		for (const [key, value] of prev) {
 			if (value === undefined) delete process.env[key];
 			else process.env[key] = value;
 		}
@@ -69,18 +67,18 @@ test('secret comparison handles empty, unequal-length, and multibyte values', ()
 });
 // @terra-test-id hygiene.auth.empty-session-cookie
 test('session lookup and removal short-circuit when the request has no session cookie', async () => {
-	const previousDatabaseUrl = process.env.DATABASE_URL;
-	const previousNetlifyDatabaseUrl = process.env.NETLIFY_DATABASE_URL;
+	const prevDatabaseUrl = process.env.DATABASE_URL;
+	const prevNetlifyDatabaseUrl = process.env.NETLIFY_DATABASE_URL;
 	delete process.env.DATABASE_URL;
 	delete process.env.NETLIFY_DATABASE_URL;
 	try {
 		assert.equal(await session(new Request('https://example.test/', { headers: { cookie: 'theme=light; other=value' } })), null);
 		await removeSession(new Request('https://example.test/'));
 	} finally {
-		if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
-		else process.env.DATABASE_URL = previousDatabaseUrl;
-		if (previousNetlifyDatabaseUrl === undefined) delete process.env.NETLIFY_DATABASE_URL;
-		else process.env.NETLIFY_DATABASE_URL = previousNetlifyDatabaseUrl;
+		if (prevDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+		else process.env.DATABASE_URL = prevDatabaseUrl;
+		if (prevNetlifyDatabaseUrl === undefined) delete process.env.NETLIFY_DATABASE_URL;
+		else process.env.NETLIFY_DATABASE_URL = prevNetlifyDatabaseUrl;
 	}
 });
 
@@ -118,7 +116,7 @@ test('session creation stores a hashed random token and encrypted credentials', 
 test('session creation rejects a missing or undersized encryption secret before database I/O', async () => {
 	const originalFetch = globalThis.fetch;
 	let requests = 0;
-	let error: unknown;
+	let err: unknown;
 	try {
 		await withEnvironment({ DATABASE_URL: 'postgresql://fixture:fixture@127.0.0.1/fixture', NETLIFY_DATABASE_URL: undefined, SESSION_SECRET: 'short' }, async () => {
 			globalThis.fetch = async () => {
@@ -128,14 +126,14 @@ test('session creation rejects a missing or undersized encryption secret before 
 			try {
 				await createSession(42, 'terra-user', 'token');
 			} catch (caught) {
-				error = caught;
+				err = caught;
 			}
 		});
 	} finally {
 		globalThis.fetch = originalFetch;
 	}
-	assert.ok(error instanceof Error);
-	assert.match(error.message, /SESSION_SECRET must be at least 32 characters/u);
+	assert.ok(err instanceof Error);
+	assert.match(err.message, /SESSION_SECRET must be at least 32 characters/u);
 	assert.equal(requests, 0);
 });
 
@@ -197,16 +195,16 @@ test('session refreshes near-expiry OAuth credentials and persists decryptable r
 				globalThis.fetch = async (input, init) => {
 					if (String(input) === 'https://github.com/login/oauth/access_token') {
 						assert.equal(init?.method, 'POST');
-					assert.equal(new Headers(init?.headers).get('accept'), 'application/json');
-					assert.deepEqual(JSON.parse(String(init?.body)), {
-						client_id: 'client-id',
-						client_secret: 'client-secret',
-						grant_type: 'refresh_token',
-						refresh_token: 'github-refresh-token',
-					});
-					return new Response(JSON.stringify({ access_token: 'rotated-access-token', refresh_token: 'rotated-refresh-token', expires_in: 3600 }), {
-						headers: { 'content-type': 'application/json' },
-					});
+						assert.equal(new Headers(init?.headers).get('accept'), 'application/json');
+						assert.deepEqual(JSON.parse(String(init?.body)), {
+							client_id: 'client-id',
+							client_secret: 'client-secret',
+							grant_type: 'refresh_token',
+							refresh_token: 'github-refresh-token',
+						});
+						return new Response(JSON.stringify({ access_token: 'rotated-access-token', refresh_token: 'rotated-refresh-token', expires_in: 3600 }), {
+							headers: { 'content-type': 'application/json' },
+						});
 					}
 					const request = JSON.parse(String(init?.body)) as { query: string; params: unknown[] };
 					databaseRequests.push(request);
@@ -232,7 +230,7 @@ test('session refreshes near-expiry OAuth credentials and persists decryptable r
 					);
 				};
 				rawToken = await createSession(42, 'terra-user', 'github-access-token', 'github-refresh-token');
-			}
+			},
 		);
 		let refreshed: Awaited<ReturnType<typeof session>> = null;
 		await withEnvironment(
@@ -250,7 +248,7 @@ test('session refreshes near-expiry OAuth credentials and persists decryptable r
 		assert.deepEqual(refreshed, { github_user_id: 42, github_login: 'terra-user', access_token: 'rotated-access-token' });
 		assert.notEqual(accessCiphertext, 'github-access-token');
 		assert.notEqual(refreshCiphertext, 'github-refresh-token');
-		assert.equal(databaseRequests.filter((request) => request.query.startsWith('UPDATE sessions')).length, 1);
+		assert.equal(databaseRequests.filter(r => r.query.startsWith('UPDATE sessions')).length, 1);
 
 		// The database now returns the rotated ciphertext with a future expiry; a second lookup must decrypt it.
 		await withEnvironment(

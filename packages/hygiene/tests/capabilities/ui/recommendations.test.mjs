@@ -65,7 +65,7 @@ test('UI recommendations report native buttons with or without classes', () => {
 	// hygiene-ignore single-use -- Keep findings named before projecting their public diagnostic shape.
 	const findings = uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }));
 	assert.deepEqual(
-		findings.map(({ element, reason }) => ({ element, reason })),
+		findings.map(({ element: e, reason: r }) => ({ element: e, reason: r })),
 		[
 			{ element: 'button', reason: 'Use Terra Styling Button so variants, focus, disabled, and loading behavior stay consistent.' },
 			{ element: 'button', reason: 'Use Terra Styling Button so variants, focus, disabled, and loading behavior stay consistent.' },

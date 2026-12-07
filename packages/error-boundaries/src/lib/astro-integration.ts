@@ -20,8 +20,8 @@ export function terraErrBoundaryIntegration(reporting?: { endpoint: string; site
 	return {
 		name: '@terra-symposium/boundaries',
 		hooks: {
-						// @terra-test-source boundaries.astro.integration.setup-hook
-'astro:config:setup': ({ injectScript }: { injectScript: (stage: 'before-hydration', content: string) => void }) => {
+			// @terra-test-source boundaries.astro.integration.setup-hook
+			'astro:config:setup': ({ injectScript }: { injectScript: (stage: 'before-hydration', content: string) => void }) => {
 				if (reporting) injectScript('before-hydration', `window.__terraBoundaryReporting = ${JSON.stringify(reporting)};`);
 				injectScript(
 					'before-hydration',

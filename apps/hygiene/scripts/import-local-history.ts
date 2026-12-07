@@ -47,12 +47,9 @@ export async function main(args: string[] = process.argv.slice(2), overrides: Ov
 }
 
 // @terra-test-source hygiene.import-local-history.cli-error
-export function handleCliError(error: unknown): void {
-  console.error(
-    error instanceof Error ? error.message : "Local history import failed.",
-  );
-  process.exitCode = 1;
+export function handleCliErr(err: unknown): void {
+	console.error(err instanceof Error ? err.message : 'Local history import failed.');
+	process.exitCode = 1;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
-  void main().catch(handleCliError);
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void main().catch(handleCliErr);

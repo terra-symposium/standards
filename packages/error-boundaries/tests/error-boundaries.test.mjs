@@ -8,24 +8,28 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import assert from "node:assert/strict";
-import test from "node:test";
-import { terraErrBoundaryIntegration } from "../dist/lib/astro-integration.js";
-import { ERR_STATUS_COPY, errStatusCopy } from "../dist/lib/astro.js";
-import { errDigest } from "../dist/lib/next.js";
-import { reportBoundaryErr } from "../dist/lib/report.js";
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { terraErrBoundaryIntegration } from '../dist/lib/astro-integration.js';
+import { errStatusCopy } from '../dist/lib/astro.js';
+import { errDigest } from '../dist/lib/next.js';
+import { reportBoundaryErr } from '../dist/lib/report.js';
+import { withErrBoundary } from '../dist/components/react.js';
 
 // COMPONENTS
-import React from "react";
-import { ErrBoundary, withErrBoundary } from "../dist/components/react.js";
+import React from 'react';
+import { ErrBoundary } from '../dist/components/react.js';
+
+// DATA
+import { ERR_STATUS_COPY } from '../dist/lib/astro.js';
 
 /*//////////////////////////////////////////////////
 TESTS
 //////////////////////////////////////////////////*/
 
-test("exports the shared boundary lifecycle and HOC", () => {
-  assert.equal(typeof ErrBoundary, "function");
-  assert.equal(typeof withErrBoundary, "function");
+test('exports the shared boundary lifecycle and HOC', () => {
+	assert.equal(typeof ErrBoundary, 'function');
+	assert.equal(typeof withErrBoundary, 'function');
 });
 
 test('Astro integration injects a pre-hydration page boundary', () => {

@@ -8,18 +8,11 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import {
-  capabilityAutofixEnabled,
-  capabilityCmdEnabled,
-} from "@terra-symposium/hygiene/core";
-import { existsSync, statSync } from "node:fs";
-import {
-  inspectLangProfileTool,
-  isLangProfileId,
-  resLangProfiles,
-} from "./language-profiles.js";
-import { resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { capabilityAutofixEnabled, capabilityCmdEnabled } from '@terra-symposium/hygiene/core';
+import { existsSync, statSync } from 'node:fs';
+import { inspectLangProfileTool, isLangProfileId, resLangProfiles } from './language-profiles.js';
+import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 // TYPES
 import type { CapabilityOpts, HygieneCfg } from '@terra-symposium/hygiene/core';

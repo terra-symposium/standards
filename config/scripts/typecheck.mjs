@@ -26,10 +26,14 @@ const ignoredDirs = new Set(['.git', '.next', '.nuxt', '.turbo', '.vercel', '.vi
 // @terra-test-source standards.typecheck.child-dirs
 function childDirs(dir) {
 	return readdirSync(dir, { withFileTypes: true })
-		.filter(		// @terra-test-source standards.typecheck.child-dirs.filter
-e => e.isDirectory() && !ignoredDirs.has(e.name))
-		.map(		// @terra-test-source standards.typecheck.child-dirs.map
-e => join(dir, e.name));
+		.filter(
+			// @terra-test-source standards.typecheck.child-dirs.filter
+			e => e.isDirectory() && !ignoredDirs.has(e.name),
+		)
+		.map(
+			// @terra-test-source standards.typecheck.child-dirs.map
+			e => join(dir, e.name),
+		);
 }
 
 /**
@@ -70,8 +74,10 @@ export function discoverTypecheckTgts(repoRoot = root) {
 			const manifestPath = join(dir, 'package.json');
 			if (!statSync(manifestPath, { throwIfNoEntry: false })?.isFile()) continue;
 			const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-			const tsconfigPath = [join(dir, 'config', 'tsconfig.json'), join(dir, 'tsconfig.json')].find(			// @terra-test-source standards.typecheck.find-tsconfig
-p => statSync(p, { throwIfNoEntry: false })?.isFile());
+			const tsconfigPath = [join(dir, 'config', 'tsconfig.json'), join(dir, 'tsconfig.json')].find(
+				// @terra-test-source standards.typecheck.find-tsconfig
+				p => statSync(p, { throwIfNoEntry: false })?.isFile(),
+			);
 			if (!tsconfigPath && !hasTypeScriptSrc(dir)) continue;
 			if (!tsconfigPath) throw new Error(`${relative(repoRoot, dir)} has TypeScript source but no tsconfig.json`);
 			if (typeof manifest.scripts?.typecheck !== 'string' || !manifest.scripts.typecheck.trim())
@@ -79,8 +85,10 @@ p => statSync(p, { throwIfNoEntry: false })?.isFile());
 			tgts.push({ directory: dir, name: manifest.name ?? relative(repoRoot, dir), script: 'typecheck' });
 		}
 	}
-	return tgts.sort(	// @terra-test-source standards.typecheck.sort-targets
-(l, r) => l.directory.localeCompare(r.directory));
+	return tgts.sort(
+		// @terra-test-source standards.typecheck.sort-targets
+		(l, r) => l.directory.localeCompare(r.directory),
+	);
 }
 
 /**

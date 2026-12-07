@@ -16,10 +16,7 @@ const buildScript = resolve(packageRoot, 'scripts/build.mjs');
 
 // @terra-test-id braces.build.syntax-check
 test('build validates the entrypoint and every library file and returns syntax failures', () => {
-	const valid = spawnSync(process.execPath, [buildScript], {
-		cwd: packageRoot,
-		encoding: 'utf8',
-	});
+	const valid = spawnSync(process.execPath, [buildScript], { cwd: packageRoot, encoding: 'utf8' });
 	assert.equal(valid.status, 0, valid.stderr);
 	assert.equal(valid.error, undefined);
 
@@ -29,10 +26,7 @@ test('build validates the entrypoint and every library file and returns syntax f
 		writeFileSync(resolve(fixture, 'index.js'), 'module.exports = true;\n');
 		writeFileSync(resolve(fixture, 'lib/broken.js'), 'const = invalid syntax;\n');
 
-		const invalid = spawnSync(process.execPath, [buildScript], {
-			cwd: fixture,
-			encoding: 'utf8',
-		});
+		const invalid = spawnSync(process.execPath, [buildScript], { cwd: fixture, encoding: 'utf8' });
 		assert.equal(invalid.status, 1);
 		assert.match(invalid.stderr, /SyntaxError/u);
 	} finally {

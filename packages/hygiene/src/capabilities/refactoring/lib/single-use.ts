@@ -296,8 +296,8 @@ function collect(cfg: HygieneCfg, program: ts.Program, checker: ts.TypeChecker):
 	const refs = new Map<ts.Symbol, Ref[]>();
 	const scopedSrcs = program.getSourceFiles().filter(s => {
 		if (s.isDeclarationFile || !C_M_JS_JSX_TS_TSX_REGEX.test(s.fileName) || !inSingleUseScope(cfg, s.fileName)) return false;
-		return !(cfg.singleUse?.skippedDirectories ?? []).some(skipDir => {
-			const norm = normalize(skipDir.replaceAll('\\', '/'));
+		return !(cfg.singleUse?.skippedDirectories ?? []).some(k => {
+			const norm = normalize(k.replaceAll('\\', '/'));
 			if (!norm || norm === '.') return false;
 			if (!norm.includes(sep)) return basename(s.fileName) === norm || s.fileName.split(sep).includes(norm);
 			const skippedPath = resolve(cfg.root, norm);
@@ -2102,14 +2102,7 @@ export function fixSingleUseDecs(cfg: HygieneCfg, changedFileNames?: Set<string>
 		}
 		const selected: typeof pending = [];
 		for (const candidate of pending.sort((l, r) => Number(r.nestedReference) - Number(l.nestedReference) || l.referenceLength - r.referenceLength)) {
-			if (
-				selected.some(existing =>
-					candidate.fileEdits.some(candidateEdit =>
-						existing.fileEdits.some(existingEdit => candidateEdit.file === existingEdit.file && candidateEdit.start < existingEdit.end && existingEdit.start < candidateEdit.end),
-					),
-				)
-			)
-				continue;
+			if (selected.some(e => candidate.fileEdits.some(c => e.fileEdits.some(e => c.file === e.file && c.start < e.end && e.start < c.end)))) continue;
 			selected.push(candidate);
 		}
 		let remaining = selected;

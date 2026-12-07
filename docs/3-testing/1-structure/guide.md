@@ -33,16 +33,16 @@ Prefer `tests/dashboard/classes/harness.ts` over `classes-syllabus.harness.ts`; 
 Keep one clear setup, action, and assertion flow. Table-drive equivalent inputs; write separate tests for different actors, states, failure boundaries, or cleanup contracts. Do not split solely to reduce line count.
 
 ```ts
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { getCountryLabel } from "../../../astro/src/lib/stimulus/map.js";
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { getCountryLabel } from '../../../astro/src/lib/stimulus/map.js';
 
-describe("dashboard.stimulus.map.country-label", () => {
-  it("uses the room name and a stable fallback", () => {
-    assert.equal(getCountryLabel(0, [{ country: "Northland" }]), "Northland");
-    assert.equal(getCountryLabel(0, []), "Verde Terra");
-    assert.equal(getCountryLabel(8, []), "Verde Terra");
-  });
+describe('dashboard.stimulus.map.country-label', () => {
+	it('uses the room name and a stable fallback', () => {
+		assert.equal(getCountryLabel(0, [{ country: 'Northland' }]), 'Northland');
+		assert.equal(getCountryLabel(0, []), 'Verde Terra');
+		assert.equal(getCountryLabel(8, []), 'Verde Terra');
+	});
 });
 ```
 
@@ -101,14 +101,14 @@ To test a pending UI deterministically, hold the operation behind a promise gate
 
 ```ts
 let finishLoad!: (items: Item[]) => void;
-const load = new Promise<Item[]>((resolve) => {
-  finishLoad = resolve;
+const load = new Promise<Item[]>(resolve => {
+	finishLoad = resolve;
 });
 renderPanel({ load: () => load });
-await user.click(screen.getByRole("button", { name: "Load" }));
-expect(screen.getByRole("status")).toHaveTextContent("Loading");
+await user.click(screen.getByRole('button', { name: 'Load' }));
+expect(screen.getByRole('status')).toHaveTextContent('Loading');
 finishLoad([]);
-expect(await screen.findByText("No items yet")).toBeVisible();
+expect(await screen.findByText('No items yet')).toBeVisible();
 ```
 
 ## 4. Manifest and runner
@@ -137,3 +137,5 @@ The example workbook shows the reader-facing result: stable test identities, dom
 Download the [example results workbook](../assets/example-results.xlsx) to inspect its filters and domain rows. Compare it with the [stimulus map test input](../assets/test-input.svg); together they show the path from a concrete test contract to its reported row.
 
 Repository-specific artifact paths and run counts change. Check the current output root and actual run identities in the owning repository before claiming conformance. New repositories must prove that partial runs preserve unexecuted domains. See [Coverage and evidence](../2-coverage/guide/) for the output model and reconciliation rules.
+
+See [Test imports and results placement](test-imports-and-results.md) for the cross-repository import and persistent-results contract.

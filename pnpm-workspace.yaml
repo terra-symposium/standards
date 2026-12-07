@@ -8,6 +8,8 @@ virtualStoreDir: node_modules/.pnpm
 linkWorkspacePackages: true
 
 allowBuilds:
+  '@carbon/icon-helpers': false
+  '@carbon/icons-react': false
   esbuild: true
 
 overrides:
