@@ -26,6 +26,7 @@ const TEST_SPEC_CM_JT_SX_U_REGEX = /\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/u;
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source standards.hygiene.formatting.run
 /**
  * Applies Terra's safe source layout transforms, then runs the repository's Prettier.
  *

@@ -34,6 +34,7 @@ const PHASES = ['Format', 'Static hygiene', 'Tests', 'Framework / type checks', 
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source standards.hygiene.languages.run-checks
 /**
  * Runs selected language profiles in Terra's fixed hygiene phase order.
  *

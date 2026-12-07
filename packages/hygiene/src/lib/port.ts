@@ -16,6 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source standards.hygiene.port.owners
 /**
  * Lists process ids currently listening on a TCP port.
  *
@@ -23,7 +24,6 @@ HELPERS
  *
  * @return Process IDs currently listening on the port, or an empty array when the query fails.
  */
-// @terra-test-source standards.hygiene.port.owners
 export function portOwners(port: number): number[] {
 	if (!Number.isInteger(port) || port < 0 || port > 65535) return [];
 	try {
