@@ -20,6 +20,7 @@ CONFIG
 //////////////////////////////////////////////////*/
 
 const emptyTestPlan = { version: 1, suites: [] };
+// @terra-test-source testing.runner.is-inside
 /**
  * Checks whether one resolved path is the repository root or one of its descendants.
  *
@@ -28,8 +29,6 @@ const emptyTestPlan = { version: 1, suites: [] };
  *
  * @return Whether the path remains inside the repository boundary.
  */
-// @terra-test-source testing.runner.is-inside
-// @terra-test-source testing.runner.is-inside
 const isInside = (root, path) => {
 	const rel = relative(root, path);
 	return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));

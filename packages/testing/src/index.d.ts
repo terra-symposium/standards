@@ -22,6 +22,7 @@ export type TestSuite = {
  */
 export type TestPlan = { version: 1; suites: TestSuite[]; coverage?: string };
 export type CoverageTestRef = { id: string; file: string };
+/** A source behavior link or a reasoned exclusion from runtime coverage. */
 export type CoverageItem =
 	| { id: string; source: string; kind: 'behavior'; tests: CoverageTestRef[] }
 	| {

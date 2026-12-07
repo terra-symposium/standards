@@ -14,6 +14,7 @@ import { createSession as defaultCreateSession, equalSecret as defaultEqualSecre
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source hygiene.oauth.callback.factory
 /**
  * Completes GitHub OAuth after validating the one-time state cookie.
  *
