@@ -12,16 +12,9 @@ When compacting Docs Markdown or MDX, preserve registered blocks and their data.
 
 ## Prefer shared styling components
 
-Before adding CSS or hand-built markup for a familiar UI pattern, inspect the established Terra Styling components and use the matching component. For example,
-render an `Avatar` with `AvatarFallback` for initials instead of a styled badge or custom circle. Terra components are pre-styled: use their variants, sizes, and
-defaults without passing `className` or other styling props such as `fieldClassName`, `controlClassName`, or `labelClassName`. This is absolute, including for
-layout, width, spacing, responsive geometry, and screen-reader utilities. Put necessary layout on native HTML wrappers or children; put an accessibility utility on
-a native element inside the component. Keep custom CSS only for a genuine requirement that neither the Terra API nor native-element utilities express.
+Before adding CSS or hand-built markup for a familiar UI pattern, inspect the established Terra Styling components and use the matching component. For example, render an `Avatar` with `AvatarFallback` for initials instead of a styled badge or custom circle. Terra components are pre-styled: use their variants, sizes, and defaults without passing `className` or other styling props such as `fieldClassName`, `controlClassName`, or `labelClassName`. This is absolute, including for layout, width, spacing, responsive geometry, and screen-reader utilities. Put necessary layout on native HTML wrappers or children; put an accessibility utility on a native element inside the component. Keep custom CSS only for a genuine requirement that neither the Terra API nor native-element utilities express.
 
-Treat this as a required whole-scope audit, not a one-example fix. Before finishing a touched feature, inventory every styling prop on Terra components and every
-feature-specific CSS selector. Remove all styling props from Terra components, move necessary layout to native HTML wrappers or children, and delete replaced CSS.
-Remove style-only class names even when they are used once. Check all views, dialogs, empty/error states, and breakpoints in the feature, then search again for
-stale feature-specific selectors and styling props on Terra components. Do not claim the audit is complete while any remain in scope.
+Treat this as a required whole-scope audit, not a one-example fix. Before finishing a touched feature, inventory every styling prop on Terra components and every feature-specific CSS selector. Remove all styling props from Terra components, move necessary layout to native HTML wrappers or children, and delete replaced CSS. Remove style-only class names even when they are used once. Check all views, dialogs, empty/error states, and breakpoints in the feature, then search again for stale feature-specific selectors and styling props on Terra components. Do not claim the audit is complete while any remain in scope.
 
 ## Remove style-only wrappers
 
@@ -33,63 +26,61 @@ For related inputs, selects, and checkboxes in a form, dialog, or popover, prefe
 
 ```tsx
 <MappedFormFields
-  layout="inline"
-  fields={[
-    ...(board.savedViews.length
-      ? [
-          {
-            label: "Saved views",
-            label: <span className="sr-only">Saved views</span>,
-            control: (
-              <FormSelect
-                ariaLabel="Saved views"
-                size="xs"
-                variant="gray-tonal"
-                value=""
-                placeholder="Open a saved view…"
-                onValueChange={applySavedView}
-                options={board.savedViews.map((view) => ({
-                  value: view.id,
-                  label: `${view.name} · ${view.kind}`,
-                }))}
-              />
-            ),
-          },
-        ]
-      : []),
-    {
-      type: "checkbox",
-      label: "Show archived",
-      checked: state.showArchived,
-      orientation: "horizontal",
-      onCheckedChange: (checked) => {
-        setState((curr) => ({ ...curr, showArchived: checked }));
-        setViewOptsOpen(false);
-      },
-    },
-    ...(board.templates.length
-      ? [
-          {
-            label: "Start from a template",
-            label: <span className="sr-only">Start from a template</span>,
-            control: (
-              <FormSelect
-                ariaLabel="Start from a template"
-                size="xs"
-                variant="gray-tonal"
-                value={currTemplate}
-                placeholder="Start from a template…"
-                onValueChange={useTemplate}
-                options={board.templates.map((template) => ({
-                  value: template.id,
-                  label: template.name,
-                }))}
-              />
-            ),
-          },
-        ]
-      : []),
-  ]}
+	layout='inline'
+	fields={[
+		...(board.savedViews.length
+			? [
+					{
+						label: <span className='sr-only'>Saved views</span>,
+						control: (
+							<FormSelect
+								ariaLabel='Saved views'
+								size='xs'
+								variant='gray-tonal'
+								value=''
+								placeholder='Open a saved view…'
+								onValueChange={applySavedView}
+								options={board.savedViews.map(view => ({
+									value: view.id,
+									label: `${view.name} · ${view.kind}`,
+								}))}
+							/>
+						),
+					},
+				]
+			: []),
+		{
+			type: 'checkbox',
+			label: 'Show archived',
+			checked: state.showArchived,
+			orientation: 'horizontal',
+			onCheckedChange: checked => {
+				setState(curr => ({ ...curr, showArchived: checked }));
+				setViewOptsOpen(false);
+			},
+		},
+		...(board.templates.length
+			? [
+					{
+						label: <span className='sr-only'>Start from a template</span>,
+						control: (
+							<FormSelect
+								ariaLabel='Start from a template'
+								size='xs'
+								variant='gray-tonal'
+								value={currTemplate}
+								placeholder='Start from a template…'
+								onValueChange={useTemplate}
+								options={board.templates.map(template => ({
+									value: template.id,
+									label: template.name,
+								}))}
+							/>
+						),
+					},
+				]
+			: []),
+	]}
 />
 ```
 
