@@ -95,8 +95,7 @@ function firstTestStatement(parsed: ts.SourceFile): ts.Statement | undefined {
 	const testNamespaces = new Set<string>();
 	for (const statement of parsed.statements) {
 		if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-			const recognized = TEST_RUNNER_MODULE_U_REGEX.test(statement.moduleSpecifier.text);
-			if (!recognized) {
+			if (!TEST_RUNNER_MODULE_U_REGEX.test(statement.moduleSpecifier.text)) {
 				const bindings = statement.importClause?.namedBindings;
 				if (statement.importClause?.name) shadowedTestNames.add(statement.importClause.name.text);
 				if (bindings && ts.isNamespaceImport(bindings)) shadowedTestNames.add(bindings.name.text);
@@ -108,8 +107,7 @@ function firstTestStatement(parsed: ts.SourceFile): ts.Statement | undefined {
 			if (bindings && ts.isNamespaceImport(bindings)) testNamespaces.add(bindings.name.text);
 			if (bindings && ts.isNamedImports(bindings)) {
 				for (const specifier of bindings.elements) {
-					const imported = specifier.propertyName?.text ?? specifier.name.text;
-					if (DESCRIBE_IT_SUITE_TEST_U_REGEX.test(imported)) {
+					if (DESCRIBE_IT_SUITE_TEST_U_REGEX.test(specifier.propertyName?.text ?? specifier.name.text)) {
 						testNames.add(specifier.name.text);
 						importedTestNames.add(specifier.name.text);
 					}
@@ -128,8 +126,7 @@ function firstTestStatement(parsed: ts.SourceFile): ts.Statement | undefined {
 				testNamespaces.add(dec.name.text);
 			} else if (ts.isObjectBindingPattern(dec.name)) {
 				for (const element of dec.name.elements) {
-					const imported = element.propertyName && ts.isIdentifier(element.propertyName) ? element.propertyName.text : element.name.getText(parsed);
-					if (DESCRIBE_IT_SUITE_TEST_U_REGEX.test(imported)) {
+					if (DESCRIBE_IT_SUITE_TEST_U_REGEX.test(element.propertyName && ts.isIdentifier(element.propertyName) ? element.propertyName.text : element.name.getText(parsed))) {
 						testNames.add(element.name.getText(parsed));
 						importedTestNames.add(element.name.getText(parsed));
 					}
@@ -1834,11 +1831,9 @@ export function docSrcFile(cfg: QualityCfg, file: string): boolean {
 		const imports = updatedParsed.statements.filter(
 			(statement): statement is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(statement) || ts.isImportEqualsDeclaration(statement),
 		);
-		const hasImportsBanner = sectionCommentRanges(updated).some(({ kind, start, end }) => kind === 'banner' && CLASS_3_T_R_N_T_IMPORTS_T_R_N_3_U_REGEX.test(updated.slice(start, end)));
-		if (imports.length && !hasImportsBanner) {
+		if (imports.length && !sectionCommentRanges(updated).some(({ kind, start, end }) => kind === 'banner' && CLASS_3_T_R_N_T_IMPORTS_T_R_N_3_U_REGEX.test(updated.slice(start, end)))) {
 			const lineStart = updated.lastIndexOf('\n', imports[0]!.getStart(updatedParsed) - 1) + 1;
-			const importBanner = `/*//////////////////////////////////////////////////${newline}IMPORTS${newline}//////////////////////////////////////////////////*/${newline}`;
-			updated = `${updated.slice(0, lineStart)}${importBanner}${updated.slice(lineStart)}`;
+			updated = `${updated.slice(0, lineStart)}/*//////////////////////////////////////////////////${newline}IMPORTS${newline}//////////////////////////////////////////////////*/${newline}${updated.slice(lineStart)}`;
 		}
 	}
 	if (cfg.documentation?.required?.importSection || cfg.documentation?.required?.types) updated = ensureTopLevelTypes(file, updated);
