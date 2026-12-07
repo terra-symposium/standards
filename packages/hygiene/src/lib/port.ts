@@ -66,14 +66,16 @@ export async function acquirePort(port: number): Promise<void> {
 			await new Promise<void>(
 				// @terra-test-source standards.hygiene.port.probe-promise
 				(res, reject) => {
-				const probe = net.createServer();
-				probe.once('error', reject);
-					probe.once('listening',
+					const probe = net.createServer();
+					probe.once('error', reject);
+					probe.once(
+						'listening',
 						// @terra-test-source standards.hygiene.port.probe-listening
-						() => probe.close(
-							// @terra-test-source standards.hygiene.port.probe-close
-							() => res(),
-						),
+						() =>
+							probe.close(
+								// @terra-test-source standards.hygiene.port.probe-close
+								() => res(),
+							),
 					);
 					probe.listen(port, '127.0.0.1');
 				},

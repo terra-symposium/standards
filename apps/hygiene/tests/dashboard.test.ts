@@ -13,9 +13,9 @@ void test('dashboard.hygiene.percent rounds fractional rates and marks unavailab
 
 void test('dashboard.hygiene.date formats a localized short date', () => {
 	// @test dashboard.hygiene.date
-	const formatted = date('2026-06-17T12:00:00.000Z');
-	assert.match(formatted, /2026/u);
-	assert.match(formatted, /Jun/u);
+	const fmt = date('2026-06-17T12:00:00.000Z');
+	assert.match(fmt, /2026/u);
+	assert.match(fmt, /Jun/u);
 });
 
 void test('dashboard.hygiene.year groups timestamps by their UTC year', () => {

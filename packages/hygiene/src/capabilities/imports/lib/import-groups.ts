@@ -78,22 +78,22 @@ function decParts(dec: ts.ImportDeclaration, parsed: ts.SourceFile): { category:
 	const categories = new Set<ImportGroup>([...groups.keys(), ...(defaultGroup ? [defaultGroup] : []), ...(namespaceGroup ? [namespaceGroup] : [])]);
 	if (categories.size <= 1 && !(groups.has('TYPES') && !clause.isTypeOnly)) return [{ category: [...categories][0] ?? 'API', text: dec.getText(parsed) }];
 	const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
-	return [...categories].map(category => {
-		const bindings = groups.get(category);
+	return [...categories].map(c => {
+		const bindings = groups.get(c);
 		// hygiene-ignore single-use -- Keep mutually exclusive named and namespace binding assembly explicit before the factory call.
 		const named = bindings
-			? ts.factory.createNamedImports(bindings.map(binding => (category === 'TYPES' ? ts.factory.updateImportSpecifier(binding, false, binding.propertyName, binding.name) : binding)))
-			: namespaceGroup === category
+			? ts.factory.createNamedImports(bindings.map(b => (c === 'TYPES' ? ts.factory.updateImportSpecifier(b, false, b.propertyName, b.name) : b)))
+			: namespaceGroup === c
 				? clause.namedBindings
 				: undefined;
 		// hygiene-ignore single-use -- Keep the constructed import node named until the printer receives it.
 		const part = ts.factory.createImportDeclaration(
 			undefined,
-			ts.factory.createImportClause(clause.isTypeOnly || category === 'TYPES', defaultGroup === category ? clause.name : undefined, named),
+			ts.factory.createImportClause(clause.isTypeOnly || c === 'TYPES', defaultGroup === c ? clause.name : undefined, named),
 			dec.moduleSpecifier,
 			dec.attributes,
 		);
-		return { category, text: printer.printNode(ts.EmitHint.Unspecified, part, parsed) };
+		return { category: c, text: printer.printNode(ts.EmitHint.Unspecified, part, parsed) };
 	});
 }
 
@@ -136,7 +136,7 @@ function importSection(file: string, src: string): { start: number; end: number;
 	const next = nextBanner.exec(body);
 	const boundary = offset + (next?.index ?? body.length);
 	const parsed = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true, extname(file) === '.tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-	const imports = parsed.statements.filter((node): node is ts.ImportDeclaration => ts.isImportDeclaration(node) && offset + node.getStart(parsed) >= start && offset + node.getEnd() <= boundary);
+	const imports = parsed.statements.filter((n): n is ts.ImportDeclaration => ts.isImportDeclaration(n) && offset + n.getStart(parsed) >= start && offset + n.getEnd() <= boundary);
 	if (!imports.length) return undefined;
 	// hygiene-ignore single-use -- Keep the last import end named to define the replacement range.
 	const end = offset + imports.at(-1)!.getEnd();
@@ -185,7 +185,7 @@ export function importGroupFindings(cfg: HygieneCfg): ImportGroupFinding[] {
 		if (!section || src.slice(section.start, section.end) === section.expected) return [];
 		return [
 			{
-				file: displayPath(cfg, file),
+				file: displayPath(cfg, f),
 				line: section.line,
 				reason: section.safe ? 'group imports by binding name and CSS module path under API, COMPONENTS, DATA, STYLES, and TYPES' : 'import group needs manual review because it contains comments',
 			},

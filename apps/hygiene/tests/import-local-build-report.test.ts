@@ -6,13 +6,14 @@
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { handleCliError, main, run } from '../scripts/import-local-build-report.js';
+import { handleCliErr, main, run } from '../scripts/import-local-build-report.js';
 import { db } from '../src/lib/server/db.js';
 import { ingestBuildReport } from '../src/lib/server/ingest.js';
 
@@ -23,8 +24,8 @@ TESTS
 // @terra-test-id hygiene.import-local-build-report.run
 test('local report child runner sets CI, returns status, and propagates spawn errors', () => {
 	const calls: unknown[][] = [];
-	const status = run('pnpm', ['test'], '/tmp/checkout', (command, args, options) => {
-		calls.push([command, args, options]);
+	const status = run('pnpm', ['test'], '/tmp/checkout', (cmd, args, opts) => {
+		calls.push([cmd, args, opts]);
 		return { status: 7, signal: null, output: [], pid: 1, stdout: null, stderr: null };
 	});
 	assert.equal(status, 7);
@@ -49,23 +50,23 @@ test('local build report import validates the checkout, records parsed outputs, 
 		const statements: string[] = [];
 		const logs: string[] = [];
 		const statuses = [0, 0];
-		const sql = async (parts: TemplateStringsArray, ...values: unknown[]) => {
+		const sql = async (parts: TemplateStringsArray, ...vals: unknown[]) => {
 			const statement = parts.join('?');
 			statements.push(statement);
 			if (statement.includes('FROM repositories')) return [{ id: 41 }];
 			if (statement.includes('FROM branches')) {
-				assert.deepEqual(values, [41, 'main']);
+				assert.deepEqual(vals, [41, 'main']);
 				return [{ name: 'main' }];
 			}
 			throw new Error(`Unexpected SQL: ${statement}`);
 		};
 		await main(argsFor(checkout), {
 			db: (() => sql) as unknown as typeof db,
-			run: (command, args, cwd) => {
-				assert.equal(command, 'pnpm');
+			run: (cmd, args, cwd) => {
+				assert.equal(cmd, 'pnpm');
 				if (args.includes('--test')) {
 					assert.ok(cwd.endsWith(join('standards', 'sanity')));
-					const output = args.find(arg => arg.startsWith('--test-reporter-destination='))?.slice('--test-reporter-destination='.length);
+					const output = args.find(a => a.startsWith('--test-reporter-destination='))?.slice('--test-reporter-destination='.length);
 					assert.ok(output);
 					writeFileSync(output, '<testsuites><testsuite><testcase name="ok"/><testcase name="skipped"><skipped/></testcase></testsuite></testsuites>');
 				} else {
@@ -77,8 +78,8 @@ test('local build report import validates the checkout, records parsed outputs, 
 				}
 				return statuses.shift() ?? 0;
 			},
-			ingest: (async (...values: unknown[]) => {
-				ingested.push(values);
+			ingest: (async (...vals: unknown[]) => {
+				ingested.push(vals);
 			}) as typeof ingestBuildReport,
 			localEnvPath: join(checkout.root, 'absent.env'),
 			log: message => logs.push(message),
@@ -111,7 +112,7 @@ test('local build report stores a failure conclusion when the test command exits
 			db: (() => sql) as unknown as typeof db,
 			run: (_command, args) => {
 				if (args.includes('--test')) {
-					const output = args.find(arg => arg.startsWith('--test-reporter-destination='))?.slice('--test-reporter-destination='.length);
+					const output = args.find(a => a.startsWith('--test-reporter-destination='))?.slice('--test-reporter-destination='.length);
 					assert.ok(output);
 					writeFileSync(output, '<testsuite><testcase name="failed"><failure/></testcase></testsuite>');
 					return 2;
@@ -121,7 +122,7 @@ test('local build report stores a failure conclusion when the test command exits
 				writeFileSync(output, JSON.stringify({ schemaVersion: 1, checks: [] }));
 				return 0;
 			},
-			ingest: (async (...values: unknown[]) => ingested.push(values)) as typeof ingestBuildReport,
+			ingest: (async (...vals: unknown[]) => ingested.push(vals)) as typeof ingestBuildReport,
 			localEnvPath: join(checkout.root, 'absent.env'),
 			log: () => {},
 		});
@@ -188,7 +189,7 @@ test('local build report uses development policy when the target revision has no
 			db: (() => async (parts: TemplateStringsArray) => (parts.join('?').includes('FROM repositories') ? [{ id: 7 }] : [{ name: 'main' }])) as unknown as typeof db,
 			run: (_command, args) => {
 				if (args.includes('--test')) {
-					const output = args.find(arg => arg.startsWith('--test-reporter-destination='))?.slice('--test-reporter-destination='.length);
+					const output = args.find(a => a.startsWith('--test-reporter-destination='))?.slice('--test-reporter-destination='.length);
 					assert.ok(output);
 					writeFileSync(output, '<testsuite><testcase name="ok"/></testsuite>');
 				} else {
@@ -214,18 +215,18 @@ test('local build report uses development policy when the target revision has no
 // @terra-test-id hygiene.import-local-build-report.cli-error
 test('local report CLI prints a safe error message and sets a failing exit status', () => {
 	const originalExitCode = process.exitCode;
-	const originalError = console.error;
+	const originalErr = console.error;
 	const messages: string[] = [];
 	console.error = message => messages.push(String(message));
 	try {
-		handleCliError(new Error('Invalid target'));
+		handleCliErr(new Error('Invalid target'));
 		assert.equal(process.exitCode, 1);
 		assert.deepEqual(messages, ['Invalid target']);
 		process.exitCode = undefined;
-		handleCliError({ secret: 'must not leak' });
+		handleCliErr({ secret: 'must not leak' });
 		assert.deepEqual(messages, ['Invalid target', 'Local report import failed.']);
 	} finally {
-		console.error = originalError;
+		console.error = originalErr;
 		process.exitCode = originalExitCode;
 	}
 });
@@ -234,7 +235,7 @@ test('local report CLI prints a safe error message and sets a failing exit statu
 HELPERS
 //////////////////////////////////////////////////*/
 
-function createCheckout(options: { targetPolicy?: boolean } = {}): { parent: string; root: string } {
+function createCheckout(opts: { targetPolicy?: boolean } = {}): { parent: string; root: string } {
 	const parent = mkdtempSync(join(tmpdir(), 'local-build-report-'));
 	const root = join(parent, 'standards');
 	mkdirSync(root);
@@ -243,7 +244,7 @@ function createCheckout(options: { targetPolicy?: boolean } = {}): { parent: str
 		writeFileSync(join(root, dir, '.fixture'), 'directory\n');
 	}
 	mkdirSync(join(root, 'config'));
-	if (options.targetPolicy !== false) writeFileSync(join(root, 'config/quality.json'), '{"version":1}\n');
+	if (opts.targetPolicy !== false) writeFileSync(join(root, 'config/quality.json'), '{"version":1}\n');
 	git(root, ['init', '-q']);
 	git(root, ['config', 'user.name', 'Test']);
 	git(root, ['config', 'user.email', 'test@example.invalid']);
@@ -252,7 +253,7 @@ function createCheckout(options: { targetPolicy?: boolean } = {}): { parent: str
 	git(root, ['commit', '-qm', 'fixture']);
 	const mainSha = git(root, ['rev-parse', 'HEAD']);
 	let developmentSha = mainSha;
-	if (options.targetPolicy === false) {
+	if (opts.targetPolicy === false) {
 		writeFileSync(join(root, 'config/quality.json'), '{"version":1}\n');
 		git(root, ['add', 'config/quality.json']);
 		git(root, ['commit', '-qm', 'development Quality policy']);
@@ -275,6 +276,6 @@ function git(cwd: string, args: string[]): string {
 function worktreePaths(checkout: string): string[] {
 	return git(checkout, ['worktree', 'list', '--porcelain'])
 		.split('\n')
-		.filter(line => line.startsWith('worktree '))
-		.map(line => line.slice('worktree '.length));
+		.filter(l => l.startsWith('worktree '))
+		.map(l => l.slice('worktree '.length));
 }

@@ -10,9 +10,9 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import assert from "node:assert/strict";
-import test from "node:test";
-import ts from "typescript";
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import ts from 'typescript';
 // prettier-ignore
 import { aliasFindings, callbackAlias, createQualityAnalysis, createQualityCfg, decScope, fixNaming, hasReplacement, idTokens, isApprovedId, isCallbackDec, isProtectedFilename, isProtectedPath, isRenamableDec, namingFindings, renameDec, renameId } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
@@ -304,29 +304,13 @@ export type PublicType = string;
 const expression = function namedExpression() { return true; };
 class WithProperty { constructor(readonly destination: string) {} }
 `);
-  const dec = (name) =>
-    nodes.find((n) => n.text === name && n.parent.name === n);
-  for (const name of [
-    "localValue",
-    "localFunction",
-    "LocalClass",
-    "LocalContract",
-    "LocalType",
-    "namedExpression",
-  ])
-    assert.equal(isRenamableDec(dec(name)), true, name);
-  for (const name of [
-    "publicValue",
-    "publicFunction",
-    "PublicClass",
-    "PublicContract",
-    "PublicType",
-  ])
-    assert.equal(isRenamableDec(dec(name)), true, name);
-  const param = dec("parameter");
-  assert.equal(isRenamableDec(param), true);
-  assert.equal(isRenamableDec(dec("destination")), false);
-  assert.equal(renameDec(param), "parameter");
+	const dec = name => nodes.find(n => n.text === name && n.parent.name === n);
+	for (const name of ['localValue', 'localFunction', 'LocalClass', 'LocalContract', 'LocalType', 'namedExpression']) assert.equal(isRenamableDec(dec(name)), true, name);
+	for (const name of ['publicValue', 'publicFunction', 'PublicClass', 'PublicContract', 'PublicType']) assert.equal(isRenamableDec(dec(name)), true, name);
+	const param = dec('parameter');
+	assert.equal(isRenamableDec(param), true);
+	assert.equal(isRenamableDec(dec('destination')), false);
+	assert.equal(renameDec(param), 'parameter');
 });
 
 test('callback declaration APIs classify inline helper, collection, and event-handler callbacks', () => {
@@ -740,7 +724,7 @@ void compareBrightness;
 // compareBrightness normalizesApiPitchers
 void compBrightness;
 `,
-  );
+	);
 });
 
 test('safe naming fixes update TSDoc parameter names and preserve comment prose', () => {

@@ -13,8 +13,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
-// LOCAL
 import { opt, optionalOpt, resRevision, validImportTgt } from '../scripts/local-import-utils.js';
 
 /*//////////////////////////////////////////////////
@@ -33,7 +31,7 @@ test('local import options reject missing values and repeated flags', () => {
 });
 
 test('import target validation checks repository format, branch safety, and origin ownership', () => {
-	withCheckout((checkout) => {
+	withCheckout(checkout => {
 		git(checkout, ['remote', 'add', 'origin', 'https://github.com/Terra-Symposium/standards.git']);
 		assert.doesNotThrow(() => validImportTgt('terra-symposium/standards', checkout, 'release/2026.12'));
 		for (const repo of ['standards', 'owner/name/extra', 'owner/name with-space']) {
@@ -47,7 +45,7 @@ test('import target validation checks repository format, branch safety, and orig
 });
 
 test('revision resolution prefers the remote ref, falls back locally, and rejects absent branches', () => {
-	withCheckout((checkout) => {
+	withCheckout(checkout => {
 		const local = git(checkout, ['rev-parse', 'HEAD']);
 		git(checkout, ['update-ref', 'refs/heads/local-only', local]);
 		git(checkout, ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-m', 'remote revision']);

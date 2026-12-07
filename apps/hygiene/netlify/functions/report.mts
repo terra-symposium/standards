@@ -8,10 +8,10 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { db } from "../../src/lib/server/db.js";
-import { ingestBuildReport } from "../../src/lib/server/ingest.js";
-import { matchesReportToken } from "../../src/lib/server/report-auth.js";
-import { parseBuildReport } from "../../src/lib/server/history.js";
+import { db } from '../../src/lib/server/db.js';
+import { ingestBuildReport } from '../../src/lib/server/ingest.js';
+import { matchesReportToken } from '../../src/lib/server/report-auth.js';
+import { parseBuildReport } from '../../src/lib/server/history.js';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -31,10 +31,7 @@ HELPERS
  */
 // @terra-test-source hygiene.report-route.bearer
 function bearer(request: Request): string {
-  return (
-    /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ??
-    ""
-  );
+	return /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
 }
 
 /**
@@ -46,25 +43,19 @@ function bearer(request: Request): string {
  * @return The matching repository row, or `null` when no active authorized repository exists.
  */
 // @terra-test-source hygiene.report-route.authorized-repo
-async function authorizedRepo(
-  repoName: string,
-  token: string,
-  database: typeof db,
-) {
-  const repo = (
-    await database()`SELECT id, owner, name, report_token_hash FROM repositories
+async function authorizedRepo(repoName: string, token: string, database: typeof db) {
+	const repo = (
+		await database()`SELECT id, owner, name, report_token_hash FROM repositories
 		WHERE active AND lower(owner || '/' || name) = lower(${repoName})`
-  )[0] as
-    | {
-        id: number;
-        owner: string;
-        name: string;
-        report_token_hash: string | null;
-      }
-    | undefined;
-  return repo && matchesReportToken(token, repo.report_token_hash)
-    ? repo
-    : null;
+	)[0] as
+		| {
+				id: number;
+				owner: string;
+				name: string;
+				report_token_hash: string | null;
+		  }
+		| undefined;
+	return repo && matchesReportToken(token, repo.report_token_hash) ? repo : null;
 }
 
 // hygiene-ignore single-use -- Keep the documented request handler separate from the outer error boundary.

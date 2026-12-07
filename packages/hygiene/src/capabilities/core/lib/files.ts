@@ -143,8 +143,12 @@ HELPERS
 function srcCandidates(cfg: HygieneCfg): string[] {
 	const roots = [...cfg.sourceRoots, ...(cfg.includeRoots ?? [])];
 	const exts = new Set(cfg.extensions);
-	const skippedFiles = new Set((cfg.skippedFiles ?? []).map(	// @terra-test-source hygiene.files.callback.skipped-files
-f => resolve(cfg.root, f)));
+	const skippedFiles = new Set(
+		(cfg.skippedFiles ?? []).map(
+			// @terra-test-source hygiene.files.callback.skipped-files
+			f => resolve(cfg.root, f),
+		),
+	);
 	const files: string[] = [];
 	/**
 	 * Checks an encountered directory against configured skip paths.
@@ -153,17 +157,19 @@ f => resolve(cfg.root, f)));
 	 *
 	 * @return Whether the directory matches a configured skipped path.
 	 */
-		// @terra-test-source hygiene.files.candidates.skip-directory
-const isSkippedDir = (dir: string): boolean => {
+	// @terra-test-source hygiene.files.candidates.skip-directory
+	const isSkippedDir = (dir: string): boolean => {
 		const repoPath = relative(cfg.root, dir);
-		return (cfg.skippedDirectories ?? []).some(		// @terra-test-source hygiene.files.callback.skipped-directory-match
-s => {
-			const norm = normalize(s.replaceAll('\\', '/'));
-			if (!norm || norm === '.') return false;
-			if (!norm.includes(sep)) return basename(dir) === norm;
-			const skippedPath = resolve(cfg.root, norm);
-			return dir === skippedPath || dir.startsWith(`${skippedPath}${sep}`) || repoPath === norm;
-		});
+		return (cfg.skippedDirectories ?? []).some(
+			// @terra-test-source hygiene.files.callback.skipped-directory-match
+			s => {
+				const norm = normalize(s.replaceAll('\\', '/'));
+				if (!norm || norm === '.') return false;
+				if (!norm.includes(sep)) return basename(dir) === norm;
+				const skippedPath = resolve(cfg.root, norm);
+				return dir === skippedPath || dir.startsWith(`${skippedPath}${sep}`) || repoPath === norm;
+			},
+		);
 	};
 	/**
 	 * Applies configured and built-in path exclusions to a discovered candidate.
@@ -172,8 +178,8 @@ s => {
 	 *
 	 * @return Whether the candidate is inside an excluded directory or file path.
 	 */
-		// @terra-test-source hygiene.files.candidates.skip-file
-const isSkippedRootFile = (file: string): boolean => {
+	// @terra-test-source hygiene.files.candidates.skip-file
+	const isSkippedRootFile = (file: string): boolean => {
 		if (skippedFiles.has(resolve(file))) return true;
 		for (let dir = dirname(resolve(file)); ; dir = dirname(dir)) {
 			if (SCAN_PRUNED_DIRS.has(basename(dir)) || isSkippedDir(dir)) return true;
@@ -185,8 +191,8 @@ const isSkippedRootFile = (file: string): boolean => {
 	 *
 	 * @param dir Absolute root or nested directory to scan.
 	 */
-		// @terra-test-source hygiene.files.candidates.walk
-const walk = (dir: string): void => {
+	// @terra-test-source hygiene.files.candidates.walk
+	const walk = (dir: string): void => {
 		if (!existsSync(dir)) return;
 		const entry = lstatSync(dir);
 		// Pass regular paths to formatters and analyzers; a symlink alias may target an already-scanned file.
@@ -207,23 +213,35 @@ const walk = (dir: string): void => {
 		}
 	};
 	for (const root of roots) walk(root);
-	const candidates = files.sort(	// @terra-test-source hygiene.files.callback.sort-candidates
-(a, b) => a.localeCompare(b));
+	const candidates = files.sort(
+		// @terra-test-source hygiene.files.callback.sort-candidates
+		(a, b) => a.localeCompare(b),
+	);
 	if (!candidates.length) return candidates;
-	const gitPaths = candidates.map(	// @terra-test-source hygiene.files.callback.git-relative
-f => relative(cfg.root, f)).filter(	// @terra-test-source hygiene.files.callback.git-in-repository
-f => f && f !== '..' && !f.startsWith(`..${sep}`));
+	const gitPaths = candidates
+		.map(
+			// @terra-test-source hygiene.files.callback.git-relative
+			f => relative(cfg.root, f),
+		)
+		.filter(
+			// @terra-test-source hygiene.files.callback.git-in-repository
+			f => f && f !== '..' && !f.startsWith(`..${sep}`),
+		);
 	if (!gitPaths.length) return candidates;
 	try {
 		const ignoredPaths = new Set(
 			execFileSync('git', ['check-ignore', '--stdin', '-z'], { cwd: cfg.root, encoding: 'utf8', input: `${gitPaths.join('\0')}\0`, maxBuffer: 32 * 1024 * 1024, stdio: ['pipe', 'pipe', 'ignore'] })
 				.split('\0')
 				.filter(Boolean)
-				.map(				// @terra-test-source hygiene.files.callback.ignored-absolute-path
-f => resolve(cfg.root, f)),
+				.map(
+					// @terra-test-source hygiene.files.callback.ignored-absolute-path
+					f => resolve(cfg.root, f),
+				),
 		);
-		return candidates.filter(		// @terra-test-source hygiene.files.callback.not-git-ignored
-f => !ignoredPaths.has(resolve(f)));
+		return candidates.filter(
+			// @terra-test-source hygiene.files.callback.not-git-ignored
+			f => !ignoredPaths.has(resolve(f)),
+		);
 	} catch (err) {
 		const status = err && typeof err === 'object' && 'status' in err ? err.status : undefined;
 		if (status === 1 || status === 128) return candidates;
@@ -270,11 +288,15 @@ export function workingSrcFiles(cfg: HygieneCfg): string[] {
 			.join('\n')
 			.split('\n')
 			.filter(Boolean)
-			.map(			// @terra-test-source hygiene.files.callback.working-absolute-path
-p => join(cfg.root, p)),
+			.map(
+				// @terra-test-source hygiene.files.callback.working-absolute-path
+				p => join(cfg.root, p),
+			),
 	);
-	return srcFiles(cfg).filter(	// @terra-test-source hygiene.files.callback.changed-configured-source
-f => changed.has(f));
+	return srcFiles(cfg).filter(
+		// @terra-test-source hygiene.files.callback.changed-configured-source
+		f => changed.has(f),
+	);
 }
 
 /**

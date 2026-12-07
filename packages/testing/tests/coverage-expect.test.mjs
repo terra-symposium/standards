@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validateCoveragePlan } from "../src/index.mjs";
+import { validCoveragePlan } from "../src/index.mjs";
 
 // @terra-test-id testing.coverage.expect-assertion
 test("coverage accepts a direct expect matcher in a linked test callback", () => {
@@ -26,7 +26,7 @@ test("coverage accepts a direct expect matcher in a linked test callback", () =>
       "// @terra-test-id account.create.expected\ntest('creates an account', () => expect(createAccount()).toEqual({ id: 1 }));\n",
     );
     assert.doesNotThrow(() =>
-      validateCoveragePlan(
+      validCoveragePlan(
         {
           version: 1,
           sources: ["src/**/*.ts"],
@@ -40,6 +40,98 @@ test("coverage accepts a direct expect matcher in a linked test callback", () =>
                   id: "account.create.expected",
                   file: "tests/account.test.ts",
                 },
+              ],
+            },
+          ],
+        },
+        root,
+      ),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// @terra-test-id testing.coverage.nested-executed-callback-assertions
+test("coverage follows assertions through awaited local fixture callbacks and ignores detached callbacks", () => {
+  const root = mkdtempSync(
+    join(tmpdir(), "standards-coverage-nested-callback-"),
+  );
+  try {
+    mkdirSync(join(root, "src"), { recursive: true });
+    mkdirSync(join(root, "tests"), { recursive: true });
+    writeFileSync(
+      join(root, "src/account.ts"),
+      "// @terra-test-source account.create\nexport function createAccount() { return true; }\n",
+    );
+    const planFor = (file) => ({
+      version: 1,
+      sources: ["src/**/*.ts"],
+      items: [
+        {
+          id: "account.create",
+          source: "src/account.ts",
+          kind: "behavior",
+          tests: [{ id: "account.create.expected", file }],
+        },
+      ],
+    });
+    writeFileSync(
+      join(root, "tests/account.test.ts"),
+      `import assert from 'node:assert/strict';
+async function withClaimFixture(members, run) { await run(members); }
+function withVerifiedUser(userId, run) { return run().finally(() => userId); }
+async function ignoreCallback(run) { return Promise.resolve(run); }
+function runSynchronously(run) { run(); }
+// @terra-test-id account.create.expected
+test('executes the claimed behavior inside its fixtures', async () => {
+  await withVerifiedUser('teacher', () => withClaimFixture([], async () => {
+    assert.equal(createAccount(), true);
+  }));
+});
+// @terra-test-id account.create.detached
+test('does not count a callback the helper ignores', async () => {
+  await ignoreCallback(async () => assert.equal(createAccount(), true));
+});
+// @terra-test-id account.create.sync
+test('counts a synchronously invoked callback', () => {
+  runSynchronously(() => assert.equal(createAccount(), true));
+});
+`,
+    );
+    assert.doesNotThrow(() =>
+      validCoveragePlan(planFor("tests/account.test.ts"), root),
+    );
+    assert.throws(
+      () =>
+        validCoveragePlan(
+          {
+            ...planFor("tests/account.test.ts"),
+            items: [
+              {
+                ...planFor("tests/account.test.ts").items[0],
+                tests: [
+                  {
+                    id: "account.create.detached",
+                    file: "tests/account.test.ts",
+                  },
+                ],
+              },
+            ],
+          },
+          root,
+        ),
+      /must mark a test\(\) or it\(\) case with an assertion/u,
+    );
+    assert.doesNotThrow(() =>
+      validCoveragePlan(
+        {
+          ...planFor("tests/account.test.ts"),
+          items: [
+            {
+              ...planFor("tests/account.test.ts").items[0],
+              tests: [
+                { id: "account.create.sync", file: "tests/account.test.ts" },
               ],
             },
           ],
@@ -82,12 +174,11 @@ test("coverage rejects test references that escape tests by traversal or symlink
     });
 
     assert.throws(
-      () =>
-        validateCoveragePlan(planFor("tests/../src/outside.test.mjs"), root),
+      () => validCoveragePlan(planFor("tests/../src/outside.test.mjs"), root),
       /must reference a file under tests/u,
     );
     assert.throws(
-      () => validateCoveragePlan(planFor("tests/linked.test.mjs"), root),
+      () => validCoveragePlan(planFor("tests/linked.test.mjs"), root),
       /must resolve to a file under tests/u,
     );
   } finally {
@@ -111,7 +202,7 @@ test("coverage normalizes Windows separators in source scopes and behavior paths
     );
 
     assert.doesNotThrow(() =>
-      validateCoveragePlan(
+      validCoveragePlan(
         {
           version: 1,
           sources: ["src\\**\\*.ts"],
@@ -120,13 +211,17 @@ test("coverage normalizes Windows separators in source scopes and behavior paths
               id: "account.create",
               source: "src\\account.ts",
               kind: "behavior",
-              tests: [{ id: "account.expected", file: "tests/account.test.ts" }],
+              tests: [
+                { id: "account.expected", file: "tests/account.test.ts" },
+              ],
             },
             {
               id: "account.label",
               source: "src/account.ts",
               kind: "behavior",
-              tests: [{ id: "account.expected", file: "tests\\account.test.ts" }],
+              tests: [
+                { id: "account.expected", file: "tests\\account.test.ts" },
+              ],
             },
           ],
         },

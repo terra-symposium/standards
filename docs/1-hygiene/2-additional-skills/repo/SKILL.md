@@ -1,6 +1,6 @@
 ---
 name: repo
-description: Structure a traditional Terra Symposium Astro repository and place routes, actions, features, and shared UI clearly.
+description: Structure Terra Astro repos; place routes, actions, features, and shared UI.
 metadata:
   related-files:
     - docs/1-hygiene/2-additional-skills/pruning/SKILL.md

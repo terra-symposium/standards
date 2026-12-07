@@ -39,8 +39,10 @@ HELPERS
 export function createQualityAnalysis(cfg: QualityCfg): { files: string[]; texts: Map<string, string>; sources: Map<string, ts.SourceFile>; program: ts.Program; checker: ts.TypeChecker } {
 	const files = srcFiles(cfg);
 	const program = ts.createProgram({
-		rootNames: files.filter(		// @terra-test-source standards.hygiene.core.analysis.script-roots
-f => /\.(?:c|m)?(?:js|jsx|ts|tsx)$/.test(f)),
+		rootNames: files.filter(
+			// @terra-test-source standards.hygiene.core.analysis.script-roots
+			f => /\.(?:c|m)?(?:js|jsx|ts|tsx)$/.test(f),
+		),
 		options: {
 			allowNonTsExtensions: true,
 			allowJs: true,
@@ -54,11 +56,23 @@ f => /\.(?:c|m)?(?:js|jsx|ts|tsx)$/.test(f)),
 	});
 	return {
 		files,
-		texts: new Map(files.map(		// @terra-test-source standards.hygiene.core.analysis.text-cache
-f => [f, readFileSync(f, 'utf8')])),
-		sources: new Map(files.map(		// @terra-test-source standards.hygiene.core.analysis.ast-cache
-f => [f, program.getSourceFile(f)]).filter(		// @terra-test-source standards.hygiene.core.analysis.parsed-files
-(e): e is [string, ts.SourceFile] => Boolean(e[1]))),
+		texts: new Map(
+			files.map(
+				// @terra-test-source standards.hygiene.core.analysis.text-cache
+				f => [f, readFileSync(f, 'utf8')],
+			),
+		),
+		sources: new Map(
+			files
+				.map(
+					// @terra-test-source standards.hygiene.core.analysis.ast-cache
+					f => [f, program.getSourceFile(f)],
+				)
+				.filter(
+					// @terra-test-source standards.hygiene.core.analysis.parsed-files
+					(e): e is [string, ts.SourceFile] => Boolean(e[1]),
+				),
+		),
 		program,
 		checker: program.getTypeChecker(),
 	};

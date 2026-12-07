@@ -8,9 +8,10 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 // COMPONENTS
+import React from 'react';
 import { Button, Input, MappedFormFields } from '@terra-symposium/styling/ui';
 
 /*//////////////////////////////////////////////////

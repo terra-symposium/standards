@@ -144,8 +144,8 @@
 		"typecheck": "tsc --noEmit -p config/tsconfig.json"
 	},
 	"dependencies": {
-		"typescript": "^5.0.0",
-		"@terra-symposium/boundaries": "latest"
+		"@terra-symposium/boundaries": "workspace:^",
+		"typescript": "^5.0.0"
 	},
 	"peerDependencies": {
 		"eslint": ">=9"

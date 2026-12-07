@@ -11,9 +11,9 @@ IMPORTS
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readCoveragePlan, validateCoveragePlan } from './coverage.mjs';
+import { readCoveragePlan, validCoveragePlan } from './coverage.mjs';
 
-export { readCoveragePlan, validateCoveragePlan };
+export { readCoveragePlan, validCoveragePlan };
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -52,8 +52,8 @@ HELPERS
 function listTestFiles(root) {
 	const files = [];
 	// @terra-test-source testing.runner.list-test-files.visit
-		// @terra-test-source testing.runner.list-test-files.visit
-const visit = dir => {
+	// @terra-test-source testing.runner.list-test-files.visit
+	const visit = dir => {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
 			if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.venv' || entry.name === 'dist') continue;
 			const path = resolve(dir, entry.name);
@@ -250,33 +250,51 @@ export function validateTestPlan(val, root) {
 		if (names.has(suite.name)) throw new Error(`Duplicate test suite name: ${suite.name}`);
 		names.add(suite.name);
 		if (typeof suite.command !== 'string' || suite.command.trim() === '') throw new Error(`Test suite ${suite.name} must name a command.`);
-		if (suite.args !== undefined && (!Array.isArray(suite.args) || suite.args.some(// @terra-test-source testing.runner.validate-test-plan.args
-				// @terra-test-source testing.runner.validate-test-plan.args
-a => typeof a !== 'string'))) throw new Error(`Test suite ${suite.name} args must be strings.`);
+		if (
+			suite.args !== undefined &&
+			(!Array.isArray(suite.args) ||
+				suite.args.some(
+					// @terra-test-source testing.runner.validate-test-plan.args
+					// @terra-test-source testing.runner.validate-test-plan.args
+					a => typeof a !== 'string',
+				))
+		)
+			throw new Error(`Test suite ${suite.name} args must be strings.`);
 		const absoluteCwd = resolve(root, typeof suite.cwd === 'string' ? suite.cwd : '.');
 		if (!isInside(resolve(root), absoluteCwd)) throw new Error(`Test suite ${suite.name} working directory must be inside the repository.`);
 		const cmdKey = JSON.stringify([suite.command, /** @type {string[]} */ (suite.args ?? []), relative(resolve(root), absoluteCwd)]);
 		if (cmds.has(cmdKey)) throw new Error(`Duplicate test command in suite ${suite.name}; each command must run once.`);
 		cmds.add(cmdKey);
 		const exactFiles = suite.files !== undefined;
-		if (exactFiles && suite.owns !== undefined)
-			throw new Error(`Test suite ${suite.name} must use either files or owns, not both.`);
-		if (suite.modules !== undefined && (!Array.isArray(suite.modules) || suite.modules.some(// @terra-test-source testing.runner.validate-test-plan.modules
-				// @terra-test-source testing.runner.validate-test-plan.modules
-o => typeof o !== 'string' || o.trim() === '')))
+		if (exactFiles && suite.owns !== undefined) throw new Error(`Test suite ${suite.name} must use either files or owns, not both.`);
+		if (
+			suite.modules !== undefined &&
+			(!Array.isArray(suite.modules) ||
+				suite.modules.some(
+					// @terra-test-source testing.runner.validate-test-plan.modules
+					// @terra-test-source testing.runner.validate-test-plan.modules
+					o => typeof o !== 'string' || o.trim() === '',
+				))
+		)
 			throw new Error(`Test suite ${suite.name} modules must be repository-relative file paths.`);
 		const primaryOwners = exactFiles ? suite.files : suite.owns;
-		if (!Array.isArray(primaryOwners) || primaryOwners.some(// @terra-test-source testing.runner.validate-test-plan.primary-owners
+		if (
+			!Array.isArray(primaryOwners) ||
+			primaryOwners.some(
 				// @terra-test-source testing.runner.validate-test-plan.primary-owners
-o => typeof o !== 'string' || o.trim() === ''))
+				// @terra-test-source testing.runner.validate-test-plan.primary-owners
+				o => typeof o !== 'string' || o.trim() === '',
+			)
+		)
 			throw new Error(`Test suite ${suite.name} must declare non-empty repository-relative files or owns globs.`);
-		const suiteOwners = [
-			...primaryOwners,
-			...(suite.modules ?? []),
-		];
-		if (suiteOwners.some(// @terra-test-source testing.runner.validate-test-plan.owns
+		const suiteOwners = [...primaryOwners, ...(suite.modules ?? [])];
+		if (
+			suiteOwners.some(
 				// @terra-test-source testing.runner.validate-test-plan.owns
-o => typeof o !== 'string' || o.trim() === ''))
+				// @terra-test-source testing.runner.validate-test-plan.owns
+				o => typeof o !== 'string' || o.trim() === '',
+			)
+		)
 			throw new Error(`Test suite ${suite.name} must declare non-empty repository-relative files or owns globs.`);
 		for (const owner of new Set(/** @type {string[]} */ (suiteOwners))) {
 			const norm = owner.replaceAll('\\', '/').replace(/\/+$/u, '');
@@ -284,18 +302,22 @@ o => typeof o !== 'string' || o.trim() === ''))
 			if ((exactFiles || suite.modules?.includes(owner)) && !existsSync(resolve(root, norm))) throw new Error(`Test suite ${suite.name} lists a missing test or support file: ${norm}`);
 			if (owners.has(norm)) throw new Error(`Test ownership overlaps: ${norm} is claimed by ${owners.get(norm)} and ${suite.name}.`);
 			owners.set(norm, suite.name);
-			for (const file of testFiles.filter(// @terra-test-source testing.runner.validate-test-plan.glob
-						// @terra-test-source testing.runner.validate-test-plan.glob
-p => globRegex(norm).test(p))) {
+			for (const file of testFiles.filter(
+				// @terra-test-source testing.runner.validate-test-plan.glob
+				// @terra-test-source testing.runner.validate-test-plan.glob
+				p => globRegex(norm).test(p),
+			)) {
 				const prev = ownedFiles.get(file);
 				if (prev && prev !== suite.name) throw new Error(`Test file ownership overlaps: ${file} is claimed by ${prev} and ${suite.name}.`);
 				ownedFiles.set(file, suite.name);
 			}
 		}
 	}
-	const omitted = testFiles.filter(// @terra-test-source testing.runner.validate-test-plan.unowned
+	const omitted = testFiles.filter(
 		// @terra-test-source testing.runner.validate-test-plan.unowned
-f => !ownedFiles.has(f));
+		// @terra-test-source testing.runner.validate-test-plan.unowned
+		f => !ownedFiles.has(f),
+	);
 	if (omitted.length) throw new Error(`Test files are not owned by any suite: ${omitted.join(', ')}`);
 }
 

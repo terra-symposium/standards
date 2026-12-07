@@ -31,20 +31,8 @@ test('reporting.core.diagnostic-count ignores empty diagnostic lines', () => {
 
 // @terra-test-id reporting.core.status-counts
 test('reporting.core.status-counts initializes every status and counts observed results', () => {
-	assert.deepEqual(statusCounts([]), {
-		passed: 0,
-		failed: 0,
-		timedOut: 0,
-		skipped: 0,
-		interrupted: 0,
-	});
-	assert.deepEqual(statusCounts([reportResult('a', 'passed'), reportResult('b', 'timedOut'), reportResult('c', 'passed')]), {
-		passed: 2,
-		failed: 0,
-		timedOut: 1,
-		skipped: 0,
-		interrupted: 0,
-	});
+	assert.deepEqual(statusCounts([]), { passed: 0, failed: 0, timedOut: 0, skipped: 0, interrupted: 0 });
+	assert.deepEqual(statusCounts([reportResult('a', 'passed'), reportResult('b', 'timedOut'), reportResult('c', 'passed')]), { passed: 2, failed: 0, timedOut: 1, skipped: 0, interrupted: 0 });
 });
 
 // @terra-test-id reporting.core.ordered-files
@@ -61,9 +49,7 @@ test('reporting.core.ordered-files retains order and emits each configured or ob
 test('reporting.core.results-for-file selects only the requested feature file', () => {
 	const first = reportResult('a.spec.ts', 'passed');
 	const second = reportResult('b.spec.ts', 'failed');
-	const run = {
-		results: [first, second, reportResult('a.spec.ts', 'skipped')],
-	};
+	const run = { results: [first, second, reportResult('a.spec.ts', 'skipped')] };
 	assert.deepEqual(resultsForFile(run, 'a.spec.ts'), [first, run.results[2]]);
 	assert.deepEqual(resultsForFile(run, 'missing.spec.ts'), []);
 });

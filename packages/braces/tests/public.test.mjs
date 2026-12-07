@@ -17,24 +17,17 @@ TESTS
 //////////////////////////////////////////////////*/
 
 // @terra-test-id braces.api.main-default
-test("braces compiles alternatives through its utility functions", () => {
-  assert.deepEqual(braces("{a,b}"), ["(a|b)"]);
+test('braces compiles alternatives through its utility functions', () => {
+	assert.deepEqual(braces('{a,b}'), ['(a|b)']);
 });
 
-test("braces expands numeric ranges and enforces the configured limit", () => {
-  assert.deepEqual(braces("{1..3}", { expand: true }), ["1", "2", "3"]);
-  assert.throws(
-    () => braces("{1..3}", { expand: true, rangeLimit: 2 }),
-    RangeError,
-  );
+test('braces expands numeric ranges and enforces the configured limit', () => {
+	assert.deepEqual(braces('{1..3}', { expand: true }), ['1', '2', '3']);
+	assert.throws(() => braces('{1..3}', { expand: true, rangeLimit: 2 }), RangeError);
 });
 
-test("braces preserves nested alternatives", () => {
-  assert.deepEqual(braces("a/{b,{1..2}}", { expand: true }), [
-    "a/b",
-    "a/1",
-    "a/2",
-  ]);
+test('braces preserves nested alternatives', () => {
+	assert.deepEqual(braces('a/{b,{1..2}}', { expand: true }), ['a/b', 'a/1', 'a/2']);
 });
 
 // @terra-test-id braces.expand.nested-prefixes

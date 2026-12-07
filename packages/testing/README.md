@@ -95,28 +95,28 @@ The coverage validator is implemented in this Standards worktree but is not in t
 
 ```json
 {
-  "version": 1,
-  "sources": ["src/**/*.ts"],
-  "items": [
-    {
-      "id": "accounts.create",
-      "source": "src/accounts.ts",
-      "kind": "behavior",
-      "tests": [
-        {
-          "id": "accounts.create.invalid-input",
-          "file": "tests/accounts.test.ts"
-        }
-      ]
-    },
-    {
-      "id": "accounts.id-type",
-      "source": "src/accounts.ts",
-      "kind": "excluded",
-      "category": "type-only",
-      "reason": "Compile-time alias with no runtime behavior."
-    }
-  ]
+	"version": 1,
+	"sources": ["src/**/*.ts"],
+	"items": [
+		{
+			"id": "accounts.create",
+			"source": "src/accounts.ts",
+			"kind": "behavior",
+			"tests": [
+				{
+					"id": "accounts.create.invalid-input",
+					"file": "tests/accounts.test.ts"
+				}
+			]
+		},
+		{
+			"id": "accounts.id-type",
+			"source": "src/accounts.ts",
+			"kind": "excluded",
+			"category": "type-only",
+			"reason": "Compile-time alias with no runtime behavior."
+		}
+	]
 }
 ```
 

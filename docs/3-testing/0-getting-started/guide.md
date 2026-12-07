@@ -11,14 +11,14 @@ A test system has four separate maps: **what behavior exists**, **where its proo
 
 Choose the least expensive proof that can observe the contract. Add another level only when it checks a distinct boundary.
 
-| Level                | Proves                                                                         | Typical location                      | Example                                                        |
-| -------------------- | ------------------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------- |
-| Contract / inventory | Exports, ownership, route maps, manifests, migration invariants                | `tests/<domain>/`                     | The manifest owns every discovered test exactly once           |
-| Unit                 | A deterministic function's input/output, boundaries, and errors                | Owning domain beside related behavior | Stimulus map label and fallback behavior                       |
-| Integration          | Persistence, authorization, adapters, transactions, module seams               | Owning domain with isolated fixtures  | Invitation mutation leaves no partial record on invalid input  |
-| Browser              | A user can navigate, operate accessible controls, and observe rendered results | Owning product domain                 | Staff can edit stimulus and see the saved state                |
-| Responsive / visual  | Geometry, wrapping, overflow, placement, focus, and breakpoint transitions     | Same browser domain and test identity | The stimulus panel remains usable at its declared narrow width |
-| Deployed             | Hosting, external service wiring, production redirects and configuration       | Owning app's opt-in or release suite  | A deployed route reaches the configured Sanity dataset         |
+| Level | Proves | Typical location | Example |
+| --- | --- | --- | --- |
+| Contract / inventory | Exports, ownership, route maps, manifests, migration invariants | `tests/<domain>/` | The manifest owns every discovered test exactly once |
+| Unit | A deterministic function's input/output, boundaries, and errors | Owning domain beside related behavior | Stimulus map label and fallback behavior |
+| Integration | Persistence, authorization, adapters, transactions, module seams | Owning domain with isolated fixtures | Invitation mutation leaves no partial record on invalid input |
+| Browser | A user can navigate, operate accessible controls, and observe rendered results | Owning product domain | Staff can edit stimulus and see the saved state |
+| Responsive / visual | Geometry, wrapping, overflow, placement, focus, and breakpoint transitions | Same browser domain and test identity | The stimulus panel remains usable at its declared narrow width |
+| Deployed | Hosting, external service wiring, production redirects and configuration | Owning app's opt-in or release suite | A deployed route reaches the configured Sanity dataset |
 
 A browser screenshot is evidence of pixels; a Playwright assertion is evidence of behavior. A successful source check is evidence of a source contract; it is not runtime proof. Unit plus browser coverage is often appropriate for a renderer: one test checks transformation logic, another reaches and asserts the actual output.
 
