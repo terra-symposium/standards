@@ -130,6 +130,8 @@ Include data-only and public re-export modules in `sources` when auditing whethe
 
 For a concrete mapping, `config/test-coverage.json` links Hygiene's formatter entry point and its generated-file filter, configuration search, and rollback callbacks to the direct assertions in `tests/capabilities/formatting/run-formatting.test.mjs` and `tests/runner/runner.test.mjs`. Callback declarations are independently inventoried; map each to the case that exercises its observable result instead of grouping every declaration under the exported function's row.
 
+Put a `@terra-test-source` marker before a function's TSDoc block. A marker between the TSDoc and declaration detaches the documentation under the repository's source checks.
+
 ## Validation
 
 ### Checks
