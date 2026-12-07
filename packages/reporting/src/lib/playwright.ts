@@ -829,9 +829,7 @@ export default class ProgressReporter {
 		const expectedCaptureGroups = new Map<string, Set<string>>();
 		for (const [index, stored] of storedCaptures.entries()) {
 			const screenshot = materialize(stored.screenshotData, `capture-${index}.png`);
-			const metadata = Object.fromEntries(
-				Object.entries(stored).filter(([key]) => key !== 'screenshotData'),
-			) as Omit<typeof stored, 'screenshotData'>;
+			const metadata = Object.fromEntries(Object.entries(stored).filter(([key]) => key !== 'screenshotData')) as Omit<typeof stored, 'screenshotData'>;
 			persistScreenshotCapture(captureDir, { ...metadata, screenshot, runId: canonicalRunId });
 			const captureGroup = stored.group.slice(0, stored.group.lastIndexOf('\u0000'));
 			const viewports = expectedCaptureGroups.get(captureGroup) || new Set<string>();

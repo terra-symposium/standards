@@ -1,3 +1,13 @@
+/**
+ * packages/testing/tests/cli.test.mjs
+ * Verifies CLI validation, suite selection, and failure handling.
+ */
+
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,6 +18,11 @@ import test from 'node:test';
 
 const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
+/**
+ * Creates a minimal workspace containing one owned test file.
+ *
+ * @return The temporary repository root.
+ */
 const fixture = () => {
 	const root = mkdtempSync(join(tmpdir(), 'terra-testing-cli-'));
 	mkdirSync(join(root, 'tests'), { recursive: true });
