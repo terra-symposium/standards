@@ -15,6 +15,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('recognizes Standards from its manifest in a uniquely named worktree', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-worktree-'));
 	try {

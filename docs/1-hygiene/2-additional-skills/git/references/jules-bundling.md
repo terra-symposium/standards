@@ -1,6 +1,6 @@
 ---
-title: "Jules PR Bundling"
-description: "Use this skill when consolidating Jules-created pull requests."
+title: 'Jules PR Bundling'
+description: 'Use this skill when consolidating Jules-created pull requests.'
 ---
 
 Use this skill when consolidating Jules-created pull requests. Keep every distinct change and actionable review comment accounted for while reducing the number of PRs.

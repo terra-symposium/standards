@@ -18,14 +18,19 @@ import { readFileSync } from 'node:fs';
 import type { QualityCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * An unresolved local import specifier and the file that contains it.
+ */
+export type ImportFail = { importer: string; specifier: string };
+
+/*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
 const MODULE_EXTS = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.astro', '.mdx', '.json', '.css', '.scss', '.svg', '.png', '.jpg', '.jpeg', '.webp'];
-/**
- * An unresolved local import specifier and the file that contains it.
- */
-export type ImportFailure = { importer: string; specifier: string };
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -123,8 +128,8 @@ function specifiers(fileName: string): string[] {
  *
  * @return Internal import failures whose specifiers could not be resolved.
  */
-export function checkImports(cfg: QualityCfg): ImportFailure[] {
-	const failures: ImportFailure[] = [];
+export function checkImports(cfg: QualityCfg): ImportFail[] {
+	const fails: ImportFail[] = [];
 	const opts: ts.CompilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
 	if (cfg.tsconfig) {
 		const tsconfigPath = resolve(cfg.root, cfg.tsconfig);
@@ -139,8 +144,8 @@ export function checkImports(cfg: QualityCfg): ImportFailure[] {
 			if (cfg.externalPrefixes?.some(p => s.startsWith(p))) continue;
 			if (s.startsWith('.') && extname(s) && !MODULE_EXTS.includes(extname(s))) continue;
 			if (!(s.startsWith('.') || Object.keys(cfg.aliases ?? {}).some(p => s.startsWith(p)) ? resImport(s, importer, cfg) : resPackageImport(s, importer, opts)))
-				failures.push({ importer: displayPath(cfg, importer), specifier: s });
+				fails.push({ importer: displayPath(cfg, importer), specifier: s });
 		}
 	}
-	return failures;
+	return fails;
 }

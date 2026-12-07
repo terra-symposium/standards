@@ -23,6 +23,7 @@ test('portOwners rejects non-integer and out-of-range ports before invoking lsof
 	assert.deepEqual(portOwners(-1), []);
 	assert.deepEqual(portOwners(65_536), []);
 });
+
 test('acquirePort terminates an existing listener and releases the port', async () => {
 	const reservation = net.createServer();
 	await new Promise((res, reject) => reservation.listen(0, '127.0.0.1', res).once('error', reject));

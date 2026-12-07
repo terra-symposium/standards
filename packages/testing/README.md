@@ -1,6 +1,7 @@
 # Testing
 
 ## Overview
+
 Testing helps teams run a repository’s checks in a predictable order.
 
 The `test-runner` runner executes Standards shared checks and the suites declared in a repository test plan. It checks that each test file has one owning suite and rejects duplicate suite commands.
@@ -12,7 +13,9 @@ The `test-runner` runner executes Standards shared checks and the suites declare
 - **Limitations:** Consumers provide the commands, tools, and test services.
 
 ## Configuration
+
 ### Installation
+
 Node.js `>=20`. The runner invokes the tools named in the consumer's manifest; install them in that repository.
 
 ```sh
@@ -36,6 +39,7 @@ Create `config/tests.json`:
 ```
 
 ### Usage
+
 Run the plan from the consuming repository root:
 
 ```sh
@@ -56,6 +60,7 @@ Each suite declares one command and an `owns` list of repository-relative test g
 - `docs/`: project documentation.
 
 ### Checks
+
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
 | `pnpm run hygiene:all` | Full configured Hygiene scope |
@@ -65,6 +70,7 @@ Each suite declares one command and an `owns` list of repository-relative test g
 Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 ### Contributing
+
 `src/` owns the CLI and public API. `action.yml` exposes the GitHub Action. Standards is the source of truth; update the public Action mirror when publishing an implementation change.
 
 Keep the manifest as the single suite inventory. When reorganizing tests, account for moved, merged, or retired assertions and update the guide. Add a Changeset for a published behavior change.
@@ -72,7 +78,9 @@ Keep the manifest as the single suite inventory. When reorganizing tests, accoun
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
 ### Documentation
+
 Keep usage guidance aligned with package behavior and the public Action contract. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences. Publish package changes through the Standards Changesets workflow.
 
 ## License
+
 Apache-2.0. See the repository [LICENSE](../../LICENSE).

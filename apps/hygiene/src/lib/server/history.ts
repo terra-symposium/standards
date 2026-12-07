@@ -14,18 +14,18 @@ import { parseJUnit, parseQualityReport } from './metrics.js';
 import type { QualityCounts, TestCounts } from './metrics.js';
 
 /*//////////////////////////////////////////////////
-REGEX
+TYPES
 //////////////////////////////////////////////////*/
 
-const S_S_REGEX = /^[^/\s]+\/[^/\s]+$/;
 /**
  * Per-commit history data retained for a repository branch.
  */
-type HistoryCommit = { sha: string; authorDate: string; additions: number; deletions: number; sourceLines: number };
+type HistCommit = { sha: string; authorDate: string; additions: number; deletions: number; sourceLines: number };
+
 /**
  * Validated snapshot or delta containing the commits through a branch head.
  */
-export type HistoryReport = {
+export type HistReport = {
 	schemaVersion: 1;
 	mode: 'snapshot' | 'delta';
 	repository: string;
@@ -33,8 +33,9 @@ export type HistoryReport = {
 	headSha: string;
 	baseSha: string | null;
 	generatedAt: string;
-	commits: HistoryCommit[];
+	commits: HistCommit[];
 };
+
 /**
  * Normalized build report containing summary counts and optional validated history.
  */
@@ -47,8 +48,14 @@ export type BuildReport = {
 	conclusion: 'success' | 'failure';
 	tests: TestCounts | null;
 	quality: QualityCounts | null;
-	history: HistoryReport | null;
+	history: HistReport | null;
 };
+
+/*//////////////////////////////////////////////////
+REGEX
+//////////////////////////////////////////////////*/
+
+const S_S_REGEX = /^[^/\s]+\/[^/\s]+$/;
 const COMMIT_SHA = /^[a-f\d]{40}$/i;
 const BRANCH_NAME = /^[A-Za-z0-9._/-]{1,100}$/;
 
@@ -65,7 +72,7 @@ HELPERS
  *
  * @throws {Error} If the schema, metadata, or any commit entry is invalid or inconsistent.
  */
-export function parseHistoryReport(input: unknown): HistoryReport {
+export function parseHistReport(input: unknown): HistReport {
 	if (!input || typeof input !== 'object') throw new Error('Invalid history report');
 	const report = input as Record<string, unknown>;
 	if (report.schemaVersion !== 1) throw new Error('Unsupported history report schema');
@@ -79,7 +86,7 @@ export function parseHistoryReport(input: unknown): HistoryReport {
 	if (typeof report.generatedAt !== 'string' || !Number.isFinite(Date.parse(report.generatedAt))) throw new Error('Invalid history report timestamp');
 	if (!Array.isArray(report.commits)) throw new Error('Invalid history report commits');
 	const seen = new Set<string>();
-	const commits = report.commits.map((v): HistoryCommit => {
+	const commits = report.commits.map((v): HistCommit => {
 		if (!v || typeof v !== 'object') throw new Error('Invalid history report commit');
 		const commit = v as Record<string, unknown>;
 		if (typeof commit.sha !== 'string' || !COMMIT_SHA.test(commit.sha) || seen.has(commit.sha)) throw new Error('Invalid or duplicate history commit SHA');
@@ -126,8 +133,8 @@ export function parseBuildReport(input: unknown): BuildReport {
 	const junitXml = report.junitXml == null ? null : report.junitXml;
 	if (junitXml !== null && (typeof junitXml !== 'string' || Buffer.byteLength(junitXml, 'utf8') > 5_000_000)) throw new Error('Invalid JUnit report');
 	const normCounts = { tests: junitXml === null ? null : parseJUnit(junitXml), quality: report.quality == null ? null : parseQualityReport(report.quality) };
-	const history = report.history == null ? null : parseHistoryReport(report.history);
-	if (history && (history.repository.toLowerCase() !== report.repository.toLowerCase() || history.branch !== report.branch || history.headSha !== report.headSha))
+	const hist = report.history == null ? null : parseHistReport(report.history);
+	if (hist && (hist.repository.toLowerCase() !== report.repository.toLowerCase() || hist.branch !== report.branch || hist.headSha !== report.headSha))
 		throw new Error('Build history report does not match repository, branch, or head');
 	return {
 		schemaVersion: 1,
@@ -138,7 +145,7 @@ export function parseBuildReport(input: unknown): BuildReport {
 		conclusion: report.conclusion,
 		tests: normCounts.tests,
 		quality: normCounts.quality,
-		history,
+		history: hist,
 	};
 }
 
@@ -151,6 +158,6 @@ export function parseBuildReport(input: unknown): BuildReport {
  *
  * @returns Whether the report belongs to that repository and targets an enabled branch.
  */
-export function reportTgtsTrackedBranch(report: HistoryReport, repo: string, enabledBranches: readonly string[]): boolean {
+export function reportTgtsTrackedBranch(report: HistReport, repo: string, enabledBranches: readonly string[]): boolean {
 	return report.repository.toLowerCase() === repo.toLowerCase() && enabledBranches.includes(report.branch);
 }

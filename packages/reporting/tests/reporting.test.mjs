@@ -248,6 +248,7 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	if (orig === undefined) delete process.env.PW_VIEWPORTS;
 	else process.env.PW_VIEWPORTS = orig;
 });
+
 test('collects only declared viewport scenarios and passes custom dimensions to reporting', () => {
 	const viewportCatalog = { compact: { width: 767, height: 900 }, expanded: { width: 768, height: 900 } };
 	const cfg = withResponsivePlaywright({ projects: [{ name: 'dashboard', testMatch: '**/dashboard.spec.ts' }] }, { viewportPolicy: 'declared', viewportCatalog, loadTesting: { enabled: false } });

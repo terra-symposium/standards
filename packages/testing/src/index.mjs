@@ -95,7 +95,7 @@ function globRegex(pattern) {
  *
  * @return {'passed'|'failed'|'skipped'} Whether the shared check passed or could run.
  */
-function runLinearHistory(root) {
+function runLinearHist(root) {
 	const eventPath = process.env.GITHUB_EVENT_PATH;
 	const eventName = process.env.GITHUB_EVENT_NAME;
 	if (!eventPath || !existsSync(eventPath)) {
@@ -252,22 +252,22 @@ export function validTestPlan(val, root) {
  *
  * @param {string} root - Absolute repository root.
  * @param {string} [manifest] - Repository-relative test manifest path.
- * @param {string[]} [requested] - Optional suite names to run from the manifest.
+ * @param {string[]} [req] - Optional suite names to run from the manifest.
  * @param {boolean} [sharedOnly] - Run only shared checks without custom suites.
  *
  * @return {{passed: number, failed: number, selected: string[]}}
  */
-export function runTestPlan({ root, manifest, suites: requested = [], sharedOnly = false }) {
+export function runTestPlan({ root, manifest, suites: req = [], sharedOnly = false }) {
 	const absoluteRoot = resolve(root);
 	const allSuites = /** @type {Array<{name: string, command: string, args?: string[], cwd?: string}>} */ ((sharedOnly ? emptyTestPlan : readTestPlan(absoluteRoot, manifest)).suites);
-	const selected = sharedOnly ? [] : requested.length ? allSuites.filter(s => requested.includes(s.name)) : allSuites;
+	const selected = sharedOnly ? [] : req.length ? allSuites.filter(s => req.includes(s.name)) : allSuites;
 	const known = new Set(allSuites.map(s => s.name));
-	const unknown = requested.filter(n => !known.has(n));
+	const unknown = req.filter(n => !known.has(n));
 	if (unknown.length) throw new Error(`Unknown test suite${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}`);
 	let passed = 0;
 	let failed = 0;
 	let skipped = 0;
-	const sharedStatus = runLinearHistory(absoluteRoot);
+	const sharedStatus = runLinearHist(absoluteRoot);
 	if (sharedStatus === 'passed') passed++;
 	else if (sharedStatus === 'failed') failed++;
 	else skipped++;

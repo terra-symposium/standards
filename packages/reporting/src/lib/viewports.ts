@@ -17,6 +17,71 @@ import type { LoadTestingCfg } from './core.js';
 import type { PlaywrightTestConfig } from '@playwright/test';
 
 /*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * A named viewport catalog supplied by an application or test suite.
+ */
+export type ViewportCatalog = Readonly<Record<string, { height: number; width: number }>>;
+
+/**
+ * Names available in the default viewport catalog.
+ */
+export type VisualViewportName = keyof typeof VISUAL_VIEWPORTS;
+
+/**
+ * A resolved viewport with the name retained for project and artifact labels.
+ */
+export type VisualViewport = { name: string; height: number; width: number };
+
+/**
+ * Options for the shared responsive Playwright configuration helper.
+ */
+export type ResponsivePlaywrightOpts = {
+	/**
+	 * Run scenarios only in projects named by native @viewport:<name> tags.
+	 */
+	viewportPolicy?: 'all' | 'declared';
+	/**
+	 * Viewports available to this suite; defaults to the shared catalog.
+	 */
+	viewportCatalog?: ViewportCatalog;
+	/**
+	 * Project names that represent manual, single-run browser captures.
+	 */
+	singleRunProjects?: readonly string[];
+	/**
+	 * Disposable Playwright output directory, separate from timestamped reports.
+	 */
+	outputDir?: string;
+	/**
+	 * Parent directory for timestamped reports and their shared images folder.
+	 */
+	outputRoot?: string;
+	/**
+	 * Persistent directory used to accumulate screenshot and metadata pairs across runs.
+	 */
+	screenshotsDirectory?: string;
+	/**
+	 * Optional structured results file to add to the workbook exactly once.
+	 */
+	supplementalResultsFile?: string;
+	/**
+	 * Optional path to the repository's quality.json; defaults to the current directory.
+	 */
+	qualityConfigFile?: string;
+	/**
+	 * Explicit timing settings that override matching quality.json values.
+	 */
+	loadTesting?: LoadTestingCfg;
+	/**
+	 * Write the shared PowerPoint from keyed screenshots only, with no text slides.
+	 */
+	screenshotOnlySlideshow?: boolean;
+};
+
+/*//////////////////////////////////////////////////
 REGEX
 //////////////////////////////////////////////////*/
 
@@ -38,25 +103,6 @@ export const VISUAL_VIEWPORTS = {
 	xl: { height: 720, width: 1280 },
 	'2xl': { height: 864, width: 1536 },
 } as const;
-
-/*//////////////////////////////////////////////////
-TYPES
-//////////////////////////////////////////////////*/
-
-/**
- * A named viewport catalog supplied by an application or test suite.
- */
-export type ViewportCatalog = Readonly<Record<string, { height: number; width: number }>>;
-
-/**
- * Names available in the default viewport catalog.
- */
-export type VisualViewportName = keyof typeof VISUAL_VIEWPORTS;
-
-/**
- * A resolved viewport with the name retained for project and artifact labels.
- */
-export type VisualViewport = { name: string; height: number; width: number };
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -142,52 +188,6 @@ export const baseVisualProjectName = (projectName: string, catalog: ViewportCata
 export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
 	const size = catalog[viewport] || catalog.xl || VISUAL_VIEWPORTS.xl;
 	return `${size.width}×${size.height}`;
-};
-
-/**
- * Options for the shared responsive Playwright configuration helper.
- */
-export type ResponsivePlaywrightOpts = {
-	/**
-	 * Run scenarios only in projects named by native @viewport:<name> tags.
-	 */
-	viewportPolicy?: 'all' | 'declared';
-	/**
-	 * Viewports available to this suite; defaults to the shared catalog.
-	 */
-	viewportCatalog?: ViewportCatalog;
-	/**
-	 * Project names that represent manual, single-run browser captures.
-	 */
-	singleRunProjects?: readonly string[];
-	/**
-	 * Disposable Playwright output directory, separate from timestamped reports.
-	 */
-	outputDir?: string;
-	/**
-	 * Parent directory for timestamped reports and their shared images folder.
-	 */
-	outputRoot?: string;
-	/**
-	 * Persistent directory used to accumulate screenshot and metadata pairs across runs.
-	 */
-	screenshotsDirectory?: string;
-	/**
-	 * Optional structured results file to add to the workbook exactly once.
-	 */
-	supplementalResultsFile?: string;
-	/**
-	 * Optional path to the repository's quality.json; defaults to the current directory.
-	 */
-	qualityConfigFile?: string;
-	/**
-	 * Explicit timing settings that override matching quality.json values.
-	 */
-	loadTesting?: LoadTestingCfg;
-	/**
-	 * Write the shared PowerPoint from keyed screenshots only, with no text slides.
-	 */
-	screenshotOnlySlideshow?: boolean;
 };
 
 /**

@@ -28,6 +28,11 @@ const repo = 'acme/project';
  * @return GitHub REST API path for the test repository and endpoint.
  */
 const apiPath = endpoint => `repos/acme/project${endpoint ? `/${endpoint}` : ''}`;
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('GitHub report classifies open issues and security alerts without exposing secret values', () => {
 	// hygiene-ignore single-use -- Keep the GitHub API call inventory for the report-request assertion.
 	const calls = new Map([
@@ -133,6 +138,7 @@ test('GitHub report classifies open issues and security alerts without exposing 
 	assert.match(result.findings.find(f => f.category === 'malware').agentInstructions, /Remove the affected package/);
 	assert.match(result.findings.find(f => f.category === 'secret-scanning').agentInstructions, /Never read, copy, print/);
 });
+
 test('GitHub report keeps unavailable alert counts unknown instead of reporting zero', () => {
 	// hygiene-ignore single-use -- Keep the fake GitHub API function identity stable across report requests.
 	const api = path => {
@@ -151,6 +157,7 @@ test('GitHub report keeps unavailable alert counts unknown instead of reporting 
 	assert.equal(result.features.dependencyGraph, 'enabled');
 	assert.equal(result.features.groupedUpdates, 'unknown');
 });
+
 test('github CLI writes the analytics stage and agent instructions to the quality JSON report', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-github-'));
 	const bin = join(root, 'bin');

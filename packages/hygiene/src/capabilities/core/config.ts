@@ -89,6 +89,7 @@ export function capabilityCheckEnabled(
 		| 'regex-dedup'
 		| 'ui-patterns'
 		| 'ui-recommendations'
+		| 'mapped-form-fields'
 		| 'error-boundaries'
 		| 'github',
 ): boolean {

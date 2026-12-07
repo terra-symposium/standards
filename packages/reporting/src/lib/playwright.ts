@@ -29,17 +29,6 @@ import type { ScreenshotCapture } from './slideshow.js';
 import type { ViewportCatalog } from './viewports.js';
 
 /*//////////////////////////////////////////////////
-REGEX
-//////////////////////////////////////////////////*/
-
-/**
- * Creates a fresh matcher for characters that cannot appear in artifact names.
- *
- * @return Global matcher for characters outside the test-id filename alphabet.
- */
-const A_Z0_9_GI_REGEX = () => /[^a-z0-9_-]/gi;
-
-/*//////////////////////////////////////////////////
 TYPES
 //////////////////////////////////////////////////*/
 
@@ -47,46 +36,6 @@ TYPES
  * Browser diagnostic captured by the reusable page fixture.
  */
 export type BrowserDiagnostic = { level: string; message: string; url?: string };
-
-/*//////////////////////////////////////////////////
-FIXTURES
-//////////////////////////////////////////////////*/
-
-/**
- * Playwright fixture that records browser console, page, and request failures.
- */
-export const diagnosticsTest = base.extend({
-	page: async ({ page: p, context: c }, u, i): Promise<void> => {
-		const diagnostics: BrowserDiagnostic[] = [];
-		/**
-		 * Attaches console, page-error, and failed-request listeners to a page.
-		 *
-		 * @param tgt Page whose browser events should be collected for this test.
-		 */
-		const observe = (tgt: typeof p): void => {
-			tgt.on('console', m => {
-				if (!['error', 'warning'].includes(m.type())) return;
-				diagnostics.push({ level: m.type(), message: m.text(), url: tgt.url() });
-			});
-			tgt.on('pageerror', e => diagnostics.push({ level: 'pageerror', message: e.message, url: tgt.url() }));
-			tgt.on('requestfailed', r => diagnostics.push({ level: 'requestfailed', message: `${r.method()} ${r.url()} ${r.failure()?.errorText || 'Request failed.'}`, url: r.url() }));
-		};
-		observe(p);
-		c.on('page', observe);
-		try {
-			await u(p);
-		} finally {
-			c.off('page', observe);
-			if (diagnostics.length) {
-				try {
-					await i.attach('browser-diagnostics', { body: Buffer.from(JSON.stringify(diagnostics)), contentType: 'application/json' });
-				} catch {
-					// Preserve the test result if Playwright has already closed its attachment store.
-				}
-			}
-		}
-	},
-});
 
 /**
  * Test-local load helpers exposed by the reusable load fixture.
@@ -101,75 +50,6 @@ export type LoadTestController = {
 	 */
 	measure: <T>(name: string, op: () => T | Promise<T>, budget?: LoadBudgetOverride) => Promise<T>;
 };
-
-/**
- * Playwright fixture that records navigations and named operation timings.
- * Import as `test` in suites that need page and operation-level measurements.
- */
-export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
-	load: [
-		async ({ page, context: ctx }, use, info): Promise<void> => {
-			const cfgdEnabled = (info.config as unknown as { metadata?: Record<string, unknown> }).metadata?.terraLoadTestingEnabled;
-			const enabled = typeof cfgdEnabled === 'boolean' ? cfgdEnabled : readLoadTestingCfg().enabled;
-			const measurements: LoadMeasurementInput[] = [];
-			const pending: Promise<void>[] = [];
-			let testBudget: LoadBudgetOverride | undefined;
-			/**
-			 * Records navigation timing for a page when its load event fires.
-			 *
-			 * @param tgt Page whose navigation entries should be measured.
-			 */
-			const observe = (tgt: typeof page): void => {
-				tgt.on('load', () => {
-					if (!enabled || tgt.url() === 'about:blank') return;
-					pending.push(
-						tgt
-							.evaluate(() => {
-								const entry = performance.getEntries().find(i => String(i.entryType) === 'navigation') as PerformanceNavigationTiming | undefined;
-								return entry ? { durationMs: entry.duration, pathname: location.pathname } : undefined;
-							})
-							.then(navigation => {
-								if (!navigation || navigation.durationMs <= 0) return;
-								measurements.push({ name: `page load: ${navigation.pathname || '/'}`, kind: 'page', durationMs: navigation.durationMs });
-							})
-							.catch(() => undefined),
-					);
-				});
-			};
-			observe(page);
-			ctx.on('page', observe);
-			try {
-				await use({
-					setTestBudget: budget => {
-						testBudget = validLoadBudgetOverride(budget);
-					},
-					measure: async <T>(name: string, op: () => T | Promise<T>, budget?: LoadBudgetOverride): Promise<T> => {
-						if (!enabled) return op();
-						return timeLoadOp(
-							name,
-							op,
-							measurement => {
-								measurements.push(measurement);
-							},
-							budget,
-						);
-					},
-				});
-			} finally {
-				ctx.off('page', observe);
-				await Promise.all(pending);
-				if (enabled && (measurements.length || testBudget)) {
-					try {
-						await info.attach('load-testing', { body: Buffer.from(JSON.stringify({ measurements, testBudget })), contentType: 'application/json' });
-					} catch {
-						// Preserve the test result if Playwright has already closed its attachment store.
-					}
-				}
-			}
-		},
-		{ auto: true },
-	],
-});
 
 /**
  * Screenshot settings accepted by the reusable visual-capture fixture.
@@ -194,6 +74,174 @@ export type VisualCaptureController = {
 	 */
 	capture: (key: string, opts?: VisualCaptureOpts) => Promise<void>;
 };
+
+/**
+ * Application-specific paths and catalog settings for the shared reporter.
+ */
+export type ReportingOpts = {
+	featureFiles?: readonly string[];
+	projects?: readonly ProjectDefinition[];
+	viewportCatalog?: ViewportCatalog;
+	outputRoot?: string;
+	/**
+	 * Folder for durable screenshot captures shared across partial and repeated test runs.
+	 */
+	screenshotsDirectory?: string;
+	reportFile?: string;
+	slideshowFile?: string;
+	supplementalResultsFile?: string;
+	qualityConfigFile?: string;
+	loadTesting?: LoadTestingCfg;
+	/**
+	 * Write report.pptx using only keyed screenshots, with no text or diagnostic slides.
+	 */
+	screenshotOnlySlideshow?: boolean;
+};
+
+/**
+ * Describes one Playwright attachment supplied to the shared reporter.
+ */
+type ReporterAttch = { body?: Buffer; contentType?: string; name?: string; path?: string };
+
+/**
+ * Expected test identity paired with the viewports discovered across one logical run.
+ */
+type ExpectedScreenshotGroup = { group: string; viewports: string[] };
+
+/**
+ * Latest reporter collection state persisted beside accumulated screenshots.
+ */
+type ScreenshotRun = {
+	runId: string;
+	startedAt: string;
+	expectedTestCount: number;
+	completedTestCount: number;
+	expectedTestIds?: string[];
+	completedTestIds?: string[];
+	expectedCaptureGroups?: ExpectedScreenshotGroup[];
+	finishedAt?: string;
+	collectionFinished: boolean;
+};
+
+/*//////////////////////////////////////////////////
+REGEX
+//////////////////////////////////////////////////*/
+
+/**
+ * Creates a fresh matcher for characters that cannot appear in artifact names.
+ *
+ * @return Global matcher for characters outside the test-id filename alphabet.
+ */
+const A_Z0_9_GI_REGEX = () => /[^a-z0-9_-]/gi;
+
+/*//////////////////////////////////////////////////
+FIXTURES
+//////////////////////////////////////////////////*/
+
+/**
+ * Playwright fixture that records browser console, page, and request failures.
+ */
+export const diagnosticsTest = base.extend({
+	page: async ({ page: p, context: c }, u, i): Promise<void> => {
+		const diagnostics: BrowserDiagnostic[] = [];
+		/**
+		 * Attaches console, page-error, and failed-request listeners to a page.
+		 *
+		 * @param tgt Page whose browser events should be collected for this test.
+		 */
+		const obs = (tgt: typeof p): void => {
+			tgt.on('console', m => {
+				if (!['error', 'warning'].includes(m.type())) return;
+				diagnostics.push({ level: m.type(), message: m.text(), url: tgt.url() });
+			});
+			tgt.on('pageerror', e => diagnostics.push({ level: 'pageerror', message: e.message, url: tgt.url() }));
+			tgt.on('requestfailed', r => diagnostics.push({ level: 'requestfailed', message: `${r.method()} ${r.url()} ${r.failure()?.errorText || 'Request failed.'}`, url: r.url() }));
+		};
+		obs(p);
+		c.on('page', obs);
+		try {
+			await u(p);
+		} finally {
+			c.off('page', obs);
+			if (diagnostics.length) {
+				try {
+					await i.attach('browser-diagnostics', { body: Buffer.from(JSON.stringify(diagnostics)), contentType: 'application/json' });
+				} catch {
+					// Preserve the test result if Playwright has already closed its attachment store.
+				}
+			}
+		}
+	},
+});
+
+/**
+ * Playwright fixture that records navigations and named operation timings.
+ * Import as `test` in suites that need page and operation-level measurements.
+ */
+export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
+	load: [
+		async ({ page, context: ctx }, use, info): Promise<void> => {
+			const cfgdEnabled = (info.config as unknown as { metadata?: Record<string, unknown> }).metadata?.terraLoadTestingEnabled;
+			const enabled = typeof cfgdEnabled === 'boolean' ? cfgdEnabled : readLoadTestingCfg().enabled;
+			const measurements: LoadMeasurementInput[] = [];
+			const pending: Promise<void>[] = [];
+			let testBudget: LoadBudgetOverride | undefined;
+			/**
+			 * Records navigation timing for a page when its load event fires.
+			 *
+			 * @param tgt Page whose navigation entries should be measured.
+			 */
+			const obs = (tgt: typeof page): void => {
+				tgt.on('load', () => {
+					if (!enabled || tgt.url() === 'about:blank') return;
+					pending.push(
+						tgt
+							.evaluate(() => {
+								const entry = performance.getEntries().find(i => String(i.entryType) === 'navigation') as PerformanceNavigationTiming | undefined;
+								return entry ? { durationMs: entry.duration, pathname: location.pathname } : undefined;
+							})
+							.then(navigation => {
+								if (!navigation || navigation.durationMs <= 0) return;
+								measurements.push({ name: `page load: ${navigation.pathname || '/'}`, kind: 'page', durationMs: navigation.durationMs });
+							})
+							.catch(() => undefined),
+					);
+				});
+			};
+			obs(page);
+			ctx.on('page', obs);
+			try {
+				await use({
+					setTestBudget: budget => {
+						testBudget = validLoadBudgetOverride(budget);
+					},
+					measure: async <T>(name: string, op: () => T | Promise<T>, budget?: LoadBudgetOverride): Promise<T> => {
+						if (!enabled) return op();
+						return timeLoadOp(
+							name,
+							op,
+							measurement => {
+								measurements.push(measurement);
+							},
+							budget,
+						);
+					},
+				});
+			} finally {
+				ctx.off('page', obs);
+				await Promise.all(pending);
+				if (enabled && (measurements.length || testBudget)) {
+					try {
+						await info.attach('load-testing', { body: Buffer.from(JSON.stringify({ measurements, testBudget })), contentType: 'application/json' });
+					} catch {
+						// Preserve the test result if Playwright has already closed its attachment store.
+					}
+				}
+			}
+		},
+		{ auto: true },
+	],
+});
 
 /**
  * Playwright fixture for collecting any number of named screenshots from a test.
@@ -234,34 +282,6 @@ export const visualTest = loadTest.extend<{ visuals: VisualCaptureController }>(
 		}
 	},
 });
-
-/**
- * Application-specific paths and catalog settings for the shared reporter.
- */
-export type ReportingOpts = {
-	featureFiles?: readonly string[];
-	projects?: readonly ProjectDefinition[];
-	viewportCatalog?: ViewportCatalog;
-	outputRoot?: string;
-	/**
-	 * Folder for durable screenshot captures shared across partial and repeated test runs.
-	 */
-	screenshotsDirectory?: string;
-	reportFile?: string;
-	slideshowFile?: string;
-	supplementalResultsFile?: string;
-	qualityConfigFile?: string;
-	loadTesting?: LoadTestingCfg;
-	/**
-	 * Write report.pptx using only keyed screenshots, with no text or diagnostic slides.
-	 */
-	screenshotOnlySlideshow?: boolean;
-};
-
-/**
- * Describes one Playwright attachment supplied to the shared reporter.
- */
-type ReporterAttch = { body?: Buffer; contentType?: string; name?: string; path?: string };
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -389,24 +409,6 @@ const hasVisualContent = async (file: string): Promise<boolean> => {
 	return channels.slice(0, 3).some(c => c.stdev > 0);
 };
 const screenshotRunFile = '.terra-playwright-run.json';
-/**
- * Expected test identity paired with the viewports discovered across one logical run.
- */
-type ExpectedScreenshotGroup = { group: string; viewports: string[] };
-/**
- * Latest reporter collection state persisted beside accumulated screenshots.
- */
-type ScreenshotRun = {
-	runId: string;
-	startedAt: string;
-	expectedTestCount: number;
-	completedTestCount: number;
-	expectedTestIds?: string[];
-	completedTestIds?: string[];
-	expectedCaptureGroups?: ExpectedScreenshotGroup[];
-	finishedAt?: string;
-	collectionFinished: boolean;
-};
 /**
  * Reads the latest marker while treating malformed or legacy state as absent.
  *

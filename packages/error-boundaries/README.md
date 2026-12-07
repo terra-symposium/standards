@@ -1,6 +1,7 @@
 # Boundaries
 
 ## Overview
+
 Boundaries helps applications recover gracefully when a screen fails to render.
 
 The package exports a React render boundary, an Astro island hydration fallback, status-page copy, and a Next.js route-error digest helper. Applications own their fallback UI, telemetry, routing, and retry policy.
@@ -12,7 +13,9 @@ The package exports a React render boundary, an Astro island hydration fallback,
 - **Limitations:** Applications own telemetry and server-side error handling.
 
 ## Configuration
+
 ### Installation
+
 React and React DOM `>=18` are peer dependencies when using the React boundary.
 
 ```sh
@@ -20,6 +23,7 @@ pnpm add @terra-symposium/boundaries
 ```
 
 ### Usage
+
 Import the entry point for your framework:
 
 ```tsx
@@ -49,6 +53,7 @@ Choose fallback text and telemetry in the consuming application. Keep private er
 - `tests/`: public API and framework behavior coverage.
 
 ### Checks
+
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
 | `pnpm run hygiene:all` | Full configured Hygiene scope |
@@ -58,6 +63,7 @@ Choose fallback text and telemetry in the consuming application. Keep private er
 Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 ### Contributing
+
 `src/components/` contains the React and Astro boundaries; `src/lib/` contains framework helpers. From the Standards repository root, install workspace dependencies before changing the package.
 
 Update the public API guide and tests when changing a framework adapter. Add a Changeset for a published behavior change.
@@ -65,7 +71,9 @@ Update the public API guide and tests when changing a framework adapter. Add a C
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
 ### Documentation
+
 Keep public package guidance aligned with current exports and behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences. Publish package changes through the Standards Changesets workflow.
 
 ## License
+
 Maintained by Terra Symposium. See the repository [LICENSE](../../LICENSE).

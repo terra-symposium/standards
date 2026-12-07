@@ -4,43 +4,14 @@
  */
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
-/**
- * Check switches accepted by the shared quality.json schema.
- */
-export const QUALITY_CHECK_NAMES = [
-	'document',
-	'format',
-	'import',
-	'name',
-	'forward',
-	'accessibility',
-	'display-name',
-	'performance-patterns',
-	'documented-cmds',
-	'lint',
-	'knip',
-	'dead-code',
-	'type',
-	'recommend',
-	'command',
-	'diff',
-	'alias',
-	'security',
-	'repeated-classes',
-	'tailwind-canonical',
-	'regex-dedup',
-	'ui-patterns',
-	'ui-recommendations',
-	'error-boundaries',
-	'github',
-] as const;
 /**
  * A supported identifier for an enabled quality check.
  */
 export type QualityCheckName = (typeof QUALITY_CHECK_NAMES)[number];
+
 /**
  * Autofix switches accepted by the shared quality.json schema.
  */
@@ -61,10 +32,12 @@ export type QualityAutofixName =
 	| 'documentedCmds'
 	| 'errorBoundaries'
 	| 'duplicateImports';
+
 /**
  * Options shared by an independently runnable quality capability API and CLI.
  */
 export type CapabilityOpts = { fix: boolean; all: boolean; files?: string[]; configPath?: string; args?: string[] };
+
 /**
  * Shared normalized configuration shape retained by the aggregate quality runner.
  */
@@ -128,6 +101,7 @@ export type QualityCfg = {
 		ignoredFiles?: string[];
 		ignoredDirectories?: string[];
 	};
+	uiMappedFormFields?: { extensions?: string[] };
 	github?: {
 		repositories?: string[];
 		requiredFeatures?: ('dependencyGraph' | 'dependabotAlerts' | 'malwareAlerts' | 'securityUpdates' | 'versionUpdates' | 'groupedUpdates' | 'secretScanning' | 'pushProtection' | 'codeScanning')[];
@@ -147,11 +121,49 @@ export type QualityCfg = {
 		operationBudgets?: Record<string, { warnMs?: number; failMs?: number }>;
 	};
 };
+
 /**
  * Source paths and extensions used to scope each independent quality capability.
  */
 export type QualityScope = Pick<QualityCfg, 'root' | 'sourceRoots' | 'includeRoots' | 'skippedDirectories' | 'skippedFiles' | 'extensions'>;
+
 /**
  * Runner switches that control strictness, external commands, and recommendation phases.
  */
 export type QualityOpts = { fix: boolean; all: boolean; strict: boolean; skipCommands?: boolean; skipRecommendations?: boolean };
+
+/*//////////////////////////////////////////////////
+CONFIG
+//////////////////////////////////////////////////*/
+
+/**
+ * Check switches accepted by the shared quality.json schema.
+ */
+export const QUALITY_CHECK_NAMES = [
+	'document',
+	'format',
+	'import',
+	'name',
+	'forward',
+	'accessibility',
+	'display-name',
+	'performance-patterns',
+	'documented-cmds',
+	'lint',
+	'knip',
+	'dead-code',
+	'type',
+	'recommend',
+	'command',
+	'diff',
+	'alias',
+	'security',
+	'repeated-classes',
+	'tailwind-canonical',
+	'regex-dedup',
+	'ui-patterns',
+	'ui-recommendations',
+	'mapped-form-fields',
+	'error-boundaries',
+	'github',
+] as const;

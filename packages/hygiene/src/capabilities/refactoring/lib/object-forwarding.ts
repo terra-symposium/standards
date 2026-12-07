@@ -53,27 +53,27 @@ function jsxForwardingGroups(node: ts.JsxOpeningElement | ts.JsxSelfClosingEleme
 	indexes: number[];
 	spreadIndex?: number;
 }[] {
-	const attributes = node.attributes.properties;
-	const bySource = new Map<string, { source: ts.Identifier; attributes: ts.JsxAttribute[]; indexes: number[]; spreadIndex?: number }>();
-	for (let index = 0; index < attributes.length; index++) {
-		const attribute = attributes[index];
-		if (!attribute) continue;
-		if (ts.isJsxSpreadAttribute(attribute) && ts.isIdentifier(attribute.expression)) {
-			const entry = bySource.get(attribute.expression.text) ?? { source: attribute.expression, attributes: [], indexes: [] };
+	const attrs = node.attributes.properties;
+	const bySrc = new Map<string, { source: ts.Identifier; attributes: ts.JsxAttribute[]; indexes: number[]; spreadIndex?: number }>();
+	for (let index = 0; index < attrs.length; index++) {
+		const attr = attrs[index];
+		if (!attr) continue;
+		if (ts.isJsxSpreadAttribute(attr) && ts.isIdentifier(attr.expression)) {
+			const entry = bySrc.get(attr.expression.text) ?? { source: attr.expression, attributes: [], indexes: [] };
 			entry.spreadIndex ??= index;
-			bySource.set(attribute.expression.text, entry);
+			bySrc.set(attr.expression.text, entry);
 			continue;
 		}
-		if (!ts.isJsxAttribute(attribute) || !ts.isIdentifier(attribute.name)) continue;
-		if (!attribute.initializer || !ts.isJsxExpression(attribute.initializer) || !attribute.initializer.expression) continue;
-		const value = attribute.initializer.expression;
-		if (!ts.isPropertyAccessExpression(value) || !ts.isIdentifier(value.expression) || value.name.text !== attribute.name.text) continue;
-		const entry = bySource.get(value.expression.text) ?? { source: value.expression, attributes: [], indexes: [] };
-		entry.attributes.push(attribute);
+		if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name)) continue;
+		if (!attr.initializer || !ts.isJsxExpression(attr.initializer) || !attr.initializer.expression) continue;
+		const val = attr.initializer.expression;
+		if (!ts.isPropertyAccessExpression(val) || !ts.isIdentifier(val.expression) || val.name.text !== attr.name.text) continue;
+		const entry = bySrc.get(val.expression.text) ?? { source: val.expression, attributes: [], indexes: [] };
+		entry.attributes.push(attr);
 		entry.indexes.push(index);
-		bySource.set(value.expression.text, entry);
+		bySrc.set(val.expression.text, entry);
 	}
-	return [...bySource.values()];
+	return [...bySrc.values()];
 }
 
 /**
@@ -84,23 +84,20 @@ function jsxForwardingGroups(node: ts.JsxOpeningElement | ts.JsxSelfClosingEleme
  *
  * @return The source identifier and its contiguous forwarded attributes when spreading is safe.
  */
-function completeJsxForwarding(
-	node: ts.JsxOpeningElement | ts.JsxSelfClosingElement,
-	checker: ts.TypeChecker,
-): { source: ts.Identifier; attributes: ts.JsxAttribute[]; properties: string[] }[] {
-	const targets = checker.getContextualType(node.attributes);
-	if (!targets) return [];
-	return jsxForwardingGroups(node).flatMap(({ source, attributes: forwarded, indexes, spreadIndex }) => {
-		if (spreadIndex !== undefined || forwarded.length < 3 || indexes.some((index, i) => i > 0 && index !== indexes[i - 1]! + 1)) return [];
-		const names = new Set(forwarded.map(attribute => (attribute.name as ts.Identifier).text));
-		const sourceType = checker.getTypeAtLocation(source);
-		if (sourceType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return [];
-		const sourceTypes = sourceType.isUnion() ? sourceType.types : [sourceType];
-		if (sourceTypes.some(type => checker.getIndexInfoOfType(type, ts.IndexKind.String) || checker.getIndexInfoOfType(type, ts.IndexKind.Number))) return [];
-		const sourceNames = new Set(sourceTypes.flatMap(type => checker.getPropertiesOfType(type).map(property => property.getName())));
-		if (sourceNames.size !== names.size || [...sourceNames].some(name => !names.has(name))) return [];
-		if ([...names].some(name => !checker.getPropertyOfType(targets, name))) return [];
-		return [{ source, attributes: forwarded, properties: [...names] }];
+function completeJsxForwarding(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement, checker: ts.TypeChecker): { source: ts.Identifier; attributes: ts.JsxAttribute[]; properties: string[] }[] {
+	const tgts = checker.getContextualType(node.attributes);
+	if (!tgts) return [];
+	return jsxForwardingGroups(node).flatMap(({ source: src, attributes: forwarded, indexes: is, spreadIndex: spreadI }) => {
+		if (spreadI !== undefined || forwarded.length < 3 || is.some((index, i) => i > 0 && index !== is[i - 1]! + 1)) return [];
+		const names = new Set(forwarded.map(attr => (attr.name as ts.Identifier).text));
+		const srcType = checker.getTypeAtLocation(src);
+		if (srcType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return [];
+		const srcTypes = srcType.isUnion() ? srcType.types : [srcType];
+		if (srcTypes.some(type => checker.getIndexInfoOfType(type, ts.IndexKind.String) || checker.getIndexInfoOfType(type, ts.IndexKind.Number))) return [];
+		const srcNames = new Set(srcTypes.flatMap(type => checker.getPropertiesOfType(type).map(prop => prop.getName())));
+		if (srcNames.size !== names.size || [...srcNames].some(name => !names.has(name))) return [];
+		if ([...names].some(name => !checker.getPropertyOfType(tgts, name))) return [];
+		return [{ source: src, attributes: forwarded, properties: [...names] }];
 	});
 }
 
@@ -115,10 +112,10 @@ function duplicateJsxForwarding(node: ts.JsxOpeningElement | ts.JsxSelfClosingEl
 	source: ts.Identifier;
 	attributes: ts.JsxAttribute[];
 }[] {
-	return jsxForwardingGroups(node).flatMap(({ source, attributes, indexes, spreadIndex }) => {
-		if (spreadIndex === undefined) return [];
-		const duplicates = attributes.filter((_, index) => indexes[index]! > spreadIndex);
-		return duplicates.length ? [{ source, attributes: duplicates }] : [];
+	return jsxForwardingGroups(node).flatMap(({ source: src, attributes: attrs, indexes: is, spreadIndex: spreadI }) => {
+		if (spreadI === undefined) return [];
+		const duplicates = attrs.filter((_, i) => is[i]! > spreadI);
+		return duplicates.length ? [{ source: src, attributes: duplicates }] : [];
 	});
 }
 
@@ -147,7 +144,7 @@ function findingsForFile(cfg: QualityCfg, file: string, analysis: QualityAnalysi
 					column: pos.character + 1,
 					callee: node.tagName.getText(parsed),
 					source: source.text,
-					properties: attributes.map(attribute => (attribute.name as ts.Identifier).text),
+					properties: attributes.map(attr => (attr.name as ts.Identifier).text),
 					recommendation: `remove exact props already supplied by {...${source.text}}`,
 				});
 			}
@@ -159,7 +156,7 @@ function findingsForFile(cfg: QualityCfg, file: string, analysis: QualityAnalysi
 					column: pos.character + 1,
 					callee: node.tagName.getText(parsed),
 					source: source.text,
-					properties: attributes.map(attribute => (attribute.name as ts.Identifier).text),
+					properties: attributes.map(attr => (attr.name as ts.Identifier).text),
 					recommendation: `replace the complete ${source.text} prop projection with {...${source.text}}`,
 				});
 			}
@@ -214,8 +211,8 @@ function findingsForFile(cfg: QualityCfg, file: string, analysis: QualityAnalysi
  * @return Object-forwarding errors.
  */
 export function objectForwardingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): ObjectForwardingFinding[] {
-	const context = analysis ?? createQualityAnalysis(cfg);
-	return context.files.flatMap(f => findingsForFile(cfg, f, context));
+	const ctx = analysis ?? createQualityAnalysis(cfg);
+	return ctx.files.flatMap(f => findingsForFile(cfg, f, ctx));
 }
 
 /**
@@ -230,24 +227,23 @@ export function objectForwardingFindings(cfg: QualityCfg, analysis?: QualityAnal
 export function fixObjectForwarding(cfg: QualityCfg, analysis?: QualityAnalysis): { fixed: number; skipped: number } {
 	let fixed = 0;
 	let skipped = 0;
-	const context = analysis ?? createQualityAnalysis(cfg);
-	for (const file of context.files) {
+	const ctx = analysis ?? createQualityAnalysis(cfg);
+	for (const file of ctx.files) {
 		if (!/\.[cm]?(?:js|jsx|ts|tsx)$/.test(file)) continue;
-		const src = context.texts.get(file) ?? readFileSync(file, 'utf8');
-		// hygiene-ignore single-use -- Parse once before collecting candidate edits from this file.
-		const parsed = context.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, srcKind(file));
+		const src = ctx.texts.get(file) ?? readFileSync(file, 'utf8');
+		const parsed = ctx.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, srcKind(file));
 		const edits: Array<{ start: number; end: number; text?: string }> = [];
 
 		const visit = (node: ts.Node): void => {
 			if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
 				for (const { attributes } of duplicateJsxForwarding(node)) {
-					for (const attribute of attributes) edits.push({ start: attribute.getStart(parsed), end: attribute.end });
+					for (const attr of attributes) edits.push({ start: attr.getStart(parsed), end: attr.end });
 				}
-				for (const { source, attributes } of completeJsxForwarding(node, context.checker)) {
+				for (const { source: src, attributes } of completeJsxForwarding(node, ctx.checker)) {
 					edits.push({
 						start: attributes[0]!.getStart(parsed),
 						end: attributes.at(-1)!.end,
-						text: `{...${source.text}}`,
+						text: `{...${src.text}}`,
 					});
 					fixed++;
 				}

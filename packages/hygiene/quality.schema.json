@@ -207,7 +207,9 @@
 							"import": { "type": "string", "minLength": 1 },
 							"variant": { "type": "string", "minLength": 1 },
 							"types": { "type": "array", "items": { "type": "string" } },
-							"when": { "enum": ["always", "styled", "button-like", "text-link"] },
+							"when": {
+								"enum": ["always", "styled", "button-like", "text-link"]
+							},
 							"reason": { "type": "string" }
 						},
 						"additionalProperties": false
@@ -221,6 +223,22 @@
 				"ignoredDirectories": { "type": "array", "items": { "type": "string" } }
 			},
 			"additionalProperties": false
+		},
+		"uiMappedFormFields": {
+			"type": "object",
+			"properties": {
+				"extensions": { "type": "array", "items": { "enum": [".jsx", ".tsx"] } }
+			},
+			"additionalProperties": false,
+			"description": "Source extensions scanned for sibling Terra Styling form controls that can share one MappedFormFields group."
+		},
+		"uiMappedFormFields": {
+			"type": "object",
+			"properties": {
+				"extensions": { "type": "array", "items": { "enum": [".jsx", ".tsx"] } }
+			},
+			"additionalProperties": false,
+			"description": "Source extensions scanned for sibling Terra Styling form controls that can share one MappedFormFields group."
 		},
 		"github": {
 			"type": "object",
@@ -352,6 +370,14 @@
 				"regex-dedup": { "type": "boolean" },
 				"ui-patterns": { "type": "boolean" },
 				"ui-recommendations": { "type": "boolean" },
+				"mapped-form-fields": {
+					"type": "boolean",
+					"description": "Requires sibling Terra Styling field controls to share one MappedFormFields group unless a nearby reasoned hygiene-ignore documents why they stay separate."
+				},
+				"mapped-form-fields": {
+					"type": "boolean",
+					"description": "Requires sibling Terra Styling field controls to share one MappedFormFields group unless a nearby reasoned hygiene-ignore documents why they stay separate."
+				},
 				"github": { "type": "boolean" }
 			},
 			"additionalProperties": false

@@ -14,13 +14,14 @@ import { reportBoundaryErr } from '../lib/report.js';
 import React, { Component } from 'react';
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
 /**
  * Receives a render error and boundary metadata for application-owned logging.
  */
 export type ErrReporter = (err: Error, report: { name: string; componentStack: string | null }) => void;
+
 /**
  * Configuration and child content accepted by the reusable React error boundary.
  */
@@ -31,6 +32,7 @@ export type ErrBoundaryProps = {
 	resetKey?: string;
 	onError?: ErrReporter;
 };
+
 /**
  * Internal React state containing the current descendant render error, if any.
  */

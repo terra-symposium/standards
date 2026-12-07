@@ -11,7 +11,7 @@ IMPORTS
 
 // API
 import { buildGitHubReport } from './lib/github-report.js';
-import { createHistoryReport, writeHistoryReport } from './lib/history-report.js';
+import { createHistReport, writeHistReport } from './lib/history-report.js';
 import { loadQualityCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
@@ -31,7 +31,7 @@ if (cmd === 'github') process.stdout.write(`${JSON.stringify(buildGitHubReport(c
 else if (cmd === 'history') {
 	const reportIndex = args.indexOf('--report-json');
 	if (reportIndex >= 0 && !args[reportIndex + 1]) throw new Error('--report-json requires a path.');
-	process.stdout.write(`${JSON.stringify(reportIndex >= 0 ? writeHistoryReport(cfg.root, args[reportIndex + 1]) : createHistoryReport(cfg.root), null, 2)}\n`);
+	process.stdout.write(`${JSON.stringify(reportIndex >= 0 ? writeHistReport(cfg.root, args[reportIndex + 1]) : createHistReport(cfg.root), null, 2)}\n`);
 } else {
 	process.stderr.write('Usage: hygiene-reports <github|history> [--config PATH] [--all] [--warn] [--report-json PATH]\n');
 	process.exitCode = 2;

@@ -41,10 +41,10 @@ export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>
 	for (const skipped of resolution.skipped) {
 		if (capabilityCmdEnabled(cfg, skipped.name)) console.error(`${skipped.name} skipped: ${skipped.reason}.`);
 	}
-	for (const failure of resolution.failed) {
-		if (!capabilityCmdEnabled(cfg, failure.name)) continue;
+	for (const fail of resolution.failed) {
+		if (!capabilityCmdEnabled(cfg, fail.name)) continue;
 		process.exitCode = 1;
-		console.error(`${failure.name} failed: ${failure.reason}.`);
+		console.error(`${fail.name} failed: ${fail.reason}.`);
 	}
 	const configured = new Map((cfg.qualityCommands ?? []).map(c => [c.name, c]));
 	const checks = resolution.checks.filter(c => capabilityCmdEnabled(cfg, c.name));
@@ -58,7 +58,7 @@ export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>
 		}
 		return result.error;
 	};
-	const reportFailure = (name: string, msg: string): void => {
+	const reportFail = (name: string, msg: string): void => {
 		process.exitCode = 1;
 		console.error(`${name} failed: ${msg}`);
 	};
@@ -68,7 +68,7 @@ export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>
 			if (check.tool) {
 				const error = toolErr(check.tool);
 				if (error) {
-					reportFailure(check.name, error);
+					reportFail(check.name, error);
 					continue;
 				}
 			}
@@ -77,8 +77,8 @@ export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>
 				check.autofix.args.flatMap(a => (a === '{files}' ? check.files : [a])),
 				{ cwd: cfg.root, stdio: 'inherit' },
 			);
-			if (result.error) reportFailure(check.name, result.error.message);
-			else if (result.status !== 0) reportFailure(check.name, `${check.autofix.command} exited with status ${result.status ?? 1}`);
+			if (result.error) reportFail(check.name, result.error.message);
+			else if (result.status !== 0) reportFail(check.name, `${check.autofix.command} exited with status ${result.status ?? 1}`);
 		}
 	}
 	for (const phase of PHASES) {
@@ -88,7 +88,7 @@ export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>
 			if (!override && check.tool) {
 				const error = toolErr(check.tool);
 				if (error) {
-					reportFailure(check.name, error);
+					reportFail(check.name, error);
 					continue;
 				}
 			}
@@ -100,13 +100,13 @@ export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>
 				return [a];
 			});
 			if (args.includes('{classes}')) {
-				reportFailure(check.name, 'SpotBugs requires compiled Java classes; build first or configure a replacement command.');
+				reportFail(check.name, 'SpotBugs requires compiled Java classes; build first or configure a replacement command.');
 				continue;
 			}
 			console.error(`Running ${check.name} (${phase})`);
 			const result = spawnSync(cmd, args, { cwd: cfg.root, stdio: 'inherit' });
-			if (result.error) reportFailure(check.name, result.error.message);
-			else if (result.status !== 0) reportFailure(check.name, `${cmd} exited with status ${result.status ?? 1}`);
+			if (result.error) reportFail(check.name, result.error.message);
+			else if (result.status !== 0) reportFail(check.name, `${cmd} exited with status ${result.status ?? 1}`);
 		}
 	}
 }

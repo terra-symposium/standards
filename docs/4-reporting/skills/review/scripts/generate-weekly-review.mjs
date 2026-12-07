@@ -374,14 +374,14 @@ function validPlan(plan, contributor, { requirePreviousObjective: requirePrevObj
  * Validates five objectives against complete Git history and computes their evidence scores.
  *
  * @param plan Big Five source and objective assessments supplied by the review.
- * @param historyCommits Non-merge commits reachable on the selected report refs.
+ * @param histCommits Non-merge commits reachable on the selected report refs.
  *
  * @return Timeline data with validated commit evidence and per-objective progress.
  */
-function assessBigFiveTimeline(plan, historyCommits) {
+function assessBigFiveTimeline(plan, histCommits) {
 	if (typeof plan?.source !== 'string' || !plan.source.trim() || !Array.isArray(plan.objectives) || plan.objectives.length !== 5)
 		throw new Error('Big Five timeline requires a source and five objectives, each assessed against the complete history of the requested refs.');
-	const historyBySha = new Map(historyCommits.map(c => [c.sha, c]));
+	const histBySha = new Map(histCommits.map(c => [c.sha, c]));
 	const progressByStatus = { complete: 1, partial: 0.5, not_found: 0 };
 	// hygiene-ignore single-use -- Validate objective evidence before the history-date check so invalid input keeps its existing error priority.
 	const milestones = plan.objectives.map(o => {
@@ -397,7 +397,7 @@ function assessBigFiveTimeline(plan, historyCommits) {
 				throw new Error(`${o.name} · ${deliverable.name}: complete/partial evidence requires commit SHAs; not_found requires none.`);
 			if (deliverable.status === 'not_found' && shas.length) throw new Error(`${o.name} · ${deliverable.name}: not_found cannot cite commits.`);
 			for (const sha of shas) {
-				const commit = historyBySha.get(sha);
+				const commit = histBySha.get(sha);
 				if (!commit) throw new Error(`${o.name} · ${deliverable.name}: ${sha} is not in the complete history of the requested refs through ${report.until}.`);
 				if (!commit.paths) commit.paths = git(['show', '--format=', '--name-only', sha]).split('\n').filter(Boolean);
 				evidence.push(commit);
@@ -414,7 +414,7 @@ function assessBigFiveTimeline(plan, historyCommits) {
 			evidence: uniqueEvidence,
 		};
 	});
-	const allDates = historyCommits.map(c => c.date).sort();
+	const allDates = histCommits.map(c => c.date).sort();
 	if (!allDates.length) throw new Error('The requested refs contain no Git history for the Big Five assessment.');
 	return {
 		title: plan.title ?? 'Big Five progress across full Git history',
@@ -424,7 +424,7 @@ function assessBigFiveTimeline(plan, historyCommits) {
 		asOf: report.until.slice(0, 10),
 		outcome: 'Progress is measured by expected deliverables supported in full Git history.',
 		progressBasis: 'Complete = 100%; partial = 50%; no Git evidence = 0% evidenced, not proof of no work.',
-		historyCount: historyCommits.length,
+		historyCount: histCommits.length,
 		milestones,
 	};
 }
@@ -485,14 +485,14 @@ function addContributorSummary(deck, section, goal, colors, page, srcs) {
  */
 async function main() {
 	if (git(['rev-parse', '--is-shallow-repository']) === 'true') throw new Error('A complete Big Five assessment requires full Git history; fetch or unshallow the authoritative refs first.');
-	const historyCommits = git(['log', ...refs, `--until=${report.until}`, '--no-merges', `--format=${'%H%x09%h%x09%aN%x09%aI%x09%s'}`])
+	const histCommits = git(['log', ...refs, `--until=${report.until}`, '--no-merges', `--format=${'%H%x09%h%x09%aN%x09%aI%x09%s'}`])
 		.split('\n')
 		.filter(Boolean)
 		.map(l => {
 			const [sha, short, author, authoredAt, ...subject] = l.split('\t');
 			return { sha, short, author, date: authoredAt.slice(0, 10), subject: subject.join('\t') };
 		});
-	report.bigFive = assessBigFiveTimeline(report.bigFive, historyCommits);
+	report.bigFive = assessBigFiveTimeline(report.bigFive, histCommits);
 	const commits = git(['log', ...refs, `--since=${report.since}`, `--until=${report.until}`, '--no-merges', `--format=${'%H%x09%h%x09%aN%x09%aI%x09%s'}`])
 		.split('\n')
 		.filter(Boolean)
@@ -506,7 +506,7 @@ async function main() {
 		`Refs: ${refs.join(', ')}`,
 		`Window: ${report.since} through ${report.until} (${report.timezone})`,
 		`Non-merge commits: ${commits.length}; merge commits: ${mergeCount}`,
-		`Big Five evidence: ${historyCommits.length} non-merge commits across full history through ${report.until}`,
+		`Big Five evidence: ${histCommits.length} non-merge commits across full history through ${report.until}`,
 		'No Netlify deploy was triggered for this report.',
 	];
 	const deck = Presentation.create({ slideSize: { width: 1280, height: 720 } });

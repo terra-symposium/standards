@@ -72,14 +72,14 @@ export async function acceptDelivery(delivery: string | null, claim: () => Promi
 /**
  * Processes signed GitHub installation webhooks and updates repository access state.
  *
- * @param request POST webhook request containing the signed event and delivery headers.
+ * @param req POST webhook request containing the signed event and delivery headers.
  *
  * @return A 202 response after handling the event, or an error response for invalid requests.
  */
-export default async function handler(request: Request): Promise<Response> {
-	if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-	const body = await request.text();
-	if (!process.env.GITHUB_WEBHOOK_SECRET || !verifySignature(body, request.headers.get('x-hub-signature-256') ?? '', process.env.GITHUB_WEBHOOK_SECRET))
+export default async function handler(req: Request): Promise<Response> {
+	if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+	const body = await req.text();
+	if (!process.env.GITHUB_WEBHOOK_SECRET || !verifySignature(body, req.headers.get('x-hub-signature-256') ?? '', process.env.GITHUB_WEBHOOK_SECRET))
 		return new Response('Invalid signature', { status: 401 });
 	const event = JSON.parse(body) as {
 		action?: string;
@@ -88,11 +88,11 @@ export default async function handler(request: Request): Promise<Response> {
 		repositories_added?: GithubRepo[];
 		repositories_removed?: GithubRepo[];
 	};
-	const kind = request.headers.get('x-github-event');
+	const kind = req.headers.get('x-github-event');
 	const installationId = event.installation?.id;
 	if (!installationId) return new Response('Missing installation', { status: 400 });
 	const sql = db();
-	const delivery = request.headers.get('x-github-delivery');
+	const delivery = req.headers.get('x-github-delivery');
 	await acceptDelivery(
 		delivery,
 		async () =>

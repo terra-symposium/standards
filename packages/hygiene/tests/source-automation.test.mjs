@@ -175,6 +175,7 @@ const view = <>
 `);
 	assert.deepEqual(accessibilityFindings(cfg), []);
 });
+
 test('new default-path checks require an explicit rollout toggle', () => {
 	const cfg = createQualityCfg({ root: fixtureRoot('hygiene-check-rollout-'), sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.equal(qualityCheckEnabled(cfg, 'accessibility'), false);
@@ -185,9 +186,11 @@ test('new default-path checks require an explicit rollout toggle', () => {
 	assert.equal(qualityCheckEnabled(enabled, 'display-name'), true);
 	assert.equal(qualityCheckEnabled(enabled, 'documented-cmds'), true);
 });
+
 test('explicit safe fixes preserve untracked workflow semantics and leave captured assets untouched', () => {
 	verifySafeFixSrcOwnership();
 });
+
 test('aria-labelledby requires a literal reference with source-evident content', () => {
 	const { cfg } = fixtureCfg(`
 const view = <>
@@ -213,6 +216,7 @@ const view = <>
 		['<button>', '<button>'],
 	);
 });
+
 test('findings are limited to unnamed visible native and explicitly role-based controls', () => {
 	const { cfg } = fixtureCfg(`
 const view = <>
@@ -244,6 +248,7 @@ const view = <>
 	);
 	assert.ok(findings.every(({ message: m }) => m.includes('add static text')));
 });
+
 test('progress values and aria-valuetext do not substitute for a progressbar accessible name', () => {
 	const { cfg } = fixtureCfg(`
 const view = <>
@@ -257,6 +262,7 @@ const view = <>
 		['<progress>', '<div>[role="progressbar"]'],
 	);
 });
+
 test('title fixes copy only literal titles from controls with no visible or uncertain label', () => {
 	const { root, cfg } = fixtureCfg(`
 const view = <>
@@ -284,6 +290,7 @@ const view = <>
 	assert.match(fixed, /<button title="Uncertain"><Icon \/><\/button>/);
 	assert.deepEqual(fixAccessibleNames(cfg), { fixed: 0 });
 });
+
 test('decorative SVG fixes require an already named control and leave informative icons alone', () => {
 	const { root, cfg } = fixtureCfg(`
 const view = <>
@@ -305,6 +312,7 @@ const view = <>
 	assert.match(fixed, /role="img" aria-label="Play preview"/);
 	assert.deepEqual(fixAccessibleNames(cfg), { fixed: 0 });
 });
+
 test('malformed JSX is reported without edits', () => {
 	const { root, cfg } = fixtureCfg('<button title="Save" aria-label=>');
 	// hygiene-ignore single-use -- Snapshot source text before the tested fix so the later assertion compares original bytes.
@@ -313,6 +321,7 @@ test('malformed JSX is reported without edits', () => {
 	assert.deepEqual(fixAccessibleNames(cfg), { fixed: 0 });
 	assert.equal(fixtureText(root, 'src/view.tsx'), before);
 });
+
 test('displayName findings report direct forwardRef components and ignore wrapped forms', () => {
 	const root = fixtureRoot('hygiene-display-name-findings-');
 	fixtureFile(
@@ -326,6 +335,7 @@ test('displayName findings report direct forwardRef components and ignore wrappe
 	]);
 	assert.equal(fixtureText(root, 'src/components.tsx').includes("Missing.displayName = 'Missing'"), false);
 });
+
 test('displayName autofix is idempotent and preserves conflicting assignments', () => {
 	const root = fixtureRoot('hygiene-display-name-fix-');
 	fixtureFile(
@@ -339,6 +349,7 @@ test('displayName autofix is idempotent and preserves conflicting assignments', 
 	assert.match(fixtureText(root, 'src/components.tsx'), /Existing\.displayName = 'SpecializedName'/);
 	assert.deepEqual(fixDisplayNames(cfg), { fixed: 0, skipped: 3 });
 });
+
 test('displayName assignments resolve within lexical scope when component names repeat', () => {
 	const root = fixtureRoot('hygiene-display-name-scopes-');
 	fixtureFile(
@@ -355,6 +366,7 @@ test('displayName assignments resolve within lexical scope when component names 
 	assert.match(fixtureText(root, 'src/components.tsx'), /function second\(\) \{\n\tconst Button = forwardRef\(\(\) => null\);\n\tButton\.displayName = 'Button';/);
 	assert.deepEqual(displayNameFindings(cfg), []);
 });
+
 test('displayName accepts a shared primitive name while preserving review for custom strings', () => {
 	const root = fixtureRoot('hygiene-display-name-shared-primitive-');
 	fixtureFile(
@@ -368,6 +380,7 @@ test('displayName accepts a shared primitive name while preserving review for cu
 	assert.match(fixtureText(root, 'src/components.tsx'), /AccordionTrigger\.displayName = AccordionPrimitive\.Trigger\.displayName/);
 	assert.match(fixtureText(root, 'src/components.tsx'), /Custom\.displayName = 'SpecializedName'/);
 });
+
 test('displayName fixer leaves malformed source untouched', () => {
 	const root = fixtureRoot('hygiene-display-name-malformed-');
 	fixtureFile(root, 'src/components.tsx', 'const Broken = forwardRef(() => <button>');

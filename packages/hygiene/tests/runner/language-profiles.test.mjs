@@ -56,15 +56,15 @@ HELPERS
  *
  * @param root Fixture repository where the executable is installed.
  * @param name Executable name resolved through the fixture PATH.
- * @param version Version printed by the fixture's `--version` probe.
+ * @param ver Version printed by the fixture's `--version` probe.
  *
  * @return Absolute executable path usable by a profile command.
  */
-function fakeProfileTool(root, name, version) {
+function fakeProfileTool(root, name, ver) {
 	return fixtureFile(
 		root,
 		`bin/${name}`,
-		`#!/usr/bin/env node\nimport { appendFileSync } from 'node:fs';\nif (process.argv[2] === '--version' || process.argv[2] === '-version') console.log(${JSON.stringify(`${name} ${version}`)});\nelse if (process.argv.includes('-ast-dump=json')) console.log(JSON.stringify({ kind: 'TranslationUnitDecl', inner: [] }));\nelse appendFileSync(process.env.HYGIENE_PROFILE_MARKER, JSON.stringify({ name: ${JSON.stringify(name)}, args: process.argv.slice(2) }) + '\\n');\n`,
+		`#!/usr/bin/env node\nimport { appendFileSync } from 'node:fs';\nif (process.argv[2] === '--version' || process.argv[2] === '-version') console.log(${JSON.stringify(`${name} ${ver}`)});\nelse if (process.argv.includes('-ast-dump=json')) console.log(JSON.stringify({ kind: 'TranslationUnitDecl', inner: [] }));\nelse appendFileSync(process.env.HYGIENE_PROFILE_MARKER, JSON.stringify({ name: ${JSON.stringify(name)}, args: process.argv.slice(2) }) + '\\n');\n`,
 		0o755,
 	);
 }
@@ -126,6 +126,7 @@ test('language profiles resolve only matching source files and optional project 
 	assert.deepEqual(resolved.failed, []);
 	assert.equal(cfg.extensions.includes('.java'), false);
 });
+
 test('selected profiles with no matching sources are reported as skipped', () => {
 	const root = fixtureRoot('hygiene-language-profile-empty-');
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['java'], enabledChecks: DISABLED_SRC_CHECKS });
@@ -141,11 +142,13 @@ test('selected profiles with no matching sources are reported as skipped', () =>
 	assert.equal(report.checks.find(({ name: n }) => n === 'command:java-format')?.status, 'skipped');
 	assert.equal(report.checks.find(({ name: n }) => n === 'command:java-checkstyle')?.status, 'skipped');
 });
+
 test('configuration rejects duplicate and unknown language profile identifiers', () => {
 	const base = { root: fixtureRoot('hygiene-language-profile-validation-'), sourceRoots: [], extensions: [] };
 	assert.throws(() => createQualityCfg({ ...base, languageProfiles: ['c', 'c'] }), /must not contain duplicate/);
 	assert.throws(() => createQualityCfg({ ...base, languageProfiles: ['rust'] }), /Unknown language profile/);
 });
+
 test('every built-in check and autofix has an explicit per-language capability disposition', () => {
 	for (const lang of ['js-ts', 'c', 'java', 'python']) {
 		const capability = LANG_CAPABILITIES[lang];
@@ -157,6 +160,7 @@ test('every built-in check and autofix has an explicit per-language capability d
 		}
 	}
 });
+
 test('language documentation commands follow configured extensions when a full profile is not selected', () => {
 	const root = fixtureRoot('hygiene-auto-documentation-profile-');
 	fixtureFile(root, 'src/private.py', 'def helper(value): return value\n');
@@ -173,6 +177,7 @@ test('language documentation commands follow configured extensions when a full p
 		['src/private.py', 'src/private.py'],
 	);
 });
+
 test('C documentation is a built-in source check and does not require a Doxyfile', () => {
 	const root = fixtureRoot('hygiene-documentation-prerequisite-');
 	fixtureFile(root, 'src/main.c', 'static int helper(void) { return 1; }\n');
@@ -180,17 +185,19 @@ test('C documentation is a built-in source check and does not require a Doxyfile
 	assert.deepEqual(resLangProfiles(cfg).failed, []);
 	assert.ok(docFindings(cfg).some(({ name: n, reason: r }) => n === 'helper' && r.includes('missing documentation block')));
 });
+
 test('profile tool checks enforce their minimum version and include installation guidance', () => {
 	const root = fixtureRoot('hygiene-language-tool-version-');
 	const toolPath = fixtureFile(root, 'bin/fixture-tool', '#!/bin/sh\nprintf "fixture-tool 1.2.3\\n"\n', 0o755);
 	assert.deepEqual(inspectLangProfileTool({ command: toolPath, versionArgs: ['--version'], minimumVersion: [1, 2, 0], install: 'Install fixture-tool.' }, root), { version: '1.2.3' });
-	const oldVersion = inspectLangProfileTool({ command: toolPath, versionArgs: ['--version'], minimumVersion: [1, 3, 0], install: 'Install fixture-tool.' }, root);
-	assert.match(oldVersion.error ?? '', /below the supported minimum 1\.3\.0/);
-	assert.match(oldVersion.error ?? '', /Install fixture-tool/);
+	const oldVer = inspectLangProfileTool({ command: toolPath, versionArgs: ['--version'], minimumVersion: [1, 3, 0], install: 'Install fixture-tool.' }, root);
+	assert.match(oldVer.error ?? '', /below the supported minimum 1\.3\.0/);
+	assert.match(oldVer.error ?? '', /Install fixture-tool/);
 	const missing = inspectLangProfileTool({ command: 'hygiene-no-such-tool', versionArgs: ['--version'], minimumVersion: [1, 0, 0], install: 'Install the missing tool.' }, root);
 	assert.match(missing.error ?? '', /unavailable/);
 	assert.match(missing.error ?? '', /Install the missing tool/);
 });
+
 test('selected profiles fail clearly when a required tool is missing', () => {
 	const root = fixtureRoot('hygiene-language-profile-missing-tool-');
 	fixtureFile(root, 'src/app.py', 'print("ready")\n');
@@ -222,6 +229,7 @@ test('selected profiles fail clearly when a required tool is missing', () => {
 		resetExitCode();
 	}
 });
+
 test('C, Java, and Python profiles invoke their native checks in phase order', () => {
 	const root = fixtureRoot('hygiene-language-profile-tools-');
 	fixtureFile(root, 'src/image.c', 'int main(void) { return 0; }\n');
@@ -229,7 +237,7 @@ test('C, Java, and Python profiles invoke their native checks in phase order', (
 	fixtureFile(root, 'src/App.java', 'class App {}\n');
 	fixtureFile(root, 'src/worker.py', 'pass\n');
 	fixtureFile(root, 'src/types.pyi', 'def work() -> None: ...\n');
-	for (const [name, version] of [
+	for (const [name, ver] of [
 		['clang-format', '18.0.0'],
 		['clang', '18.0.0'],
 		['clang-tidy', '18.0.0'],
@@ -244,7 +252,7 @@ test('C, Java, and Python profiles invoke their native checks in phase order', (
 		['interrogate', '1.7.0'],
 		['pydoclint', '0.11.1'],
 	])
-		fakeProfileTool(root, name, version);
+		fakeProfileTool(root, name, ver);
 	fixtureFile(root, 'target/classes/Example.class', 'fixture');
 	const prevPath = process.env.PATH;
 	const prevMarker = process.env.HYGIENE_PROFILE_MARKER;
@@ -273,6 +281,7 @@ test('C, Java, and Python profiles invoke their native checks in phase order', (
 		else process.env.HYGIENE_PROFILE_MARKER = prevMarker;
 	}
 });
+
 test('profile defaults can be overridden while arbitrary language commands remain available', () => {
 	const root = fixtureRoot('hygiene-language-command-overrides-');
 	fixtureFile(root, 'src/app.py', 'print("ready")\n');
@@ -296,6 +305,7 @@ test('profile defaults can be overridden while arbitrary language commands remai
 	assert.equal(fixtureText(root, 'commands.txt'), 'format\nlint\ncustom\n');
 	resetExitCode();
 });
+
 test('profile safe fixes run only in fix mode and use their native formatter/linter commands', () => {
 	const root = fixtureRoot('hygiene-language-profile-fixes-');
 	fixtureFile(root, 'src/app.py', 'def greet(name): return name\n');

@@ -9,13 +9,12 @@ IMPORTS
 
 // API
 import { basename, join, resolve } from 'node:path';
-import { createHistoryReport } from '@terra-symposium/hygiene/reports';
 import { db } from '../src/lib/server/db.js';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ingestHistoryReport } from '../src/lib/server/ingest.js';
-import { parseHistoryReport } from '../src/lib/server/history.js';
+import { ingestHistReport } from '../src/lib/server/ingest.js';
+import { parseHistReport } from '../src/lib/server/history.js';
 import { tmpdir } from 'node:os';
 
 /*//////////////////////////////////////////////////
@@ -85,9 +84,9 @@ void (async (): Promise<void> => {
 	const worktree = join(tmpRoot, basename(checkout) || 'checkout');
 	try {
 		git(checkout, ['worktree', 'add', '--detach', worktree, revision]);
-		const history = parseHistoryReport(createHistoryReport(worktree, { repository: repo, branch, baseSha: null }));
-		await ingestHistoryReport(repoRow.id, parseHistoryReport(history));
-		console.info(`Imported ${history.commits.length.toLocaleString()} commits for ${repo} (${branch}) through ${history.headSha.slice(0, 9)}.`);
+		const hist = parseHistReport(createHistoryReport(worktree, { repository: repo, branch, baseSha: null }));
+		await ingestHistReport(repoRow.id, parseHistReport(hist));
+		console.info(`Imported ${hist.commits.length.toLocaleString()} commits for ${repo} (${branch}) through ${hist.headSha.slice(0, 9)}.`);
 	} finally {
 		try {
 			git(checkout, ['worktree', 'remove', '--force', worktree]);

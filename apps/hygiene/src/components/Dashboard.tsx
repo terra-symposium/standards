@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 import { Button, Input, MappedFormFields } from '@terra-symposium/styling/ui';
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
 /**
@@ -110,6 +110,10 @@ function year(val: string): string {
 	return new Date(val).getUTCFullYear().toString();
 }
 
+/*//////////////////////////////////////////////////
+COMPONENTS
+//////////////////////////////////////////////////*/
+
 /**
  * Renders a line chart scaled to the range of the supplied values.
  *
@@ -141,10 +145,6 @@ function LineChart({ values: vals, color, label }: { values: number[]; color: st
 	);
 }
 
-/*//////////////////////////////////////////////////
-COMPONENTS
-//////////////////////////////////////////////////*/
-
 /**
  * Renders the repository overview, metrics, branch controls, and commit history.
  *
@@ -159,18 +159,18 @@ export default function Dashboard() {
 	const [refreshKey, setRefreshKey] = useState(0);
 	const [detail, setDetail] = useState<Detail | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [historyMsg, setHistoryMsg] = useState('');
+	const [histMsg, setHistMsg] = useState('');
 	const [setupOpen, setSetupOpen] = useState(false);
 	const [err, setErr] = useState('');
 	useEffect(() => {
 		void fetch('/api/repos')
-			.then(async response => {
-				if (response.status === 401) {
+			.then(async res => {
+				if (res.status === 401) {
 					setLoading(false);
 					return;
 				}
-				if (!response.ok) throw new Error('Could not load repositories');
-				const data = (await response.json()) as { user: string; repositories: Repo[] };
+				if (!res.ok) throw new Error('Could not load repositories');
+				const data = (await res.json()) as { user: string; repositories: Repo[] };
 				setUser(data.user);
 				setRepos(data.repositories);
 				setSelected(data.repositories[0]?.id ?? null);
@@ -185,9 +185,9 @@ export default function Dashboard() {
 		if (selected === null) return;
 		const controller = new AbortController();
 		void (async () => {
-			const response = await fetch(`/api/repo?id=${selected}&branch=${encodeURIComponent(branch)}&commitPage=${commitPage}`, { signal: controller.signal });
-			if (!response.ok) throw new Error('Could not load repository metrics');
-			const data = (await response.json()) as Detail;
+			const res = await fetch(`/api/repo?id=${selected}&branch=${encodeURIComponent(branch)}&commitPage=${commitPage}`, { signal: controller.signal });
+			if (!res.ok) throw new Error('Could not load repository metrics');
+			const data = (await res.json()) as Detail;
 			setDetail(data);
 			setCommitPage(data.commitPage);
 			setErr('');
@@ -413,7 +413,7 @@ export default function Dashboard() {
 												setErr('Could not add branch');
 												return;
 											}
-											setHistoryMsg(`Branch ${name} added. Run a local report import to populate its history and metrics.`);
+											setHistMsg(`Branch ${name} added. Run a local report import to populate its history and metrics.`);
 											setBranch(name);
 											setCommitPage(1);
 											input.value = '';
@@ -507,7 +507,7 @@ export default function Dashboard() {
 												History for {branch} has not been imported. Run <code>history:import</code> from a local checkout to import the branch history.
 											</>
 										)}{' '}
-										{historyMsg}
+										{histMsg}
 									</p>
 								)}
 								<div className='table-wrap'>

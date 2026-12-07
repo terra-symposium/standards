@@ -12,6 +12,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import braces from '../index.js';
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('braces compiles alternatives through its utility functions', () => {
 	assert.deepEqual(braces('{a,b}'), ['(a|b)']);
 });

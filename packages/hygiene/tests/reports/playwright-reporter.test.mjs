@@ -50,12 +50,12 @@ test('Playwright reporter counts retries once and writes terminal results in dis
 	const output = [];
 	const progress = [];
 	const flaky = testCase('flaky case', { retries: 1, outcome: 'flaky', titlePath: ['file.spec.ts', 'suite', 'flaky case'] });
-	const expectedFailure = testCase('expected failure', { expectedStatus: 'failed', outcome: 'expected' });
-	const unexpectedFailure = testCase('unexpected failure', { outcome: 'unexpected' });
+	const expectedFail = testCase('expected failure', { expectedStatus: 'failed', outcome: 'expected' });
+	const unexpectedFail = testCase('unexpected failure', { outcome: 'unexpected' });
 	// hygiene-ignore single-use -- Keep the skipped test-case object identity for the reporter result inventory.
 	const skipped = testCase('skipped case', { expectedStatus: 'skipped', outcome: 'skipped' });
 	// hygiene-ignore single-use -- Keep the full test-case inventory named before replaying reporter events.
-	const tests = [flaky, expectedFailure, unexpectedFailure, skipped];
+	const tests = [flaky, expectedFail, unexpectedFail, skipped];
 	const reporter = new QualityPlaywrightReporter({ write: chunk => output.push(chunk), writeProgress: chunk => progress.push(chunk) });
 	reporter.onBegin({}, { allTests: () => tests });
 	reporter.onTestBegin(flaky);
@@ -63,24 +63,25 @@ test('Playwright reporter counts retries once and writes terminal results in dis
 	flaky.results.push(firstAttempt);
 	reporter.onTestEnd(flaky, firstAttempt);
 	assert.doesNotMatch(progress.join(''), /1\/4/);
-	reporter.onTestBegin(unexpectedFailure);
+	reporter.onTestBegin(unexpectedFail);
 	reporter.onTestBegin(flaky);
 	const retry = testResult('passed', 1);
 	flaky.results.push(retry);
 	reporter.onTestEnd(flaky, retry);
-	reporter.onTestBegin(expectedFailure);
+	reporter.onTestBegin(expectedFail);
 	const expectedAttempt = testResult('failed');
-	expectedFailure.results.push(expectedAttempt);
-	reporter.onTestEnd(expectedFailure, expectedAttempt);
+	expectedFail.results.push(expectedAttempt);
+	reporter.onTestEnd(expectedFail, expectedAttempt);
 	const failedAttempt = { ...testResult('timedOut'), error: { message: 'unexpected timeout' } };
-	unexpectedFailure.results.push(failedAttempt);
-	reporter.onTestEnd(unexpectedFailure, failedAttempt);
+	unexpectedFail.results.push(failedAttempt);
+	reporter.onTestEnd(unexpectedFail, failedAttempt);
 	reporter.onEnd({ status: 'failed' });
 	assert.equal(output.join(''), '  [FAIL] unexpected failure — unexpected timeout\n  [SKIP] skipped case\nPlaywright failed: 2 passed, 1 failed, 1 skipped\n');
 	assert.match(progress.join(''), /4\/4/);
 	assert.equal((progress.join('').match(/Cases/g) ?? []).length, 5);
 	assert.equal(reporter.printsToStdio(), true);
 });
+
 test('Playwright reporter handles an empty discovery set', () => {
 	const output = [];
 	const progress = [];

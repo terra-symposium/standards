@@ -3,6 +3,10 @@
  * Structured client-side failure reporting shared by React and Astro boundaries.
  */
 
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
 /**
  * Structured failure details emitted by a React or Astro boundary.
  */

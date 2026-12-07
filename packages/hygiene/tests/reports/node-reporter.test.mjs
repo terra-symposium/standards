@@ -81,12 +81,14 @@ test('Node reporter reports nested cases once and ignores suite and child output
 	);
 	assert.doesNotMatch(rendered.output, /captured child|group/);
 });
+
 test('Node reporter renders an empty-run bar through the shared progress helper', async () => {
 	const rendered = await render([]);
 	assert.equal(rendered.output, 'Node tests: 0 passed, 0 failed, 0 skipped\n');
 	assert.match(rendered.progress, /0\/0/);
 	assert.match(rendered.progress, /\n$/);
 });
+
 test('Node reporter tracks concurrent, late-discovered cases and file-scoped ids on one bar', async () => {
 	const rendered = await render([
 		{ type: 'test:enqueue', data: { name: 'slow.test.mjs', nesting: 0, file: 'slow.test.mjs', line: 1, type: 'test' } },
@@ -115,6 +117,7 @@ test('Node reporter tracks concurrent, late-discovered cases and file-scoped ids
 	);
 	assert.equal((rendered.progress.match(/\n/gu) ?? []).length, 1);
 });
+
 test('Node reporter options replace inherited reporters and preserve unrelated runtime flags', () => {
 	assert.equal(
 		qualityNodeReporterOpts('--require preload.mjs --test-reporter=spec --test-reporter-destination=stderr', 'file:///quality-reporter.js'),
@@ -125,6 +128,7 @@ test('Node reporter options replace inherited reporters and preserve unrelated r
 		'--test-reporter=file:///quality-reporter.js --test-reporter-destination=stdout',
 	);
 });
+
 test('Node reporter ignores reporter API context values that are not progress writers', async () => {
 	const stderr = [];
 	// hygiene-ignore single-use -- Snapshot stderr.write before replacing it so cleanup restores the original writer.

@@ -50,7 +50,7 @@
 		"requiredFeatures": ["dependencyGraph", "dependabotAlerts", "malwareAlerts", "securityUpdates", "versionUpdates", "groupedUpdates"]
 	},
 	"autofix": {
-		"document": false
+		"document": true
 	},
 	"documentation": {
 		"cmdRoots": ["docs"],

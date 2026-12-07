@@ -16,6 +16,10 @@ import test from 'node:test';
 import ts from 'typescript';
 import { collapseTypesAndObjects } from '../../../dist/capabilities/formatting/lib/collapse.js';
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('collapsing launcher-like objects preserves tokens and valid syntax', () => {
 	const root = mkdtempSync(join(tmpdir(), 'collapse-safety-'));
 	const file = join(root, 'hygiene-runner.mjs');

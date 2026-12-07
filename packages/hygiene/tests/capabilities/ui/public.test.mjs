@@ -23,6 +23,7 @@ test('public API exports the capability contract', () => {
 	assert.ok('errBoundaryFindings' in api, 'exports errBoundaryFindings');
 	assert.ok('uiComponentRecommendations' in api, 'exports uiComponentRecommendations');
 });
+
 test('standalone CLI exposes shared help', () => {
 	const result = spawnSync(process.execPath, [new URL('../../../dist/capabilities/ui/cli.js', import.meta.url).pathname, '--help'], { encoding: 'utf8' });
 	assert.equal(result.status, 0, result.stderr);

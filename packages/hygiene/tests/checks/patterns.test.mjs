@@ -33,6 +33,7 @@ test('repeated-class detection normalizes whitespace and ignores dynamic and one
 		{ value: 'rounded border bg-card', count: 6, locations: ['src/generated/fixture.tsx:1', 'src/one.tsx:1', 'src/one.tsx:2', 'src/tests/fixture.tsx:1', 'src/two.tsx:1', 'src/two.tsx:2'] },
 	]);
 });
+
 test('repeated-class analysis and fixing ignore markup inside JavaScript strings but process JSX', () => {
 	const root = fixtureRoot('hygiene-classes-string-data-');
 	const genSrc = `export const courseHtml = ${JSON.stringify('<div class="rounded border bg-card"></div> <div class="rounded border bg-card"></div> <div class="rounded border bg-card"></div>')};\n`;
@@ -45,6 +46,7 @@ test('repeated-class analysis and fixing ignore markup inside JavaScript strings
 	assert.match(fixtureText(root, 'src/view.tsx'), /const ROUNDED_BORDER_BG_CARD_CLASS = 'rounded border bg-card';/);
 	assert.deepEqual(repeatedClassFindings(cfg), []);
 });
+
 test('performance patterns are opt-in and report linear lookups nested in collection callbacks', () => {
 	const root = fixtureRoot('hygiene-performance-patterns-');
 	fixtureFile(
@@ -63,6 +65,7 @@ test('performance patterns are opt-in and report linear lookups nested in collec
 		],
 	);
 });
+
 test('UI pattern detection applies configured extensions to all matching files', () => {
 	const root = fixtureRoot('hygiene-ui-patterns-');
 	fixtureFile(root, 'src/visible.tsx', '<div><button className="legacy">Save</button></div>\n');
@@ -78,6 +81,7 @@ test('UI pattern detection applies configured extensions to all matching files',
 	assert.ok(findings.every(f => f.pattern === '<button\\b'));
 	assert.ok(findings.every(f => f.recommendation === 'Use the shared <Button> from @terra-symposium/styling/ui.'));
 });
+
 test('regex deduplication inventories literals and RegExp constructors across configured source files', () => {
 	const root = fixtureRoot('hygiene-regex-');
 	fixtureFile(root, 'src/one.ts', `const first = /alpha/;\nconst second = new RegExp('constructor');\nvoid [first, second];\n`);
@@ -93,6 +97,7 @@ test('regex deduplication inventories literals and RegExp constructors across co
 		{ source: 'alpha', count: 5, locations: ['src/ignored.ts:1', 'src/one.ts:1', 'src/tests/test.ts:1', 'src/three.ts:1', 'src/two.ts:1'] },
 	]);
 });
+
 test('shared regex checks can exclude test directories where repeated literals are intentional assertions', () => {
 	const root = fixtureRoot('hygiene-regex-skipped-directories-');
 	fixtureFile(root, 'src/use.ts', 'export const sourcePattern = /record/g;\n');
@@ -102,6 +107,7 @@ test('shared regex checks can exclude test directories where repeated literals a
 	assert.equal(fixRegexDedup(cfg).fixed, 0);
 	assert.match(fixtureText(root, 'tests/use.test.ts'), /const one = \/record\/g;/);
 });
+
 test('regex dedup ignores inline test expressions while keeping named test regexes in scope', () => {
 	const root = fixtureRoot('hygiene-inline-test-regex-');
 	fixtureFile(root, 'src/use.ts', `export const sourcePattern = /shared/g;\n`);
@@ -114,6 +120,7 @@ test('regex dedup ignores inline test expressions while keeping named test regex
 		{ source: 'shared/g', count: 2, locations: ['src/use.ts:1', 'tests/use.test.ts:4'] },
 	]);
 });
+
 test('repeated-class fixer creates deterministic file-local CLASSES constants and leaves dynamic/HTML sources alone', () => {
 	const root = fixtureRoot('hygiene-classes-fix-');
 	fixtureFile(
@@ -130,6 +137,7 @@ test('repeated-class fixer creates deterministic file-local CLASSES constants an
 	assert.deepEqual(repeatedClassFindings(createQualityCfg({ root, sourceRoots: ['src/view.tsx'], extensions: ['.tsx'], repeatedClasses: {} })), []);
 	assert.match(fixtureText(root, 'src/notes.html'), /class="rounded border bg-card"/);
 });
+
 test('regex fixer deduplicates stateless literals and preserves fresh stateful instances through factories', () => {
 	const root = fixtureRoot('hygiene-regex-fix-');
 	fixtureFile(
@@ -148,6 +156,7 @@ test('regex fixer deduplicates stateless literals and preserves fresh stateful i
 	assert.equal((src.match(/BETA_G_REGEX\(\)/g) ?? []).length, 2);
 	assert.deepEqual(regexFindings(cfg), []);
 });
+
 test('regex fixer inserts declarations after a real CONFIG section, not one inside a template literal', () => {
 	const root = fixtureRoot('hygiene-regex-template-config-');
 	const cfgText = `/*//////////////////////////////////////////////////\nCONFIG\n//////////////////////////////////////////////////*/`;
@@ -162,6 +171,7 @@ test('regex fixer inserts declarations after a real CONFIG section, not one insi
 	assert.match(src, /const first = ALPHA_REGEX;/);
 	assert.match(src, /const second = ALPHA_REGEX;/);
 });
+
 test('regex fixer keeps authored comments and does not generate a section label', () => {
 	const root = fixtureRoot('hygiene-regex-comments-');
 
@@ -173,6 +183,7 @@ test('regex fixer keeps authored comments and does not generate a section label'
 	assert.equal((updated.match(/\/\*|\/\//gu) ?? []).length, 1);
 	assert.match(updated, /const ALPHA_REGEX = \/alpha\//u);
 });
+
 test('shared regex registry rewrites TypeScript and MJS literals and constructors with relative namespace imports', async () => {
 	const root = fixtureRoot('hygiene-regex-shared-');
 	fixtureFile(root, 'package.json', '{"type":"module"}\n');
@@ -233,6 +244,7 @@ test('shared regex registry rewrites TypeScript and MJS literals and constructor
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 0 });
 	assert.equal(fixtureText(root, 'shared/regex.mjs'), registrySrc);
 });
+
 test('shared regex pruning preserves exports referenced through a configured namespace alias', () => {
 	const root = fixtureRoot('hygiene-regex-shared-alias-');
 	const marker = '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n';
@@ -260,6 +272,7 @@ test('shared regex pruning preserves exports referenced through a configured nam
 	assert.match(decs, /REGEX_CITY_I_REGEX/u);
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 0 });
 });
+
 test('shared regex regeneration preserves authored registry TSDoc and carries it to declarations', () => {
 	const root = fixtureRoot('hygiene-regex-doc-preservation-');
 	const documentation = '/**\n * Matches an ASCII word boundary for course identifiers.\n *\n * @returns A matcher for ASCII word boundaries in course identifiers.\n */';
@@ -291,6 +304,7 @@ test('shared regex regeneration preserves authored registry TSDoc and carries it
 	assert.equal(fixtureText(root, 'shared/regex.mjs'), registry);
 	assert.equal(fixtureText(root, 'shared/regex.d.mts'), decs);
 });
+
 test('shared regex generation carries authored use-site TSDoc without generating return prose', () => {
 	const root = fixtureRoot('hygiene-regex-source-docs-');
 	fixtureFile(root, 'package.json', '{"type":"module"}\n');
@@ -309,6 +323,7 @@ test('shared regex generation carries authored use-site TSDoc without generating
 	assert.equal(fixtureText(root, 'shared/regex.mjs'), registry);
 	assert.equal(fixtureText(root, 'shared/regex.d.mts'), decs);
 });
+
 test('shared regex regeneration removes obsolete local factories and templated return comments', () => {
 	const root = fixtureRoot('hygiene-regex-generated-hygiene-');
 	const oldReturn = 'A fresh RegExp instance so each caller owns its match state.';
@@ -339,6 +354,7 @@ test('shared regex regeneration removes obsolete local factories and templated r
 	assert.doesNotMatch(decs, /@returns?\s/u);
 	assert.doesNotMatch(registry, /REGEX_STALE_LOCAL_REGEX|REGEX_UNUSED_LOCAL_REGEX/u);
 });
+
 test('shared regex regeneration cleans stale registry entries when no duplicate source expressions remain', () => {
 	const root = fixtureRoot('hygiene-regex-registry-cleanup-');
 	const oldReturn = 'A fresh RegExp instance so each caller owns its match state.';
@@ -367,6 +383,7 @@ test('shared regex regeneration cleans stale registry entries when no duplicate 
 	assert.doesNotMatch(registry, /REGEX_UNUSED_LOCAL_REGEX_2/u);
 	assert.equal((registry.match(/(?:export )?const REGEX_KEEP_REGEX =/gu) ?? []).length, 1);
 });
+
 test('shared regex regeneration preserves a leading source header before the generated marker', () => {
 	const root = fixtureRoot('hygiene-regex-header-');
 	fixtureFile(root, 'package.json', '{"type":"module"}\n');
@@ -383,6 +400,7 @@ test('shared regex regeneration preserves a leading source header before the gen
 	assert.equal((fixtureText(root, 'shared/regex.d.mts').match(/shared\/regex\.d\.mts/gu) ?? []).length, 1);
 	assert.match(fixtureText(root, 'shared/regex.d.mts'), /REGEX_HEADER_G_REGEX/u);
 });
+
 test('changed-file regex fixing retains exports referenced by unchanged source', () => {
 	const root = fixtureRoot('hygiene-regex-changed-scope-');
 	fixtureFile(root, 'package.json', '{"type":"module"}\n');
@@ -401,6 +419,7 @@ test('changed-file regex fixing retains exports referenced by unchanged source',
 	assert.match(fixtureText(root, 'shared/regex.mjs'), /export const REGEX_KEEP_REGEX/u);
 	assert.match(fixtureText(root, 'shared/regex.d.mts'), /REGEX_KEEP_REGEX/u);
 });
+
 test('shared regex allocation keeps distinct line-ending expressions distinct from colliding export names', async () => {
 	const root = fixtureRoot('hygiene-regex-line-endings-');
 	const crlfSrc = String.raw`/\r\n?/g`;
@@ -429,6 +448,7 @@ test('shared regex allocation keeps distinct line-ending expressions distinct fr
 	assert.equal(runtime[crlfName]().test('\r\n'), true);
 	assert.equal(runtime[lineEndName]().test('text\n\n'), true);
 });
+
 test('shared regex imports resolve inside the owning package from shallow and deeply nested sources', () => {
 	const root = fixtureRoot('hygiene-regex-package-paths-');
 	fixtureFile(root, '.git/HEAD', 'ref: refs/heads/test\n');
@@ -459,6 +479,7 @@ test('shared regex imports resolve inside the owning package from shallow and de
 		assert.ok(!pathFromRoot.startsWith(`..${process.platform === 'win32' ? '\\\\' : '/'}`));
 	}
 });
+
 test('shared regex fixer skips a registry outside the consumer package boundary', () => {
 	const workspaceRoot = fixtureRoot('hygiene-regex-package-boundary-');
 	fixtureFile(workspaceRoot, 'src/lib/terra/regex.mjs', '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n');
@@ -474,6 +495,7 @@ test('shared regex fixer skips a registry outside the consumer package boundary'
 	assert.equal(fixtureText(workspaceRoot, 'docs/src/two.ts'), 'export const second = /shared/g;\n');
 	assert.equal(fixtureText(workspaceRoot, 'src/lib/terra/regex.mjs'), '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n');
 });
+
 test('shared regex export allocation avoids names already owned by the registry', () => {
 	const root = fixtureRoot('hygiene-regex-name-collision-');
 	fixtureFile(root, 'package.json', '{"type":"module"}\n');
@@ -487,6 +509,7 @@ test('shared regex export allocation avoids names already owned by the registry'
 	assert.match(fixtureText(root, 'shared/regex.mjs'), /export const REGEX_ALPHA_REGEX_2 =/);
 	assert.match(fixtureText(root, 'src/one.ts'), /\.REGEX_ALPHA_REGEX_2\(\)/);
 });
+
 test('shared regex fixer leaves a duplicate group unchanged when any consumer is CommonJS', () => {
 	const root = fixtureRoot('hygiene-regex-commonjs-');
 	fixtureFile(root, 'src/one.cjs', 'const first = /alpha/;\n');
@@ -496,6 +519,7 @@ test('shared regex fixer leaves a duplicate group unchanged when any consumer is
 	assert.deepEqual(regexFindings(cfg), [{ source: 'alpha', count: 2, locations: ['src/one.cjs:1', 'src/two.cjs:1'] }]);
 	assert.equal(fixtureText(root, 'src/one.cjs'), 'const first = /alpha/;\n');
 });
+
 test('shared regex fixer does not overwrite an unowned registry or partially rewrite consumers', () => {
 	const root = fixtureRoot('hygiene-regex-occupied-');
 	fixtureFile(root, 'package.json', '{"type":"module"}\n');
@@ -509,6 +533,7 @@ test('shared regex fixer does not overwrite an unowned registry or partially rew
 	assert.equal(fixtureText(root, 'src/one.ts'), 'export const first = /alpha/;\n');
 	assert.equal(fixtureText(root, 'src/two.ts'), 'export const second = /alpha/;\n');
 });
+
 test('Tailwind canonical diagnostics support missing configuration, missing stylesheets, skipped v4 packages, fixes, and nested stylesheet loading', async () => {
 	assert.equal(await runTailwindCanonical(createQualityCfg({ root: fixtureRoot('hygiene-tailwind-none-'), sourceRoots: ['src'], extensions: ['.tsx'] })), 0);
 	const missingStylesheetRoot = fixtureRoot('hygiene-tailwind-missing-style-');
@@ -548,6 +573,7 @@ test('Tailwind canonical diagnostics support missing configuration, missing styl
 	assert.equal(await runTailwindCanonical(cfg), 0);
 	assert.ok(fixtureText(root, 'src/view.tsx').endsWith('void [view, template, composed];\n'));
 });
+
 test('Tailwind canonical diagnostics cleanly skip a package without the unstable v4 API', async () => {
 	const root = fixtureRoot('hygiene-tailwind-v3-');
 	fixtureFile(root, 'package.json', '{}');

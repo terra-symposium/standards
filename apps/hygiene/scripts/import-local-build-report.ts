@@ -79,7 +79,7 @@ async function main(): Promise<void> {
 	const repo = opt('--repository');
 	const checkout = resolve(opt('--checkout'));
 	const branch = opt('--branch');
-	const requestedCompletedAt = (function optionalOpt(name: string): string | undefined {
+	const reqCompletedAt = (function optionalOpt(name: string): string | undefined {
 		const index = args.indexOf(name);
 		if (index < 0) return undefined;
 		const val = args[index + 1];
@@ -88,7 +88,7 @@ async function main(): Promise<void> {
 	})('--completed-at');
 	if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error('Repository must use owner/name format.');
 	if (!/^[A-Za-z0-9._/-]{1,100}$/.test(branch) || branch.includes('..') || branch.startsWith('/')) throw new Error('Invalid branch name.');
-	if (requestedCompletedAt && !Number.isFinite(Date.parse(requestedCompletedAt))) throw new Error('Invalid report timestamp.');
+	if (reqCompletedAt && !Number.isFinite(Date.parse(reqCompletedAt))) throw new Error('Invalid report timestamp.');
 	if (
 		(function githubRepo(remote: string): string | null {
 			return /(?:github\.com[:/])([^/]+\/[^/]+?)(?:\.git)?$/i.exec(remote)?.[1]?.toLowerCase() ?? null;
@@ -160,7 +160,7 @@ async function main(): Promise<void> {
 			repository: repo,
 			branch,
 			headSha,
-			completedAt: requestedCompletedAt ?? new Date().toISOString(),
+			completedAt: reqCompletedAt ?? new Date().toISOString(),
 			conclusion: testStatus === 0 && qualityStatus === 0 ? 'success' : 'failure',
 			junitXml,
 			quality,

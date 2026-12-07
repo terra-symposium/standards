@@ -11,11 +11,11 @@ For agent-led repository validation, use the [Hygiene skill](/1-hygiene/2-additi
 
 The Hygiene package is the shared runner and distribution; its capabilities are focused check families inside that package. Install it once, then choose the aggregate command for CI or a focused command when working on one family. This keeps one configuration and one source scope without treating each capability as a separately installed package.
 
-| Layer                    | Owns                                                                | Use it for                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Aggregate runner         | Configuration loading, phase order, progress, and combined reports. | `pnpm exec hygiene quality --all --warn` in CI.                                                                                                           |
-| Focused capability       | One check family and its supported fixer.                           | `pnpm exec documentation --all --warn`, `pnpm exec security --all --warn`, or another command from the [capability map](/1-hygiene/1-packages/packages/). |
-| Consumer build and tests | Compilation, runtime behavior, and functional scenarios.            | Separate build and test jobs after the Hygiene checks.                                                                                                    |
+| Layer | Owns | Use it for |
+| --- | --- | --- |
+| Aggregate runner | Configuration loading, phase order, progress, and combined reports. | `pnpm exec hygiene quality --all --warn` in CI. |
+| Focused capability | One check family and its supported fixer. | `pnpm exec documentation --all --warn`, `pnpm exec security --all --warn`, or another command from the [capability map](/1-hygiene/1-packages/packages/). |
+| Consumer build and tests | Compilation, runtime behavior, and functional scenarios. | Separate build and test jobs after the Hygiene checks. |
 
 Core provides shared configuration and source scope. Each focused capability owns its checks. The aggregate runner sequences those capabilities; it is not another capability page in the package map.
 
@@ -43,15 +43,15 @@ For a first scan in a Git checkout that has not configured its own tools yet, ad
 
 ```json
 {
-  "$schema": "./node_modules/@terra-symposium/hygiene/quality.schema.json",
-  "sourceRoots": ["src"],
-  "extensions": [".js", ".jsx", ".ts", ".tsx"],
-  "enabledChecks": {
-    "format": false,
-    "lint": false,
-    "knip": false,
-    "dead-code": false
-  }
+	"$schema": "./node_modules/@terra-symposium/hygiene/quality.schema.json",
+	"sourceRoots": ["src"],
+	"extensions": [".js", ".jsx", ".ts", ".tsx"],
+	"enabledChecks": {
+		"format": false,
+		"lint": false,
+		"knip": false,
+		"dead-code": false
+	}
 }
 ```
 
@@ -95,10 +95,8 @@ Use `qualityCommands` only for static checks without a native Hygiene equivalent
 
 ```json
 {
-  "qualityCommands": [
-    { "name": "c-doc-params", "command": "make", "args": ["check-doc-params"] }
-  ],
-  "enabledCommands": { "c-doc-params": true }
+	"qualityCommands": [{ "name": "c-doc-params", "command": "make", "args": ["check-doc-params"] }],
+	"enabledCommands": { "c-doc-params": true }
 }
 ```
 
@@ -125,10 +123,10 @@ In a Git checkout, repositories can add scripts that resolve the shared runner f
 
 ```json
 {
-  "scripts": {
-    "hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality",
-    "hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality --all"
-  }
+	"scripts": {
+		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality",
+		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality --all"
+	}
 }
 ```
 

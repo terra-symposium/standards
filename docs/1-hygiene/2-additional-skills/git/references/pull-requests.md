@@ -1,6 +1,6 @@
 ---
-title: "Review branches and pull requests"
-description: "Use this skill for a requested branch, set of branches, or pull requests."
+title: 'Review branches and pull requests'
+description: 'Use this skill for a requested branch, set of branches, or pull requests.'
 ---
 
 Use this skill for a requested branch, set of branches, or pull requests. A branch may have an open PR, a closed or merged PR, or no PR. Review each requested branch against its intended target, preserve useful work, fix actionable defects when authorized, and complete the requested integration or cleanup. Do not expand the scope to unrelated branches or PRs because they share a name prefix, age, author, or nearby commit history.

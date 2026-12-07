@@ -1,6 +1,6 @@
 ---
-title: "Terra package updates"
-description: "Guide to terra package updates."
+title: 'Terra package updates'
+description: 'Guide to terra package updates.'
 ---
 
 Use this skill to roll released Terra packages such as Docs, Quality, or Styling through every consuming repository under `~/Desktop`, then refresh affected local servers that are already running on the device.

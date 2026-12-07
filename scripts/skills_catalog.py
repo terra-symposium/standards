@@ -93,7 +93,9 @@ def skill_details(path: Path, repo: Path) -> tuple[str, str, list[str]]:
             expected_route = f"/1-hygiene/2-additional-skills/{name}/_SKILL/"
             skill_link = rf"\[[^\]]*SKILL\.md[^\]]*\]\({re.escape(expected_route)}\)"
             if not re.search(skill_link, index_source):
-                raise ValueError(f"Skill index must link to its canonical SKILL.md: {index}")
+                raise ValueError(
+                    f"Skill index must link to its canonical SKILL.md: {index}"
+                )
     metadata = fields.get("metadata")
     if not isinstance(metadata, dict) or "related-files" not in metadata:
         raise ValueError(f"Missing metadata.related-files: {path}")

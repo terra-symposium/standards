@@ -12,4 +12,9 @@ IMPORTS
 // API
 import { capabilityCheckEnabled, runCapabilityCli } from '@terra-symposium/hygiene/core';
 import { securityFindings } from './index.js';
+
+/*//////////////////////////////////////////////////
+CLI
+//////////////////////////////////////////////////*/
+
 runCapabilityCli('security', c => (capabilityCheckEnabled(c, 'security') ? securityFindings(c) : []));

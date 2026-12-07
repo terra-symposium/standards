@@ -13,7 +13,7 @@ IMPORTS
 import ts from 'typescript';
 import { createHash } from 'node:crypto';
 // prettier-ignore
-import { accessibilityFindings, displayNameFindings, errBoundaryFindings, fixAccessibleNames, fixDisplayNames, fixErrBoundaries, uiComponentRecommendations } from '@terra-symposium/hygiene/ui';
+import { accessibilityFindings, displayNameFindings, errBoundaryFindings, fixAccessibleNames, fixDisplayNames, fixErrBoundaries, mappedFormFieldsFindings, uiComponentRecommendations } from '@terra-symposium/hygiene/ui';
 // prettier-ignore
 import {
 	aliasFindings,
@@ -28,7 +28,7 @@ import {
 	renameId,
 } from '@terra-symposium/hygiene/naming';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { buildGitHubReport, fmtGitHubReport, hasGitHubAuth, qualityNodeReporterOpts, writeHistoryReport } from '@terra-symposium/hygiene/reports';
+import { buildGitHubReport, fmtGitHubReport, hasGitHubAuth, qualityNodeReporterOpts, writeHistReport } from '@terra-symposium/hygiene/reports';
 import { checkImports, duplicateImportFindings, fixDuplicateImports, fixImportGroups, importGroupFindings } from '@terra-symposium/hygiene/imports';
 import { collapseInlineIfs, collapseTypesAndObjects } from '@terra-symposium/hygiene/formatting';
 import { normSectionCommentSpacing } from './comment-spacing.js';
@@ -52,13 +52,139 @@ import { Worker } from 'node:worker_threads';
 // DATA
 import { QUALITY_CHECK_NAMES } from '@terra-symposium/hygiene/core';
 import { LANG_CAPABILITIES } from '@terra-symposium/hygiene/languages';
-import { PROTECTED_IDENTIFIERS } from '@terra-symposium/hygiene/naming';
+import { PROTECTED_IDS } from '@terra-symposium/hygiene/naming';
 
 // TYPES
 import type { Dirent } from 'node:fs';
 import type { GitHubReport } from '@terra-symposium/hygiene/reports';
 import type { LangProfileTool, LangQualityPhase, ResolvedLangCheck, SkippedLangCheck } from '@terra-symposium/hygiene/languages';
 import type { QualityAnalysis, QualityAutofixName, QualityCfg, QualityCheckName, QualityOpts } from '@terra-symposium/hygiene/core';
+
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * Stable, artifact-safe summary of a single CLI invocation.
+ */
+export type QualityJsonReport = {
+	schemaVersion: 1;
+	generatedAt: string;
+	command: string;
+	scope: 'all' | 'changed';
+	checks: {
+		name: string;
+		status: 'passed' | 'findings' | 'failed' | 'skipped' | 'not-applicable';
+		findings: number;
+		reason?: string;
+	}[];
+	capabilities: {
+		language: string;
+		kind: 'check' | 'autofix';
+		name: string;
+		status: 'supported' | 'not-applicable';
+		provider: string;
+		reason?: string;
+	}[];
+	github?: GitHubReport;
+};
+
+/**
+ * Normalized shape for one configured quality command.
+ */
+type QualityInvocation = NonNullable<QualityCfg['qualityCommands']>[number] & {
+	phase?: LangQualityPhase;
+	profileId?: string;
+	profileTool?: LangProfileTool;
+	qualityChecks?: QualityCheckName[];
+};
+
+/**
+ * Fixed phase assigned to a selected quality command.
+ */
+type QualityPhase = LangQualityPhase;
+
+/**
+ * Workspace package metadata used only to identify a selected package script.
+ */
+type WorkspaceManifest = {
+	directory: string;
+	name?: string;
+	scripts: Record<string, unknown>;
+};
+
+/**
+ * Shared finding shapes rendered by the generic source-check reporter.
+ */
+type GenericFinding =
+	| { file?: string; message: string }
+	| {
+			file: string;
+			line: number;
+			column: number;
+			element: string;
+			message: string;
+			fixable: boolean;
+	  }
+	| {
+			file: string;
+			line: number;
+			column: number;
+			component: string;
+			recommendation: string;
+	  }
+	| {
+			file: string;
+			line: number;
+			column: number;
+			method: string;
+			receiver: string;
+			recommendation: string;
+	  }
+	| { file: string; line: number; cmd: string; recommendation: string }
+	| { value: string; count: number; locations: string[] }
+	| { source: string; count: number; locations: string[] }
+	| { file: string; pattern: string; recommendation: string }
+	| {
+			file: string;
+			line: number;
+			column: number;
+			controls: number;
+			reason: string;
+	  };
+
+/**
+ * One file's parsed ESLint messages used by the dead-code coordinator.
+ */
+type EslintReport = {
+	filePath: string;
+	messages: Array<{
+		ruleId?: string;
+		line: number;
+		column: number;
+		message?: string;
+	}>;
+};
+
+/**
+ * A safe-to-fix or manual-review result from a dead-code detector.
+ */
+type DeadCodeFinding = {
+	rule: string;
+	file: string;
+	line: number;
+	name: string;
+	severity: 'error';
+	autofixable: boolean;
+	reason: string;
+	agentAction: string;
+};
+
+/**
+ * One source-file record in Knip's machine-readable issue inventory.
+ */
+type KnipIssue = { file: string; [kind: string]: unknown };
+
 const BPLAYWRIGHT_B_U_REGEX = /\bplaywright\b/u;
 
 /*//////////////////////////////////////////////////
@@ -96,6 +222,7 @@ const CLI_CMDS = new Set([
 	'regex-dedup',
 	'ui-patterns',
 	'ui-recommendations',
+	'mapped-form-fields',
 	'error-boundaries',
 	'imports',
 	'aliases',
@@ -190,30 +317,6 @@ const ESLINT_API_FALLBACK = 78;
 const FOCUSED_ESLINT_FALLBACK = 'HYGIENE_FOCUSED_ESLINT_UNAVAILABLE';
 const ESLINT_GLOB_SPECIALS = new Set(['*', '?', '[', ']', '{', '}', '(', ')', '!', '\\']);
 
-/**
- * Stable, artifact-safe summary of a single CLI invocation.
- */
-export type QualityJsonReport = {
-	schemaVersion: 1;
-	generatedAt: string;
-	command: string;
-	scope: 'all' | 'changed';
-	checks: {
-		name: string;
-		status: 'passed' | 'findings' | 'failed' | 'skipped' | 'not-applicable';
-		findings: number;
-		reason?: string;
-	}[];
-	capabilities: {
-		language: string;
-		kind: 'check' | 'autofix';
-		name: string;
-		status: 'supported' | 'not-applicable';
-		provider: string;
-		reason?: string;
-	}[];
-	github?: GitHubReport;
-};
 let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
 let reportStageName: string | undefined;
 let reportGitHubData: GitHubReport | undefined;
@@ -225,60 +328,7 @@ let qualitySpinner: { worker: Worker; state: Int32Array } | undefined;
 const C_M_JS_TS_X_REGEX = /\.(?:c|m)?(?:js|ts)x?$/;
 const C_M_JS_TS_X_CLASS_2 = /\.(?:(?:c|m)?(?:js|ts)x?)$/;
 export type { QualityAutofixName, QualityCfg, QualityCheckName, QualityAnalysis, QualityOpts } from '@terra-symposium/hygiene/core';
-/**
- * Normalized shape for one configured quality command.
- */
-type QualityInvocation = NonNullable<QualityCfg['qualityCommands']>[number] & {
-	phase?: LangQualityPhase;
-	profileId?: string;
-	profileTool?: LangProfileTool;
-	qualityChecks?: QualityCheckName[];
-};
-/**
- * Fixed phase assigned to a selected quality command.
- */
-type QualityPhase = LangQualityPhase;
-/**
- * Workspace package metadata used only to identify a selected package script.
- */
-type WorkspaceManifest = {
-	directory: string;
-	name?: string;
-	scripts: Record<string, unknown>;
-};
 const WORKSPACE_MANIFESTS = new Map<string, WorkspaceManifest[]>();
-/**
- * Shared finding shapes rendered by the generic source-check reporter.
- */
-type GenericFinding =
-	| { file?: string; message: string }
-	| {
-			file: string;
-			line: number;
-			column: number;
-			element: string;
-			message: string;
-			fixable: boolean;
-	  }
-	| {
-			file: string;
-			line: number;
-			column: number;
-			component: string;
-			recommendation: string;
-	  }
-	| {
-			file: string;
-			line: number;
-			column: number;
-			method: string;
-			receiver: string;
-			recommendation: string;
-	  }
-	| { file: string; line: number; cmd: string; recommendation: string }
-	| { value: string; count: number; locations: string[] }
-	| { source: string; count: number; locations: string[] }
-	| { file: string; pattern: string; recommendation: string };
 // hygiene-ignore single-use -- Compile the ANSI escape matcher once for repeated process output cleanup.
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, 'g');
 
@@ -588,7 +638,7 @@ function printQualityDetails(): void {
  * @param name Check identifier used by the quality runner.
  * @param err Error thrown by the check.
  */
-function recordQualityFailure(name: string, err: unknown): void {
+function recordQualityFail(name: string, err: unknown): void {
 	const detail = err instanceof Error ? err.message : String(err);
 	const stage = reportStages?.get(name);
 	if (stage) stage.status = 'failed';
@@ -610,12 +660,12 @@ function recordQualityFailure(name: string, err: unknown): void {
  *
  * @return Whether the action completed without throwing.
  */
-function continueAfterFailure(name: string, action: () => void): boolean {
+function continueAfterFail(name: string, action: () => void): boolean {
 	try {
 		action();
 		return true;
 	} catch (err) {
-		recordQualityFailure(name, err);
+		recordQualityFail(name, err);
 		printCheckStatus(name, 1);
 		return false;
 	}
@@ -1014,7 +1064,7 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 		}
 		if (toolResult.error) throw new Error(toolResult.error);
 	};
-	let failures = 0;
+	let fails = 0;
 	if (phase === 'Tests') {
 		const suites = (function uniqueTestSuites(checks: QualityInvocation[]): QualityInvocation[] {
 			const seen = new Set<string>();
@@ -1044,14 +1094,14 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 		for (const check of suites) {
 			try {
 				requireProfileTool(check);
-				if (runTestSuite(cfg, check).status) failures += 1;
+				if (runTestSuite(cfg, check).status) fails += 1;
 			} catch (error) {
-				failures += 1;
-				recordQualityFailure(`command:${check.name}`, error);
+				fails += 1;
+				recordQualityFail(`command:${check.name}`, error);
 				printCheckStatus(check.name, 1);
 			}
 		}
-		return failures;
+		return fails;
 	}
 	for (const check of cmds) {
 		qualityHeader(`command:${check.name}`, '');
@@ -1069,15 +1119,15 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 				}),
 			);
 		} catch (error) {
-			recordQualityFailure(`command:${check.name}`, error);
+			recordQualityFail(`command:${check.name}`, error);
 		}
 		if (status) {
-			failures += 1;
+			fails += 1;
 			process.exitCode = 1;
 		}
 		printCheckStatus(`command:${check.name}`, status ? 1 : 0);
 	}
-	return failures;
+	return fails;
 }
 
 // hygiene-ignore single-use -- Keep the documented reportSkippedLangChecks declaration so its parameter and return contract remains attached.
@@ -1573,36 +1623,6 @@ function isPureUnusedInit(node: ts.Expression): boolean {
 	if (ts.isObjectLiteralExpression(node)) return node.properties.every(p => ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && isPureUnusedInit(p.initializer));
 	return false;
 }
-/**
- * One file's parsed ESLint messages used by the dead-code coordinator.
- */
-type EslintReport = {
-	filePath: string;
-	messages: Array<{
-		ruleId?: string;
-		line: number;
-		column: number;
-		message?: string;
-	}>;
-};
-/**
- * A safe-to-fix or manual-review result from a dead-code detector.
- */
-type DeadCodeFinding = {
-	rule: string;
-	file: string;
-	line: number;
-	name: string;
-	severity: 'error';
-	autofixable: boolean;
-	reason: string;
-	agentAction: string;
-};
-
-/**
- * One source-file record in Knip's machine-readable issue inventory.
- */
-type KnipIssue = { file: string; [kind: string]: unknown };
 
 /**
  * Flattens Knip issue groups while preserving the named findings in each group.
@@ -1937,7 +1957,7 @@ function runCfgdCmd(cfg: QualityCfg, name: string): void {
 	try {
 		status = run(cfg, check.command, check.args ?? []);
 	} catch (err) {
-		recordQualityFailure(`command:${name}`, err);
+		recordQualityFail(`command:${name}`, err);
 	}
 	if (status) process.exitCode = 1;
 	printCheckStatus(`command:${name}`, status ? 1 : 0);
@@ -1959,7 +1979,7 @@ function runRecommendationCmds(cfg: QualityCfg): void {
 		try {
 			status = run(cfg, check.command, check.args ?? []);
 		} catch (err) {
-			recordQualityFailure(`recommendation:${check.name}`, err);
+			recordQualityFail(`recommendation:${check.name}`, err);
 		}
 		if (status) process.exitCode = 1;
 		printCheckStatus(`recommendation:${check.name}`, status ? 1 : 0);
@@ -2774,7 +2794,7 @@ function importedExportConsumers(cfg: QualityCfg): Map<string, Set<string>> {
 		 * @return Whether the markup contains the identifier spelling.
 		 */
 		const markupUses = (name: string): boolean => Boolean(markup) && markup.includes(name);
-		const referencedIdentifiers = new Set<string>();
+		const referencedIds = new Set<string>();
 		const namespaceProps = new Map<string, Set<string>>();
 		const importTypeRefs: { specifier: string; name: string }[] = [];
 		/**
@@ -2791,7 +2811,7 @@ function importedExportConsumers(cfg: QualityCfg): Map<string, Set<string>> {
 					name: qualifier ? (ts.isIdentifier(qualifier) ? qualifier.text : qualifier.right.text) : '*',
 				});
 			}
-			if (ts.isIdentifier(node)) referencedIdentifiers.add(node.text);
+			if (ts.isIdentifier(node)) referencedIds.add(node.text);
 			if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
 				const props = namespaceProps.get(node.expression.text) ?? new Set<string>();
 				props.add(node.name.text);
@@ -2816,7 +2836,7 @@ function importedExportConsumers(cfg: QualityCfg): Map<string, Set<string>> {
 			if (!bindings) continue;
 			if (ts.isNamedImports(bindings)) {
 				for (const specifier of bindings.elements) {
-					if (referencedIdentifiers.has(specifier.name.text) || markupUses(specifier.name.text)) names.add(specifier.propertyName?.text ?? specifier.name.text);
+					if (referencedIds.has(specifier.name.text) || markupUses(specifier.name.text)) names.add(specifier.propertyName?.text ?? specifier.name.text);
 				}
 			} else if (ts.isNamespaceImport(bindings)) {
 				for (const prop of namespaceProps.get(bindings.name.text) ?? []) names.add(prop);
@@ -3206,7 +3226,7 @@ function runFindingCheck<T>(name: string, detail: string, check: () => T[], fmt:
 		printCheckStatus(name, findings.length);
 		return findings;
 	} catch (err) {
-		recordQualityFailure(name, err);
+		recordQualityFail(name, err);
 		printCheckStatus(name, 1);
 		return [];
 	}
@@ -3336,6 +3356,7 @@ function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
 	if (cfg.repeatedClasses && qualityCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
 	if (cfg.regexDedup && qualityCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
 	if (cfg.uiPatterns && qualityCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
+	if (qualityCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
 	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
 	for (const [name, check] of checks) {
 		qualityHeader(name, `Checking ${name.replace(G_REGEX(), ' ')}`);
@@ -3345,13 +3366,13 @@ function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
 			printFindings(
 				findings,
 				f =>
-					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? `${'line' in f ? `${f.line}:${f.column} ` : ''}${f.message}` : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : 'pattern' in f ? `${f.pattern}: ${f.recommendation}` : ''}`,
+					`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? `${'line' in f ? `${f.line}:${f.column} ` : ''}${f.message}` : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : 'pattern' in f ? `${f.pattern}: ${f.recommendation}` : 'controls' in f ? `${f.line}:${f.column} ${f.controls} sibling controls: ${f.reason}` : ''}`,
 				advisory,
 			);
 			printCheckStatus(name, advisory ? 0 : findings.length);
 			if (findings.length && !advisory) process.exitCode = 1;
 		} catch (err) {
-			recordQualityFailure(name, err);
+			recordQualityFail(name, err);
 			printCheckStatus(name, 1);
 		}
 	}
@@ -3460,7 +3481,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 	 *
 	 * @return The bound symbol, when TypeScript can resolve one.
 	 */
-	const identifierSymbol = (n: ts.Identifier): ts.Symbol | undefined =>
+	const idSymbol = (n: ts.Identifier): ts.Symbol | undefined =>
 		canonical(ts.isShorthandPropertyAssignment(n.parent) ? (checker.getShorthandAssignmentValueSymbol(n.parent) ?? checker.getSymbolAtLocation(n)) : checker.getSymbolAtLocation(n));
 	/**
 	 * Identifies identifiers used as property names rather than references.
@@ -3598,7 +3619,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 		}
 		return false;
 	};
-	const protectedNames = new Set([...PROTECTED_IDENTIFIERS, ...(cfg.protectedIdentifiers ?? [])]);
+	const protectedNames = new Set([...PROTECTED_IDS, ...(cfg.protectedIdentifiers ?? [])]);
 	const exported = new Set<ts.Symbol>();
 	for (const src of program.getSourceFiles()) {
 		const module = checker.getSymbolAtLocation(src);
@@ -3655,7 +3676,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 				if (hasInitRenameCollision(n, suggestion) || hasInitConsumerCollision(n, suggestion)) return;
 				const safety = renameSafetyByScope.get(decScope(n));
 				if (!isCallbackDec(n) && (safety?.declared.has(suggestion) || (safety?.proposals.get(suggestion) ?? 0) > 1)) return;
-				const symbol = suggestion === n.text ? undefined : identifierSymbol(n);
+				const symbol = suggestion === n.text ? undefined : idSymbol(n);
 				if (symbol && (!exported.has(symbol) || cfg.renameExports === true)) replacements.set(symbol, suggestion);
 			}
 			ts.forEachChild(n, inspect);
@@ -3672,7 +3693,7 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 		 */
 		const inspect = (n: ts.Node): void => {
 			if (ts.isIdentifier(n) && !isIntrinsicJsxTag(n)) {
-				const replacement = replacements.get(identifierSymbol(n) as ts.Symbol);
+				const replacement = replacements.get(idSymbol(n) as ts.Symbol);
 				if (replacement && !(src.fileName.endsWith('.astro') && src.text.slice(n.end, n.end + 2) === '={' && src.text.lastIndexOf('---', n.getStart(src)) >= 0)) {
 					const fileEdits = edits.get(src.fileName) ?? [];
 					fileEdits.push({
@@ -3814,7 +3835,7 @@ export function runQuality(
 			printFindings(result.imports, f => `Unresolved import: ${f.importer} -> ${f.specifier}`);
 			findings += result.imports.length;
 		} catch (error) {
-			recordQualityFailure('imports', error);
+			recordQualityFail('imports', error);
 			findings += 1;
 		}
 		try {
@@ -3822,7 +3843,7 @@ export function runQuality(
 			printFindings(duplicateImports, f => `Duplicate named import: ${f.file}:${f.line} repeats an import from ${f.module}`);
 			findings += duplicateImports.length;
 		} catch (error) {
-			recordQualityFailure('imports', error);
+			recordQualityFail('imports', error);
 			findings += 1;
 		}
 		try {
@@ -3830,7 +3851,7 @@ export function runQuality(
 			printFindings(importGroups, f => `Import groups: ${f.file}:${f.line}: ${f.reason}`);
 			findings += importGroups.length;
 		} catch (error) {
-			recordQualityFailure('imports', error);
+			recordQualityFail('imports', error);
 			findings += 1;
 		}
 		printCheckStatus('imports', findings);
@@ -4066,7 +4087,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 	 * @param action Safe-fix action to run under failure handling.
 	 */
 	const sFix = (name: string, action: () => void): void => {
-		if (!continueAfterFailure(name, action)) sFixFailed = true;
+		if (!continueAfterFail(name, action)) sFixFailed = true;
 	};
 	if (fix('duplicateImports') && qualityCheckEnabled(cfg, 'import'))
 		sFix('duplicate imports', () => {
@@ -4102,7 +4123,21 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 	if (qualityCheckEnabled(cfg, 'document'))
 		sFix('documentation', () => {
 			if (opts.fix && qualityAutofixEnabled(cfg, 'document', opts.fix)) {
-				for (const finding of docFindings(scopedCfg(cfg, opts.all)).filter(f => f.name === '<TSDoc opening>' || f.reason === 'add a blank line before this comment section'))
+				for (const finding of docFindings(scopedCfg(cfg, opts.all)).filter(
+					f =>
+						f.name === '<TSDoc opening>' ||
+						f.reason === 'add a blank line before this comment section' ||
+						f.reason === 'merge duplicate section headings' ||
+						f.reason === 'add a COMPONENTS section after imports and before the first component' ||
+						f.reason === 'add a CLI section after imports and before the CLI entrypoint' ||
+						f.reason === 'add a TESTS section after imports and before the first test' ||
+						f.reason === 'group all top-level type declarations under one TYPES section after imports' ||
+						f.reason === 'remove the empty section heading or add its source content' ||
+						f.reason === 'remove the IMPORTS heading from a file without static imports' ||
+						f.reason === 'add a TYPES section after imports and before Astro prop types' ||
+						f.reason === 'add a CONFIG section after imports and types and before Astro values' ||
+						f.reason === 'move the CONFIG section after Astro prop types',
+				))
 					docSrcFile(cfg, resolve(cfg.root, finding.file));
 				if (filesFor(cfg, opts.all).length) runDocumentation(cfg, opts, true);
 			} else {
@@ -4122,8 +4157,8 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 	}
 	outputPhase = undefined;
 	beginQualityPhase('Format');
-	if (qualityCheckEnabled(cfg, 'format')) continueAfterFailure('format', () => runQualityFmt(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
-	if (!opts.skipCommands) continueAfterFailure('format', () => void runConfiguredCmds('Format'));
+	if (qualityCheckEnabled(cfg, 'format')) continueAfterFail('format', () => runQualityFmt(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
+	if (!opts.skipCommands) continueAfterFail('format', () => void runConfiguredCmds('Format'));
 	beginQualityPhase('Static quality');
 	/**
 	 * Runs the remaining dead-code, lint, analysis, and documentation checks.
@@ -4132,48 +4167,48 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 	const continueStaticAndLater = (): void => {
 		if (qualityCheckEnabled(cfg, 'dead-code')) {
 			let deadCodeChangedFiles: string[] = [];
-			continueAfterFailure('dead-code', () => {
+			continueAfterFail('dead-code', () => {
 				deadCodeChangedFiles = runDeadCodeCmd(cfg, qualityAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
 			});
 			if (deadCodeChangedFiles.length && qualityCheckEnabled(cfg, 'format')) {
 				// hygiene-ignore single-use -- Snapshot the earlier format failure before rerunning format after dead-code fixes.
 				const fmtFailedBeforeDeadCode = reportStages?.get('format')?.status === 'failed';
-				continueAfterFailure('format', () => runQualityFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
+				continueAfterFail('format', () => runQualityFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
 				if (fmtFailedBeforeDeadCode) {
 					const fmtStage = reportStages?.get('format');
 					if (fmtStage) fmtStage.status = 'failed';
 				}
 			}
 		}
-		if (qualityCheckEnabled(cfg, 'lint')) continueAfterFailure('lint', () => runLint(cfg, { ...opts, fix: false }, true, true));
+		if (qualityCheckEnabled(cfg, 'lint')) continueAfterFail('lint', () => runLint(cfg, { ...opts, fix: false }, true, true));
 		qualityHeader('source-analysis', '');
 		let analysis: QualityAnalysis | undefined;
 		try {
 			analysis = createQualityAnalysis(scoped);
 			printCheckStatus('source-analysis', 0);
 		} catch (err) {
-			recordQualityFailure('source-analysis', err);
+			recordQualityFail('source-analysis', err);
 			printCheckStatus('source-analysis', 1);
 		}
-		continueAfterFailure('static checks', () => runGenericChecks(scoped, analysis));
-		continueAfterFailure('static checks', () => void runQuality(cfg, opts.strict, opts.all, analysis));
-		if (!opts.skipCommands) continueAfterFailure('static quality', () => void runConfiguredCmds('Static quality'));
-		if (!opts.skipRecommendations) continueAfterFailure('recommendations', () => runRecommendationCmds(cfg));
+		continueAfterFail('static checks', () => runGenericChecks(scoped, analysis));
+		continueAfterFail('static checks', () => void runQuality(cfg, opts.strict, opts.all, analysis));
+		if (!opts.skipCommands) continueAfterFail('static quality', () => void runConfiguredCmds('Static quality'));
+		if (!opts.skipRecommendations) continueAfterFail('recommendations', () => runRecommendationCmds(cfg));
 		beginQualityPhase('Tests');
-		if (!opts.skipCommands) continueAfterFailure('tests', () => void runConfiguredCmds('Tests'));
+		if (!opts.skipCommands) continueAfterFail('tests', () => void runConfiguredCmds('Tests'));
 		beginQualityPhase('Framework / type checks');
 		if (qualityCheckEnabled(cfg, 'type') && (cfg.tools?.tsc || cfg.typecheckCommand))
-			continueAfterFailure('typecheck', () => {
+			continueAfterFail('typecheck', () => {
 				runTypecheck(cfg);
 				if (cfg.typecheckExtensions?.length && !cfg.typecheckRoots?.length && !cfg.typecheckCommand) runProjectTypecheck(cfg);
 			});
-		if (!opts.skipCommands) continueAfterFailure('framework checks', () => void runConfiguredCmds('Framework / type checks'));
+		if (!opts.skipCommands) continueAfterFail('framework checks', () => void runConfiguredCmds('Framework / type checks'));
 		beginQualityPhase('Build');
-		if (!opts.skipCommands) continueAfterFailure('build', () => void runConfiguredCmds('Build'));
+		if (!opts.skipCommands) continueAfterFail('build', () => void runConfiguredCmds('Build'));
 		beginQualityPhase('Repository health');
-		if (!opts.skipCommands) continueAfterFailure('repository health', () => void runConfiguredCmds('Repository health'));
+		if (!opts.skipCommands) continueAfterFail('repository health', () => void runConfiguredCmds('Repository health'));
 		if (qualityCheckEnabled(cfg, 'diff') && !hasCfgdGitDiffCheck(cfg))
-			continueAfterFailure('diff', () =>
+			continueAfterFail('diff', () =>
 				(function runDiffCheck(cfg: QualityCfg): void {
 					qualityHeader('diff', 'Checking Git whitespace and patch errors');
 					const status = run(cfg, 'git', ['-c', 'core.pager=cat', 'diff', '--check']);
@@ -4181,14 +4216,14 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 					printCheckStatus('diff', status ? 1 : 0);
 				})(cfg),
 			);
-		if (qualityCheckEnabled(cfg, 'github') && cfg.github?.repositories?.length) continueAfterFailure('github', () => runGitHubCheck(cfg, [], false, args.includes('--warn')));
+		if (qualityCheckEnabled(cfg, 'github') && cfg.github?.repositories?.length) continueAfterFail('github', () => runGitHubCheck(cfg, [], false, args.includes('--warn')));
 		console.error(`\n${process.exitCode ? '✗' : '✓'} Quality complete`);
 		outputPhase = undefined;
 	};
 	if (cfg.tailwindCanonical && qualityCheckEnabled(cfg, 'tailwind-canonical'))
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical'))
 			.catch((e: unknown) => {
-				recordQualityFailure('tailwind-canonical', e);
+				recordQualityFail('tailwind-canonical', e);
 				printCheckStatus('tailwind-canonical', 1);
 			})
 			.then(continueStaticAndLater);
@@ -4212,7 +4247,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 	if (args.includes('--help') || args.includes('-h')) {
 		console.info('Usage: hygiene <command> [options]');
 		console.info(
-			'Commands include quality, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, and domain.',
+			'Commands include quality, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, mapped-form-fields, and domain.',
 		);
 		console.info(
 			'Options: --all, --warn, --fix, --safe-fix, --strict, --skip-commands, --skip-recommendations, --report-json <path>, --repository owner/name; history also accepts --branch <name> and --base-sha <sha>.',
@@ -4294,7 +4329,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		if (!qualityCheckEnabled(cfg, 'tailwind-canonical') || !cfg.tailwindCanonical) return;
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical'));
 	}
-	if (cmd === 'security' || cmd === 'repeated-classes' || cmd === 'regex-dedup' || cmd === 'ui-patterns') {
+	if (cmd === 'security' || cmd === 'repeated-classes' || cmd === 'regex-dedup' || cmd === 'ui-patterns' || cmd === 'mapped-form-fields') {
 		if (cmd === 'repeated-classes' && fix('repeatedClasses')) {
 			const result = fixRepeatedClasses(cfg);
 			console.info(`  fixed ${result.fixed} class attributes${result.skipped ? `; ${result.skipped} unsafe cases left unchanged` : ''}`);
@@ -4303,8 +4338,8 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 			const result = fixRegexDedup(cfg);
 			console.info(`  fixed ${result.fixed} regex literals${result.skipped ? `; ${result.skipped} unsafe cases left unchanged` : ''}`);
 		}
-		if (cmd === 'security' || cmd === 'ui-patterns') {
-			const findings = cmd === 'security' ? securityFindings(cfg) : uiPatternFindings(cfg);
+		if (cmd === 'security' || cmd === 'ui-patterns' || cmd === 'mapped-form-fields') {
+			const findings = cmd === 'security' ? securityFindings(cfg) : cmd === 'ui-patterns' ? uiPatternFindings(cfg) : mappedFormFieldsFindings(cfg);
 			qualityHeader(cmd, `Checking ${cmd.replace(G_REGEX(), ' ')}`);
 			printFindings(
 				findings as readonly GenericFinding[],
@@ -4320,7 +4355,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		printFindings(
 			findings as readonly GenericFinding[],
 			f =>
-				`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : f.pattern}`,
+				`${'file' in f ? `${f.file}: ` : ''}${'message' in f ? f.message : 'component' in f ? `${f.line}:${f.column} ${f.component}: ${f.recommendation}` : 'method' in f ? `${f.line}:${f.column} ${f.method}(${f.receiver}): ${f.recommendation}` : 'cmd' in f ? `${f.line}: ${f.recommendation} (${f.cmd})` : 'value' in f ? `${f.count}x ${f.value} (${f.locations.join(', ')})` : 'source' in f ? `${f.count}x ${f.source} (${f.locations.join(', ')})` : 'controls' in f ? `${f.line}:${f.column} ${f.controls} sibling controls: ${f.reason}` : 'pattern' in f ? f.pattern : ''}`,
 		);
 		if (findings.length) process.exitCode = 1;
 		return;
@@ -4470,7 +4505,7 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
 		if (!reportPath) throw new Error('hygiene history requires --report-json <path>.');
 		const branch = optVal(args, '--branch');
 		const baseSha = optVal(args, '--base-sha');
-		writeHistoryReport(process.cwd(), reportPath, {
+		writeHistReport(process.cwd(), reportPath, {
 			...(branch ? { branch } : {}),
 			...(baseSha ? { baseSha } : {}),
 		});

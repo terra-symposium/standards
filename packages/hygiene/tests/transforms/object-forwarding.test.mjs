@@ -42,6 +42,7 @@ repo.assign({ organizationId: input.organizationId, userId: input.userId, opport
 	const findings = objectForwardingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
 	assert.deepEqual(findings, []);
 });
+
 test('object forwarding accepts a shared analysis cache without reporting ambiguous projections', () => {
 	const root = fixtureRoot('hygiene-forwarding-analysis-');
 	fixtureFile(root, 'src/main.ts', 'send({ a: first.a, b: first.b, c: first.c }, { a: second.a, b: second.b, c: second.c });\n');
@@ -52,6 +53,7 @@ test('object forwarding accepts a shared analysis cache without reporting ambigu
 	const findings = objectForwardingFindings(cfg, analysis);
 	assert.deepEqual(findings, []);
 });
+
 test('object forwarding fixer removes only exact properties already covered by a preceding spread', () => {
 	const root = fixtureRoot('hygiene-forwarding-fix-');
 	fixtureFile(

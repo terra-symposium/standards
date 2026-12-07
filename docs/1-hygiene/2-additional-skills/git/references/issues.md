@@ -1,6 +1,6 @@
 ---
-title: "Issues"
-description: "Choose the requested scope:"
+title: 'Issues'
+description: 'Choose the requested scope:'
 ---
 
 Choose the requested scope:

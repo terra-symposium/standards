@@ -4,23 +4,13 @@
  */
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
-
-/**
- * Status values emitted by the reporting pipeline.
- */
-export const VISUAL_STATUSES = ['passed', 'failed', 'timedOut', 'skipped', 'interrupted'] as const;
 
 /**
  * A normalized Playwright result status used by both output writers.
  */
 export type VisualStatus = (typeof VISUAL_STATUSES)[number];
-
-/**
- * Load budget grades emitted by the shared timing reporter.
- */
-export const LOAD_GRADES = ['pass', 'warning', 'fail'] as const;
 
 /**
  * Grade assigned to one elapsed-time measurement.
@@ -56,10 +46,6 @@ export type LoadMeasurement = LoadMeasurementInput & { budget: LoadBudget; grade
  * Optional repo-level load testing settings read from quality.json.
  */
 export type LoadTestingCfg = { enabled?: boolean; defaultBudget?: LoadBudgetOverride; testBudgets?: Record<string, LoadBudgetOverride>; operationBudgets?: Record<string, LoadBudgetOverride> };
-
-/*//////////////////////////////////////////////////
-TYPES
-//////////////////////////////////////////////////*/
 
 /**
  * A completed or interrupted test result independent of a test framework's internal types.
@@ -108,6 +94,20 @@ export type ReportRun = {
 	 */
 	loadTestingEnabled?: boolean;
 };
+
+/*//////////////////////////////////////////////////
+CONFIG
+//////////////////////////////////////////////////*/
+
+/**
+ * Status values emitted by the reporting pipeline.
+ */
+export const VISUAL_STATUSES = ['passed', 'failed', 'timedOut', 'skipped', 'interrupted'] as const;
+
+/**
+ * Load budget grades emitted by the shared timing reporter.
+ */
+export const LOAD_GRADES = ['pass', 'warning', 'fail'] as const;
 
 /*//////////////////////////////////////////////////
 HELPERS

@@ -39,6 +39,7 @@ test('source discovery scans configured roots and include roots, handles direct 
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: [main], extensions: ['.ts'] })), [main]);
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['does-not-exist'], extensions: ['.ts'] })), []);
 });
+
 test('source discovery includes test and spec files under configured roots', () => {
 	const root = fixtureRoot('hygiene-exclude-tests-');
 	// hygiene-ignore single-use -- Keep the implementation fixture path distinct from its generated and dependency files.
@@ -50,6 +51,7 @@ test('source discovery includes test and spec files under configured roots', () 
 		[implementation, join(root, 'src/feature.spec.tsx'), join(root, 'src/feature.test.ts')].sort(),
 	);
 });
+
 test('source discovery ignores symlink entries and direct symlink roots', () => {
 	const root = fixtureRoot('hygiene-symlink-files-');
 	const tgt = fixtureFile(root, 'config/package.json', '{"name":"fixture"}\n');
@@ -58,6 +60,7 @@ test('source discovery ignores symlink entries and direct symlink roots', () => 
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.json'] })), [tgt]);
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: [alias], extensions: ['.json'] })), []);
 });
+
 test('source discovery separates captured prose and archived Gem attachments from authored source', () => {
 	const root = fixtureRoot('hygiene-captured-source-');
 	// hygiene-ignore single-use -- Keep the app source fixture path distinct from JSX and generated attachments in discovery checks.
@@ -117,6 +120,7 @@ This captured page contains ordinary course text.
 		].sort((l, r) => l.localeCompare(r)),
 	);
 });
+
 test('root-wide source discovery excludes nested pnpm dependency sources', () => {
 	const root = fixtureRoot('hygiene-pnpm-source-scope-');
 	// hygiene-ignore single-use -- Keep the app source fixture path for the Git-tracking discovery assertion.
@@ -124,6 +128,7 @@ test('root-wide source discovery excludes nested pnpm dependency sources', () =>
 	fixtureFile(root, 'node_modules/.pnpm/toolkit@1.0.0/node_modules/toolkit/uncheckedindexed.ts', 'const index = 0;\nexport const result = index + 1;\n');
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.ts'] })), [appSrc]);
 });
+
 test('root-wide source discovery excludes Rust target build artifacts', () => {
 	const root = fixtureRoot('hygiene-rust-target-scope-');
 	// hygiene-ignore single-use -- Keep the app source fixture path for the Git-tracking discovery assertion.
@@ -132,6 +137,7 @@ test('root-wide source discovery excludes Rust target build artifacts', () => {
 	fixtureFile(root, 'aussieplusplus/target/debug/build/generated.rs', 'pub fn generated() {}\n');
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.js', '.rs', '.ts'] })), [appSrc]);
 });
+
 test('source discovery excludes ignored local artifacts while retaining tracked files', () => {
 	const root = fixtureRoot('hygiene-git-ignored-source-');
 	fixtureFile(root, '.gitignore', '*.json\n');
@@ -143,6 +149,7 @@ test('source discovery excludes ignored local artifacts while retaining tracked 
 	fixtureFile(root, '.local-auth.json', '{"storageState":"private"}\n');
 	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.json'] })), [tracked]);
 });
+
 test('root-wide source discovery excludes Python virtual-environment packages', () => {
 	const root = fixtureRoot('hygiene-python-environment-scope-');
 	// hygiene-ignore single-use -- Keep the Python source fixture path distinct from the C source profile fixture.
@@ -159,6 +166,7 @@ test('root-wide source discovery excludes Python virtual-environment packages', 
 		[appC, appPython].sort((l, r) => l.localeCompare(r)),
 	);
 });
+
 test('working-tree discovery includes modified and untracked sources but excludes ignored files', () => {
 	const root = fixtureRoot('hygiene-working-files-');
 	fixtureFile(root, '.gitignore', 'src/ignored.ts\n');
@@ -175,6 +183,7 @@ test('working-tree discovery includes modified and untracked sources but exclude
 	execFileSync('git', ['rm', '-q', deleted], { cwd: root });
 	assert.deepEqual(workingSrcFiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), [join(root, 'src/changed.ts'), join(root, 'src/new.ts')]);
 });
+
 test('working-tree discovery includes staged-only source changes used by pre-commit checks', () => {
 	const root = fixtureRoot('hygiene-staged-files-');
 	fixtureFile(root, '.gitignore', 'src/ignored.ts\n');
@@ -190,6 +199,7 @@ test('working-tree discovery includes staged-only source changes used by pre-com
 	execFileSync('git', ['rm', '-q', 'src/deleted.ts'], { cwd: root });
 	assert.deepEqual(workingSrcFiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), [join(root, 'src/added.ts'), join(root, 'src/modified.ts')]);
 });
+
 test('path utilities distinguish files, directories, missing paths, and repository-relative display names', () => {
 	const root = fixtureRoot('hygiene-paths-');
 	const file = fixtureFile(root, 'src/main.ts', 'const value = true;\n');

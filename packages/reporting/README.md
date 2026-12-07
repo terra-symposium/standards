@@ -1,6 +1,7 @@
 # Reporting
 
 ## Overview
+
 Reporting helps teams collect useful evidence from browser tests.
 
 Reporting normalizes Playwright results and writes review artifacts. The consuming repository owns its scenarios, authentication, browser setup, uploads, and retention policy.
@@ -12,7 +13,9 @@ Reporting normalizes Playwright results and writes review artifacts. The consumi
 - **Limitations:** Consumers provide scenarios, authentication, and retention.
 
 ## Configuration
+
 ### Installation
+
 Node.js `>=18.18` and `@playwright/test >=1.52.0 <2` for Playwright integration.
 
 ```sh
@@ -20,6 +23,7 @@ pnpm add -D @terra-symposium/reporting @playwright/test
 ```
 
 ### Usage
+
 Add the responsive project helper to an existing Playwright config:
 
 ```ts
@@ -44,6 +48,7 @@ The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`
 - `docs/`: project documentation.
 
 ### Checks
+
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
 | `pnpm run hygiene:all` | Full configured Hygiene scope |
@@ -53,6 +58,7 @@ The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`
 Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 ### Contributing
+
 `src/` owns the public helpers; `tests/` covers their behavior. Visual artifacts are written under `tests/results/visual`; Playwright output defaults to `tests/results/playwright-output`.
 
 Update the relevant guide and focused tests with changes to artifact formats or public helpers. Add a Changeset for a published behavior change.
@@ -60,7 +66,9 @@ Update the relevant guide and focused tests with changes to artifact formats or 
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
 ### Documentation
+
 Keep public package guidance aligned with current exports and behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences. Publish package changes through the Standards Changesets workflow.
 
 ## License
+
 Maintained by Terra Symposium. See the repository [LICENSE](../../LICENSE).

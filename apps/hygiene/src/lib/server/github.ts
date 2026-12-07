@@ -4,6 +4,15 @@
  */
 
 /*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * GitHub repository fields used by the dashboard's installation and repository sync.
+ */
+export type GithubRepo = { id: number; name: string; private: boolean; owner?: { login: string }; full_name?: string };
+
+/*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
 
@@ -24,11 +33,11 @@ export async function repoAdmin(owner: string, name: string, login: string, toke
 		return (
 			(
 				await (async function github<T>(path: string, token: string): Promise<T> {
-					const response = await fetch(`${'https://api.github.com'}${path}`, {
+					const res = await fetch(`${'https://api.github.com'}${path}`, {
 						headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
 					});
-					if (!response.ok) throw new Error(`GitHub ${response.status}: ${path}`);
-					return (await response.json()) as T;
+					if (!res.ok) throw new Error(`GitHub ${res.status}: ${path}`);
+					return (await res.json()) as T;
 				})<{ permission: string }>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/collaborators/${encodeURIComponent(login)}/permission`, token)
 			).permission === 'admin'
 		);
@@ -37,7 +46,3 @@ export async function repoAdmin(owner: string, name: string, login: string, toke
 		throw err;
 	}
 }
-/**
- * GitHub repository fields used by the dashboard's installation and repository sync.
- */
-export type GithubRepo = { id: number; name: string; private: boolean; owner?: { login: string }; full_name?: string };

@@ -1,6 +1,7 @@
 # Quality
 
 ## Overview
+
 Quality helps teams find and safely fix problems in their source code.
 
 - **Features:**
@@ -10,7 +11,9 @@ Quality helps teams find and safely fix problems in their source code.
 - **Limitations:** Consumers configure checks, tools, tests, and credentials.
 
 ## Configuration
+
 ### Installation
+
 Use Node.js 18.18 or later. Install the package and create a `quality.json` at the repository root (or under `config/`):
 
 ```sh
@@ -35,6 +38,7 @@ git diff
 ```
 
 ### Usage
+
 | Command                                  | Scope                       | Writes fixes? |
 | ---------------------------------------- | --------------------------- | ------------- |
 | `pnpm exec hygiene`                      | Changed and untracked files | Yes           |
@@ -57,6 +61,7 @@ For a specific declaration whose identity or evaluation order must remain, place
 - `config/`: package quality and test configuration.
 
 ### Checks
+
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
 | `pnpm run hygiene:all` | Full configured Hygiene scope |
@@ -66,12 +71,15 @@ For a specific declaration whose identity or evaluation order must remain, place
 Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 ### Contributing
+
 `src/capabilities/` owns focused checks and core utilities; `src/lib/` owns aggregate orchestration. Add positive and negative fixtures for transforms, verify syntax and rollback behavior, and review autofix diffs. Published changes need a Changeset.
 
 Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
 ### Documentation
+
 Keep package guidance aligned with supported checks and configuration behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences.
 
 ## License
+
 See the repository [LICENSE](../../LICENSE).

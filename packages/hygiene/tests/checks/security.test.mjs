@@ -50,6 +50,7 @@ test('security checks detect environment files, forbidden terms/imports, client 
 		['.env.local', 'src/client/view.ts', 'src/client/view.ts', 'src/client/view.ts', 'src/server/view.ts', 'src/unscoped/view.ts'],
 	);
 });
+
 test('security checks honor tracked visibility and runtime-root exceptions in a Git worktree', () => {
 	const root = fixtureRoot('hygiene-security-git-');
 	fixtureFile(root, '.gitignore', '.env*\n');
@@ -72,6 +73,7 @@ test('security runtime roots accept exact files and the legacy root alias', () =
 	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], security: { runtimeRoots: ['src/config/runtime.mjs'], allowProcessEnvRoots: ['src/runtime'] } });
 	assert.deepEqual(securityFindings(cfg), []);
 });
+
 test('security runtime checks ignore prose and data files while scanning executable sources', () => {
 	const root = fixtureRoot('hygiene-security-source-kinds-');
 	fixtureFile(root, 'docs/security.md', 'The example reads process.env.SECRET and calls dotenv.config().\n');
