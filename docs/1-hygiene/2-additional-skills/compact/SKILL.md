@@ -10,6 +10,10 @@ Use this skill for behavior-preserving source compaction and safe removal of unu
 
 When compacting Docs Markdown or MDX, preserve registered blocks and their data. Read the Docs [Leaf authoring guide](/0-consumer/1-authoring/1-leaf/) and [Blocks reference](/0-consumer/1-authoring/2-blocks/), then inspect the Nodes fixture and target host. Use `<Nodes>` for process flows, dependencies, hand-offs, or state transitions; never replace it with styled HTML, text arrows, or SVG. Follow the documented file-specific syntax: Markdown uses JSON array attributes; MDX uses JavaScript array props. Keep objects on one line, use the matching Prettier ignore only when needed, and verify the rendered diagram.
 
+## Prefer shared styling components
+
+Before adding CSS or hand-built markup for a familiar UI pattern, inspect the established Terra Styling components and use the matching component. For example, render an `Avatar` with `AvatarFallback` for initials instead of a styled badge or custom circle. Prefer a component's existing variants and sizes, then concise Tailwind utilities for local layout. Remove bespoke CSS that only repeats display, alignment, spacing, color, or type styles already available through components or utilities. Add CSS only when a real product or browser requirement cannot be expressed with the shared API and utilities.
+
 ## Remove style-only wrappers
 
 Do not create or retain a component that only forwards props or children to a Terra component while supplying a default `variant`, `size`, `className`, or other presentation prop. Use the Terra component directly and state the chosen prop at each call site. Repeated use is not sufficient reason for a wrapper; the wrapper must add behavior or a semantic contract that the Terra component does not already provide, such as state, validation, accessibility wiring, or a distinct interaction. Names such as `SurfaceInput`, `SurfaceSelect`, and `SurfaceDialogContent` do not add behavior by themselves. Preserve intended appearance when removing a wrapper by carrying its props to the direct Terra component. Do not hide a style-only wrapper behind a hygiene exception.
