@@ -18,6 +18,7 @@ import net from 'node:net';
 TESTS
 //////////////////////////////////////////////////*/
 
+// @terra-test-id standards.hygiene.port.invalid-input
 test('portOwners rejects non-integer and out-of-range ports before invoking lsof', () => {
 	assert.deepEqual(portOwners(Number.NaN), []);
 	assert.deepEqual(portOwners(-1), []);
