@@ -12,7 +12,17 @@ When compacting Docs Markdown or MDX, preserve registered blocks and their data.
 
 ## Prefer shared styling components
 
-Before adding CSS or hand-built markup for a familiar UI pattern, inspect the established Terra Styling components and use the matching component. For example, render an `Avatar` with `AvatarFallback` for initials instead of a styled badge or custom circle. Prefer a component's existing variants and sizes, then concise Tailwind utilities for local layout. Remove bespoke CSS that only repeats display, alignment, spacing, color, or type styles already available through components or utilities. Add CSS only when a real product or browser requirement cannot be expressed with the shared API and utilities.
+Before adding CSS or hand-built markup for a familiar UI pattern, inspect the established Terra Styling components and use the matching component. For example,
+render an `Avatar` with `AvatarFallback` for initials instead of a styled badge or custom circle. Terra components are already styled: use their variants, sizes, and
+default typography without adding utility classes that restate their appearance. Add `className` to a Terra component only for necessary outer layout or geometry
+that its API does not expose. Put local layout and product-specific presentation utilities on native elements. Keep custom CSS only for a genuine requirement that
+neither the Terra API nor utilities express.
+
+Treat this as a required whole-scope audit, not a one-example fix. Before finishing a touched feature, inventory every `className` on Terra components and every
+feature-specific CSS selector. For each one, check the component API first; remove redundant classes and delete the CSS they replace. Remove style-only class names
+even when they are used once. Retain a local class only when it expresses necessary native-element layout, responsive geometry, a genuine interaction state, or an
+integration contract that cannot be stated inline. Check all views, dialogs, empty/error states, and breakpoints in the feature, then search again for stale
+feature-specific selectors. Do not claim the audit is complete while a redundant class or its CSS remains elsewhere in scope.
 
 ## Remove style-only wrappers
 
@@ -24,64 +34,64 @@ For related inputs, selects, and checkboxes in a form, dialog, or popover, prefe
 
 ```tsx
 <MappedFormFields
-	layout='inline'
-	fields={[
-		...(board.savedViews.length
-			? [
-					{
-						label: 'Saved views',
-						labelClassName: 'sr-only',
-						control: (
-							<FormSelect
-								ariaLabel='Saved views'
-								size='xs'
-								variant='gray-tonal'
-								value=''
-								placeholder='Open a saved view…'
-								onValueChange={applySavedView}
-								options={board.savedViews.map(view => ({
-									value: view.id,
-									label: `${view.name} · ${view.kind}`,
-								}))}
-							/>
-						),
-					},
-				]
-			: []),
-		{
-			type: 'checkbox',
-			label: 'Show archived',
-			checked: state.showArchived,
-			orientation: 'horizontal',
-			onCheckedChange: checked => {
-				setState(curr => ({ ...curr, showArchived: checked }));
-				setViewOptsOpen(false);
-			},
-		},
-		...(board.templates.length
-			? [
-					{
-						label: 'Start from a template',
-						labelClassName: 'sr-only',
-						control: (
-							<FormSelect
-								ariaLabel='Start from a template'
-								size='xs'
-								variant='gray-tonal'
-								value={currTemplate}
-								placeholder='Start from a template…'
-								className='max-[760px]:[width:100%]'
-								onValueChange={useTemplate}
-								options={board.templates.map(template => ({
-									value: template.id,
-									label: template.name,
-								}))}
-							/>
-						),
-					},
-				]
-			: []),
-	]}
+  layout="inline"
+  fields={[
+    ...(board.savedViews.length
+      ? [
+          {
+            label: "Saved views",
+            labelClassName: "sr-only",
+            control: (
+              <FormSelect
+                ariaLabel="Saved views"
+                size="xs"
+                variant="gray-tonal"
+                value=""
+                placeholder="Open a saved view…"
+                onValueChange={applySavedView}
+                options={board.savedViews.map((view) => ({
+                  value: view.id,
+                  label: `${view.name} · ${view.kind}`,
+                }))}
+              />
+            ),
+          },
+        ]
+      : []),
+    {
+      type: "checkbox",
+      label: "Show archived",
+      checked: state.showArchived,
+      orientation: "horizontal",
+      onCheckedChange: (checked) => {
+        setState((curr) => ({ ...curr, showArchived: checked }));
+        setViewOptsOpen(false);
+      },
+    },
+    ...(board.templates.length
+      ? [
+          {
+            label: "Start from a template",
+            labelClassName: "sr-only",
+            control: (
+              <FormSelect
+                ariaLabel="Start from a template"
+                size="xs"
+                variant="gray-tonal"
+                value={currTemplate}
+                placeholder="Start from a template…"
+                className="max-[760px]:[width:100%]"
+                onValueChange={useTemplate}
+                options={board.templates.map((template) => ({
+                  value: template.id,
+                  label: template.name,
+                }))}
+              />
+            ),
+          },
+        ]
+      : []),
+  ]}
 />
 ```
 
