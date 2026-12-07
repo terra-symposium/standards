@@ -50,7 +50,10 @@ export function runFmt(cfg: HygieneCfg, opts: Pick<CapabilityOpts, 'fix'>): numb
 		'prettier.config.mjs',
 		'prettier.config.cjs',
 	]
-		.flatMap(n => [resolve(cfgRoot, n), resolve(cfg.root, n)])
+		.flatMap(
+			// @terra-test-source standards.hygiene.formatting.config-candidates
+			n => [resolve(cfgRoot, n), resolve(cfg.root, n)],
+		)
 		.find(existsSync);
 	const prettierIgnore = [resolve(cfgRoot, '.prettierignore'), resolve(cfg.root, '.prettierignore')].find(existsSync);
 	const tool = cfg.tools?.prettier;
@@ -68,7 +71,14 @@ export function runFmt(cfg: HygieneCfg, opts: Pick<CapabilityOpts, 'fix'>): numb
 			return available.status || 1;
 		}
 	}
-	const origs = fix ? new Map(files.map(f => [f, readFileSync(f, 'utf8')])) : undefined;
+	const origs = fix
+		? new Map(
+				files.map(
+					// @terra-test-source standards.hygiene.formatting.rollback-snapshot
+					f => [f, readFileSync(f, 'utf8')],
+				),
+			)
+		: undefined;
 	if (fix) {
 		for (const file of files) {
 			const src = readFileSync(file, 'utf8');

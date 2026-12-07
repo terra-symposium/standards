@@ -128,6 +128,30 @@
 			]
 		},
 		{
+			"id": "braces.build.js-files",
+			"source": "packages/braces/scripts/build.mjs",
+			"kind": "behavior",
+			"functions": ["<anonymous>"],
+			"tests": [
+				{
+					"id": "braces.build.syntax-check",
+					"file": "packages/braces/tests/build.test.mjs"
+				}
+			]
+		},
+		{
+			"id": "braces.build.lib-paths",
+			"source": "packages/braces/scripts/build.mjs",
+			"kind": "behavior",
+			"functions": ["<anonymous>"],
+			"tests": [
+				{
+					"id": "braces.build.syntax-check",
+					"file": "packages/braces/tests/build.test.mjs"
+				}
+			]
+		},
+		{
 			"id": "braces.compile",
 			"source": "packages/braces/lib/compile.js",
 			"kind": "behavior",

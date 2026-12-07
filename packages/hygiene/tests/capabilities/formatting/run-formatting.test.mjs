@@ -40,6 +40,7 @@ test('format fix leaves source unchanged when Prettier is unavailable', t => {
 	assert.equal(readFileSync(src, 'utf8'), orig);
 });
 
+// @terra-test-id standards.hygiene.formatting.restore-on-prettier-error
 test('format fix restores source when Prettier rejects a candidate', t => {
 	const root = mkdtempSync(join(tmpdir(), 'formatting-failed-prettier-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -64,6 +65,7 @@ test('format fix restores source when Prettier rejects a candidate', t => {
 	assert.equal(readFileSync(src, 'utf8'), orig);
 });
 
+// @terra-test-id standards.hygiene.formatting.configured-sources
 test('format checking includes configured Astro sources', t => {
 	const root = mkdtempSync(join(tmpdir(), 'formatting-astro-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -102,6 +104,7 @@ test('format checking includes configured Astro sources', t => {
 	assert.ok(invocations[1].includes('--check'));
 });
 
+// @terra-test-id standards.hygiene.formatting.generated-filter
 test('formatting preserves generated source files while formatting authored sources', t => {
 	const root = mkdtempSync(join(tmpdir(), 'formatting-generated-source-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));

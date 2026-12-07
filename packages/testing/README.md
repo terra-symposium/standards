@@ -126,6 +126,10 @@ For example, `expect(createAccount()).toEqual({ id: 1 })` is recognized as a dir
 
 The parser makes function accounting exhaustive within the declared source globs, but the globs still define the repository boundary. Include every production-owned source root and keep generated or vendored code out through deliberate scope choices. The syntax check proves that a recognized assertion call appears directly in the marked callback, not that the callback runs it conditionally, that its expected value is correct, or that the scenario meaningfully proves the contract; review each test body. Assertions delegated to nested helpers need a direct assertion in the case or a future explicit helper-aware contract. Repositories without the `coverage` field receive only test-file ownership checks and must not claim function coverage.
 
+Include data-only and public re-export modules in `sources` when auditing whether a package boundary is complete. They may correctly produce no function items; constants and exports are verified through behavior tests on their consuming API, while the validator's one-to-one inventory applies to runtime function-like declarations only. A passing validator proves completeness only for the listed files, so compare those files with each package's production source tree before reporting repository-wide function coverage.
+
+For a concrete mapping, `config/test-coverage.json` links Hygiene's formatter entry point and its generated-file filter, configuration search, and rollback callbacks to the direct assertions in `tests/capabilities/formatting/run-formatting.test.mjs` and `tests/runner/runner.test.mjs`. Callback declarations are independently inventoried; map each to the case that exercises its observable result instead of grouping every declaration under the exported function's row.
+
 ## Validation
 
 ### Checks

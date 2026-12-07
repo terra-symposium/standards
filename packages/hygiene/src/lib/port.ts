@@ -23,6 +23,7 @@ HELPERS
  *
  * @return Process IDs currently listening on the port, or an empty array when the query fails.
  */
+// @terra-test-source standards.hygiene.port.owners
 export function portOwners(port: number): number[] {
 	if (!Number.isInteger(port) || port < 0 || port > 65535) return [];
 	try {
@@ -43,6 +44,7 @@ export function portOwners(port: number): number[] {
  *
  * @return A promise that resolves once the port can be bound locally.
  */
+// @terra-test-source standards.hygiene.port.acquire
 export async function acquirePort(port: number): Promise<void> {
 	for (let attempt = 0; attempt < 20; attempt += 1) {
 		for (const pid of portOwners(port)) {
@@ -61,12 +63,21 @@ export async function acquirePort(port: number): Promise<void> {
 			}
 		}
 		try {
-			await new Promise<void>((res, reject) => {
+			await new Promise<void>(
+				// @terra-test-source standards.hygiene.port.probe-promise
+				(res, reject) => {
 				const probe = net.createServer();
 				probe.once('error', reject);
-				probe.once('listening', () => probe.close(() => res()));
-				probe.listen(port, '127.0.0.1');
-			});
+					probe.once('listening',
+						// @terra-test-source standards.hygiene.port.probe-listening
+						() => probe.close(
+							// @terra-test-source standards.hygiene.port.probe-close
+							() => res(),
+						),
+					);
+					probe.listen(port, '127.0.0.1');
+				},
+			);
 			return;
 		} catch (error) {
 			if (!(error instanceof Error) || !('code' in error) || error.code !== 'EADDRINUSE' || attempt === 19) throw error;
