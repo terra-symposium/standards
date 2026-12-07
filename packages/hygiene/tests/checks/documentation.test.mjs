@@ -544,6 +544,39 @@ test("documentation requires and inserts a TESTS section after imports", () => {
   );
 });
 
+test("documentation inserts IMPORTS before TESTS while preserving the file header", () => {
+  const root = fixtureRoot("hygiene-imports-and-tests-sections-");
+  const file = fixtureFile(
+    root,
+    "tests/sample.test.ts",
+    "/**\n * tests/sample.test.ts\n * Checks a small public contract.\n */\nimport test from 'node:test';\ntest('sample', () => {});\n",
+  );
+  const cfg = createQualityCfg({
+    root,
+    sourceRoots: ["tests"],
+    extensions: [".ts"],
+    documentation: { required: { functions: false, importSection: true } },
+  });
+  assert.ok(
+    docFindings(cfg).some(
+      ({ name, reason }) =>
+        name === "IMPORTS" &&
+        reason === "add an IMPORTS section heading before static imports",
+    ),
+  );
+  assert.equal(docSrcFile(cfg, file), true);
+  const output = fixtureText(root, "tests/sample.test.ts");
+  assert.match(
+    output,
+    /\* Checks a small public contract\.[\s\S]*IMPORTS[\s\S]*import test[\s\S]*TESTS[\s\S]*test\('sample'/u,
+  );
+  assert.deepEqual(
+    docFindings(cfg).filter(({ kind }) => kind === "section"),
+    [],
+  );
+  assert.equal(docSrcFile(cfg, file), false);
+});
+
 test("test section detection follows runner aliases and ignores unrelated imports", () => {
   const root = fixtureRoot("hygiene-aliased-test-section-");
   const aliased = fixtureFile(
@@ -836,6 +869,32 @@ test("Astro frontmatter groups prop types and values under TYPES and CONFIG", ()
     false,
     "Astro frontmatter section normalization is idempotent",
   );
+});
+
+test("Astro frontmatter inserts IMPORTS before TYPES and CONFIG", () => {
+  const root = fixtureRoot("hygiene-astro-missing-imports-section-");
+  const file = fixtureFile(
+    root,
+    "src/surface.astro",
+    "---\nimport Layout from './Layout.astro';\ninterface Props { title: string }\nconst { title } = Astro.props;\n---\n<Layout title={title} />\n",
+  );
+  const cfg = createQualityCfg({
+    root,
+    sourceRoots: ["src"],
+    extensions: [".astro"],
+    documentation: { required: { functions: false, importSection: true } },
+  });
+  assert.equal(docSrcFile(cfg, file), true);
+  const output = fixtureText(root, "src/surface.astro");
+  assert.match(
+    output,
+    /---\n\/\*\/{3,}\nIMPORTS[\s\S]*import Layout[\s\S]*TYPES[\s\S]*interface Props[\s\S]*CONFIG[\s\S]*Astro\.props/u,
+  );
+  assert.deepEqual(
+    docFindings(cfg).filter(({ kind }) => kind === "section"),
+    [],
+  );
+  assert.equal(docSrcFile(cfg, file), false);
 });
 
 test("docSrcFile collects scattered top-level types under one TYPES section", () => {

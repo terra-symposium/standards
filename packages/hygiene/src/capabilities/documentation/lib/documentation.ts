@@ -1752,6 +1752,44 @@ function hasBannerBetween(
 }
 
 /**
+ * Adds an IMPORTS banner immediately before the first static import.
+ *
+ * @param file Source filename used to select the parser mode.
+ * @param src Source text to update.
+ *
+ * @return Source with an IMPORTS banner when static imports exist.
+ */
+function ensureImportSection(file: string, src: string): string {
+  const parsed = ts.createSourceFile(
+    file,
+    src,
+    ts.ScriptTarget.Latest,
+    true,
+    docScriptKind(file),
+  );
+  const imports = parsed.statements.filter(
+    (
+      statement,
+    ): statement is ts.ImportDeclaration | ts.ImportEqualsDeclaration =>
+      ts.isImportDeclaration(statement) ||
+      ts.isImportEqualsDeclaration(statement),
+  );
+  if (!imports.length) return src;
+  if (
+    sectionCommentRanges(src).some(
+      ({ kind, start, end }) =>
+        kind === "banner" &&
+        CLASS_3_T_R_N_T_IMPORTS_T_R_N_3_U_REGEX.test(src.slice(start, end)),
+    )
+  )
+    return src;
+  const lineStart = src.lastIndexOf("\n", imports[0]!.getStart(parsed) - 1) + 1;
+  const newline = src.includes("\r\n") ? "\r\n" : "\n";
+  const banner = `/*//////////////////////////////////////////////////${newline}IMPORTS${newline}//////////////////////////////////////////////////*/${newline}`;
+  return `${src.slice(0, lineStart)}${banner}${src.slice(lineStart)}`;
+}
+
+/**
  * Checks authored section fences and the position of static imports without
  * treating section-like text inside strings or comments as source structure.
  *
@@ -2216,12 +2254,26 @@ function ensureAstroFrontmatterSections(file: string, src: string): string {
       firstVariable.getStart(parsed),
       lastTypeEnd,
     );
-  if ((!firstType || hasTypes) && (!firstVariable || hasCfg)) return src;
+  if (
+    (!imports.length || importSection) &&
+    (!firstType || hasTypes) &&
+    (!firstVariable || hasCfg)
+  )
+    return src;
 
   const newline = src.includes("\r\n") ? "\r\n" : "\n";
   const banner = (label: string): string =>
     `/*//////////////////////////////////////////////////${newline}${label}${newline}//////////////////////////////////////////////////*/${newline}`;
   const edits: { start: number; end: number; text: string }[] = [];
+  if (imports.length && !importSection) {
+    const lineStart =
+      frontmatter.text.lastIndexOf("\n", imports[0]!.getStart(parsed) - 1) + 1;
+    edits.push({
+      start: frontmatter.offset + lineStart,
+      end: frontmatter.offset + lineStart,
+      text: banner("IMPORTS"),
+    });
+  }
   if (firstType && !hasTypes) {
     const anchor =
       (ts.getLeadingCommentRanges(frontmatter.text, firstType.getFullStart()) ??
@@ -2855,6 +2907,7 @@ export function docSrcFile(cfg: QualityCfg, file: string): boolean {
     updated = `${updated.slice(0, edit.start)}${edit.text}${updated.slice(edit.end)}`;
   if (extname(file) === ".astro")
     updated = ensureAstroFrontmatterSections(file, updated);
+  else updated = ensureImportSection(file, updated);
   if (
     cfg.documentation?.required?.importSection ||
     cfg.documentation?.required?.types
