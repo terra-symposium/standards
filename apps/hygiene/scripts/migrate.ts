@@ -8,10 +8,46 @@ export function orderSqlMigrations(files: string[]): string[] {
 }
 
 export function splitMigrationStatements(contents: string): string[] {
-	return contents
-		.split(';')
-		.map(s => s.trim())
-		.filter(Boolean);
+	const statements: string[] = [];
+	let start = 0;
+	let cursor = 0;
+	let quote: string | undefined;
+	let inString = false;
+	while (cursor < contents.length) {
+		if (quote) {
+			if (contents.startsWith(quote, cursor)) {
+				cursor += quote.length;
+				quote = undefined;
+			} else cursor++;
+			continue;
+		}
+	const char = contents[cursor];
+	if (char === "'") {
+		if (inString && contents[cursor + 1] === "'") cursor += 2;
+		else {
+			inString = !inString;
+			cursor++;
+		}
+		continue;
+	}
+	if (!inString && char === '$') {
+		const tag = contents.slice(cursor).match(/^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/u)?.[0];
+		if (tag) {
+			quote = tag;
+			cursor += tag.length;
+			continue;
+		}
+	}
+	if (!inString && char === ';') {
+		const statement = contents.slice(start, cursor).trim();
+		if (statement) statements.push(statement);
+		start = cursor + 1;
+	}
+	cursor++;
+	}
+	const finalStatement = contents.slice(start).trim();
+	if (finalStatement) statements.push(finalStatement);
+	return statements;
 }
 
 export async function applySqlMigrations(
