@@ -121,6 +121,8 @@ importers:
         specifier: ^7.1.1
         version: 7.1.1
 
+  ../packages/cloud-runtime: {}
+
   ../packages/error-boundaries:
     dependencies:
       react-dom:

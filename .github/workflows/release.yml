@@ -32,9 +32,11 @@ jobs:
       - name: Require committed Quality fixes
         run: git diff --exit-code
       - run: pnpm --filter @terra-symposium/hygiene test
+      - run: pnpm --filter @terra-symposium/cloud-runtime build
+      - run: pnpm --filter @terra-symposium/cloud-runtime test
       - uses: changesets/action@v2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           publish-script: pnpm release
           pr-base-branch: development
-          pr-title: 'chore: release shared packages'
+          pr-title: "chore: release shared packages"
