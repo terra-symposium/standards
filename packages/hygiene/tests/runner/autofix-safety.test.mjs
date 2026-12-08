@@ -51,7 +51,7 @@ test('autofix restores a file when a formatter introduces syntax errors', async 
 	}
 });
 
-test('a second Quality run refuses to overlap a live fixer', () => {
+test('a second hygiene run refuses to overlap a live fixer', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-lock-test-'));
 	const cfg = join(root, 'hygiene.json');
 	const lock = join(tmpdir(), `hygiene-${createHash('sha256').update(root).digest('hex').slice(0, 24)}.lock`);
