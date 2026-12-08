@@ -205,3 +205,23 @@ process.stdout.write('[]');
 		process.exitCode = undefined;
 	}
 });
+
+test('missing GitHub repositories fail strict checks and remain visible in advisory reports', () => {
+	const root = mkdtempSync(join(tmpdir(), 'hygiene-github-missing-'));
+	const cfg = { root, sourceRoots: ['src'], extensions: ['.ts'], github: { repositories: [] } };
+	// hygiene-ignore single-use -- Save the caller’s exit code before the strict and advisory runs replace it.
+	const origExitCode = process.exitCode;
+	try {
+		for (const warn of [false, true]) {
+			process.exitCode = 0;
+			runQualityCli(cfg, ['github', ...(warn ? ['--warn'] : []), '--report-json', 'github.json']);
+			const report = JSON.parse(readFileSync(join(root, 'github.json'), 'utf8'));
+			assert.equal(process.exitCode, warn ? 0 : 1);
+			assert.equal(report.checks.find(c => c.name === 'github').status, warn ? 'skipped' : 'failed');
+			assert.equal(report.github.state, 'partial');
+			assert.match(report.github.detail, /github\.repositories/u);
+		}
+	} finally {
+		process.exitCode = origExitCode;
+	}
+});

@@ -3233,6 +3233,22 @@ function runFindingCheck<T>(name: string, detail: string, check: () => T[], fmt:
 }
 
 /**
+ * Reports missing GitHub data while respecting the caller's strict or advisory mode.
+ *
+ * @param detail Reason the GitHub report could not be completed.
+ * @param blocking Whether the missing data should fail this run.
+ */
+function reportUnavailableGitHub(detail: string, blocking: boolean): void {
+	updateGitHubStage(blocking ? 'failed' : 'skipped', 0);
+	if (outputPhase) recordQualityDetail(detail);
+	else console.warn(`  GitHub: ${detail}`);
+	if (blocking) {
+		process.exitCode = 1;
+		printCheckStatus('github', 1);
+	} else printSkippedCheckStatus('github');
+}
+
+/**
  * Run the optional, read-only GitHub analytics stage.
  *
  * @param cfg Quality configuration containing repositories and expected settings.
@@ -3252,11 +3268,7 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 			detail,
 			repositories: [],
 		};
-		updateGitHubStage('failed', 0);
-		if (outputPhase) recordQualityDetail(detail);
-		else console.error(`  GitHub: ${detail}`);
-		process.exitCode = 1;
-		printCheckStatus('github', 1);
+		reportUnavailableGitHub(detail, !warn);
 		return;
 	}
 	if (!hasGitHubAuth()) {
@@ -3268,13 +3280,7 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 			detail,
 			repositories: [],
 		};
-		updateGitHubStage(explicit ? 'failed' : 'skipped', 0);
-		if (explicit) {
-			if (outputPhase) recordQualityDetail(detail);
-			else console.error(`  GitHub: ${detail}`);
-			process.exitCode = 1;
-			printCheckStatus('github', 1);
-		} else printSkippedCheckStatus('github');
+		reportUnavailableGitHub(detail, explicit && !warn);
 		return;
 	}
 	try {
@@ -3297,11 +3303,7 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 			detail,
 			repositories: [],
 		};
-		updateGitHubStage('failed', 0);
-		if (outputPhase) recordQualityDetail(detail);
-		else console.error(`  GitHub: ${detail}`);
-		process.exitCode = 1;
-		printCheckStatus('github', 1);
+		reportUnavailableGitHub(detail, !warn);
 	}
 }
 
