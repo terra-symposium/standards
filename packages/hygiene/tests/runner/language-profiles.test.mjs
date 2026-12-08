@@ -11,13 +11,13 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityCfg, docFindings, inspectLangProfileTool, resLangProfiles, runQualityCli } from '../../dist/index.js';
+import { createHygieneCfg, docFindings, inspectLangProfileTool, resLangProfiles, runHygieneCli } from '../../dist/index.js';
 import { delimiter, dirname, join } from 'node:path';
 import { fixtureFile, fixtureRoot, fixtureText, resetExitCode } from '../../support/fixtures.mjs';
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 
 // DATA
-import { LANG_CAPABILITIES, QUALITY_CAPABILITY_AUTOFIXES, QUALITY_CAPABILITY_CHECKS } from '../../dist/index.js';
+import { LANG_CAPABILITIES, HYGIENE_CAPABILITY_AUTOFIXES, HYGIENE_CAPABILITY_CHECKS } from '../../dist/index.js';
 
 /*//////////////////////////////////////////////////
 DATA
@@ -81,7 +81,7 @@ test('language profiles resolve only matching source files and optional project 
 	fixtureFile(root, 'src/Second.java', 'class Second {}\n');
 	fixtureFile(root, 'src/worker.py', 'pass\n');
 	fixtureFile(root, 'src/types.pyi', 'def work() -> None: ...\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], languageProfiles: ['c', 'java', 'python'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], languageProfiles: ['c', 'java', 'python'] });
 	const resolved = resLangProfiles(cfg);
 	assert.deepEqual(
 		resolved.checks.map(({ name: n }) => n),
@@ -129,7 +129,7 @@ test('language profiles resolve only matching source files and optional project 
 
 test('selected profiles with no matching sources are reported as skipped', () => {
 	const root = fixtureRoot('hygiene-language-profile-empty-');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['java'], enabledChecks: DISABLED_SRC_CHECKS });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['java'], enabledChecks: DISABLED_SRC_CHECKS });
 	const resolved = resLangProfiles(cfg);
 	assert.deepEqual(resolved.checks, []);
 	assert.deepEqual(
@@ -137,7 +137,7 @@ test('selected profiles with no matching sources are reported as skipped', () =>
 		['java-format', 'java-checkstyle', 'java-pmd', 'java-spotbugs'],
 	);
 	assert.ok(resolved.skipped.every(({ reason: r }) => r === 'no java source files were found'));
-	runQualityCli(cfg, ['quality', '--all', '--report-json', 'profile-report.json', '--fix']);
+	runHygieneCli(cfg, ['hygiene', '--all', '--report-json', 'profile-report.json', '--fix']);
 	const report = JSON.parse(fixtureText(root, 'profile-report.json'));
 	assert.equal(report.checks.find(({ name: n }) => n === 'command:java-format')?.status, 'skipped');
 	assert.equal(report.checks.find(({ name: n }) => n === 'command:java-checkstyle')?.status, 'skipped');
@@ -145,15 +145,15 @@ test('selected profiles with no matching sources are reported as skipped', () =>
 
 test('configuration rejects duplicate and unknown language profile identifiers', () => {
 	const base = { root: fixtureRoot('hygiene-language-profile-validation-'), sourceRoots: [], extensions: [] };
-	assert.throws(() => createQualityCfg({ ...base, languageProfiles: ['c', 'c'] }), /must not contain duplicate/);
-	assert.throws(() => createQualityCfg({ ...base, languageProfiles: ['rust'] }), /Unknown language profile/);
+	assert.throws(() => createHygieneCfg({ ...base, languageProfiles: ['c', 'c'] }), /must not contain duplicate/);
+	assert.throws(() => createHygieneCfg({ ...base, languageProfiles: ['rust'] }), /Unknown language profile/);
 });
 
 test('every built-in check and autofix has an explicit per-language capability disposition', () => {
 	for (const lang of ['js-ts', 'c', 'java', 'python']) {
 		const capability = LANG_CAPABILITIES[lang];
-		assert.deepEqual(Object.keys(capability.checks).sort(), [...QUALITY_CAPABILITY_CHECKS].sort());
-		assert.deepEqual(Object.keys(capability.autofixes).sort(), [...QUALITY_CAPABILITY_AUTOFIXES].sort());
+		assert.deepEqual(Object.keys(capability.checks).sort(), [...HYGIENE_CAPABILITY_CHECKS].sort());
+		assert.deepEqual(Object.keys(capability.autofixes).sort(), [...HYGIENE_CAPABILITY_AUTOFIXES].sort());
 		for (const item of [...Object.values(capability.checks), ...Object.values(capability.autofixes)]) {
 			assert.ok(item.provider);
 			if (item.status === 'not-applicable') assert.ok(item.reason);
@@ -164,10 +164,10 @@ test('every built-in check and autofix has an explicit per-language capability d
 test('language documentation commands follow configured extensions when a full profile is not selected', () => {
 	const root = fixtureRoot('hygiene-auto-documentation-profile-');
 	fixtureFile(root, 'src/private.py', 'def helper(value): return value\n');
-	const unconfigured = resLangProfiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
+	const unconfigured = resLangProfiles(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
 	assert.deepEqual(unconfigured.checks, []);
 	assert.deepEqual(unconfigured.failed, []);
-	const configured = resLangProfiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.py'] }));
+	const configured = resLangProfiles(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.py'] }));
 	assert.deepEqual(
 		configured.checks.map(({ name: n }) => n),
 		['python-docstring-coverage', 'python-docstring-signatures'],
@@ -181,7 +181,7 @@ test('language documentation commands follow configured extensions when a full p
 test('C documentation is a built-in source check and does not require a Doxyfile', () => {
 	const root = fixtureRoot('hygiene-documentation-prerequisite-');
 	fixtureFile(root, 'src/main.c', 'static int helper(void) { return 1; }\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.c'], enabledChecks: { ...DISABLED_SRC_CHECKS, document: true } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.c'], enabledChecks: { ...DISABLED_SRC_CHECKS, document: true } });
 	assert.deepEqual(resLangProfiles(cfg).failed, []);
 	assert.ok(docFindings(cfg).some(({ name: n, reason: r }) => n === 'helper' && r.includes('missing documentation block')));
 });
@@ -202,7 +202,7 @@ test('selected profiles fail clearly when a required tool is missing', () => {
 	const root = fixtureRoot('hygiene-language-profile-missing-tool-');
 	fixtureFile(root, 'src/app.py', 'print("ready")\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['python'], enabledChecks: DISABLED_SRC_CHECKS });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['python'], enabledChecks: DISABLED_SRC_CHECKS });
 	const prevPath = process.env.PATH;
 	// hygiene-ignore single-use -- Snapshot console.error before replacing it so cleanup restores the original logger.
 	const prevErr = console.error;
@@ -211,14 +211,14 @@ test('selected profiles fail clearly when a required tool is missing', () => {
 		?.split(delimiter)
 		.map(d => join(d, process.platform === 'win32' ? 'git.exe' : 'git'))
 		.find(existsSync);
-	assert.ok(gitExecutable, 'git must be available to verify Quality source discovery');
+	assert.ok(gitExecutable, 'git must be available to verify Hygiene source discovery');
 	const isolatedPath = join(root, 'empty-bin');
 	mkdirSync(isolatedPath, { recursive: true });
 	symlinkSync(gitExecutable, join(isolatedPath, process.platform === 'win32' ? 'git.exe' : 'git'));
 	process.env.PATH = isolatedPath;
 	console.error = (...vals) => errs.push(vals.join(' '));
 	try {
-		runQualityCli(cfg, ['quality', '--all', '--fix']);
+		runHygieneCli(cfg, ['hygiene', '--all', '--fix']);
 		assert.equal(process.exitCode, 1);
 		assert.ok(errs.some(l => l.includes('Required tool "ruff" is unavailable')));
 		assert.ok(errs.some(l => l.includes('uv add --dev ruff')));
@@ -260,8 +260,8 @@ test('C, Java, and Python profiles invoke their native checks in phase order', (
 	process.env.PATH = [join(root, 'bin'), dirname(process.execPath), prevPath].filter(Boolean).join(delimiter);
 	process.env.HYGIENE_PROFILE_MARKER = marker;
 	try {
-		runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['c', 'java', 'python'], enabledChecks: { ...DISABLED_SRC_CHECKS, document: true } }), [
-			'quality',
+		runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: [], languageProfiles: ['c', 'java', 'python'], enabledChecks: { ...DISABLED_SRC_CHECKS, document: true } }), [
+			'hygiene',
 			'--all',
 			'--warn',
 		]);
@@ -286,21 +286,21 @@ test('profile defaults can be overridden while arbitrary language commands remai
 	const root = fixtureRoot('hygiene-language-command-overrides-');
 	fixtureFile(root, 'src/app.py', 'print("ready")\n');
 	const append = phase => ['-e', `require('node:fs').appendFileSync(${JSON.stringify(join(root, 'commands.txt'))}, ${JSON.stringify(`${phase}\n`)})`];
-	runQualityCli(
-		createQualityCfg({
+	runHygieneCli(
+		createHygieneCfg({
 			root,
 			sourceRoots: ['src'],
 			extensions: [],
 			languageProfiles: ['python'],
 			enabledChecks: DISABLED_SRC_CHECKS,
 			enabledCommands: { 'python-mypy': false, 'python-bandit': false, 'python-vulture': false },
-			qualityCommands: [
+			hygieneCommands: [
 				{ name: 'python-format', command: process.execPath, args: append('format') },
 				{ name: 'python-lint', command: process.execPath, args: append('lint') },
 				{ name: 'rust-tests', command: process.execPath, args: append('custom') },
 			],
 		}),
-		['quality', '--all', '--fix'],
+		['hygiene', '--all', '--fix'],
 	);
 	assert.equal(fixtureText(root, 'commands.txt'), 'format\nlint\ncustom\n');
 	resetExitCode();
@@ -316,7 +316,7 @@ test('profile safe fixes run only in fix mode and use their native formatter/lin
 	process.env.PATH = [join(root, 'bin'), dirname(process.execPath), prevPath].filter(Boolean).join(delimiter);
 	process.env.HYGIENE_PROFILE_MARKER = marker;
 	try {
-		const cfg = createQualityCfg({
+		const cfg = createHygieneCfg({
 			root,
 			sourceRoots: ['src'],
 			extensions: [],
@@ -324,7 +324,7 @@ test('profile safe fixes run only in fix mode and use their native formatter/lin
 			enabledChecks: DISABLED_SRC_CHECKS,
 			enabledCommands: { 'python-mypy': false, 'python-bandit': false, 'python-vulture': false },
 		});
-		runQualityCli(cfg, ['quality', '--all', '--fix']);
+		runHygieneCli(cfg, ['hygiene', '--all', '--fix']);
 		const calls = readFileSync(marker, 'utf8')
 			.trim()
 			.split('\n')
@@ -341,7 +341,7 @@ test('profile safe fixes run only in fix mode and use their native formatter/lin
 		);
 		fixtureFile(root, 'native-fixes.jsonl', '');
 		resetExitCode();
-		runQualityCli(cfg, ['quality', '--all', '--warn']);
+		runHygieneCli(cfg, ['hygiene', '--all', '--warn']);
 		assert.deepEqual(
 			readFileSync(marker, 'utf8')
 				.trim()

@@ -17,7 +17,7 @@ description: Playwright evidence, load checks, spreadsheets, and slideshow APIs.
 
 - Define the consuming application's test scenarios, authentication, server setup, or secrets.
 - Upload, publish, secure, or retain artifacts for the consumer.
-- Replace <code>@terra-symposium/hygiene/reports</code>, which owns GitHub/history reports and Node/Playwright quality-run reporters.
+- Replace <code>@terra-symposium/hygiene/reports</code>, which owns GitHub/history reports and Node/Playwright hygiene-run reporters.
 
 :::example[Before and after: add a responsive viewport matrix]
 
@@ -70,7 +70,7 @@ pnpm add -D @terra-symposium/reporting @playwright/test
 | <code>withResponsivePlaywright(config, options)</code> | Expands regular projects across the shared viewport set and adds screenshot/evidence behavior. |
 | <code>singleRunProjects</code>                         | Keeps selected named projects from expanding across viewports.                                 |
 | <code>viewportPolicy</code>                            | Selects the supported viewport selection policy.                                               |
-| Load-test settings                                     | May come from shared Quality config or explicit API options.                                   |
+| Load-test settings                                     | May come from shared Hygiene config or explicit API options.                                   |
 | Artifact options                                       | Configure workbook and deck builders when generating artifacts.                                |
 
 The helper preserves the supplied Playwright configuration and reporters while adding responsive projects.

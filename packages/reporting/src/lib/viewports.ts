@@ -205,7 +205,7 @@ export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = V
  */
 export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOpts = {}): T => {
 	const viewports = resVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
-	const loadTesting = readLoadTestingCfg(opts.qualityConfigFile, opts.loadTesting);
+	const loadTesting = readLoadTestingCfg(opts.hygieneConfigFile, opts.loadTesting);
 	const sharedDistCandidates = [
 		path.resolve(process.cwd(), 'node_modules/@terra-symposium/reporting/dist'),
 		path.resolve(process.cwd(), 'dist'),
@@ -260,7 +260,7 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 		outputRoot: opts.outputRoot,
 		screenshotsDirectory: opts.screenshotsDirectory,
 		supplementalResultsFile: opts.supplementalResultsFile,
-		qualityConfigFile: opts.qualityConfigFile,
+		hygieneConfigFile: opts.hygieneConfigFile,
 		loadTesting,
 		screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
 	};

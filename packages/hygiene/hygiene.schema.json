@@ -12,7 +12,7 @@
 		},
 		"configRoot": {
 			"type": "string",
-			"description": "Directory searched for centralized tool configs such as ESLint, Prettier, Knip, and tsconfig.json. Relative to root; defaults to the quality.json directory when it is a config folder, otherwise root/config."
+			"description": "Directory searched for centralized tool configs such as ESLint, Prettier, Knip, and tsconfig.json. Relative to root; defaults to the hygiene.json directory when it is a config folder, otherwise root/config."
 		},
 		"sourceRoots": { "type": "array", "items": { "type": "string" } },
 		"includeRoots": { "type": "array", "items": { "type": "string" } },
@@ -273,11 +273,11 @@
 			"type": "array",
 			"uniqueItems": true,
 			"items": { "enum": ["c", "java", "python"] },
-			"description": "Optional native-language quality profiles. A selected profile enables its native checks. Without a selected profile, native documentation checks run only for extensions listed in extensions."
+			"description": "Optional native-language hygiene profiles. A selected profile enables its native checks. Without a selected profile, native documentation checks run only for extensions listed in extensions."
 		},
-		"qualityCommands": {
+		"hygieneCommands": {
 			"$ref": "#/$defs/commands",
-			"description": "Commands selected for the quality run. Terra Hygiene owns phase order and test grouping; array order is preserved within ordinary phases and within each test group."
+			"description": "Commands selected for the hygiene run. Terra Hygiene owns phase order and test grouping; array order is preserved within ordinary phases and within each test group."
 		},
 		"recommendationCommands": { "$ref": "#/$defs/commands" },
 		"tsconfig": { "type": "string" },

@@ -46,7 +46,7 @@ The order is a dependency graph, not a way to hide failures. If an earlier gate 
 - Use headless mode for ordinary regression coverage. Use headed mode only for sign-in, visual capture, or a diagnosis that needs a real browser surface.
 - Run the affected viewport first while fixing, then nearby widths that exercise the same source breakpoint or measured transition. Do not expand to a blanket matrix; a single passing viewport proves only that selected scenario and size.
 
-Use the repository's canonical manifest (`config/tests.json`) and configured scripts rather than inventing alternate runners. Validate file ownership before execution. Read the owning package scripts and Playwright config for exact commands; project names and build scripts differ by repository. Record the command actually run and finish with the repository's configured quality gate.
+Use the repository's canonical manifest (`config/tests.json`) and configured scripts rather than inventing alternate runners. Validate file ownership before execution. Read the owning package scripts and Playwright config for exact commands; project names and build scripts differ by repository. Record the command actually run and finish with the repository's configured hygiene gate.
 
 Set `PLAYWRIGHT_ASTRO_URL` for an explicit target instead of silently replacing a required context. Configure viewport selection at collection time from the scenarios' native tags and reasons. Use `PW_VIEWPORTS` only when it represents the declared selections for that run; record selected dimensions and scenario rationale. Do not select `all` by default.
 

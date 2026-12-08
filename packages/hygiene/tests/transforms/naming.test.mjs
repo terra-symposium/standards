@@ -24,11 +24,11 @@ import { CALLBACK_METHODS, PROTECTED_IDS, REPLACEMENTS } from '../../dist/index.
 TESTS
 //////////////////////////////////////////////////*/
 
-test('naming checks ignore archived Markdown prose while keeping Markdown in the quality scope', () => {
+test('naming checks ignore archived Markdown prose while keeping Markdown in the hygiene scope', () => {
 	const root = fixtureRoot('hygiene-naming-markdown-');
 	const orig = '# Repository\n\nThe organization publishes documentation for every contributor.\n';
 	fixtureFile(root, 'docs/guide.md', orig);
-	assert.deepEqual(namingFindings(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.md'] })), []);
+	assert.deepEqual(namingFindings(createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.md'] })), []);
 	assert.equal(fixtureText(root, 'docs/guide.md'), orig);
 });
 
@@ -243,7 +243,7 @@ test('naming protections apply only when the consumer configures them', () => {
 	fixtureFile(root, 'src/page.ts', 'const error = true;\nvoid error;\n');
 	fixtureFile(root, 'src/route.ts', 'const error = true;\nvoid error;\n');
 	const base = { root, sourceRoots: ['src'], extensions: ['.ts'] };
-	assert.equal(namingFindings(createQualityCfg(base)).length, 2);
+	assert.equal(namingFindings(createHygieneCfg(base)).length, 2);
 	assert.deepEqual(
 		namingFindings(
 			createQualityCfg({
@@ -356,7 +356,7 @@ void [mapped, rendered, ordinary, handle, view, column];
 test('naming keeps descriptive callback names assigned to object properties', () => {
 	const root = fixtureRoot('hygiene-object-callback-');
 	fixtureFile(root, 'src/main.ts', 'const spec = { render: (member) => member.signature };\nvoid spec;\n');
-	assert.deepEqual(namingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), []);
+	assert.deepEqual(namingFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), []);
 });
 
 test('collection callbacks shorten row aliases and numeric indexes', () => {
@@ -510,7 +510,7 @@ void typedValue;
 	);
 	fixtureFile(root, 'src/consumer.ts', `import type { LocalAlias } from './main';\nconst value: LocalAlias = { value: true };\nvoid value;\n`);
 	assert.deepEqual(
-		aliasFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).map(f => [f.kind, f.name, f.replacement]),
+		aliasFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })).map(f => [f.kind, f.name, f.replacement]),
 		[
 			['const', 'localAlias', 'base'],
 			['type', 'InternalAlias', 'Contract'],
@@ -538,7 +538,7 @@ void [value, shorthand, indexed];
 		extensions: ['.ts'],
 	});
 	assert.deepEqual(
-		aliasFindings(cfg, createQualityAnalysis(cfg), true).map(f => f.name),
+		aliasFindings(cfg, createHygieneAnalysis(cfg), true).map(f => f.name),
 		['alias'],
 	);
 	const updated = fixtureText(root, 'src/main.ts');
@@ -565,7 +565,7 @@ current = { value: 3 };
 export const result = [propertySnapshot, elementSnapshot, mutableRootSnapshot, state.value, current.value];
 `,
 	);
-	assert.deepEqual(aliasFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), true), []);
+	assert.deepEqual(aliasFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), true), []);
 	assert.match(fixtureText(root, 'src/main.ts'), /const propertySnapshot = state\.value;/);
 	assert.match(fixtureText(root, 'src/main.ts'), /const elementSnapshot = state\['value'\];/);
 	assert.match(fixtureText(root, 'src/main.ts'), /const mutableRootSnapshot = current;/);
@@ -584,7 +584,7 @@ function read(base: { source: string }) {
 void read;
 `,
 	);
-	assert.deepEqual(aliasFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), true), []);
+	assert.deepEqual(aliasFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), true), []);
 	assert.match(fixtureText(root, 'src/main.ts'), /const alias = base;/);
 	assert.match(fixtureText(root, 'src/main.ts'), /return alias\.source \+ base\.source;/);
 });
@@ -661,7 +661,7 @@ test('naming findings use shared analysis, report severity by replacement kind, 
 		protectedIdentifiers: ['request'],
 	});
 	assert.deepEqual(
-		namingFindings(cfg, createQualityAnalysis(cfg)).map(f => [f.name, f.suggestion, f.severity]),
+		namingFindings(cfg, createHygieneAnalysis(cfg)).map(f => [f.name, f.suggestion, f.severity]),
 		[
 			['activeValue', 'activeVal', 'error'],
 			['value', 'val', 'error'],
@@ -717,7 +717,7 @@ test('safe naming fixes preserve serialized discriminator values and object keys
 void compareBrightness;
 `;
 	fixtureFile(root, 'src/main.ts', orig);
-	assert.equal(fixNaming(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), 1);
+	assert.equal(fixNaming(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), 1);
 	assert.equal(
 		fixtureText(root, 'src/main.ts'),
 		`const compBrightness = (normApiPitchers) => ({
@@ -742,7 +742,7 @@ test('safe naming fixes update TSDoc parameter names and preserve comment prose'
 	// hygiene-ignore single-use -- Capture the original fixture text before the tested transformation changes or compares it.
 	const orig = `${documentation}\nconst compareBrightness = (normalizesApiPitchers) => normalizesApiPitchers;\nvoid compareBrightness;\n`;
 	fixtureFile(root, 'src/main.ts', orig);
-	assert.equal(fixNaming(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), 1);
+	assert.equal(fixNaming(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), 1);
 	const updated = fixtureText(root, 'src/main.ts');
 	const updatedDocumentation = documentation.replace('@param normalizesApiPitchers', '@param normApiPitchers');
 	assert.ok(updated.startsWith(`${updatedDocumentation}\n`));

@@ -9,7 +9,7 @@ description: Shared configuration, source scope, analysis context, and types.
 
 **Provides**
 
-- Loads and normalizes <code>quality.json</code>.
+- Loads and normalizes <code>hygiene.json</code>.
 - Resolves configured source scope and the default changed-file scope.
 - Creates shared TypeScript analysis context and exports common types and progress helpers.
 
@@ -25,13 +25,13 @@ Change type: API usage.
 **Before**
 
 ```ts
-const cfg = JSON.parse(readFileSync('quality.json', 'utf8'));
+const cfg = JSON.parse(readFileSync('hygiene.json', 'utf8'));
 ```
 
 **After**
 
 ```ts
-const cfg = loadQualityConfig();
+const cfg = loadHygieneConfig();
 const files = workingSrcFiles(cfg);
 ```
 
@@ -53,7 +53,7 @@ pnpm add -D @terra-symposium/hygiene
 | Setting          | Purpose                                                                                                                                       |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source scope     | <code>sourceRoots</code>, <code>includeRoots</code>, <code>extensions</code>, <code>skippedDirectories</code>, and <code>skippedFiles</code>. |
-| Config discovery | Loads root <code>quality.json</code>; falls back to <code>config/quality.json</code>.                                                         |
+| Config discovery | Loads root <code>hygiene.json</code>; falls back to <code>config/hygiene.json</code>.                                                         |
 
 ```json
 {
@@ -62,7 +62,7 @@ pnpm add -D @terra-symposium/hygiene
 }
 ```
 
-See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
 ## Usage
 
@@ -71,18 +71,18 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | Context        | Command                                | Scope and effect                                                                                                    |
 | -------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Focused checks | —                                      | Core has no CLI.                                                                                                    |
-| Aggregate CI   | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Aggregate CI   | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
 | Entry point | Representative exports |
 | --- | --- |
-| @terra-symposium/hygiene/core | <code>loadQualityConfig</code>, <code>qualityScope</code>, <code>createQualityAnalysis</code>, <code>srcFiles</code>, <code>workingSrcFiles</code>, and shared types. |
+| @terra-symposium/hygiene/core | <code>loadHygieneConfig</code>, <code>hygieneScope</code>, <code>createHygieneAnalysis</code>, <code>srcFiles</code>, <code>workingSrcFiles</code>, and shared types. |
 
 ```ts
-import { loadQualityConfig, workingSrcFiles } from '@terra-symposium/hygiene/core';
+import { loadHygieneConfig, workingSrcFiles } from '@terra-symposium/hygiene/core';
 
-const cfg = loadQualityConfig();
+const cfg = loadHygieneConfig();
 const files = workingSrcFiles(cfg);
 ```
 

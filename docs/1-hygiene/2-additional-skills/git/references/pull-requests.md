@@ -39,7 +39,7 @@ Read all available review comments and threads, including replies and resolution
 
 Inspect required and relevant check results. Distinguish passed, failed, pending, skipped, unavailable, and unrelated checks. Never describe a check as passed unless verified.
 
-Run relevant local tests, lint, type checks, builds, or other quality checks when the requested scope permits execution. For an artifact-only review, report validation as incomplete and never infer a pass. Follow explicit user instructions about which external statuses are relevant. Report exactly what ran and its result; local checks do not make a failed required check pass unless the user explicitly directs that policy.
+Run relevant local tests, lint, type checks, builds, or other hygiene checks when the requested scope permits execution. For an artifact-only review, report validation as incomplete and never infer a pass. Follow explicit user instructions about which external statuses are relevant. Report exactly what ran and its result; local checks do not make a failed required check pass unless the user explicitly directs that policy.
 
 ## 4. Fix, integrate, close, or retain
 
@@ -49,7 +49,7 @@ When the user asks to fix or iterate, do not stop after reporting findings: make
 
 Verify source and target SHAs immediately before changing a branch. Fix defects with focused coverage where appropriate, then re-inspect the complete updated diff and rerun relevant checks.
 
-Integrate a branch only when its unique useful changes are preserved, the code is sound, relevant local validation passes, unresolved actionable feedback is addressed, and the intended target is clear. For a PR, also verify required checks and use the repository's approved merge method. If a required check is unrelated or the user explicitly says to disregard it, record that instruction and verify local quality checks before proceeding.
+Integrate a branch only when its unique useful changes are preserved, the code is sound, relevant local validation passes, unresolved actionable feedback is addressed, and the intended target is clear. For a PR, also verify required checks and use the repository's approved merge method. If a required check is unrelated or the user explicitly says to disregard it, record that instruction and verify local hygiene checks before proceeding.
 
 Do not directly update a protected base branch. Use an authorized PR path into that base when available; otherwise retain the changes and report the blocker. Do not force-push, rewrite shared history, or bypass repository policy.
 

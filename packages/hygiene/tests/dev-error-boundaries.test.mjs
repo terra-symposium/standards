@@ -35,7 +35,7 @@ test('development startup applies React and Astro boundaries before launching th
 	writeFileSync(app, "import { createRoot } from 'react-dom/client';\nconst root = createRoot(document.getElementById('root')!);\nroot.render(<App />);\n");
 	const astroCfg = join(root, 'astro.config.mjs');
 	writeFileSync(astroCfg, "import { defineConfig } from 'astro/config';\nimport react from '@astrojs/react';\nexport default defineConfig({ integrations: [react()] });\n");
-	writeFileSync(join(root, 'quality.json'), JSON.stringify({ sourceRoots: ['src'], extensions: ['.tsx'] }));
+	writeFileSync(join(root, 'hygiene.json'), JSON.stringify({ sourceRoots: ['src'], extensions: ['.tsx'] }));
 	const server = join(root, 'fake-dev-server');
 	writeFileSync(server, '#!/bin/sh\nexit 0\n');
 	chmodSync(server, 0o755);

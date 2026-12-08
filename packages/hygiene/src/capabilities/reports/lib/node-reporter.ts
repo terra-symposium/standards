@@ -8,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { qualityProgress } from '@terra-symposium/hygiene/core';
+import { hygieneProgress } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -39,14 +39,14 @@ OPTIONS
 //////////////////////////////////////////////////*/
 
 /**
- * Replaces any inherited Node test reporter with the shared quality reporter.
+ * Replaces any inherited Node test reporter with the shared hygiene reporter.
  *
  * @param curr Existing `NODE_OPTIONS`, if set.
  * @param reporterUrl URL of the compiled shared reporter.
  *
- * @return Node options that retain unrelated flags and select one quality reporter.
+ * @return Node options that retain unrelated flags and select one hygiene reporter.
  */
-export function qualityNodeReporterOpts(curr: string | undefined, reporterUrl: string): string {
+export function hygieneNodeReporterOpts(curr: string | undefined, reporterUrl: string): string {
 	const opts = curr?.match(/(?:[^\s"'=]+=)?(?:"[^"]*"|'[^']*'|[^\s]+)/gu) ?? [];
 	const retained: string[] = [];
 	for (let idx = 0; idx < opts.length; idx++) {
@@ -81,7 +81,7 @@ REPORTER
  *
  * @return The per-case result lines accepted by the Node reporter API.
  */
-export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?: unknown): AsyncGenerator<string> {
+export async function* hygieneNodeReporter(src: AsyncIterable<NodeTestE>, opts?: unknown): AsyncGenerator<string> {
 	const reportProgress = typeof opts === 'function' ? (opts as (text: string) => void) : (text: string) => void process.stderr.write(text);
 	let enqueued = 0;
 	let completed = 0;
@@ -145,7 +145,7 @@ export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
 	const liveProgress = (): void => {
 		lastProgressCompleted = completed;
 		lastProgressTotal = Math.max(completed, enqueued);
-		qualityProgress('Cases', lastProgressCompleted, lastProgressTotal, reportProgress, { finalize: false });
+		hygieneProgress('Cases', lastProgressCompleted, lastProgressTotal, reportProgress, { finalize: false });
 	};
 
 	const rememberPending = (data: NodeTestE['data'], counted: boolean): void => {
@@ -226,14 +226,14 @@ export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
 		counts.FAIL = summaryCounts.failed ?? counts.FAIL;
 		counts.SKIP = (summaryCounts.skipped ?? 0) + (summaryCounts.todo ?? 0) + (summaryCounts.cancelled ?? 0);
 	}
-	if (!hasProgress && total === 0) qualityProgress('Cases', 0, 0, reportProgress, { finalize: true });
+	if (!hasProgress && total === 0) hygieneProgress('Cases', 0, 0, reportProgress, { finalize: true });
 	else if (lastProgressCompleted === finalCompleted && lastProgressTotal === total) reportProgress('\n');
-	else qualityProgress('Cases', finalCompleted, total, reportProgress, { finalize: true });
+	else hygieneProgress('Cases', finalCompleted, total, reportProgress, { finalize: true });
 	if (finalCompleted < total) yield `Node tests incomplete: ${total - finalCompleted} enqueued cases did not report a result\n`;
 	yield `Node tests: ${counts.PASS} passed, ${counts.FAIL} failed, ${counts.SKIP} skipped\n`;
 }
 
-// hygiene-ignore single-use -- Keep the documented defaultQualityNodeReporter declaration so its parameter and return contract remains attached.
+// hygiene-ignore single-use -- Keep the documented defaultHygieneNodeReporter declaration so its parameter and return contract remains attached.
 /**
  * Uses the shared reporter once in each test-runner process tree.
  *
@@ -246,7 +246,7 @@ export async function* qualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
  *
  * @return The per-case result lines accepted by the Node reporter API.
  */
-async function* defaultQualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?: unknown): AsyncGenerator<string> {
+async function* defaultHygieneNodeReporter(src: AsyncIterable<NodeTestE>, opts?: unknown): AsyncGenerator<string> {
 	const isTestWorker = process.env.NODE_TEST_CONTEXT === 'child-v8';
 	// hygiene-ignore single-use -- Capture ownership before clearing the environment marker in test workers.
 	const ownsReporter = process.env.HYGIENE_NODE_REPORTER_OWNER === '1' && !isTestWorker;
@@ -255,6 +255,6 @@ async function* defaultQualityNodeReporter(src: AsyncIterable<NodeTestE>, opts?:
 		for await (const _event of src) void _event;
 		return;
 	}
-	yield* qualityNodeReporter(src, opts);
+	yield* hygieneNodeReporter(src, opts);
 }
-export default defaultQualityNodeReporter;
+export default defaultHygieneNodeReporter;

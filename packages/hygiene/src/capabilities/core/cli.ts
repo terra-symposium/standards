@@ -8,19 +8,19 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { loadQualityCfg } from './config.js';
+import { loadHygieneCfg } from './config.js';
 import { resolve } from 'node:path';
 import { workingSrcFiles } from './lib/files.js';
 
 // TYPES
-import type { QualityCfg } from './types.js';
+import type { HygieneCfg } from './types.js';
 
 /*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
 
 /**
- * Shared command-line boundary for independently runnable quality capabilities.
+ * Shared command-line boundary for independently runnable hygiene capabilities.
  *
  * @param name Capability name used to select its configuration and print its executable usage.
  * @param execute Capability operation that receives the resolved scope and command-line options.
@@ -28,7 +28,7 @@ HELPERS
  */
 export async function runCapabilityCli(
 	name: string,
-	execute: (cfg: QualityCfg, opts: { fix: boolean; all: boolean; files?: string[]; configPath?: string; args?: string[] }) => unknown | Promise<unknown>,
+	execute: (cfg: HygieneCfg, opts: { fix: boolean; all: boolean; files?: string[]; configPath?: string; args?: string[] }) => unknown | Promise<unknown>,
 	args = process.argv.slice(2),
 ): Promise<void> {
 	let cfgPath: string | undefined;
@@ -49,7 +49,7 @@ export async function runCapabilityCli(
 		else if (arg.startsWith('-')) throw new Error(`Unknown option: ${arg}`);
 		else files.push(resolve(arg));
 	}
-	const cfg = loadQualityCfg(cfgPath);
+	const cfg = loadHygieneCfg(cfgPath);
 	const selected = files.length ? files : all ? undefined : workingSrcFiles(cfg);
 	const result = await execute(selected ? { ...cfg, sourceRoots: selected, includeRoots: [] } : cfg, { fix, all, files: selected, configPath: cfgPath, args: [] });
 	if (Array.isArray(result)) {

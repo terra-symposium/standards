@@ -9,7 +9,7 @@ IMPORTS
 
 // API
 import assert from 'node:assert/strict';
-import defaultQualityNodeReporter, { qualityNodeReporter, qualityNodeReporterOpts } from '../../dist/lib/node-reporter.js';
+import defaultHygieneNodeReporter, { hygieneNodeReporter, hygieneNodeReporterOpts } from '../../dist/lib/node-reporter.js';
 import test from 'node:test';
 
 /*//////////////////////////////////////////////////
@@ -48,7 +48,7 @@ async function* eSrc(vals) {
 async function render(vals) {
 	const progress = [];
 	const output = [];
-	for await (const chunk of qualityNodeReporter(eSrc(vals), chunk => progress.push(chunk))) output.push(chunk);
+	for await (const chunk of hygieneNodeReporter(eSrc(vals), chunk => progress.push(chunk))) output.push(chunk);
 	return { output: output.join(''), progress: progress.join('') };
 }
 
@@ -58,21 +58,21 @@ TESTS
 
 test('Node reporter reports nested cases once and ignores suite and child output events', async () => {
 	const rendered = await render([
-		{ type: 'test:enqueue', data: { name: 'quality.test.mjs', nesting: 0, file: '/repo/test/quality.test.mjs', line: 1, type: 'test' } },
-		{ type: 'test:enqueue', data: { name: 'group', nesting: 0, file: 'quality.test.mjs', line: 10, type: 'suite' } },
-		{ type: 'test:enqueue', data: { name: 'nested pass', nesting: 1, file: 'quality.test.mjs', line: 11 } },
-		{ type: 'test:enqueue', data: { name: 'nested skip', nesting: 1, file: 'quality.test.mjs', line: 12 } },
-		{ type: 'test:enqueue', data: { name: 'top failure', nesting: 0, file: 'quality.test.mjs', line: 13 } },
-		{ type: 'test:enqueue', data: { name: 'top pass', nesting: 0, file: 'quality.test.mjs', line: 14 } },
+		{ type: 'test:enqueue', data: { name: 'hygiene.test.mjs', nesting: 0, file: '/repo/test/hygiene.test.mjs', line: 1, type: 'test' } },
+		{ type: 'test:enqueue', data: { name: 'group', nesting: 0, file: 'hygiene.test.mjs', line: 10, type: 'suite' } },
+		{ type: 'test:enqueue', data: { name: 'nested pass', nesting: 1, file: 'hygiene.test.mjs', line: 11 } },
+		{ type: 'test:enqueue', data: { name: 'nested skip', nesting: 1, file: 'hygiene.test.mjs', line: 12 } },
+		{ type: 'test:enqueue', data: { name: 'top failure', nesting: 0, file: 'hygiene.test.mjs', line: 13 } },
+		{ type: 'test:enqueue', data: { name: 'top pass', nesting: 0, file: 'hygiene.test.mjs', line: 14 } },
 		{ type: 'test:stdout', data: { message: 'captured child stdout' } },
 		{ type: 'test:stderr', data: { message: 'captured child stderr' } },
 		{ type: 'test:diagnostic', data: { message: 'captured diagnostic' } },
-		{ type: 'test:pass', data: { name: 'nested pass', nesting: 1, file: 'quality.test.mjs', line: 11, testNumber: 1, details: {} } },
-		{ type: 'test:pass', data: { name: 'nested skip', nesting: 1, file: 'quality.test.mjs', line: 12, testNumber: 2, details: { skip: true } } },
-		{ type: 'test:fail', data: { name: 'top failure', nesting: 0, file: 'quality.test.mjs', line: 13, testNumber: 3, details: { error: new Error('failure') } } },
-		{ type: 'test:pass', data: { name: 'top pass', nesting: 0, file: 'quality.test.mjs', line: 14, testNumber: 4, details: {} } },
-		{ type: 'test:pass', data: { name: 'group', nesting: 0, file: 'quality.test.mjs', line: 10, testNumber: 5, details: { type: 'suite' } } },
-		{ type: 'test:complete', data: { name: 'quality.test.mjs', nesting: 0, file: '/repo/test/quality.test.mjs', line: 1, testNumber: 6, details: { type: 'test', passed: true } } },
+		{ type: 'test:pass', data: { name: 'nested pass', nesting: 1, file: 'hygiene.test.mjs', line: 11, testNumber: 1, details: {} } },
+		{ type: 'test:pass', data: { name: 'nested skip', nesting: 1, file: 'hygiene.test.mjs', line: 12, testNumber: 2, details: { skip: true } } },
+		{ type: 'test:fail', data: { name: 'top failure', nesting: 0, file: 'hygiene.test.mjs', line: 13, testNumber: 3, details: { error: new Error('failure') } } },
+		{ type: 'test:pass', data: { name: 'top pass', nesting: 0, file: 'hygiene.test.mjs', line: 14, testNumber: 4, details: {} } },
+		{ type: 'test:pass', data: { name: 'group', nesting: 0, file: 'hygiene.test.mjs', line: 10, testNumber: 5, details: { type: 'suite' } } },
+		{ type: 'test:complete', data: { name: 'hygiene.test.mjs', nesting: 0, file: '/repo/test/hygiene.test.mjs', line: 1, testNumber: 6, details: { type: 'test', passed: true } } },
 	]);
 	assert.equal(rendered.output, '  [SKIP] nested skip\n[FAIL] top failure — failure\nNode tests: 2 passed, 1 failed, 1 skipped\n');
 	assert.deepEqual(
@@ -120,12 +120,12 @@ test('Node reporter tracks concurrent, late-discovered cases and file-scoped ids
 
 test('Node reporter options replace inherited reporters and preserve unrelated runtime flags', () => {
 	assert.equal(
-		qualityNodeReporterOpts('--require preload.mjs --test-reporter=spec --test-reporter-destination=stderr', 'file:///quality-reporter.js'),
-		'--require preload.mjs --test-reporter=file:///quality-reporter.js --test-reporter-destination=stdout',
+		hygieneNodeReporterOpts('--require preload.mjs --test-reporter=spec --test-reporter-destination=stderr', 'file:///hygiene-reporter.js'),
+		'--require preload.mjs --test-reporter=file:///hygiene-reporter.js --test-reporter-destination=stdout',
 	);
 	assert.equal(
-		qualityNodeReporterOpts('--test-reporter "path with spaces.mjs" --test-reporter-destination stderr', 'file:///quality-reporter.js'),
-		'--test-reporter=file:///quality-reporter.js --test-reporter-destination=stdout',
+		hygieneNodeReporterOpts('--test-reporter "path with spaces.mjs" --test-reporter-destination stderr', 'file:///hygiene-reporter.js'),
+		'--test-reporter=file:///hygiene-reporter.js --test-reporter-destination=stdout',
 	);
 });
 
@@ -138,7 +138,7 @@ test('Node reporter ignores reporter API context values that are not progress wr
 		return true;
 	};
 	try {
-		for await (const chunk of qualityNodeReporter(eSrc([]), { destination: 'stdout' })) {
+		for await (const chunk of hygieneNodeReporter(eSrc([]), { destination: 'stdout' })) {
 			assert.equal(typeof chunk, 'string');
 		}
 	} finally {
@@ -149,7 +149,7 @@ test('Node reporter ignores reporter API context values that are not progress wr
 	const origReporterState = process.env.HYGIENE_NODE_REPORTER_OWNER;
 	process.env.HYGIENE_NODE_REPORTER_OWNER = '1';
 	try {
-		for await (const chunk of defaultQualityNodeReporter(eSrc([{ type: 'test:fail', data: { name: 'nested child failure', nesting: 0, details: { error: 'failure' } } }]), chunk =>
+		for await (const chunk of defaultHygieneNodeReporter(eSrc([{ type: 'test:fail', data: { name: 'nested child failure', nesting: 0, details: { error: 'failure' } } }]), chunk =>
 			nestedOutput.push(chunk),
 		))
 			void chunk;

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 // prettier-ignore
-import { createQualityAnalysis, createQualityCfg, loadQualityCfg, qualityAutofixEnabled, qualityCheckEnabled, qualityCmdEnabled, qualityRecommendationEnabled, runQualityFmt, runQuality, runQualityCli, runQualityFromCfg, runTypecheck } from '../../dist/index.js';
+import { createHygieneAnalysis, createHygieneCfg, loadHygieneCfg, hygieneAutofixEnabled, hygieneCheckEnabled, hygieneCmdEnabled, hygieneRecommendationEnabled, runHygieneFmt, runHygiene, runHygieneCli, runHygieneFromCfg, runTypecheck } from '../../dist/index.js';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, symlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fixtureFile, fixtureRoot, fixtureText, resetExitCode } from '../../support/fixtures.mjs';
@@ -35,7 +35,7 @@ const FINDINGS_SUMMARY_REGEX = /FINDINGS SUMMARY/;
 const ERR_KNIP_EXPORTS_SRC_MAIN_TS_1_CLIENT_REGEX = /\[ERROR\] knip\/exports: src\/main\.ts:1 Client/;
 const ESLINT_AVAILABLE = existsSync(fileURLToPath(new URL('../../../../config/node_modules/.bin/eslint', import.meta.url)));
 
-const UNKNOWN_QUALITY_CLI_ARG_REGEX = /Unknown quality CLI argument/;
+const UNKNOWN_HYGIENE_CLI_ARG_REGEX = /Unknown hygiene CLI argument/;
 /**
  * Matches the import declaration used by the naming repair fixture.
  *

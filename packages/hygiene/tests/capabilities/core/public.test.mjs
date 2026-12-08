@@ -21,9 +21,9 @@ TESTS
 //////////////////////////////////////////////////*/
 
 test('public API exports the capability contract', () => {
-	assert.ok('loadQualityCfg' in api, 'exports loadQualityCfg');
-	assert.ok('qualityScope' in api, 'exports qualityScope');
-	assert.ok('createQualityAnalysis' in api, 'exports createQualityAnalysis');
+	assert.ok('loadHygieneCfg' in api, 'exports loadHygieneCfg');
+	assert.ok('hygieneScope' in api, 'exports hygieneScope');
+	assert.ok('createHygieneAnalysis' in api, 'exports createHygieneAnalysis');
 	assert.ok('srcFiles' in api, 'exports srcFiles');
 	assert.ok('hasGenSrcHeader' in api, 'exports the generated-source write guard');
 });
@@ -50,21 +50,21 @@ test('shared config lookup and changed-file scope include modified and untracked
 			assert.equal(result.status, 0, result.stderr);
 		};
 		runGit(['init', '-q']);
-		runGit(['config', 'user.name', 'Quality Core Test']);
-		runGit(['config', 'user.email', 'quality-core-test@example.invalid']);
+		runGit(['config', 'user.name', 'Hygiene Core Test']);
+		runGit(['config', 'user.email', 'hygiene-core-test@example.invalid']);
 		runGit(['add', 'src']);
 		runGit(['commit', '-qm', 'baseline']);
 		writeFileSync(join(root, 'src/changed.ts'), 'export const after = 1;\n');
 		writeFileSync(join(root, 'src/added.ts'), 'export const added = 1;\n');
-		const config = join(root, 'quality.json');
+		const config = join(root, 'hygiene.json');
 		writeFileSync(config, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
-		const cfg = api.loadQualityCfg(config);
+		const cfg = api.loadHygieneCfg(config);
 		assert.equal(cfg.root, root);
 		assert.deepEqual(
 			api.workingSrcFiles(cfg).map(f => relative(root, f)),
 			['src/added.ts', 'src/changed.ts'],
 		);
-		assert.deepEqual(api.qualityScope(cfg).sourceRoots, [join(root, 'src')]);
+		assert.deepEqual(api.hygieneScope(cfg).sourceRoots, [join(root, 'src')]);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

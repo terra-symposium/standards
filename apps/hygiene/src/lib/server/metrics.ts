@@ -1,6 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/metrics.ts
- * Parses quality reports and calculates dashboard metrics.
+ * Parses hygiene reports and calculates dashboard metrics.
  */
 
 /*//////////////////////////////////////////////////
@@ -73,16 +73,16 @@ export function parseJUnit(xml: string): TestCounts {
  *
  * @throws {Error} If the report schema or a check entry is invalid.
  */
-export function parseQualityReport(input: unknown): QualityCounts {
-	if (!input || typeof input !== 'object') throw new Error('Invalid quality report');
+export function parseHygieneReport(input: unknown): HygieneCounts {
+	if (!input || typeof input !== 'object') throw new Error('Invalid hygiene report');
 	const report = input as Record<string, unknown>;
-	if (report.schemaVersion !== 1 || !Array.isArray(report.checks)) throw new Error('Unsupported quality report schema');
+	if (report.schemaVersion !== 1 || !Array.isArray(report.checks)) throw new Error('Unsupported hygiene report schema');
 	const names = new Set<string>();
 	let enabled = 0;
 	let c = 0;
 	let findings = 0;
 	for (const val of report.checks) {
-		if (!val || typeof val !== 'object') throw new Error('Invalid quality check');
+		if (!val || typeof val !== 'object') throw new Error('Invalid hygiene check');
 		const check = val as Record<string, unknown>;
 		if (
 			typeof check.name !== 'string' ||
@@ -91,7 +91,7 @@ export function parseQualityReport(input: unknown): QualityCounts {
 			!Number.isSafeInteger(check.findings) ||
 			Number(check.findings) < 0
 		)
-			throw new Error('Invalid quality check');
+			throw new Error('Invalid hygiene check');
 		names.add(check.name);
 		if (check.status !== 'skipped') enabled++;
 		if (check.status === 'passed' && check.findings === 0) c++;
@@ -104,16 +104,16 @@ export function parseQualityReport(input: unknown): QualityCounts {
  * Calculates the dashboard score and component rates when both inputs are available.
  *
  * @param tests Parsed test totals, or `null` when no test report is available.
- * @param quality Parsed quality totals, or `null` when no quality report is available.
+ * @param hygiene Parsed hygiene totals, or `null` when no hygiene report is available.
  *
  * @return Both input summaries, their rates, and the rounded combined score when calculable.
  */
 export function score(
 	tests: TestCounts | null,
-	quality: QualityCounts | null,
-): { tests: TestCounts | null; quality: QualityCounts | null; testRate: number | null; qualityRate: number | null; score: number | null } {
+	hygiene: HygieneCounts | null,
+): { tests: TestCounts | null; hygiene: HygieneCounts | null; testRate: number | null; hygieneRate: number | null; score: number | null } {
 	const testTotal = tests ? tests.passed + tests.failed : 0;
 	const testRate = tests && testTotal > 0 ? tests.passed / testTotal : null;
-	const qualityRate = quality && quality.enabled > 0 ? quality.clean / quality.enabled : null;
-	return { tests, quality, testRate, qualityRate, score: testRate === null || qualityRate === null ? null : Math.round(50 * (testRate + qualityRate)) };
+	const hygieneRate = hygiene && hygiene.enabled > 0 ? hygiene.clean / hygiene.enabled : null;
+	return { tests, hygiene, testRate, hygieneRate, score: testRate === null || hygieneRate === null ? null : Math.round(50 * (testRate + hygieneRate)) };
 }

@@ -282,7 +282,7 @@ status = 301
 
 [[redirects]]
 from = "/contributing/hygiene/change-validation/"
-to = "/contributing/1-quality/change-validation/"
+to = "/contributing/1-hygiene/change-validation/"
 status = 301
 
 [[redirects]]
@@ -326,7 +326,7 @@ to = "/hygiene/1-packages/package-map/"
 status = 301
 
 [[redirects]]
-from = "/hygiene/configuration/quality-json/"
+from = "/hygiene/configuration/hygiene-json/"
 to = "/hygiene/0-getting-started/0-overview/"
 status = 301
 
@@ -455,7 +455,7 @@ from = "/error-boundaries/2-analytics/sanity-error-analysis/"
 to = "/error-boundaries/3-analytics/sanity-error-analysis/"
 status = 301
 
-# Consolidated Quality guide legacy routes.
+# Consolidated Hygiene guide legacy routes.
 
 [[redirects]]
 from = "/hygiene/0-getting-started/setup/"
@@ -463,7 +463,7 @@ to = "/hygiene/0-getting-started/0-overview/"
 status = 301
 
 [[redirects]]
-from = "/hygiene/0-getting-started/quality-json/"
+from = "/hygiene/0-getting-started/hygiene-json/"
 to = "/hygiene/0-getting-started/0-overview/"
 status = 301
 
@@ -473,7 +473,7 @@ to = "/hygiene/0-getting-started/0-overview/"
 status = 301
 
 [[redirects]]
-from = "/hygiene/2-configuration/quality-json/"
+from = "/hygiene/2-configuration/hygiene-json/"
 to = "/hygiene/0-getting-started/0-overview/"
 status = 301
 

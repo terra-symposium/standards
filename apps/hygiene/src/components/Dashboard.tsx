@@ -1,6 +1,6 @@
 /**
  * apps/hygiene/src/components/Dashboard.tsx
- * Renders repository quality scores and history for the Hygiene dashboard.
+ * Renders repository hygiene scores and history for the Hygiene dashboard.
  */
 
 /*//////////////////////////////////////////////////
@@ -54,21 +54,21 @@ type Detail = {
 		completed_at: string;
 		conclusion: string;
 		source: 'github-actions' | 'local';
-		quality_policy_branch: string | null;
+		hygiene_policy_branch: string | null;
 		metrics: {
 			tests: {
 				passed: number;
 				failed: number;
 				skipped: number;
 			} | null;
-			quality: {
+			hygiene: {
 				total: number;
 				enabled: number;
 				clean: number;
 				findings: number;
 			} | null;
 			testRate: number | null;
-			qualityRate: number | null;
+			hygieneRate: number | null;
 			score: number | null;
 		};
 	}[];
@@ -233,8 +233,8 @@ export default function Dashboard() {
 			),
 			detail:
 				latest?.metrics.score === null || !latest
-					? 'Awaiting both test and quality reports'
-					: `${latest.source === 'local' ? `Local analysis${latest.quality_policy_branch ? ` · ${latest.quality_policy_branch} quality policy` : ''}` : 'GitHub Actions'} · equal blend of test and quality pass rates`,
+					? 'Awaiting both test and hygiene reports'
+					: `${latest.source === 'local' ? `Local analysis${latest.hygiene_policy_branch ? ` · ${latest.hygiene_policy_branch} hygiene policy` : ''}` : 'GitHub Actions'} · equal blend of test and hygiene pass rates`,
 		},
 		{
 			key: 'test-rate',
@@ -247,9 +247,9 @@ export default function Dashboard() {
 			key: 'quality-rate',
 			className: 'min-h-[158px] rounded-[10px] border border-[#274036] bg-[#11231f] p-[22px]',
 			label: 'QUALITY CHECK RATE',
-			value: percent(latest?.metrics.qualityRate ?? null),
-			detail: latest?.metrics.quality
-				? `${latest.metrics.quality.clean} / ${latest.metrics.quality.enabled} checks clean · ${latest.metrics.quality.findings} findings · ${latest.metrics.quality.enabled}/${latest.metrics.quality.total} coverage`
+			value: percent(latest?.metrics.hygieneRate ?? null),
+			detail: latest?.metrics.hygiene
+				? `${latest.metrics.hygiene.clean} / ${latest.metrics.hygiene.enabled} checks clean · ${latest.metrics.hygiene.findings} findings · ${latest.metrics.hygiene.enabled}/${latest.metrics.hygiene.total} coverage`
 				: 'Terra Hygiene report missing',
 		},
 		{
@@ -328,7 +328,7 @@ export default function Dashboard() {
 						<div className='intro'>
 							<div className='eyebrow'>REPOSITORY HYGIENE</div>
 							<h1>Understand the health of every connected repository.</h1>
-							<p>Track test outcomes, quality findings, and source history across your branches. Access follows GitHub repository admin permissions.</p>
+							<p>Track test outcomes, hygiene findings, and source history across your branches. Access follows GitHub repository admin permissions.</p>
 							<a className='primary' href='/api/login'>
 								Sign in with GitHub <span>↗</span>
 							</a>
@@ -501,7 +501,7 @@ export default function Dashboard() {
 										</div>
 										<span>
 											Latest {detail?.runs.length ?? 0} reports
-											{latest ? ` · ${latest.source === 'local' ? `Local analysis${latest.quality_policy_branch ? ` · ${latest.quality_policy_branch} policy` : ''}` : 'GitHub Actions'}` : ''}
+											{latest ? ` · ${latest.source === 'local' ? `Local analysis${latest.hygiene_policy_branch ? ` · ${latest.hygiene_policy_branch} policy` : ''}` : 'GitHub Actions'}` : ''}
 										</span>
 									</div>
 									<LineChart

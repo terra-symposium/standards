@@ -5,8 +5,8 @@
 	"scripts": {
 		"build": "pnpm --dir config run build",
 		"test": "pnpm --dir config run test",
-		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality --all",
-		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality",
+		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene --all",
+		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene",
 		"health:github": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" github",
 		"docs": "pnpm --dir config run docs",
 		"docs:build": "pnpm --dir config run docs:build",

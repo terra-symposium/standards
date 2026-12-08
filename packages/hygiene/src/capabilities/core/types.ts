@@ -13,9 +13,9 @@ TYPES
 export type QualityCheckName = (typeof QUALITY_CHECK_NAMES)[number];
 
 /**
- * Autofix switches accepted by the shared quality.json schema.
+ * Autofix switches accepted by the shared hygiene.json schema.
  */
-export type QualityAutofixName =
+export type HygieneAutofixName =
 	| 'document'
 	| 'format'
 	| 'name'
@@ -34,14 +34,14 @@ export type QualityAutofixName =
 	| 'duplicateImports';
 
 /**
- * Options shared by an independently runnable quality capability API and CLI.
+ * Options shared by an independently runnable hygiene capability API and CLI.
  */
 export type CapabilityOpts = { fix: boolean; all: boolean; files?: string[]; configPath?: string; args?: string[] };
 
 /**
- * Shared normalized configuration shape retained by the aggregate quality runner.
+ * Shared normalized configuration shape retained by the aggregate hygiene runner.
  */
-export type QualityCfg = {
+export type HygieneCfg = {
 	root: string;
 	configRoot?: string;
 	sourceRoots: string[];
@@ -58,9 +58,9 @@ export type QualityCfg = {
 	frameworkEntryExports?: Record<string, string[]>;
 	knipPackageMappings?: { sourceRoots: string[]; packageRoot: string }[];
 	renameExports?: boolean;
-	qualityCommands?: { name: string; command: string; args?: string[] }[];
+	hygieneCommands?: { name: string; command: string; args?: string[] }[];
 	languageProfiles?: ('c' | 'java' | 'python')[];
-	enabledChecks?: Partial<Record<QualityCheckName, boolean>>;
+	enabledChecks?: Partial<Record<HygieneCheckName, boolean>>;
 	autofix?: Partial<
 		Record<
 			| 'format'
@@ -123,7 +123,7 @@ export type QualityCfg = {
 };
 
 /**
- * Source paths and extensions used to scope each independent quality capability.
+ * Source paths and extensions used to scope each independent hygiene capability.
  */
 export type QualityScope = Pick<QualityCfg, 'root' | 'sourceRoots' | 'includeRoots' | 'skippedDirectories' | 'skippedFiles' | 'extensions'>;
 

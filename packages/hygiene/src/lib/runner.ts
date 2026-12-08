@@ -2,7 +2,7 @@
 
 /**
  * packages/hygiene/src/lib/runner.ts
- * CLI boundary that loads configuration and coordinates repository quality checks.
+ * CLI boundary that loads configuration and coordinates repository hygiene checks.
  */
 
 /*//////////////////////////////////////////////////
@@ -33,7 +33,7 @@ import { checkImports, duplicateImportFindings, fixDuplicateImports, fixImportGr
 import { collapseInlineIfs, collapseTypesAndObjects } from '@terra-symposium/hygiene/formatting';
 import { normSectionCommentSpacing } from './comment-spacing.js';
 // prettier-ignore
-import { createQualityAnalysis, hasGenSrcHeader, nonProgramSrcFiles, qualityProgress, setQualityProgressSuppressed, srcFiles, workingSrcFiles } from '@terra-symposium/hygiene/core';
+import { createHygieneAnalysis, hasGenSrcHeader, nonProgramSrcFiles, hygieneProgress, setHygieneProgressSuppressed, srcFiles, workingSrcFiles } from '@terra-symposium/hygiene/core';
 // prettier-ignore
 import { deadCodeEditsIntroduceTypeErrs, deadCodeTypeProgram, fixObjectForwarding, fixSingleUseDecs, objectForwardingFindings, singleUseFindings } from '@terra-symposium/hygiene/refactoring';
 import { docSrcFile, docFindings, docCmdFindings, fixDocCmds } from '@terra-symposium/hygiene/documentation';
@@ -308,7 +308,7 @@ function eslintFilePattern(root: string, file: string): string {
  *
  * @return Absolute TypeScript configuration path.
  */
-function projectTsconfig(cfg: QualityCfg): string {
+function projectTsconfig(cfg: HygieneCfg): string {
 	if (cfg.tsconfig) return resolve(cfg.root, cfg.tsconfig);
 	const candidates = [resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'tsconfig.json'), resolve(cfg.root, 'tsconfig.json')];
 	return candidates.find(p => existsSync(p)) ?? candidates[0]!;
@@ -321,9 +321,9 @@ let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
 let reportStageName: string | undefined;
 let reportGitHubData: GitHubReport | undefined;
 let outputPhase: string | undefined;
-let qualityCheckName: string | undefined;
-let qualityDetails: string[] = [];
-let qualitySpinner: { worker: Worker; state: Int32Array } | undefined;
+let hygieneCheckName: string | undefined;
+let hygieneDetails: string[] = [];
+let hygieneSpinner: { worker: Worker; state: Int32Array } | undefined;
 
 const C_M_JS_TS_X_REGEX = /\.(?:c|m)?(?:js|ts)x?$/;
 const C_M_JS_TS_X_CLASS_2 = /\.(?:(?:c|m)?(?:js|ts)x?)$/;
@@ -337,7 +337,7 @@ HELPERS
 //////////////////////////////////////////////////*/
 
 /**
- * Checks whether a built-in quality check is enabled by configuration.
+ * Checks whether a built-in hygiene check is enabled by configuration.
  *
  * @param cfg Quality configuration containing check toggles.
  * @param check Built-in check name to query.
@@ -372,7 +372,7 @@ export function qualityAutofixEnabled(cfg: QualityCfg, check: QualityAutofixName
  *
  * @return `true` when command checks and this command are enabled.
  */
-export function qualityCmdEnabled(cfg: QualityCfg, name: string): boolean {
+export function hygieneCmdEnabled(cfg: HygieneCfg, name: string): boolean {
 	return qualityCheckEnabled(cfg, 'command') && cfg.enabledCommands?.[name] !== false;
 }
 
@@ -389,14 +389,14 @@ export function qualityRecommendationEnabled(cfg: QualityCfg, name: string): boo
 }
 
 /**
- * Loads and normalizes a quality configuration file relative to its project root.
+ * Loads and normalizes a hygiene configuration file relative to its project root.
  *
- * @param file Configuration path; defaults to `quality.json` in the current directory.
+ * @param file Configuration path; defaults to `hygiene.json` in the current directory.
  *
- * @return Normalized quality configuration with absolute repository paths.
+ * @return Normalized hygiene configuration with absolute repository paths.
  */
 // hygiene-ignore single-use -- Keep config selection in one documented function for the CLI contract.
-function loadQualityCfg(file?: string): QualityCfg {
+function loadHygieneCfg(file?: string): HygieneCfg {
 	const defaultCfg = resolve(process.cwd(), 'quality.json');
 	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/quality.json')));
 	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<QualityCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
@@ -411,13 +411,13 @@ function loadQualityCfg(file?: string): QualityCfg {
 }
 
 /**
- * Applies defaults and resolves repository-relative paths in a quality configuration.
+ * Applies defaults and resolves repository-relative paths in a hygiene configuration.
  *
- * @param cfg Raw or partially normalized quality configuration.
+ * @param cfg Raw or partially normalized hygiene configuration.
  *
- * @return Configuration ready for quality checks and subprocess execution.
+ * @return Configuration ready for hygiene checks and subprocess execution.
  */
-export function createQualityCfg(cfg: QualityCfg): QualityCfg {
+export function createHygieneCfg(cfg: HygieneCfg): HygieneCfg {
 	const root = resolve(cfg.root);
 	const unknownChecks = Object.keys(cfg.enabledChecks ?? {}).filter(c => !QUALITY_CHECK_NAMES.includes(c as QualityCheckName));
 	if (unknownChecks.length) throw new Error(`Unknown quality check${unknownChecks.length === 1 ? '' : 's'}: ${unknownChecks.join(', ')}. Available checks: ${QUALITY_CHECK_NAMES.join(', ')}.`);
@@ -477,7 +477,7 @@ function toolPath(cfg: QualityCfg, cfgd: string | undefined, fallback: string): 
  *
  * @return Whether the local ESLint API can preserve the configured tool.
  */
-function canUseLocalEslintApi(cfg: QualityCfg): boolean {
+function canUseLocalEslintApi(cfg: HygieneCfg): boolean {
 	const configured = cfg.tools?.eslint;
 	if (configured === undefined || configured === 'eslint') return true;
 	return [resolve(cfg.root, 'node_modules', '.bin', 'eslint'), resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'node_modules', '.bin', 'eslint')].includes(resolve(cfg.root, configured));
@@ -486,11 +486,11 @@ function canUseLocalEslintApi(cfg: QualityCfg): boolean {
 /**
  * Formats one check identifier for terminal output.
  *
- * @param name Internal quality check identifier.
+ * @param name Internal hygiene check identifier.
  *
  * @return Readable check name.
  */
-function qualityLabel(name: string): string {
+function hygieneLabel(name: string): string {
 	const key = name.replace(/^(?:command|recommendation):/u, '').replace(/^dead-code\//u, '');
 	const labels: Record<string, string> = {
 		accessibility: 'Accessibility',
@@ -514,14 +514,14 @@ function qualityLabel(name: string): string {
 }
 
 /**
- * Starts the spinner and records the active check for a full quality run.
+ * Starts the spinner and records the active check for a full hygiene run.
  *
- * @param name Internal quality check identifier.
+ * @param name Internal hygiene check identifier.
  * @param detail Human-readable description for non-full output.
  *
  * @return Nothing; full output starts the check's terminal spinner.
  */
-function qualityHeader(name: string, detail: string): void {
+function hygieneHeader(name: string, detail: string): void {
 	if (reportStages) {
 		reportStageName = name;
 		reportStages.set(name, { name, status: 'passed', findings: 0 });
@@ -538,9 +538,9 @@ function qualityHeader(name: string, detail: string): void {
 }
 
 /**
- * Reports whether a named quality check completed cleanly or found issues.
+ * Reports whether a named hygiene check completed cleanly or found issues.
  *
- * @param name Check identifier used by the quality runner.
+ * @param name Check identifier used by the hygiene runner.
  * @param findings Number of findings produced by the check.
  *
  * @return Nothing; a concise completion line is written to standard error.
@@ -555,7 +555,7 @@ function printCheckStatus(name: string, findings: number): void {
 /**
  * Ends a skipped check's spinner and writes its status.
  *
- * @param name Internal quality check identifier.
+ * @param name Internal hygiene check identifier.
  *
  * @return Nothing; the skipped status is written to standard error.
  */
@@ -573,7 +573,7 @@ function printSkippedCheckStatus(name: string): void {
  *
  * @return Nothing; interactive terminals receive animated frames.
  */
-function startQualitySpinner(label: string): void {
+function startHygieneSpinner(label: string): void {
 	if (!process.stderr.isTTY) {
 		console.error(`  ⠋ ${label}`);
 		return;
@@ -596,7 +596,7 @@ function startQualitySpinner(label: string): void {
  *
  * @return Nothing; the check status can be written on a clean line.
  */
-function stopQualitySpinner(): void {
+function stopHygieneSpinner(): void {
 	const spinner = qualitySpinner;
 	if (!spinner) return;
 	qualitySpinner = undefined;
@@ -606,13 +606,13 @@ function stopQualitySpinner(): void {
 }
 
 /**
- * Buffers one diagnostic as a bullet under the active quality check.
+ * Buffers one diagnostic as a bullet under the active hygiene check.
  *
  * @param detail Diagnostic text to show below the check status.
  *
- * @return Nothing; text is buffered during a full quality run.
+ * @return Nothing; text is buffered during a full hygiene run.
  */
-function recordQualityDetail(detail: string): void {
+function recordHygieneDetail(detail: string): void {
 	if (!outputPhase) {
 		for (const line of compactOutput(detail)) console.error(`  ${line}`);
 		return;
@@ -626,7 +626,7 @@ function recordQualityDetail(detail: string): void {
  *
  * @return Nothing; buffered details are written to standard error.
  */
-function printQualityDetails(): void {
+function printHygieneDetails(): void {
 	for (const detail of qualityDetails) console.error(detail);
 	qualityDetails = [];
 	qualityCheckName = undefined;
@@ -635,7 +635,7 @@ function printQualityDetails(): void {
 /**
  * Records one failed check and keeps its complete diagnostic under that check.
  *
- * @param name Check identifier used by the quality runner.
+ * @param name Check identifier used by the hygiene runner.
  * @param err Error thrown by the check.
  */
 function recordQualityFail(name: string, err: unknown): void {
@@ -672,13 +672,13 @@ function continueAfterFail(name: string, action: () => void): boolean {
 }
 
 /**
- * Starts one fixed output phase for the full quality command.
+ * Starts one fixed output phase for the full hygiene command.
  *
- * @param phase Phase heading owned by the Quality runner.
+ * @param phase Phase heading owned by the Hygiene runner.
  *
  * @return Nothing; the heading is written once before the phase checks.
  */
-function beginQualityPhase(phase: QualityPhase): void {
+function beginHygienePhase(phase: HygienePhase): void {
 	outputPhase = phase;
 	console.error(`\n${phase.toUpperCase()}`);
 }
@@ -740,7 +740,7 @@ function workspaceManifests(root: string): WorkspaceManifest[] {
  *
  * @return Script name for `run`, `run-script`, or a direct package-manager script command.
  */
-function scriptNameForInvocation(check: QualityInvocation): string {
+function scriptNameForInvocation(check: HygieneInvocation): string {
 	const args = check.args ?? [];
 	const runIdx = args.findIndex(a => a === 'run' || a === 'run-script');
 	if (runIdx >= 0) return args[runIdx + 1] ?? '';
@@ -789,7 +789,7 @@ function matchesWorkspaceFilter(root: string, selector: string, manifest: Worksp
  *
  * @return Lowercase command and script text; free-form argument values are excluded.
  */
-function invocationText(cfg: QualityCfg, check: QualityInvocation): string {
+function invocationText(cfg: HygieneCfg, check: HygieneInvocation): string {
 	return `${check.name} ${check.command} ${scriptNameForInvocation(check)} ${(function scriptsForInvocation(cfg: QualityCfg, check: QualityInvocation): string[] {
 		const scriptName = scriptNameForInvocation(check);
 		if (!scriptName) return [];
@@ -877,7 +877,7 @@ function compactOutput(val: string): string[] {
 }
 
 /**
- * Prints one-line output emitted by a quality subprocess.
+ * Prints one-line output emitted by a hygiene subprocess.
  *
  * @param val Raw child-process output.
  *
@@ -930,7 +930,7 @@ function run(cfg: QualityCfg, cmd: string, args: string[], opts: { quietSuccess?
  * Runs one selected test command with shared case reporting when its runner is known.
  *
  * @param cfg Quality configuration defining the repository root.
- * @param check Test command selected by quality.json.
+ * @param check Test command selected by hygiene.json.
  *
  * @return Exit status and captured output for this check's detail list.
  */
@@ -1010,13 +1010,13 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
 	return { status, output };
 }
 
-// hygiene-ignore single-use -- Keep the documented runQualityPhase declaration so its parameter and return contract remains attached.
+// hygiene-ignore single-use -- Keep the documented runHygienePhase declaration so its parameter and return contract remains attached.
 /**
  * Runs configured and profile-provided checks assigned to one fixed phase.
  *
  * @param cfg Quality configuration containing the repository root and command toggles.
- * @param phase Fixed Quality runner phase to execute.
- * @param profileChecks Native profile checks resolved for this full quality run.
+ * @param phase Fixed Hygiene runner phase to execute.
+ * @param profileChecks Native profile checks resolved for this full hygiene run.
  * @param toolResults Cached native-tool version probes shared across profile checks.
  *
  * @return Number of commands that failed in this phase.
@@ -1214,7 +1214,7 @@ function runLangProfileFixes(cfg: QualityCfg, checks: ResolvedLangCheck[], toolR
  *
  * @return Whether the invocation duplicates the built-in `git diff --check`.
  */
-function isGitDiffCheck(check: QualityInvocation): boolean {
+function isGitDiffCheck(check: HygieneInvocation): boolean {
 	return basename(check.command).toLowerCase() === 'git' && check.args?.length === 2 && check.args[0] === 'diff' && check.args[1] === '--check';
 }
 
@@ -1226,7 +1226,7 @@ function isGitDiffCheck(check: QualityInvocation): boolean {
  *
  * @return Whether a selected exact Git diff check is present.
  */
-function hasCfgdGitDiffCheck(cfg: QualityCfg): boolean {
+function hasCfgdGitDiffCheck(cfg: HygieneCfg): boolean {
 	return (cfg.qualityCommands ?? []).some(c => qualityCmdEnabled(cfg, c.name) && isGitDiffCheck(c));
 }
 
@@ -1239,7 +1239,7 @@ function hasCfgdGitDiffCheck(cfg: QualityCfg): boolean {
  *
  * @return Text snapshots keyed by absolute filename.
  */
-function snapshotFiles(cfg: QualityCfg, files: string[]): Map<string, string> {
+function snapshotFiles(cfg: HygieneCfg, files: string[]): Map<string, string> {
 	return new Map(files.map(f => [f, readFileSync(resolve(cfg.root, f), 'utf8')]));
 }
 
@@ -1289,7 +1289,7 @@ function argBatches(files: string[]): string[][] {
  *
  * @return Source files for the requested run scope.
  */
-function filesFor(cfg: QualityCfg, all: boolean): string[] {
+function filesFor(cfg: HygieneCfg, all: boolean): string[] {
 	return all ? srcFiles(cfg) : workingSrcFiles(cfg);
 }
 
@@ -1301,7 +1301,7 @@ function filesFor(cfg: QualityCfg, all: boolean): string[] {
  *
  * @return Original configuration for full runs, or a configuration rooted at changed files.
  */
-function scopedCfg(cfg: QualityCfg, all: boolean): QualityCfg {
+function scopedCfg(cfg: HygieneCfg, all: boolean): HygieneCfg {
 	return all ? cfg : { ...cfg, sourceRoots: filesFor(cfg, false) };
 }
 
@@ -1344,7 +1344,7 @@ function runLint(cfg: QualityCfg, opts: QualityOpts, exhaustive = false, deadCod
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const options = ${JSON.stringify({ root: cfg.root, files, commonJsFiles: files.filter(f => isCommonJsSrc(cfg.root, f)).map(f => ({ file: f, pattern: eslintFilePattern(cfg.root, f) })), fix: opts.fix, exhaustive, deadCodeCoordinated, eslintConfig: findEslintCfg(cfg.root, cfg.configRoot) })};
-const qualityProgress = () => {};
+const hygieneProgress = () => {};
 let ESLint;
 let engine;
 try {
@@ -1393,7 +1393,7 @@ try {
 try {
 	const results = await engine.lintFiles(options.files);
 	if (options.fix) await ESLint.outputFixes(results);
-	qualityProgress('ESLint', options.files.length, options.files.length);
+	hygieneProgress('ESLint', options.files.length, options.files.length);
 	const formatter = await engine.loadFormatter();
 	const output = await formatter.format(results);
 	if (output) process.stdout.write(output);
@@ -1941,14 +1941,14 @@ function unusedDecFindings(cfg: QualityCfg, reports: EslintReport[]): DeadCodeFi
 }
 
 /**
- * Runs one named repository quality command.
+ * Runs one named repository hygiene command.
  *
  * @param cfg Quality configuration containing configured commands.
  * @param name Command name to execute.
  *
  * @return Nothing; command failures are reflected in the process exit code.
  */
-function runCfgdCmd(cfg: QualityCfg, name: string): void {
+function runCfgdCmd(cfg: HygieneCfg, name: string): void {
 	if (!qualityCmdEnabled(cfg, name)) return;
 	const check = cfg.qualityCommands?.find(c => c.name === name);
 	if (!check) throw new Error(`Unknown quality domain: ${name}`);
@@ -1971,7 +1971,7 @@ function runCfgdCmd(cfg: QualityCfg, name: string): void {
  *
  * @return Nothing; command failures set the process exit code.
  */
-function runRecommendationCmds(cfg: QualityCfg): void {
+function runRecommendationCmds(cfg: HygieneCfg): void {
 	for (const check of cfg.recommendationCommands ?? []) {
 		if (!qualityRecommendationEnabled(cfg, check.name)) continue;
 		qualityHeader(`recommendation:${check.name}`, '');
@@ -1993,7 +1993,7 @@ function runRecommendationCmds(cfg: QualityCfg): void {
  *
  * @return Nothing; typecheck failures are reflected in the process exit code.
  */
-function runProjectTypecheck(cfg: QualityCfg): void {
+function runProjectTypecheck(cfg: HygieneCfg): void {
 	qualityHeader('typecheck', 'Checking the configured project type boundary');
 	if (!cfg.typecheckCommand) {
 		const status = run(cfg, toolPath(cfg, cfg.tools?.tsc, 'tsc'), ['--noEmit', '-p', projectTsconfig(cfg)]);
@@ -2151,7 +2151,7 @@ function repairMissingImports(cfg: QualityCfg, program: ts.Program, checker: ts.
  *
  * @return Validated issue records reported by Knip.
  */
-function readKnipIssues(cfg: QualityCfg): KnipIssue[] {
+function readKnipIssues(cfg: HygieneCfg): KnipIssue[] {
 	// hygiene-ignore single-use -- Resolve the Knip executable before loading or mutating its configuration.
 	const knip = toolPath(cfg, cfg.tools?.knip, 'knip');
 	const knipCfg = [resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'knip.json'), resolve(cfg.root, 'knip.json')].find(p => existsSync(p));
@@ -2236,7 +2236,7 @@ function readKnipIssues(cfg: QualityCfg): KnipIssue[] {
  *
  * @return Sorted package names whose imports and manifest declarations both exist.
  */
-function mappedKnipDependencyUsage(cfg: QualityCfg): string[] {
+function mappedKnipDependencyUsage(cfg: HygieneCfg): string[] {
 	const usedDependencies = new Set<string>();
 	const sourceFiles = srcFiles(cfg);
 	for (const mapping of cfg.knipPackageMappings ?? []) {
@@ -2439,7 +2439,7 @@ function addConfiguredToolsToKnipCfg(cfg: QualityCfg, config: Record<string, unk
  * Resolves a configured executable path from the repository or configuration package.
  *
  * @param cfg Quality configuration defining the repository and tool-config roots.
- * @param configuredPath Executable path or command name from quality.json.
+ * @param configuredPath Executable path or command name from hygiene.json.
  *
  * @return Resolved executable path when it exists locally.
  */
@@ -2486,7 +2486,7 @@ function toolDependencyOwner(cfg: QualityCfg, executablePath: string, dependency
  * Merges configured tool names into one Knip setting without duplicating existing entries.
  *
  * @param existing Existing Knip setting value.
- * @param additions Configured package or binary names used by Quality.
+ * @param additions Configured package or binary names used by Hygiene.
  *
  * @return Sorted unique names for the temporary Knip configuration.
  */
@@ -2538,7 +2538,7 @@ function knipWorkingDir(cfg: QualityCfg, knipCfg: string | undefined, knipSettin
 /**
  * Scores a candidate Knip working root against explicit workspace paths and source globs.
  *
- * @param repoRoot Quality repository boundary that candidate workspace paths must remain inside.
+ * @param repoRoot Hygiene repository boundary that candidate workspace paths must remain inside.
  * @param workingRoot Candidate directory Knip would interpret workspace paths from.
  * @param workspaces Knip workspace configuration keyed by relative package paths.
  *
@@ -2583,7 +2583,7 @@ function knipLiteralPrefix(pattern: string): string {
 }
 
 /**
- * Resolves a Knip-relative path to the repository-relative path used by Quality diagnostics.
+ * Resolves a Knip-relative path to the repository-relative path used by Hygiene diagnostics.
  *
  * @param cfg Quality configuration defining the repository root.
  * @param knipRoot Directory from which Knip ran.
@@ -2591,7 +2591,7 @@ function knipLiteralPrefix(pattern: string): string {
  *
  * @return Normalized repository-relative path.
  */
-function knipRepoPath(cfg: QualityCfg, knipRoot: string, path: string): string {
+function knipRepoPath(cfg: HygieneCfg, knipRoot: string, path: string): string {
 	return relative(cfg.root, resolve(knipRoot, path)).split(sep).join('/');
 }
 
@@ -2604,7 +2604,7 @@ function knipRepoPath(cfg: QualityCfg, knipRoot: string, path: string): string {
  *
  * @return The resolved absolute path inside the repository.
  */
-function assertKnipPath(cfg: QualityCfg, path: string, label: string): string {
+function assertKnipPath(cfg: HygieneCfg, path: string, label: string): string {
 	const absolute = resolve(cfg.root, path);
 	const rel = relative(cfg.root, absolute);
 	if (isAbsolute(path) || rel === '..' || rel.startsWith(`..${sep}`)) throw new Error(`Knip returned a ${label} path outside the repository: ${path}`);
@@ -2681,7 +2681,7 @@ function knipExportCanBeMadePrivate(file: string, name: string): boolean {
  * @param cfg Quality configuration defining source scope and Knip output.
  * @param changedFiles Set updated with files whose export modifiers are removed.
  */
-function fixKnipExports(cfg: QualityCfg, changedFiles: Set<string>): void {
+function fixKnipExports(cfg: HygieneCfg, changedFiles: Set<string>): void {
 	const issues = readKnipIssues(cfg);
 	const importedConsumers = importedExportConsumers(cfg);
 	for (const issue of issues) {
@@ -2760,7 +2760,7 @@ const importedExportConsumerCache = new WeakMap<QualityCfg, { signature: string;
  *
  * @return Export names grouped by their resolved absolute source file.
  */
-function importedExportConsumers(cfg: QualityCfg): Map<string, Set<string>> {
+function importedExportConsumers(cfg: HygieneCfg): Map<string, Set<string>> {
 	const srcFiles = filesFor(cfg, true).filter(p => C_M_JS_TS_X_CLASS_2.test(p) || p.endsWith('.astro'));
 	const signature = srcFiles
 		.map(f => {
@@ -3171,7 +3171,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
  *
  * @return Source files changed by the safe autofix pass.
  */
-function runDeadCodeCmd(cfg: QualityCfg, fix: boolean, all: boolean): string[] {
+function runDeadCodeCmd(cfg: HygieneCfg, fix: boolean, all: boolean): string[] {
 	const changedFiles = new Set<string>();
 	printCheckStatus('dead-code', runDeadCode(cfg, fix, all, true, true, fix ? changedFiles : undefined).length);
 	return [...changedFiles];
@@ -3180,7 +3180,7 @@ function runDeadCodeCmd(cfg: QualityCfg, fix: boolean, all: boolean): string[] {
 /**
  * Prints a grouped set of findings with one normalized line per issue.
  *
- * @param findings Findings produced by one quality stage.
+ * @param findings Findings produced by one hygiene stage.
  * @param fmt Converts one finding into a human-readable message.
  * @param advisory Whether the findings are informational and should not fail the stage.
  *
@@ -3341,14 +3341,14 @@ function inferGitHubRepo(root: string): string | undefined {
 
 // hygiene-ignore single-use -- Keep the documented runGenericChecks declaration so its parameter and return contract remains attached.
 /**
- * Runs configured generic repository checks as part of the full quality command.
+ * Runs configured generic repository checks as part of the full hygiene command.
  *
  * @param cfg Quality configuration selecting enabled generic checks and their policies.
  * @param analysis Optional shared analysis context for regex checks in the same run.
  *
  * @return Nothing; blocking generic findings are reflected in the process exit code.
  */
-function runGenericChecks(cfg: QualityCfg, analysis?: QualityAnalysis): void {
+function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 	const checks: [string, () => readonly GenericFinding[]][] = [];
 	if (qualityCheckEnabled(cfg, 'accessibility')) checks.push(['accessibility', () => accessibilityFindings(cfg, analysis)]);
 	if (qualityCheckEnabled(cfg, 'display-name')) checks.push(['display-name', () => displayNameFindings(cfg, analysis)]);
@@ -3418,7 +3418,7 @@ function runTailwindCanonicalCheck(cfg: QualityCfg, fix: boolean): Promise<void>
  *
  * @return Nothing; safe naming changes are written to source files.
  */
-function fixNames(cfg: QualityCfg, all: boolean): void {
+function fixNames(cfg: HygieneCfg, all: boolean): void {
 	// TypeScript's parser does not understand Astro frontmatter. Keep Astro in
 	// reporting/import scope, but never apply symbol renames to it.
 	const allowed = new Set(
@@ -3796,16 +3796,16 @@ function fixNames(cfg: QualityCfg, all: boolean): void {
 }
 
 /**
- * Runs the core static quality checks against one source scope.
+ * Runs the core static hygiene checks against one source scope.
  *
  * @param cfg Quality configuration defining checks, paths, and protections.
- * @param _strict Retained for call compatibility; all findings now fail quality.
+ * @param _strict Retained for call compatibility; all findings now fail hygiene.
  * @param all Whether to inspect every configured file instead of changed files.
  * @param analysis Optional analysis context for the selected source scope.
  *
  * @return Findings grouped by import, naming, alias, forwarding, and documentation checks.
  */
-export function runQuality(
+export function runHygiene(
 	cfg: QualityCfg,
 	_strict = false,
 	all = true,
@@ -3901,9 +3901,9 @@ export function runQuality(
 /**
  * Applies documentation maintenance and optional formatting to the requested source scope.
  *
- * @param cfg Normalized quality configuration for the current repository.
+ * @param cfg Normalized hygiene configuration for the current repository.
  * @param opts CLI options controlling scope and writes.
- * @param quiet Whether the helper should omit the follow-up core quality pass.
+ * @param quiet Whether the helper should omit the follow-up core hygiene pass.
  *
  * @return Nothing; maintenance and formatter failures are reflected in the process exit code.
  */
@@ -3914,9 +3914,9 @@ function runDocumentation(cfg: QualityCfg, opts: QualityOpts, quiet: boolean): v
 }
 
 /**
- * Dispatches one quality CLI command after parsing its scope and autofix flags.
+ * Dispatches one hygiene CLI command after parsing its scope and autofix flags.
  *
- * @param cfg Normalized quality configuration for the current repository.
+ * @param cfg Normalized hygiene configuration for the current repository.
  * @param args CLI arguments to dispatch.
  *
  * @return A completion promise for asynchronous checks, or nothing for synchronous commands.
@@ -4037,9 +4037,9 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 	writeReport();
 }
 
-// hygiene-ignore single-use -- Keep the documented runFullQuality declaration so its parameter and return contract remains attached.
+// hygiene-ignore single-use -- Keep the documented runFullHygiene declaration so its parameter and return contract remains attached.
 /**
- * Runs the full quality matrix in package-owned phase order.
+ * Runs the full hygiene matrix in package-owned phase order.
  *
  * @param cfg Normalized repository configuration.
  * @param args Validated command arguments.
@@ -4233,9 +4233,9 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 }
 
 /**
- * Route validated arguments to the requested quality command.
+ * Route validated arguments to the requested hygiene command.
  *
- * @param cfg Normalized repository quality configuration.
+ * @param cfg Normalized repository hygiene configuration.
  * @param args Validated CLI arguments.
  *
  * @return A completion promise for asynchronous checks, or nothing for synchronous commands.
@@ -4409,7 +4409,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 	if (cmd === 'quality' || cmd === 'quality:all' || cmd === 'quality:baseline') return runFullQuality(cfg, args, opts);
 }
 
-// hygiene-ignore single-use -- Keep the documented acquireQualityLock declaration so its parameter and return contract remains attached.
+// hygiene-ignore single-use -- Keep the documented acquireHygieneLock declaration so its parameter and return contract remains attached.
 /**
  * Prevents two fixing runs from writing the same checkout at once.
  *
@@ -4417,7 +4417,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
  *
  * @return A callback that releases the lock.
  */
-function acquireQualityLock(root: string): () => void {
+function acquireHygieneLock(root: string): () => void {
 	const lockDir = join(tmpdir(), `hygiene-${createHash('sha256').update(root).digest('hex').slice(0, 24)}.lock`);
 	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
@@ -4454,7 +4454,7 @@ function acquireQualityLock(root: string): () => void {
  *
  * @return A callback that checks and restores damaged files.
  */
-export function syntaxGuard(cfg: QualityCfg): () => void {
+export function syntaxGuard(cfg: HygieneCfg): () => void {
 	const exts = /\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/;
 	const before = snapshotFiles(
 		cfg,
@@ -4489,7 +4489,7 @@ export function syntaxGuard(cfg: QualityCfg): () => void {
 /**
  * Loads the repository configuration and runs the CLI in one boundary call.
  *
- * @param file Optional path to the quality configuration file.
+ * @param file Optional path to the hygiene configuration file.
  * @param args CLI arguments passed to the dispatcher.
  *
  * @return A completion promise for asynchronous checks, or nothing for synchronous commands.
@@ -4595,7 +4595,7 @@ function optVal(args: string[], flag: string): string | undefined {
  *
  * @return Nothing; formatter failures are reflected in the process exit code.
  */
-export function runQualityFmt(
+export function runHygieneFmt(
 	cfg: QualityCfg,
 	optsOrArgs: QualityOpts | string[] = {
 		fix: true,
@@ -4746,7 +4746,7 @@ export function runQualityFmt(
  *
  * @return Nothing; compiler failures are reflected in the process exit code.
  */
-export function runTypecheck(cfg: QualityCfg, args: string[] = []): void {
+export function runTypecheck(cfg: HygieneCfg, args: string[] = []): void {
 	if (cfg.typecheckCommand) {
 		if (!args.length) runProjectTypecheck(cfg);
 		return;

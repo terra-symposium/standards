@@ -15,7 +15,7 @@ import { displayPath, isFile, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -45,7 +45,7 @@ HELPERS
  *
  * @return The resolved file path, or `null` when no supported target exists.
  */
-function resImport(specifier: string, importer: string, cfg: QualityCfg): string | null {
+function resImport(specifier: string, importer: string, cfg: HygieneCfg): string | null {
 	const alias = Object.entries(cfg.aliases ?? {}).find(([p]) => specifier.startsWith(p));
 	const raw = alias ? resolve(cfg.root, alias[1], specifier.slice(alias[0].length)) : specifier.startsWith('.') ? resolve(dirname(importer), specifier) : null;
 	if (!raw) return null;

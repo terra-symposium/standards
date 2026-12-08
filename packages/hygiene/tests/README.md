@@ -38,6 +38,6 @@ Node discovers the current subtests from their source files, so this guide descr
 - `reports/` covers GitHub, history, and Node reporter output.
 - `source-automation.test.mjs` covers reusable source-level automations.
 
-`transforms/naming.test.mjs` is the owner for identifier replacement and callback-index behavior, including binding-safe edits and matching TSDoc parameter tags. `runner/quality.test.mjs` retains CLI dispatch coverage; duplicate runner fixtures for those transformation details were consolidated into the naming owner.
+`transforms/naming.test.mjs` is the owner for identifier replacement and callback-index behavior, including binding-safe edits and matching TSDoc parameter tags. `runner/hygiene.test.mjs` retains CLI dispatch coverage; duplicate runner fixtures for those transformation details were consolidated into the naming owner.
 
 Documentation tests treat missing or blank comment prose as findings. Fix mode preserves source comments and never invents summaries, parameter descriptions, file headers, or section labels; agents author those comments after reviewing the implementation.

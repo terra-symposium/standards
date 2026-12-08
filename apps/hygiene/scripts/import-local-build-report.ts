@@ -69,7 +69,7 @@ function run(cmd: string, cmdArgs: string[], cwd: string): number {
 }
 // hygiene-ignore single-use -- Keep the documented import workflow as a named script entry point.
 /**
- * Imports verified local test and Quality reports into the Hygiene dashboard.
+ * Imports verified local test and Hygiene reports into the Hygiene dashboard.
  *
  * @return Resolves after importing the report and cleaning up its temporary worktree.
  */
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
 	const worktree = join(tmpRoot, basename(checkout) || 'checkout');
 	const reports = join(tmpRoot, 'reports');
 	const junitPath = join(reports, 'junit.xml');
-	const qualityPath = join(reports, 'hygiene.json');
+	const hygienePath = join(reports, 'hygiene.json');
 	mkdirSync(reports);
 	try {
 		git(checkout, ['worktree', 'add', '--detach', worktree, revision]);
@@ -118,20 +118,20 @@ async function main(): Promise<void> {
 			if (!existsSync(dependencyPath)) throw new Error(`Install dependencies before importing reports; missing ${dir}.`);
 			symlinkSync(dependencyPath, join(worktree, dir), 'dir');
 		}
-		const qualityCfgPath = join(worktree, 'config/quality.json');
-		const qualityPolicyBranch = existsSync(qualityCfgPath) ? branch : 'development';
-		if (!existsSync(qualityCfgPath)) {
+		const hygieneCfgPath = join(worktree, 'config/hygiene.json');
+		const hygienePolicyBranch = existsSync(hygieneCfgPath) ? branch : 'development';
+		if (!existsSync(hygieneCfgPath)) {
 			// hygiene-ignore single-use -- Read the branch policy before creating its destination directory.
-			const sharedPolicy = git(checkout, ['show', 'origin/development:config/quality.json']);
+			const sharedPolicy = git(checkout, ['show', 'origin/development:config/hygiene.json']);
 			mkdirSync(join(worktree, 'config'), { recursive: true });
-			writeFileSync(qualityCfgPath, `${sharedPolicy}\n`);
+			writeFileSync(hygieneCfgPath, `${sharedPolicy}\n`);
 		}
 		const testStatus = run(
 			'pnpm',
 			['dlx', '--package', 'node@24', 'node', '--import', 'tsx', '--test', '--test-reporter=junit', `--test-reporter-destination=${junitPath}`, 'functions/maintenance-commands/providers.test.ts'],
 			join(worktree, 'sanity'),
 		);
-		const qualityStatus = run(
+		const hygieneStatus = run(
 			'pnpm',
 			[
 				'dlx',
@@ -140,20 +140,20 @@ async function main(): Promise<void> {
 				'--package',
 				'@terra-symposium/hygiene@latest',
 				'hygiene',
-				'quality',
+				'hygiene',
 				'--all',
 				'--warn',
 				'--skip-commands',
 				'--skip-recommendations',
 				'--report-json',
-				qualityPath,
+				hygienePath,
 			],
 			worktree,
 		);
 		// hygiene-ignore single-use -- Read the JUnit artifact before resolving the checkout head and parsing the report.
 		const junitXml = existsSync(junitPath) ? readFileSync(junitPath, 'utf8') : null;
-		// hygiene-ignore single-use -- Read the Quality artifact before resolving the checkout head and parsing the report.
-		const quality = existsSync(qualityPath) ? (JSON.parse(readFileSync(qualityPath, 'utf8')) as unknown) : null;
+		// hygiene-ignore single-use -- Read the Hygiene artifact before resolving the checkout head and parsing the report.
+		const hygiene = existsSync(hygienePath) ? (JSON.parse(readFileSync(hygienePath, 'utf8')) as unknown) : null;
 		const headSha = git(worktree, ['rev-parse', 'HEAD']);
 		const report = parseBuildReport({
 			schemaVersion: 1,
@@ -163,20 +163,20 @@ async function main(): Promise<void> {
 			completedAt: reqCompletedAt ?? new Date().toISOString(),
 			conclusion: testStatus === 0 && qualityStatus === 0 ? 'success' : 'failure',
 			junitXml,
-			quality,
+			hygiene,
 			history: null,
 		});
-		await ingestBuildReport(Number(repoRow.id), report, 'local', qualityPolicyBranch);
+		await ingestBuildReport(Number(repoRow.id), report, 'local', hygienePolicyBranch);
 		// hygiene-ignore single-use -- Prepare the test summary before any report lines are emitted.
 		const testCounts = report.tests ? `${report.tests.passed} passed, ${report.tests.failed} failed, ${report.tests.skipped} skipped` : 'JUnit report missing';
-		// hygiene-ignore single-use -- Prepare the Quality summary before any report lines are emitted.
-		const qualityCounts = report.quality
-			? `${report.quality.clean}/${report.quality.enabled} clean checks, ${report.quality.findings} findings, ${report.quality.total} total checks`
+		// hygiene-ignore single-use -- Prepare the Hygiene summary before any report lines are emitted.
+		const hygieneCounts = report.hygiene
+			? `${report.hygiene.clean}/${report.hygiene.enabled} clean checks, ${report.hygiene.findings} findings, ${report.hygiene.total} total checks`
 			: 'Terra Hygiene report missing';
 		console.info(`Imported local report for ${repo} (${branch}) at ${headSha.slice(0, 9)}.`);
-		console.info(`Terra Hygiene policy: ${qualityPolicyBranch} branch configuration${qualityPolicyBranch === branch ? '' : ' (the target branch has no config/quality.json)'}.`);
+		console.info(`Terra Hygiene policy: ${hygienePolicyBranch} branch configuration${hygienePolicyBranch === branch ? '' : ' (the target branch has no config/hygiene.json)'}.`);
 		console.info(`Tests: ${testCounts}; command exit ${testStatus}.`);
-		console.info(`Quality: ${qualityCounts}; command exit ${qualityStatus}.`);
+		console.info(`Hygiene: ${hygieneCounts}; command exit ${hygieneStatus}.`);
 	} finally {
 		try {
 			git(checkout, ['worktree', 'remove', '--force', worktree]);

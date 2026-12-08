@@ -25,7 +25,7 @@ A load budget defines the allowed duration for one test or named operation. Meas
 
 ## Configure budgets
 
-The default warning/failure thresholds are 2,000 ms and 5,000 ms. Configure global, per-test, and per-operation values in the repository's `quality.json`:
+The default warning/failure thresholds are 2,000 ms and 5,000 ms. Configure global, per-test, and per-operation values in the repository's `hygiene.json`:
 
 ```json
 {
@@ -64,6 +64,6 @@ For a named operation, a budget supplied directly to `measure` takes precedence 
 
 Measurements above `warnMs` are warnings; measurements above `failMs` are failures. The reporter includes grades and timing details in its artifacts, and a failed load budget marks the reporter run as failed.
 
-The responsive helper passes settings from `quality.json` and explicit `loadTesting` options to the reporter. Explicit options override the matching file values. Set `loadTesting.enabled` to `false` to keep visual evidence while disabling new timing capture and enforcement.
+The responsive helper passes settings from `hygiene.json` and explicit `loadTesting` options to the reporter. Explicit options override the matching file values. Set `loadTesting.enabled` to `false` to keep visual evidence while disabling new timing capture and enforcement.
 
 For a non-Playwright test runner, provide a supplemental result file with `loadMeasurements` on each result. See [responsive Playwright](/4-reporting/0-getting-started/playwright-evidence/) for supplemental inventory setup and [artifact output](/4-reporting/0-getting-started/artifacts/) for report details.

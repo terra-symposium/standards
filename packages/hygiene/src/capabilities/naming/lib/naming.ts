@@ -684,7 +684,7 @@ export function decScope(n: ts.Identifier): ts.Node {
  * Reports concise-name drift without mutating the consumer repository.
  *
  * @param cfg Quality configuration defining source scope and naming protections.
- * @param analysis Optional shared program and source cache for the current quality run.
+ * @param analysis Optional shared program and source cache for the current hygiene run.
  *
  * @return Concise-name findings for declarations that can be renamed safely.
  */

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * docs/1-hygiene/2-additional-skills/hygiene/scripts/create-quality-chats.mjs
- * Creates isolated Codex chats for repository quality work.
+ * docs/1-hygiene/2-additional-skills/hygiene/scripts/create-hygiene-chats.mjs
+ * Creates isolated Codex chats for repository hygiene work.
  */
 
 /*//////////////////////////////////////////////////

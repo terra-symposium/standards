@@ -62,11 +62,11 @@ Follow [`test-structure-and-responsive-evidence.md`](test-structure-and-responsi
 
 ## Cloud Integration And Acceptance
 
-Create `codex/test-fix-foundation` for prerequisites, then `codex/test-fix-all` from the recorded remote `development` SHA. Incorporate foundation and domain commits in dependency order without squashing. Revalidate every affected domain after conflicts, rebase onto current `development`, then re-run the complete collected suite, responsive matrix, and applicable quality/type/schema/function/linear-history checks. Open exactly one PR against `development` only when the combined revision is complete.
+Create `codex/test-fix-foundation` for prerequisites, then `codex/test-fix-all` from the recorded remote `development` SHA. Incorporate foundation and domain commits in dependency order without squashing. Revalidate every affected domain after conflicts, rebase onto current `development`, then re-run the complete collected suite, responsive matrix, and applicable hygiene/type/schema/function/linear-history checks. Open exactly one PR against `development` only when the combined revision is complete.
 
 ## Local Integration And Acceptance
 
-Integrate local worker patches in dependency order on the task branch. Revalidate every affected domain after conflicts, then run the collected relevant suite, required viewports, and applicable quality/type/schema/function checks. Report executed counts, unexecuted inventory, artifacts, cleanup, and blockers. Only report green when the requested inventory executed with zero unresolved failures, prerequisite skips, flaky passes, missing evidence, or fixture leaks.
+Integrate local worker patches in dependency order on the task branch. Revalidate every affected domain after conflicts, then run the collected relevant suite, required viewports, and applicable hygiene/type/schema/function checks. Report executed counts, unexecuted inventory, artifacts, cleanup, and blockers. Only report green when the requested inventory executed with zero unresolved failures, prerequisite skips, flaky passes, missing evidence, or fixture leaks.
 
 Green means expected inventory equals completed inventory: zero unresolved failures, prerequisite skips, flaky passes, missing evidence, or fixture leaks. Include the following ledger in every handoff:
 

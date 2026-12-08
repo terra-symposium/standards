@@ -13,7 +13,7 @@ import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -245,14 +245,14 @@ RECOMMENDATIONS
 /**
  * Finds UI elements that have a configured or conventional shared-component equivalent.
  *
- * The scan reports quality errors on demand and does not alter files or run in normal full-quality checks.
+ * The scan reports hygiene errors on demand and does not alter files or run in normal full-hygiene checks.
  * Astro, JSX, and TSX are parsed so comments, text, and already-shared components are not reported.
  *
- * @param cfg Repository quality configuration and optional UI recommendation policy.
+ * @param cfg Repository hygiene configuration and optional UI recommendation policy.
  *
  * @return Sorted native-element recommendations with source positions and import guidance.
  */
-export function uiComponentRecommendations(cfg: QualityCfg): UiComponentRecommendation[] {
+export function uiComponentRecommendations(cfg: HygieneCfg): UiComponentRecommendation[] {
 	const settings = cfg.uiRecommendations;
 	const rules = settings?.rules ?? DEFAULT_RULES;
 	const exts = settings?.extensions ?? DEFAULT_EXTS;

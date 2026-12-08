@@ -234,7 +234,7 @@ const PNPM_DIR_FLAG = /^(\s*(?:\$\s*)?pnpm)\s+(?:-C|--prefix)(\s+)("[^"]+"|'[^']
  *
  * @return Deprecated pnpm directory commands found in configured Markdown.
  */
-export function docCmdFindings(cfg: QualityCfg): { file: string; line: number; cmd: string; recommendation: string }[] {
+export function docCmdFindings(cfg: HygieneCfg): { file: string; line: number; cmd: string; recommendation: string }[] {
 	const roots = cfg.documentation?.cmdRoots?.map(p => resolve(cfg.root, p)) ?? [];
 	if (!roots.length) return [];
 	return srcFiles({
@@ -276,7 +276,7 @@ export function docCmdFindings(cfg: QualityCfg): { file: string; line: number; c
  *
  * @return Number of deprecated commands replaced.
  */
-export function fixDocCmds(cfg: QualityCfg): number {
+export function fixDocCmds(cfg: HygieneCfg): number {
 	const roots = cfg.documentation?.cmdRoots?.map(p => resolve(cfg.root, p)) ?? [];
 	if (!roots.length) return 0;
 	let fixed = 0;
@@ -353,7 +353,7 @@ function writeValidSrc(fileName: string, src: string): boolean {
 	} catch {
 		return false;
 	}
-	const tmp = `${fileName}.${process.pid}.quality.tmp`;
+	const tmp = `${fileName}.${process.pid}.hygiene.tmp`;
 	try {
 		writeFileSync(tmp, src);
 		renameSync(tmp, fileName);
@@ -589,7 +589,7 @@ function docSupported(fileName: string): boolean {
  *
  * @return Whether the file is outside generated and vendor directories.
  */
-function docSrcIncluded(cfg: QualityCfg, file: string): boolean {
+function docSrcIncluded(cfg: HygieneCfg, file: string): boolean {
 	return !relative(cfg.root, file)
 		.split(sep)
 		.some(d => ['generated', 'vendor', 'target', 'out'].includes(d));
@@ -606,7 +606,7 @@ function docSrcIncluded(cfg: QualityCfg, file: string): boolean {
  *
  * @return Findings for missing, malformed, or misordered Doxygen documentation.
  */
-function cDocFindings(cfg: QualityCfg, file: string, src: string, docSignatures = new Set<string>(), missingTgts = new Map<string, string>()): DocFinding[] {
+function cDocFindings(cfg: HygieneCfg, file: string, src: string, docSignatures = new Set<string>(), missingTgts = new Map<string, string>()): DocFinding[] {
 	const parsed = spawnSync(
 		cfg.tools?.clang ?? 'clang',
 		['-x', 'c', '-std=c11', '-fsyntax-only', '-Wno-everything', '-Wno-unknown-pragmas', '-Wno-ignored-attributes', '-Xclang', '-ast-dump=json', file],
@@ -971,7 +971,7 @@ function tsdocTagEntries(lines: TSDocLine[]): { tag: string; subject: string; de
  *
  * @return Findings for misplaced tags or missing group separators.
  */
-function tsdocLayoutFindings(cfg: QualityCfg, file: string, parsed: ts.SourceFile, lines: TSDocLine[]): DocFinding[] {
+function tsdocLayoutFindings(cfg: HygieneCfg, file: string, parsed: ts.SourceFile, lines: TSDocLine[]): DocFinding[] {
 	const findings: DocFinding[] = [];
 	const params = lines.flatMap((l, i) => (/^@param\b/iu.test(l.text) ? [i] : []));
 	const report = (idx: number, reason: string): void => {
@@ -1046,7 +1046,7 @@ function docBlockFor(src: string, node: ts.Node): TSDocBlock | undefined {
  *
  * @return Warning findings for missing file, summary, or tag descriptions.
  */
-function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile): DocFinding[] {
+function descFindingsForFile(cfg: HygieneCfg, file: string, src: string, parsed: ts.SourceFile): DocFinding[] {
 	const blocks = tsdocBlocks(src, parsed);
 	const findings: DocFinding[] = [];
 	const header = fileHeaderBlock(src, blocks);
@@ -1163,7 +1163,7 @@ function descFindingsForFile(cfg: QualityCfg, file: string, src: string, parsed:
  *
  * @return Documentation error.
  */
-function docCommentReport(file: string, parsed: ts.SourceFile, offset: number, name: string, kind: DocFinding['kind'], reason: string, cfg: QualityCfg): DocFinding {
+function docCommentReport(file: string, parsed: ts.SourceFile, offset: number, name: string, kind: DocFinding['kind'], reason: string, cfg: HygieneCfg): DocFinding {
 	const pos = parsed.getLineAndCharacterOfPosition(offset);
 	return {
 		file: displayPath(cfg, file),
@@ -1189,7 +1189,7 @@ function docCommentReport(file: string, parsed: ts.SourceFile, offset: number, n
  *
  * @return Structured documentation finding.
  */
-function docReport(file: string, parsed: ts.SourceFile, node: ts.Node, name: string, kind: DocFinding['kind'], reason: string, cfg: QualityCfg): DocFinding {
+function docReport(file: string, parsed: ts.SourceFile, node: ts.Node, name: string, kind: DocFinding['kind'], reason: string, cfg: HygieneCfg): DocFinding {
 	const pos = parsed.getLineAndCharacterOfPosition(node.getStart(parsed));
 	return {
 		file: displayPath(cfg, file),
@@ -1283,7 +1283,7 @@ function hasBannerBetween(src: string, sections: ReturnType<typeof sectionCommen
  *
  * @return Missing, misplaced, duplicate, and empty section findings.
  */
-function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile, lineOffset = 0): DocFinding[] {
+function sectionFindings(cfg: HygieneCfg, file: string, src: string, parsed: ts.SourceFile, lineOffset = 0): DocFinding[] {
 	const sections = sectionCommentRanges(src).flatMap(r => {
 		const text = src.slice(r.start, r.end);
 		const match = r.kind === 'banner' ? CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text) : S_A_Z_A_Z0_9_S_U_REGEX.exec(text);
@@ -1721,7 +1721,7 @@ function normSectionHeadings(file: string, src: string): string {
  * @return Documentation findings for the file.
  */
 function docFindingsForFile(
-	cfg: QualityCfg,
+	cfg: HygieneCfg,
 	file: string,
 	requirements: {
 		types?: boolean;
@@ -1738,7 +1738,7 @@ function docFindingsForFile(
 	const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 	// Regex-dedup registries are generated API plumbing marked as non-editable;
 	// their exported factories inherit documentation from the authored source use sites.
-	if (/^\uFEFF?(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?\/\/ Generated by @terra-symposium\/(?:hygiene|quality) regex-dedup\. Do not edit\.(?:\r?\n|$)/u.test(src)) return [];
+	if (/^\uFEFF?(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*)?\/\/ Generated by @terra-symposium\/(?:hygiene|hygiene) regex-dedup\. Do not edit\.(?:\r?\n|$)/u.test(src)) return [];
 	if (extname(file) === '.astro') {
 		const frontmatter = duplicateImportSrc(file, src);
 		if (!frontmatter || !requirements.importSection) return [];
@@ -1792,7 +1792,7 @@ function docFindingsForFile(
  *
  * @return Documentation findings across the configured source scope.
  */
-export function docFindings(cfg: QualityCfg, analysis?: QualityAnalysis): DocFinding[] {
+export function docFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): DocFinding[] {
 	const requirements = { functions: true, ...cfg.documentation?.required };
 	const sharedAnalysis = analysis;
 	const docSignatures = new Set<string>();

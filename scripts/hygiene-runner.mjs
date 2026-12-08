@@ -19,10 +19,10 @@ const script = fileURLToPath(import.meta.url);
 const root = dirname(dirname(script));
 const cwd = resolve(process.cwd());
 const packagePath = relative(root, cwd);
-if (packagePath.startsWith('..' + sep) || packagePath === '..') throw new Error(`Quality must run inside ${root}`);
+if (packagePath.startsWith('..' + sep) || packagePath === '..') throw new Error(`Hygiene must run inside ${root}`);
 const repoPackage = packagePath === '' || packagePath === 'config';
-const baseCfg = [join(root, 'quality.json'), join(root, 'config/quality.json')].find(existsSync);
-if (!baseCfg) throw new Error(`Missing quality.json in ${root}`);
+const baseCfg = [join(root, 'hygiene.json'), join(root, 'config/hygiene.json')].find(existsSync);
+if (!baseCfg) throw new Error(`Missing hygiene.json in ${root}`);
 const args = process.argv.slice(2).filter(a => a !== '--');
 const repoName = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name === 'standards-workspace-adapter' ? 'standards' : basename(root);
 
@@ -33,7 +33,7 @@ if (process.env.HYGIENE_RUNNER_SCOPE_ONLY === '1') {
 
 if ((repoName === 'uni' || repoName === 'standards') && process.env.HYGIENE_RUNNER_UV_ACTIVE !== '1') {
 	const env = { ...process.env, HYGIENE_RUNNER_UV_ACTIVE: '1' };
-	if (repoName === 'uni') env.UV_PROJECT_ENVIRONMENT = join(root, 'dist/cache/quality-venv');
+	if (repoName === 'uni') env.UV_PROJECT_ENVIRONMENT = join(root, 'dist/cache/hygiene-venv');
 	if (repoName === 'standards') {
 		env.UV_PROJECT_ENVIRONMENT = join(root, 'dist/cache/venv');
 		mkdirSync(join(root, 'dist/cache/apps/hygiene/astro-types/collections'), { recursive: true });
@@ -61,7 +61,7 @@ while (scan.length) {
 }
 raw.skippedFiles = [...new Set([...(raw.skippedFiles ?? []), ...genLinks])];
 /**
- * Identifies repository commands that Quality must not invoke recursively.
+ * Identifies repository commands that Hygiene must not invoke recursively.
  *
  * @param entry Configured command with a name and optional arguments.
  *
@@ -70,12 +70,12 @@ raw.skippedFiles = [...new Set([...(raw.skippedFiles ?? []), ...genLinks])];
 const isBuildOrTest = entry => {
 	return /(^|[^a-z])(build|test)([^a-z]|$)/.test(String(entry.name ?? '').toLowerCase()) || (entry.args ?? []).map(String).some(a => /^(?:test(?::.*)?|build(?::.*)?|docs:build)$/.test(a));
 };
-raw.qualityCommands = (raw.qualityCommands ?? []).filter(e => !isBuildOrTest(e));
+raw.hygieneCommands = (raw.hygieneCommands ?? []).filter(e => !isBuildOrTest(e));
 if (!repoPackage) {
 	raw.sourceRoots = [packagePath];
 	raw.includeRoots = [];
 	raw.lintRoots = [packagePath];
-	raw.qualityCommands = [];
+	raw.hygieneCommands = [];
 	raw.recommendationCommands = [];
 	raw.enabledChecks = {
 		...raw.enabledChecks,
@@ -89,7 +89,7 @@ if (!repoPackage) {
 const cacheRoot = join(root, 'dist/cache/hygiene-runner');
 mkdirSync(cacheRoot, { recursive: true });
 const tmpDir = mkdtempSync(join(cacheRoot, 'run-'));
-const cfgPath = join(tmpDir, 'quality.json');
+const cfgPath = join(tmpDir, 'hygiene.json');
 writeFileSync(cfgPath, JSON.stringify(raw));
 try {
 	let modulePath;
@@ -105,11 +105,11 @@ try {
 			}
 		}
 	}
-	if (!modulePath) throw new Error('Install @terra-symposium/hygiene in this repository before running Quality.');
-	if (args[0] === 'quality' && !args.includes('--warn') && !args.includes('--fix') && !args.includes('--safe-fix') && readFileSync(modulePath, 'utf8').includes('Options: --all, --warn, --fix'))
+	if (!modulePath) throw new Error('Install @terra-symposium/hygiene in this repository before running Hygiene.');
+	if (args[0] === 'hygiene' && !args.includes('--warn') && !args.includes('--fix') && !args.includes('--safe-fix') && readFileSync(modulePath, 'utf8').includes('Options: --all, --warn, --fix'))
 		args.push('--fix');
-	const { runQualityFromCfg } = await import(pathToFileURL(modulePath).href);
-	await runQualityFromCfg(cfgPath, args);
+	const { runHygieneFromCfg } = await import(pathToFileURL(modulePath).href);
+	await runHygieneFromCfg(cfgPath, args);
 } finally {
 	rmSync(tmpDir, { recursive: true, force: true });
 }

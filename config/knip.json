@@ -48,7 +48,7 @@
 				"src/lib/security.ts",
 				"src/lib/single-use.ts",
 				"src/lib/port.ts",
-				"src/lib/ui-quality.ts",
+				"src/lib/ui-hygiene.ts",
 				"tests/**/*.test.mjs",
 				"src/capabilities/*/index.ts",
 				"src/capabilities/*/cli.ts"

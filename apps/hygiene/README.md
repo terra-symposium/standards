@@ -41,7 +41,7 @@ Keep database, GitHub App, OAuth, webhook, and report credentials in the linked 
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 
-Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
+Hygiene can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 Run the dashboard test and build scripts from this package or via the workspace filter.
 

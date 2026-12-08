@@ -10,7 +10,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityCfg, errBoundaryFindings, fixErrBoundaries, qualityCheckEnabled } from '../../dist/index.js';
+import { createHygieneCfg, errBoundaryFindings, fixErrBoundaries, hygieneCheckEnabled } from '../../dist/index.js';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -30,8 +30,8 @@ test('requires error boundaries around direct React app roots', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-error-boundary-'));
 	mkdirSync(join(root, 'src'));
 	writeFileSync(join(root, 'src', 'main.tsx'), "import { createRoot } from 'react-dom/client';\nconst root = createRoot(document.getElementById('root')!);\nroot.render(<App />);\n");
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], enabledChecks: { 'error-boundaries': false } });
-	assert.equal(qualityCheckEnabled(cfg, 'error-boundaries'), true);
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], enabledChecks: { 'error-boundaries': false } });
+	assert.equal(hygieneCheckEnabled(cfg, 'error-boundaries'), true);
 	assert.equal(errBoundaryFindings(cfg).length, 1);
 });
 
@@ -40,7 +40,7 @@ test('automatically wraps React roots with the shared boundary and clears the fi
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.tsx');
 	writeFileSync(file, "import { createRoot } from 'react-dom/client';\nconst root = createRoot(document.getElementById('root')!);\nroot.render(<App />);\n");
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.equal(fixErrBoundaries(cfg), 1);
 	assert.match(readFileSync(file, 'utf8'), IMPORT_ERRORBOUNDARY_AS_TERRAROOTERRORBOUNDARY_FROM_TERRA_SYMPOSIUM_ST_LTL59V);
 	assert.match(readFileSync(file, 'utf8'), /root\.render\(<TerraRootErrorBoundary name="Application root"><App \/><\/TerraRootErrorBoundary>\)/u);
@@ -52,7 +52,7 @@ test('automatically wraps JavaScript createElement roots without breaking direct
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.js');
 	writeFileSync(file, "'use client';\nimport { createRoot } from 'react-dom/client';\nconst root = createRoot(document.getElementById('root'));\nroot.render(React.createElement(App));\n");
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.js'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.js'] });
 	assert.equal(fixErrBoundaries(cfg), 1);
 	const output = readFileSync(file, 'utf8');
 	assert.match(output, /^'use client';\nimport \{ createRoot \}/u);
@@ -71,7 +71,7 @@ test('automatically installs the shared hydration boundary in Astro configs', ()
 	writeFileSync(join(packageRoot, 'package.json'), JSON.stringify({ exports: { './astro-integration': './dist/lib/astro-integration.js' } }));
 	writeFileSync(join(packageRoot, 'dist/lib/astro-integration.js'), 'export const terraErrBoundaryIntegration = () => ({});\n');
 	writeFileSync(config, "import { defineConfig } from 'astro/config';\nimport react from '@astrojs/react';\nexport default defineConfig({ integrations: [react()] });\n");
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
 	assert.equal(errBoundaryFindings(cfg).length, 1);
 	assert.equal(fixErrBoundaries(cfg), 1);
 	const output = readFileSync(config, 'utf8');
@@ -87,7 +87,7 @@ test('Astro integration autofix stays read-only when no installed dependency exp
 	const orig = "import { defineConfig } from 'astro/config';\nimport react from '@astrojs/react';\nexport default defineConfig({ integrations: [react()] });\n";
 	writeFileSync(join(root, 'package.json'), JSON.stringify({ devDependencies: { astro: '^5.0.0' } }));
 	writeFileSync(config, orig);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
 	assert.equal(errBoundaryFindings(cfg).length, 1);
 	assert.equal(errBoundaryFindings(cfg)[0]?.fixable, false);
 	assert.equal(fixErrBoundaries(cfg), 0);
@@ -102,7 +102,7 @@ test('accepts an existing top-level boundary, including a local alias', () => {
 		"import { ErrorBoundary as AppBoundary } from '@terra-symposium/boundaries/react';\nimport { createRoot } from 'react-dom/client';\nconst root = createRoot(document.getElementById('root')!);\nroot.render(<AppBoundary><App /></AppBoundary>);\n",
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 });
 
@@ -117,7 +117,7 @@ test('recognizes the Quality compatibility re-export for existing Astro configs'
 		join(root, 'astro.config.mjs'),
 		"import { terraErrBoundaryIntegration } from '@terra-symposium/hygiene/astro-integration';\nexport default { integrations: [terraErrBoundaryIntegration()] };\n",
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 	assert.equal(fixErrBoundaries(cfg), 0);
 });
@@ -137,15 +137,15 @@ test('recognizes the current shared integration and skips static or delegated As
 		"import react from '@astrojs/react';\nimport { terraErrBoundaryIntegration as boundary } from '@terra-symposium/standards-error-boundaries/astro-integration';\nexport default { integrations: [boundary(), react()] };\n",
 	);
 	writeFileSync(join(root, 'docs/astro.config.mjs'), "import starlight from '@astrojs/starlight';\nexport default { integrations: [starlight({ title: 'Docs' })] };\n");
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 	assert.equal(fixErrBoundaries(cfg), 0);
 });
 
 test('runs the focused boundary command without requiring an ESLint config', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-error-boundary-cli-'));
-	writeFileSync(join(root, 'quality.json'), JSON.stringify({ sourceRoots: ['src'], extensions: ['.tsx'] }));
-	// hygiene-ignore single-use -- Keep the Quality runner URL named for the subprocess command under test.
+	writeFileSync(join(root, 'hygiene.json'), JSON.stringify({ sourceRoots: ['src'], extensions: ['.tsx'] }));
+	// hygiene-ignore single-use -- Keep the Hygiene runner URL named for the subprocess command under test.
 	const runner = new URL('../../dist/lib/runner.js', import.meta.url);
 	const result = spawnSync(process.execPath, [runner.pathname, 'error-boundaries', '--all'], { cwd: root, encoding: 'utf8' });
 	assert.equal(result.status, 0, result.stderr);

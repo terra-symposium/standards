@@ -31,7 +31,7 @@ Thirty canonical skills across six Desktop repositories were audited. Each scena
 - `port` — Could identify ownership, assign a unique port, update references, and probe the HTTP endpoint. Initial helper behavior and reassignment gaps were repaired; repeat passed.
 - `pr-review` — Could review a specified ref with conditional fetch and checks. Initial branch and cleanup ambiguity was repaired; repeat passed. No branch ID was supplied.
 - `pruning` — Could plan Git and device cleanup, stopping before removing active worktrees. Initial plan-only and symlink gaps were repaired; repeat passed with its output reference.
-- `quality` — Could record dirty/untracked state, run a matching read-only baseline, and review the autofix delta. Initial `--warn` and scope assumptions were repaired; repeat passed. No fixer was run by the auditor.
+- `hygiene` — Could record dirty/untracked state, run a matching read-only baseline, and review the autofix delta. Initial `--warn` and scope assumptions were repaired; repeat passed. No fixer was run by the auditor.
 - `readme-standardisation` — Could follow the template and audit an existing README; initial audit passed with zero README audit errors. Minor example gap: a Get started section should state the repository-root directory and expected outcome. No rewrite was made by the auditor.
 - `review` — Could route a weekly text review to contributors while keeping Drive mutation gated. Initial text-versus-deck ambiguity was repaired; repeat passed. No goals or dates were supplied.
 - `semver-retcon` — Could compare committed tree parity, diverged refs, and package tags before planning a history rewrite. Initial grouping and scope ambiguity was repaired; repeat passed. No refs moved.
@@ -47,7 +47,7 @@ Thirty canonical skills across six Desktop repositories were audited. Each scena
 ## Terra Website
 
 - `document-gem` — Could prepare source-grounded Docs Markdown, including a valid `<Code>` template literal. Initial provider, provenance, and escaping gaps were repaired; parser round-trip repeat passed. No packet or model call was supplied.
-- `sanity` — Could route add-query, migrate-query, field audit, and schema work to real files. Initial paths and commands were stale. Add-query now searches all field consumers, including inline GROQ, and treats Quality as an autofixing command. Final repeat passed; no live Sanity operation or build ran in the audit.
+- `sanity` — Could route add-query, migrate-query, field audit, and schema work to real files. Initial paths and commands were stale. Add-query now searches all field consumers, including inline GROQ, and treats Hygiene as an autofixing command. Final repeat passed; no live Sanity operation or build ran in the audit.
 - `website-canvas-scraping` — Could plan a local Canvas-to-Markdown draft without AI or Sanity. Added concrete supplied-file coverage fields and distinguished that from course completeness. Final repeat confirmed a reconciled visible-item inventory and applicable transcript records are needed for a completeness claim. No export packet or live model was supplied.
 
 ## Author-run checks

@@ -105,7 +105,7 @@ Never use `netlify dev`, copied Netlify variables, `.env` files, shared DB crede
 Use the narrowest proof in order:
 
 1. Reproduce and trace the owner: client, Astro action, protected function, provider, or browser UI.
-2. Batch changes and run focused checks. Preserve dirty files; inspect staged/committed files because quality hooks may stage maintenance output.
+2. Batch changes and run focused checks. Preserve dirty files; inspect staged/committed files because hygiene hooks may stage maintenance output.
 3. When remote behavior matters, use the exact local public-runtime path against development. For UI, verify route, interaction, visible result, and console/server errors in an authenticated browser.
 4. Deploy once and repeat the same acceptance path on the intended URL.
 

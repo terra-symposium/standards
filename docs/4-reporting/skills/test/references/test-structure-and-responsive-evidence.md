@@ -20,7 +20,7 @@ Use the repository's canonical test manifest (`config/tests.json`) for suite com
 - Docs owns document workspace, editor, rich-block behavior, and simulated CRUD journeys. Consumer repositories test only the integration boundary they add.
 - Website owns host authorization, Sanity operations, migrations, and website-specific adapters. Remove feature tests whose behavior is owned by Docs.
 - Styling owns reusable components, variants, and responsive primitives. Applications own their composition, product workflows, and integration boundaries.
-- Standards owns quality, reporting, test-runner, and public composite-action implementation. Public consumers call Standards directly instead of recreating a distribution mirror.
+- Standards owns hygiene, reporting, test-runner, and public composite-action implementation. Public consumers call Standards directly instead of recreating a distribution mirror.
 - Portfolio tests only behavior unique to its demos and host composition. Shared component behavior belongs to Styling.
 
 Treat labels such as architecture, integration, visual, and regression as proof descriptions, not separate product domains. Move overlapping tests beside their source owner. Retain a consumer test only when the source package cannot prove the additional boundary.
@@ -41,4 +41,4 @@ Distinguish current-run captures from historical captures. A folder-based report
 
 ## Validate and measure the migration
 
-Compare the same environment and cache conditions before and after: startup/build time, browser sessions, collected scenarios, viewport combinations, slow fixtures, and total runtime. Validate moved imports, test collection, manifest ownership, duplicate execution, focused behavior, and the complete declared inventory. Run relevant type, build, quality, and diff checks. Record assertion retirements and confirm expected and executed inventories match with no unexplained skips, retries, or cleanup leaks.
+Compare the same environment and cache conditions before and after: startup/build time, browser sessions, collected scenarios, viewport combinations, slow fixtures, and total runtime. Validate moved imports, test collection, manifest ownership, duplicate execution, focused behavior, and the complete declared inventory. Run relevant type, build, hygiene, and diff checks. Record assertion retirements and confirm expected and executed inventories match with no unexplained skips, retries, or cleanup leaks.

@@ -34,7 +34,7 @@ HELPERS
  *
  * @return Prettier's exit status, or zero when the configured source scope is empty.
  */
-export function runFmt(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>): number {
+export function runFmt(cfg: HygieneCfg, opts: Pick<CapabilityOpts, 'fix'>): number {
 	const files = srcFiles(cfg).filter(f => !hasGenSrcHeader(readFileSync(f, 'utf8')));
 	if (!files.length) return 0;
 	const fix = opts.fix && cfg.autofix?.format !== false;

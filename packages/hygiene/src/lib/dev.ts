@@ -27,7 +27,7 @@ HELPERS
  *
  */
 function applyErrBoundaries(): void {
-	if (!existsSync('quality.json') && !existsSync('config/quality.json')) return;
+	if (!existsSync('hygiene.json') && !existsSync('config/hygiene.json')) return;
 	if (
 		spawnSync(process.execPath, [fileURLToPath(new URL('./runner.js', import.meta.url)), 'error-boundaries', '--all', '--safe-fix'], { cwd: process.cwd(), env: process.env, stdio: 'inherit' })
 			.status !== 0

@@ -1,6 +1,6 @@
 # Hygiene operations
 
-Netlify dashboard for browsing repository hygiene reports and test or quality metrics imported from local checkouts. It uses GitHub OAuth, Netlify Functions, and Neon; it is separate from the root Standards documentation site.
+Netlify dashboard for browsing repository hygiene reports and test or hygiene metrics imported from local checkouts. It uses GitHub OAuth, Netlify Functions, and Neon; it is separate from the root Standards documentation site.
 
 ## Get started
 
@@ -17,7 +17,7 @@ Use the Netlify CLI's local emulator to run the dashboard and its Functions toge
 
 ### Collect reports
 
-The connected repository workflow generates JUnit XML and a Terra Hygiene JSON report when GitHub Actions starts. Pull request runs are excluded. If Actions are unavailable, use the local importer below; it runs the same test and quality commands on a clean snapshot of a tracked branch and saves normalized counts to Neon. Local runs are marked as **Local analysis** in the dashboard, so they are distinguishable from GitHub Actions data.
+The connected repository workflow generates JUnit XML and a Terra Hygiene JSON report when GitHub Actions starts. Pull request runs are excluded. If Actions are unavailable, use the local importer below; it runs the same test and hygiene commands on a clean snapshot of a tracked branch and saves normalized counts to Neon. Local runs are marked as **Local analysis** in the dashboard, so they are distinguishable from GitHub Actions data.
 
 The `main` and `development` branches are tracked by default. Full history can be imported locally at any time, and reports can be refreshed by rerunning the local importer. No scheduled function, Netlify deployment, or GitHub Actions usage is needed for local imports.
 
@@ -28,7 +28,7 @@ pnpm exec hygiene history --branch main --report-json terra-history.json
 pnpm exec hygiene history --branch main --base-sha <previous-head> --report-json terra-history.json
 ```
 
-Reports use schema version 1. The history report includes commit author dates, source and test line additions/deletions, and source-line totals using the dashboard exclusions. The test rate excludes skipped cases. The quality rate uses enabled checks with no findings. The 0–100 score equally weights those component rates and stays unavailable when either report is missing.
+Reports use schema version 1. The history report includes commit author dates, source and test line additions/deletions, and source-line totals using the dashboard exclusions. The test rate excludes skipped cases. The hygiene rate uses enabled checks with no findings. The 0–100 score equally weights those component rates and stays unavailable when either report is missing.
 
 ### Authorization and storage
 
@@ -45,12 +45,12 @@ pnpm --filter @terra-symposium/hygiene-dashboard history:import -- --repository 
 
 The history importer loads local `.env.local`, validates that the checkout's GitHub remote matches the repository, and writes normalized commit counts directly to Neon. It prefers `origin/<branch>` when that remote-tracking ref exists, so run `git fetch origin` first to include the latest GitHub history.
 
-For the Terra Symposium website, import test and quality metrics from a clean checkout with:
+For the Terra Symposium website, import test and hygiene metrics from a clean checkout with:
 
 ```sh
 pnpm --filter @terra-symposium/hygiene-dashboard reports:import -- --repository Terra-Symposium/terra-symposium-website --checkout /path/to/terra-symposium-website --branch development
 ```
 
-Use `--branch main` for the main branch. The importer runs the repository's JUnit suite and the latest `@terra-symposium/hygiene` package, then discards the raw files. Its current test command is specific to the Terra Symposium website; another repository needs its JUnit test command configured before local test metrics can be imported. If a branch has no `quality.json`, the importer uses `origin/development:quality.json` and records that policy branch beside the local report.
+Use `--branch main` for the main branch. The importer runs the repository's JUnit suite and the latest `@terra-symposium/hygiene` package, then discards the raw files. Its current test command is specific to the Terra Symposium website; another repository needs its JUnit test command configured before local test metrics can be imported. If a branch has no `hygiene.json`, the importer uses `origin/development:hygiene.json` and records that policy branch beside the local report.
 
 For UI-only work, `pnpm --filter @terra-symposium/hygiene-dashboard dev` starts Astro without Netlify Functions. Run `pnpm --filter @terra-symposium/hygiene-dashboard test` for parser, authorization, score, and report policy tests.

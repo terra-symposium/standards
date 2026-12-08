@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS runs (
 	checks_enabled integer,
 	checks_total integer,
 	checks_clean integer,
-	quality_findings integer,
+	hygiene_findings integer,
 	processed_at timestamptz NOT NULL DEFAULT now(),
 	PRIMARY KEY (repository_id, run_id, run_attempt)
 );

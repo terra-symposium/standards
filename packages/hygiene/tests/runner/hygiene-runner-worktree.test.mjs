@@ -25,7 +25,7 @@ test('recognizes Standards from its manifest in a uniquely named worktree', () =
 		mkdirSync(join(root, 'scripts'));
 		copyFileSync(fileURLToPath(new URL('../../../../scripts/hygiene-runner.mjs', import.meta.url)), join(root, 'scripts/hygiene-runner.mjs'));
 		writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'standards-workspace-adapter' }));
-		writeFileSync(join(root, 'quality.json'), '{}');
+		writeFileSync(join(root, 'hygiene.json'), '{}');
 		const result = spawnSync(process.execPath, [join(root, 'scripts/hygiene-runner.mjs')], { cwd: root, env: { ...process.env, HYGIENE_RUNNER_SCOPE_ONLY: '1' }, encoding: 'utf8' });
 		if (result.status !== 0) throw new Error(result.stderr);
 		const output = JSON.parse(result.stdout);

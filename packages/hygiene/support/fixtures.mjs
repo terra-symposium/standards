@@ -62,7 +62,7 @@ export function fixtureText(root, relativePath) {
 
 /**
  * Resets the process exit status after a test intentionally exercises a
- * failing quality command.
+ * failing hygiene command.
  *
  * @return Nothing.
  */

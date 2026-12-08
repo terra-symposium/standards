@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * docs/1-hygiene/2-additional-skills/hygiene/scripts/provision-quality-chats.mjs
- * Prepares repositories and worktrees for quality review chats.
+ * docs/1-hygiene/2-additional-skills/hygiene/scripts/provision-hygiene-chats.mjs
+ * Prepares repositories and worktrees for hygiene review chats.
  */
 
 /*//////////////////////////////////////////////////

@@ -10,7 +10,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkImports, createQualityCfg } from '../../dist/index.js';
+import { checkImports, createHygieneCfg } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot } from '../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
@@ -41,7 +41,7 @@ void [local, alias, indexed, lazy, asset, dynamic, twoArgRequire];
 	fixtureFile(root, 'src/lazy.ts', 'export const lazy = true;\n');
 	fixtureFile(root, 'src/asset.svg', '<svg />\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], aliases: { '@/': 'src/' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], aliases: { '@/': 'src/' } });
 	assert.deepEqual(checkImports(cfg), [{ importer: 'src/main.ts', specifier: './missing.js' }]);
 });
 
@@ -49,7 +49,7 @@ test('import validation ignores module-looking examples in Markdown prose', () =
 	const root = fixtureRoot('hygiene-imports-markdown-prose-');
 	fixtureFile(root, 'docs/archived.md', '```tsx\nimport Nodes from "@src/pages/docs/components/_Nodes";\n```\n');
 	fixtureFile(root, 'src/main.ts', 'import missing from "./missing";\nvoid missing;\n');
-	assert.deepEqual(checkImports(createQualityCfg({ root, sourceRoots: ['docs', 'src'], extensions: ['.md', '.ts'], aliases: { '@src/': 'src/' } })), [
+	assert.deepEqual(checkImports(createHygieneCfg({ root, sourceRoots: ['docs', 'src'], extensions: ['.md', '.ts'], aliases: { '@src/': 'src/' } })), [
 		{ importer: 'src/main.ts', specifier: './missing' },
 	]);
 });
@@ -67,7 +67,7 @@ void external;
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], aliases: { '~/': 'vendor/' }, externalPrefixes: ['~/'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], aliases: { '~/': 'vendor/' }, externalPrefixes: ['~/'] });
 	assert.deepEqual(checkImports(cfg), [{ importer: 'src/main.ts', specifier: './missing.css' }]);
 });
 
@@ -87,7 +87,7 @@ void [assert, available, missing, actions];
 	fixtureFile(root, 'node_modules/installed-fixture/package.json', '{"types":"index.d.ts"}\n');
 	fixtureFile(root, 'node_modules/installed-fixture/index.d.ts', 'export declare const available: true;\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(checkImports(cfg), [{ importer: 'src/main.ts', specifier: 'not-installed-fixture' }]);
 });
 
@@ -112,7 +112,7 @@ test('import validation resolves package-exported assets and CSS package entrypo
 	fixtureFile(root, 'src/main.css', "@import 'tw-animate-css';\n@import 'unsafe-style';\n");
 	fixtureFile(root, 'node_modules/unsafe-style/package.json', '{"exports":{".":{"style":"./../outside.css"}}}\n');
 	fixtureFile(root, 'node_modules/outside.css', 'body {}\n');
-	assert.deepEqual(checkImports(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.css'] })), [
+	assert.deepEqual(checkImports(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.css'] })), [
 		{ importer: 'src/main.css', specifier: 'unsafe-style' },
 		{ importer: 'src/main.ts', specifier: 'tw-animate-css' },
 		{ importer: 'src/main.ts', specifier: 'missing-package/style.css' },

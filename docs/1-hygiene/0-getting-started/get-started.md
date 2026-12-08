@@ -39,7 +39,7 @@ npm install --save-dev @terra-symposium/hygiene
 
 |||
 
-For a first scan in a Git checkout that has not configured its own tools yet, add this minimal `quality.json` at the repository root or in `config/`. It limits checks that require separately installed tools; it is a bootstrap example, not the recommended long-term policy:
+For a first scan in a Git checkout that has not configured its own tools yet, add this minimal `hygiene.json` at the repository root or in `config/`. It limits checks that require separately installed tools; it is a bootstrap example, not the recommended long-term policy:
 
 ```json
 {
@@ -55,17 +55,17 @@ For a first scan in a Git checkout that has not configured its own tools yet, ad
 }
 ```
 
-Adjust `$schema` relative to the file. Enable Prettier, ESLint, Knip, and TypeScript checks only after installing and configuring those tools in the consumer repository. Hygiene does not supply their native configuration. Run from the repository root so the default config lookup selects `quality.json` or `config/quality.json`; `--all` checks the configured source roots even when the checkout has no changed files:
+Adjust `$schema` relative to the file. Enable Prettier, ESLint, Knip, and TypeScript checks only after installing and configuring those tools in the consumer repository. Hygiene does not supply their native configuration. Run from the repository root so the default config lookup selects `hygiene.json` or `config/hygiene.json`; `--all` checks the configured source roots even when the checkout has no changed files:
 
 ```sh
-pnpm exec hygiene quality --all --warn
+pnpm exec hygiene hygiene --all --warn
 ```
 
 The run summary reports the selected files and completed checks. A missing or invalid config fails before checks begin. Once the repository configures native tools, remove temporary disabled-check entries and enable the intended checks.
 
-A root `quality.json` uses its directory as the project root and `<root>/config` as `configRoot`. A `config/quality.json` uses its parent as the project root and its own directory as `configRoot`. Set `root` or `configRoot` explicitly to override these defaults.
+A root `hygiene.json` uses its directory as the project root and `<root>/config` as `configRoot`. A `config/hygiene.json` uses its parent as the project root and its own directory as `configRoot`. Set `root` or `configRoot` explicitly to override these defaults.
 
-## Configure quality.json
+## Configure hygiene.json
 
 | Field                                                                   | Purpose                                                                             |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -76,10 +76,10 @@ A root `quality.json` uses its directory as the project root and `<root>/config`
 | `tools.prettier`, `tools.eslint`, `tools.knip`, `tools.tsc`             | Select installed executables. Local `node_modules/.bin` takes priority over `PATH`. |
 | `tsconfig`, `typecheckRoots`, `typecheckExtensions`, `typecheckCommand` | Configure TypeScript checks.                                                        |
 | `enabledChecks`, `autofix`                                              | Enable checks and individual safe fixers.                                           |
-| `qualityCommands`, `recommendationCommands`                             | Run repository-owned static checks without a native equivalent.                     |
+| `hygieneCommands`, `recommendationCommands`                             | Run repository-owned static checks without a native equivalent.                     |
 | `github`                                                                | Include read-only repository health analytics.                                      |
 
-The [capability map](/1-hygiene/1-packages/packages/) identifies each capability and command. The installed `quality.schema.json` lists all fields and valid values. Hygiene excludes dependencies and generated output through its shared classifier. Do not add consumer-specific skipped directories, files, or single-use exclusions; correct the classifier or generation boundary instead.
+The [capability map](/1-hygiene/1-packages/packages/) identifies each capability and command. The installed `hygiene.schema.json` lists all fields and valid values. Hygiene excludes dependencies and generated output through its shared classifier. Do not add consumer-specific skipped directories, files, or single-use exclusions; correct the classifier or generation boundary instead.
 
 ### Checks and fixes
 
@@ -91,7 +91,7 @@ For source documentation, `documentation.required` supports `types`, `functions`
 
 ### Repository commands
 
-Use `qualityCommands` only for static checks without a native Hygiene equivalent. Keep builds and functional tests in separate scripts and CI steps. Each entry has a unique lowercase `name`, a `command`, and optional string-array `args`:
+Use `hygieneCommands` only for static checks without a native Hygiene equivalent. Keep builds and functional tests in separate scripts and CI steps. Each entry has a unique lowercase `name`, a `command`, and optional string-array `args`:
 
 ```json
 {
@@ -113,11 +113,11 @@ Use `qualityCommands` only for static checks without a native Hygiene equivalent
 | Command                                  | Scope                       | Writes?        |
 | ---------------------------------------- | --------------------------- | -------------- |
 | `pnpm exec hygiene`                      | Changed and untracked files | Eligible fixes |
-| `pnpm exec hygiene quality --warn`       | Changed and untracked files | No             |
-| `pnpm exec hygiene quality --all`        | Full configured scope       | Eligible fixes |
-| `pnpm exec hygiene quality --all --warn` | Full configured scope       | No             |
+| `pnpm exec hygiene hygiene --warn`       | Changed and untracked files | No             |
+| `pnpm exec hygiene hygiene --all`        | Full configured scope       | Eligible fixes |
+| `pnpm exec hygiene hygiene --all --warn` | Full configured scope       | No             |
 
-Changed-file mode needs a Git worktree. Use `--all` for archives and complete CI scans. Configured commands still run under `--warn` and may have their own side effects. Hygiene runs **Format → Static quality → Framework and type checks → Repository health**. Findings fail the command after all enabled checks finish. Review autofixes and the full diff; run builds and functional tests separately.
+Changed-file mode needs a Git worktree. Use `--all` for archives and complete CI scans. Configured commands still run under `--warn` and may have their own side effects. Hygiene runs **Format → Static hygiene → Framework and type checks → Repository health**. Findings fail the command after all enabled checks finish. Review autofixes and the full diff; run builds and functional tests separately.
 
 In a Git checkout, repositories can add scripts that resolve the shared runner from the Git root:
 
@@ -130,8 +130,8 @@ In a Git checkout, repositories can add scripts that resolve the shared runner f
 }
 ```
 
-In CI, run `pnpm exec hygiene quality --all --warn`. If static commands already run in separate workflow steps, add `--skip-commands --skip-recommendations`. `--report-json <path>` writes a versioned report without changing the exit status. Upload it even on failure; the Hygiene dashboard expects a `hygiene` artifact with `hygiene.json` and available JUnit files. Run history reporting only from a full Git checkout and outside pull requests.
+In CI, run `pnpm exec hygiene hygiene --all --warn`. If static commands already run in separate workflow steps, add `--skip-commands --skip-recommendations`. `--report-json <path>` writes a versioned report without changing the exit status. Upload it even on failure; the Hygiene dashboard expects a `hygiene` artifact with `hygiene.json` and available JUnit files. Run history reporting only from a full Git checkout and outside pull requests.
 
-The repository-local `git rev-parse` scripts above require a Git worktree. For an exported source archive without `.git`, run the installed CLI directly from its project root with `pnpm exec hygiene quality --all --warn`.
+The repository-local `git rev-parse` scripts above require a Git worktree. For an exported source archive without `.git`, run the installed CLI directly from its project root with `pnpm exec hygiene hygiene --all --warn`.
 
 For a failure, record the command, scope, exit status, findings, warnings, and fixes. Fix the owning source or policy, rerun the affected check, then follow the repository's instructions for its build and tests. See [Hygiene troubleshooting](/1-hygiene/2-additional-skills/hygiene/_SKILL/#troubleshooting).

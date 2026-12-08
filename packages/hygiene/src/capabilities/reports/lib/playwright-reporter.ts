@@ -8,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { qualityProgress } from '@terra-symposium/hygiene/core';
+import { hygieneProgress } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -44,7 +44,7 @@ REPORTER
  * discovery order. Playwright is structural here and remains a peer runtime
  * supplied by the consuming project.
  */
-export default class QualityPlaywrightReporter {
+export default class HygienePlaywrightReporter {
 	private readonly write: (text: string) => void;
 	private readonly writeProgress: (text: string) => void;
 	private tests: PlaywrightTestCase[] = [];
@@ -80,7 +80,7 @@ export default class QualityPlaywrightReporter {
 		},
 	): void {
 		this.tests = suite.allTests();
-		qualityProgress('Cases', 0, this.tests.length, this.writeProgress);
+		hygieneProgress('Cases', 0, this.tests.length, this.writeProgress);
 	}
 
 	/**
@@ -115,7 +115,7 @@ export default class QualityPlaywrightReporter {
 			const status =
 				this.started.has(test) && !latestResult
 					? 'FAIL'
-					: (function qualityStatus(test: PlaywrightTestCase, result?: PlaywrightTestResult): 'PASS' | 'FAIL' | 'SKIP' {
+					: (function hygieneStatus(test: PlaywrightTestCase, result?: PlaywrightTestResult): 'PASS' | 'FAIL' | 'SKIP' {
 							if (!result || result.status === 'skipped' || test.expectedStatus === 'skipped') return 'SKIP';
 							const outcome = test.outcome?.();
 							if (outcome === 'skipped') return 'SKIP';
@@ -155,6 +155,6 @@ export default class QualityPlaywrightReporter {
 	private finish(test: PlaywrightTestCase): void {
 		if (this.finished.has(test)) return;
 		this.finished.add(test);
-		qualityProgress('Cases', this.finished.size, this.tests.length, this.writeProgress);
+		hygieneProgress('Cases', this.finished.size, this.tests.length, this.writeProgress);
 	}
 }

@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/languages/lib/language-profiles.ts
- * Built-in language profiles that connect repository sources to native quality tools.
+ * Built-in language profiles that connect repository sources to native hygiene tools.
  * Profiles are data records so future languages can reuse the command runner without
  * adding another parser or rewriting the JavaScript and TypeScript analysis.
  */
@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { srcFiles } from '@terra-symposium/hygiene/core';
 
 // TYPES
-import type { QualityAutofixName, QualityCfg, QualityCheckName } from '@terra-symposium/hygiene/core';
+import type { HygieneAutofixName, HygieneCfg, HygieneCheckName } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -33,10 +33,10 @@ export type LangProfileTool = { command: string; versionArgs: string[]; minimumV
  */
 export type LangProfileCheck = {
 	name: string;
-	phase: 'Format' | 'Static quality' | 'Tests' | 'Framework / type checks' | 'Build' | 'Repository health';
+	phase: 'Format' | 'Static hygiene' | 'Tests' | 'Framework / type checks' | 'Build' | 'Repository health';
 	command: string;
 	args: string[];
-	qualityChecks: QualityCheckName[];
+	hygieneChecks: HygieneCheckName[];
 	autofix?: { name: LangAutofixName; command: string; args: string[] };
 	tool?: LangProfileTool;
 	fileExtensions?: string[];
@@ -47,12 +47,12 @@ export type LangProfileCheck = {
 /**
  * Fixed aggregate phase that owns a profile check.
  */
-export type LangQualityPhase = LangProfileCheck['phase'];
+export type LangHygienePhase = LangProfileCheck['phase'];
 
 /**
  * Autofixes available to language profiles; authored TSDoc remains a manual documentation check.
  */
-type LangAutofixName = Exclude<QualityAutofixName, 'document'>;
+type LangAutofixName = Exclude<HygieneAutofixName, 'document'>;
 
 /**
  * A profile check omitted because its source or optional project configuration is absent.
@@ -82,7 +82,7 @@ export type ResolvedLangCheck = LangProfileCheck & { profileId: LangProfileId; f
 /**
  * Built-in check names that every language must explicitly support or explain as inapplicable.
  */
-export const QUALITY_CAPABILITY_CHECKS: readonly QualityCheckName[] = [
+export const HYGIENE_CAPABILITY_CHECKS: readonly HygieneCheckName[] = [
 	'document',
 	'format',
 	'import',
@@ -112,7 +112,7 @@ export const QUALITY_CAPABILITY_CHECKS: readonly QualityCheckName[] = [
 /**
  * Built-in autofixes that every language must explicitly support or explain as inapplicable.
  */
-export const QUALITY_CAPABILITY_AUTOFIXES: readonly LangAutofixName[] = [
+export const HYGIENE_CAPABILITY_AUTOFIXES: readonly LangAutofixName[] = [
 	'duplicateImports',
 	'format',
 	'name',
@@ -154,8 +154,8 @@ const native = (provider: string): LangCapability => ({ status: 'supported', pro
  */
 const notApplicable = (reason: string): LangCapability => ({ status: 'not-applicable', provider: 'none', reason });
 const NO_NATIVE_FIX = 'No safe language-native autofix is provided for this check.';
-const COMMON_SHARED_CHECKS: QualityCheckName[] = ['documented-cmds', 'recommend', 'command', 'diff', 'github'];
-const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<QualityCheckName, string>> = {
+const COMMON_SHARED_CHECKS: HygieneCheckName[] = ['documented-cmds', 'recommend', 'command', 'diff', 'github'];
+const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<HygieneCheckName, string>> = {
 	forward: 'Object-forwarding analysis follows JavaScript and TypeScript syntax.',
 	accessibility: 'Accessible-name analysis applies to JSX/TSX and UI framework semantics.',
 	'display-name': 'Display-name analysis applies to JavaScript and TypeScript UI components.',
@@ -168,10 +168,10 @@ const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<QualityCheckName, string>> = 
 	'ui-recommendations': 'UI recommendations analyze JavaScript and TypeScript UI components.',
 };
 // hygiene-ignore single-use -- Resolve the Checkstyle configuration path once from this module URL.
-const CHECKSTYLE_CFG = fileURLToPath(new URL('../../quality-configs/checkstyle.xml', import.meta.url));
+const CHECKSTYLE_CFG = fileURLToPath(new URL('../../hygiene-configs/checkstyle.xml', import.meta.url));
 // hygiene-ignore single-use -- Resolve the PMD configuration path once from this module URL.
-const PMD_CFG = fileURLToPath(new URL('../../quality-configs/pmd-rules.xml', import.meta.url));
-const NATIVE_CHECKS: Record<LangProfileId, Partial<Record<QualityCheckName, string>>> = {
+const PMD_CFG = fileURLToPath(new URL('../../hygiene-configs/pmd-rules.xml', import.meta.url));
+const NATIVE_CHECKS: Record<LangProfileId, Partial<Record<HygieneCheckName, string>>> = {
 	c: {
 		document: 'Clang AST comment analysis',
 		format: 'clang-format',
@@ -215,17 +215,17 @@ const NATIVE_AUTOFIXES: Record<LangProfileId, Partial<Record<LangAutofixName, st
 /**
  * Full check and autofix disposition for every built-in language.
  */
-export const LANG_CAPABILITIES: Record<'js-ts' | LangProfileId, { checks: Record<QualityCheckName, LangCapability>; autofixes: Record<LangAutofixName, LangCapability> }> = {
+export const LANG_CAPABILITIES: Record<'js-ts' | LangProfileId, { checks: Record<HygieneCheckName, LangCapability>; autofixes: Record<LangAutofixName, LangCapability> }> = {
 	'js-ts': {
-		checks: Object.fromEntries(QUALITY_CAPABILITY_CHECKS.map(n => [n, shared(n === 'document' ? 'Terra Hygiene JS/TS documentation analyzer' : 'Terra Hygiene JS/TS analyzer')])) as Record<
-			QualityCheckName,
+		checks: Object.fromEntries(HYGIENE_CAPABILITY_CHECKS.map(n => [n, shared(n === 'document' ? 'Terra Hygiene JS/TS documentation analyzer' : 'Terra Hygiene JS/TS analyzer')])) as Record<
+			HygieneCheckName,
 			LangCapability
 		>,
-		autofixes: Object.fromEntries(QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : shared('Terra Hygiene JS/TS fixer')])) as Record<LangAutofixName, LangCapability>,
+		autofixes: Object.fromEntries(HYGIENE_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : shared('Terra Hygiene JS/TS fixer')])) as Record<LangAutofixName, LangCapability>,
 	},
 	c: {
 		checks: Object.fromEntries(
-			QUALITY_CAPABILITY_CHECKS.map(n => [
+			HYGIENE_CAPABILITY_CHECKS.map(n => [
 				n,
 				COMMON_SHARED_CHECKS.includes(n)
 					? shared()
@@ -233,14 +233,14 @@ export const LANG_CAPABILITIES: Record<'js-ts' | LangProfileId, { checks: Record
 						? native(NATIVE_CHECKS.c[n]!)
 						: notApplicable(NOT_APPLICABLE_CHECK_REASONS[n] ?? 'No C-native equivalent is supplied for this JavaScript and TypeScript source check.'),
 			]),
-		) as Record<QualityCheckName, LangCapability>,
+		) as Record<HygieneCheckName, LangCapability>,
 		autofixes: Object.fromEntries(
-			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.c[n] ? native(NATIVE_AUTOFIXES.c[n]!) : notApplicable(NO_NATIVE_FIX)]),
+			HYGIENE_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.c[n] ? native(NATIVE_AUTOFIXES.c[n]!) : notApplicable(NO_NATIVE_FIX)]),
 		) as Record<LangAutofixName, LangCapability>,
 	},
 	java: {
 		checks: Object.fromEntries(
-			QUALITY_CAPABILITY_CHECKS.map(n => [
+			HYGIENE_CAPABILITY_CHECKS.map(n => [
 				n,
 				COMMON_SHARED_CHECKS.includes(n)
 					? shared()
@@ -248,14 +248,14 @@ export const LANG_CAPABILITIES: Record<'js-ts' | LangProfileId, { checks: Record
 						? native(NATIVE_CHECKS.java[n]!)
 						: notApplicable(NOT_APPLICABLE_CHECK_REASONS[n] ?? 'No Java-native equivalent is supplied for this JavaScript and TypeScript source check.'),
 			]),
-		) as Record<QualityCheckName, LangCapability>,
+		) as Record<HygieneCheckName, LangCapability>,
 		autofixes: Object.fromEntries(
-			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.java[n] ? native(NATIVE_AUTOFIXES.java[n]!) : notApplicable(NO_NATIVE_FIX)]),
+			HYGIENE_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.java[n] ? native(NATIVE_AUTOFIXES.java[n]!) : notApplicable(NO_NATIVE_FIX)]),
 		) as Record<LangAutofixName, LangCapability>,
 	},
 	python: {
 		checks: Object.fromEntries(
-			QUALITY_CAPABILITY_CHECKS.map(n => [
+			HYGIENE_CAPABILITY_CHECKS.map(n => [
 				n,
 				COMMON_SHARED_CHECKS.includes(n)
 					? shared()
@@ -263,9 +263,9 @@ export const LANG_CAPABILITIES: Record<'js-ts' | LangProfileId, { checks: Record
 						? native(NATIVE_CHECKS.python[n]!)
 						: notApplicable(NOT_APPLICABLE_CHECK_REASONS[n] ?? 'No Python-native equivalent is supplied for this JavaScript and TypeScript source check.'),
 			]),
-		) as Record<QualityCheckName, LangCapability>,
+		) as Record<HygieneCheckName, LangCapability>,
 		autofixes: Object.fromEntries(
-			QUALITY_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.python[n] ? native(NATIVE_AUTOFIXES.python[n]!) : notApplicable(NO_NATIVE_FIX)]),
+			HYGIENE_CAPABILITY_AUTOFIXES.map(n => [n, n === 'documentedCmds' ? shared() : NATIVE_AUTOFIXES.python[n] ? native(NATIVE_AUTOFIXES.python[n]!) : notApplicable(NO_NATIVE_FIX)]),
 		) as Record<LangAutofixName, LangCapability>,
 	},
 };
@@ -275,7 +275,7 @@ DATA
 //////////////////////////////////////////////////*/
 
 /**
- * Installed profile identifiers accepted by `quality.json`.
+ * Installed profile identifiers accepted by `hygiene.json`.
  */
 export const LANG_PROFILE_IDS = ['c', 'java', 'python'] as const;
 
@@ -292,7 +292,7 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 				phase: 'Format',
 				command: 'clang-format',
 				args: ['--dry-run', '--Werror', '{files}'],
-				qualityChecks: ['format'],
+				hygieneChecks: ['format'],
 				autofix: { name: 'format', command: 'clang-format', args: ['-i', '{files}'] },
 				fileExtensions: ['.c', '.h'],
 				tool: {
@@ -304,10 +304,10 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 			},
 			{
 				name: 'c-static-analysis',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'clang',
 				args: ['--analyze', '-std=c11', '-Wall', '-Wextra', '-pedantic', '{files}'],
-				qualityChecks: ['type', 'dead-code', 'security'],
+				hygieneChecks: ['type', 'dead-code', 'security'],
 				fileExtensions: ['.c'],
 				tool: {
 					command: 'clang',
@@ -318,7 +318,7 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 			},
 			{
 				name: 'c-clang-tidy',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'clang-tidy',
 				args: [
 					'--checks=-*,bugprone-*,cert-*,clang-analyzer-*,misc-include-cleaner,performance-*,readability-*',
@@ -331,7 +331,7 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 					'-Wextra',
 					'-pedantic',
 				],
-				qualityChecks: ['import', 'name', 'performance-patterns', 'lint', 'security'],
+				hygieneChecks: ['import', 'name', 'performance-patterns', 'lint', 'security'],
 				fileExtensions: ['.c'],
 				tool: {
 					command: 'clang-tidy',
@@ -351,7 +351,7 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 				phase: 'Format',
 				command: 'google-java-format',
 				args: ['--dry-run', '--set-exit-if-changed', '{files}'],
-				qualityChecks: ['format'],
+				hygieneChecks: ['format'],
 				autofix: { name: 'format', command: 'google-java-format', args: ['--replace', '{files}'] },
 				tool: {
 					command: 'google-java-format',
@@ -362,10 +362,10 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 			},
 			{
 				name: 'java-checkstyle',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'checkstyle',
 				args: ['-c', CHECKSTYLE_CFG, '{files}'],
-				qualityChecks: ['document', 'import', 'name', 'lint'],
+				hygieneChecks: ['document', 'import', 'name', 'lint'],
 				tool: {
 					command: 'checkstyle',
 					versionArgs: ['--version'],
@@ -375,10 +375,10 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 			},
 			{
 				name: 'java-pmd',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'pmd',
 				args: ['check', '-d', '{files}', '-R', PMD_CFG, '-f', 'text'],
-				qualityChecks: ['import', 'name', 'performance-patterns', 'lint', 'dead-code', 'security'],
+				hygieneChecks: ['import', 'name', 'performance-patterns', 'lint', 'dead-code', 'security'],
 				tool: { command: 'pmd', versionArgs: ['--version'], minimumVersion: [7, 0, 0], install: 'Install PMD 7 or add the PMD Maven/Gradle plugin to the repository.' },
 			},
 			{
@@ -386,7 +386,7 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 				phase: 'Repository health',
 				command: 'spotbugs',
 				args: ['-textui', '-effort:max', '-low', '{classes}'],
-				qualityChecks: ['type', 'security'],
+				hygieneChecks: ['type', 'security'],
 				requiresCompiledClasses: true,
 				tool: { command: 'spotbugs', versionArgs: ['-version'], minimumVersion: [4, 8, 0], install: 'Install SpotBugs or configure the repository SpotBugs Maven/Gradle command.' },
 			},
@@ -401,16 +401,16 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 				phase: 'Format',
 				command: 'ruff',
 				args: ['format', '--check', '{files}'],
-				qualityChecks: ['format'],
+				hygieneChecks: ['format'],
 				autofix: { name: 'format', command: 'ruff', args: ['format', '{files}'] },
 				tool: { command: 'ruff', versionArgs: ['--version'], minimumVersion: [0, 1, 0], install: 'Add Ruff to the project with `uv add --dev ruff` or install it with `python -m pip install ruff`.' },
 			},
 			{
 				name: 'python-lint',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'ruff',
 				args: ['check', '--select=E,F,I,N,UP,B,PERF,S', '{files}'],
-				qualityChecks: ['import', 'name', 'performance-patterns', 'lint', 'security'],
+				hygieneChecks: ['import', 'name', 'performance-patterns', 'lint', 'security'],
 				autofix: { name: 'lint', command: 'ruff', args: ['check', '--fix', '--select=E,F,I,N,UP,B,PERF,S', '{files}'] },
 				tool: { command: 'ruff', versionArgs: ['--version'], minimumVersion: [0, 1, 0], install: 'Add Ruff to the project with `uv add --dev ruff` or install it with `python -m pip install ruff`.' },
 			},
@@ -419,15 +419,15 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 				phase: 'Framework / type checks',
 				command: 'mypy',
 				args: ['{files}'],
-				qualityChecks: ['type'],
+				hygieneChecks: ['type'],
 				tool: { command: 'mypy', versionArgs: ['--version'], minimumVersion: [1, 0, 0], install: 'Add mypy to the project with `uv add --dev mypy` or install it with `python -m pip install mypy`.' },
 			},
 			{
 				name: 'python-bandit',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'bandit',
 				args: ['-q', '{files}'],
-				qualityChecks: ['security'],
+				hygieneChecks: ['security'],
 				tool: {
 					command: 'bandit',
 					versionArgs: ['--version'],
@@ -437,10 +437,10 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 			},
 			{
 				name: 'python-vulture',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'vulture',
 				args: ['--min-confidence=80', '{files}'],
-				qualityChecks: ['dead-code'],
+				hygieneChecks: ['dead-code'],
 				tool: {
 					command: 'vulture',
 					versionArgs: ['--version'],
@@ -450,10 +450,10 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 			},
 			{
 				name: 'python-docstring-coverage',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'interrogate',
 				args: ['--style=google', '--fail-under=100', '{files}'],
-				qualityChecks: ['document'],
+				hygieneChecks: ['document'],
 				fileExtensions: ['.py', '.pyi'],
 				tool: {
 					command: 'interrogate',
@@ -464,10 +464,10 @@ export const LANG_PROFILES: readonly { id: LangProfileId; sourceExtensions: stri
 			},
 			{
 				name: 'python-docstring-signatures',
-				phase: 'Static quality',
+				phase: 'Static hygiene',
 				command: 'pydoclint',
 				args: ['--style=google', '--skip-checking-short-docstrings=False', '{files}'],
-				qualityChecks: ['document'],
+				hygieneChecks: ['document'],
 				fileExtensions: ['.py', '.pyi'],
 				tool: {
 					command: 'pydoclint',
@@ -502,7 +502,7 @@ export function isLangProfileId(id: string): id is LangProfileId {
  *
  * @return Native commands that have source files, plus explicit skip reasons.
  */
-export function resLangProfiles(cfg: QualityCfg): LangProfileResolution {
+export function resLangProfiles(cfg: HygieneCfg): LangProfileResolution {
 	const result: LangProfileResolution = { checks: [], skipped: [], failed: [] };
 	for (const profileId of cfg.languageProfiles ?? []) {
 		const profile = LANG_PROFILES.find(c => c.id === profileId);
@@ -517,7 +517,7 @@ export function resLangProfiles(cfg: QualityCfg): LangProfileResolution {
 			continue;
 		}
 		for (const check of profile.checks) {
-			if (check.qualityChecks.includes('document') && !profileQualityCheckEnabled(cfg, 'document')) continue;
+			if (check.hygieneChecks.includes('document') && !profileHygieneCheckEnabled(cfg, 'document')) continue;
 			if (check.requiredFile && !existsSync(resolve(cfg.root, check.requiredFile))) {
 				result.failed.push({ name: check.name, profileId, reason: `required configuration ${check.requiredFile} is absent` });
 				continue;
@@ -531,14 +531,14 @@ export function resLangProfiles(cfg: QualityCfg): LangProfileResolution {
 		}
 	}
 	// A configured source extension opts into that language's documentation checks; languageProfiles selects the full suite.
-	if (profileQualityCheckEnabled(cfg, 'document')) {
+	if (profileHygieneCheckEnabled(cfg, 'document')) {
 		for (const profile of LANG_PROFILES) {
 			if (cfg.languageProfiles?.includes(profile.id)) continue;
 			const exts = profile.sourceExtensions.filter(e => cfg.extensions.includes(e));
 			if (!exts.length) continue;
 			const files = srcFiles({ ...cfg, extensions: exts, skippedDirectories: [...(cfg.skippedDirectories ?? []), 'generated', 'vendor', 'target', 'out'] });
 			if (!files.length) continue;
-			for (const check of profile.checks.filter(c => c.qualityChecks.includes('document'))) {
+			for (const check of profile.checks.filter(c => c.hygieneChecks.includes('document'))) {
 				if (check.requiredFile && !existsSync(resolve(cfg.root, check.requiredFile))) {
 					result.failed.push({ name: check.name, profileId: profile.id, reason: `required configuration ${check.requiredFile} is absent` });
 					continue;
@@ -559,12 +559,12 @@ export function resLangProfiles(cfg: QualityCfg): LangProfileResolution {
 /**
  * Applies the runner's opt-in defaults without importing its runtime module.
  *
- * @param cfg Normalized project quality configuration.
+ * @param cfg Normalized project hygiene configuration.
  * @param check Quality check whose enablement should be evaluated.
  *
  * @return Whether the profile check should run under the configured toggle.
  */
-function profileQualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): boolean {
+function profileHygieneCheckEnabled(cfg: HygieneCfg, check: HygieneCheckName): boolean {
 	if (check === 'accessibility' || check === 'display-name' || check === 'documented-cmds') return cfg.enabledChecks?.[check] === true;
 	return cfg.enabledChecks?.[check] !== false;
 }

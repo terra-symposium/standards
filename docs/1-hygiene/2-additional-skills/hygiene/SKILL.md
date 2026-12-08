@@ -4,7 +4,7 @@ title: Hygiene
 description: Review repository health, security, UI, source, browser, and workflow with Hygiene.
 metadata:
   related-files:
-    - config/quality.json
+    - config/hygiene.json
     - packages/hygiene/package.json
     - packages/hygiene/src/lib/runner.ts
     - packages/hygiene/tests/README.md
@@ -71,9 +71,9 @@ For a review spanning independent domains, assign disjoint paths and give each r
 
 ## Included scripts
 
-Use `scripts/create-quality-chats.mjs` to discover repositories and submit one Cloud task per repository. Pass `--dry-run` to inspect the batch first; `--root`, `--env`, `--skip`, and `--concurrency` scope or tune it.
+Use `scripts/create-hygiene-chats.mjs` to discover repositories and submit one Cloud task per repository. Pass `--dry-run` to inspect the batch first; `--root`, `--env`, `--skip`, and `--concurrency` scope or tune it.
 
-Use `scripts/provision-quality-chats.mjs` to prepare repository-scoped Hygiene tasks. It does not commit or push by default. `--commit` opts into local commits; `--push` also publishes those commits. Use `--dry-run` to review the prompts and `--exclude-repo` to omit a repository.
+Use `scripts/provision-hygiene-chats.mjs` to prepare repository-scoped Hygiene tasks. It does not commit or push by default. `--commit` opts into local commits; `--push` also publishes those commits. Use `--dry-run` to review the prompts and `--exclude-repo` to omit a repository.
 
 ## Repository health and source review
 
@@ -194,7 +194,7 @@ An authorized remediation ends only after the same checks pass with no actionabl
 | Report area             | Evidence                                   |
 | ----------------------- | ------------------------------------------ |
 | Build and setup         | Commands, scope, exit status, and warnings |
-| Quality and types       | Findings, changes, and final check result  |
+| Hygiene and types       | Findings, changes, and final check result  |
 | Security and deployment | Provider evidence and unresolved gaps      |
 
 Do not call an environment deployment-ready while required evidence is missing.
@@ -205,7 +205,7 @@ Use comments to preserve intent, contracts, boundaries, and trade-offs that name
 
 ### Review sequence
 
-1. Read repository instructions, quality config, and neighboring files.
+1. Read repository instructions, hygiene config, and neighboring files.
 2. Map imports, types, helpers, APIs, side effects, tests, and repetition.
 3. Reorganize without changing behavior or dependency order.
 4. Review comments against implementation and callers.
@@ -281,7 +281,7 @@ Treat `types.ts` and `types.tsx` as designed registries, not append-only invento
 
 ### Comments and TSDoc
 
-Quality tools may find missing documentation, but a person must write it after reading the implementation and callers.
+Hygiene tools may find missing documentation, but a person must write it after reading the implementation and callers.
 
 - **Cover the required API**
   - Document public functions, components, types, interfaces, enums, non-obvious helpers, and test structures as the repository's lint rules require.
@@ -357,7 +357,7 @@ After each Hygiene run, review every distinct finding class from the baseline an
 - A safe deterministic transformation and its unsafe boundary.
 - What still requires contextual judgment.
 
-When package work is authorized and the transformation is repeatable, implement an idempotent fixer in its owning Quality workflow before hand-editing consumers.
+When package work is authorized and the transformation is repeatable, implement an idempotent fixer in its owning Hygiene workflow before hand-editing consumers.
 
 Add focused positive and unsafe-boundary tests, run the fixer twice, and inspect each edit. Preserve literals, generated content, public contracts, and behavior. Keep comments and prose agent-authored.
 
@@ -505,7 +505,7 @@ Use these checks when Hygiene cannot find its configuration, select files, or ru
 To inspect configured checks without applying source fixes, use the repository's local CLI and point it at the actual config:
 
 ```sh
-pnpm exec hygiene quality --config config/quality.json --warn
+pnpm exec hygiene hygiene --config config/hygiene.json --warn
 ```
 
 See the [configuration reference](/1-hygiene/0-getting-started/get-started/) for every scope, tool, and policy field.
@@ -672,7 +672,7 @@ Use this guide for measured audits of commands, builds, reports, and repository 
 
 If a command mutates source, inspect its fixes and Git status first. Prefer read-only/warn mode or a disposable worktree for measurement.
 
-### Quality and source-analysis pipelines
+### Hygiene and source-analysis pipelines
 
 Find repeated whole-repository passes. Reuse shared inventories and parse results within one run. Combine safe edits to one file into a single read/parse/write cycle. Preserve ordering when earlier fixes affect later detection.
 

@@ -10,7 +10,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildGitHubReport, runQualityCli } from '../../dist/index.js';
+import { buildGitHubReport, runHygieneCli } from '../../dist/index.js';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -189,7 +189,7 @@ process.stdout.write('[]');
 		process.env.GH_TOKEN = 'fixture-token';
 		// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
 		const cfg = { root, sourceRoots: ['src'], extensions: ['.ts'], github: { repositories: [repo] } };
-		runQualityCli(cfg, ['github', '--repository', repo, '--report-json', 'github-report.json']);
+		runHygieneCli(cfg, ['github', '--repository', repo, '--report-json', 'github-report.json']);
 		const report = JSON.parse(readFileSync(join(root, 'github-report.json'), 'utf8'));
 		assert.equal(report.checks.find(c => c.name === 'github').status, 'findings');
 		assert.equal(report.github.repositories[0].repository, repo);

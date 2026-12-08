@@ -54,7 +54,7 @@ Describe all contributing commits' observable outcomes in `Features`; describe i
 3. Establish capability milestones and a machine-readable source-to-replacement map with SemVer decisions.
 4. Rebuild chronologically, grouping only coherent contiguous work. Apply later source activity under the same rules.
 5. Verify tree parity, complete mapping, authorship, unique increasing versions, no merges, object integrity, whitespace, and requested application checks.
-6. Keep blocked runtime/quality checks separate from history proof.
+6. Keep blocked runtime/hygiene checks separate from history proof.
 
 ## Evidence and safety
 

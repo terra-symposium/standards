@@ -14,7 +14,7 @@ import { srcFiles } from '@terra-symposium/hygiene/core';
 import { basename, dirname, resolve } from 'node:path';
 
 // TYPES
-import type { QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -177,7 +177,7 @@ function reactRootRenders(src: ts.SourceFile): RenderSite[] {
  *
  * @return Parsed source files with root render sites.
  */
-function srcInfos(cfg: QualityCfg): { file: string; text: string; source: ts.SourceFile; boundaries: Set<string>; renderSites: RenderSite[] }[] {
+function srcInfos(cfg: HygieneCfg): { file: string; text: string; source: ts.SourceFile; boundaries: Set<string>; renderSites: RenderSite[] }[] {
 	return srcFiles(cfg)
 		.filter(f => SRC_EXTS.has(f.slice(f.lastIndexOf('.')).toLowerCase()))
 		.map(f => {
@@ -195,7 +195,7 @@ function srcInfos(cfg: QualityCfg): { file: string; text: string; source: ts.Sou
  *
  * @return Actionable findings for unguarded client-rendered app roots.
  */
-export function errBoundaryFindings(cfg: QualityCfg): ErrBoundaryFinding[] {
+export function errBoundaryFindings(cfg: HygieneCfg): ErrBoundaryFinding[] {
 	const findings: ErrBoundaryFinding[] = [];
 	for (const info of srcInfos(cfg)) {
 		for (const site of info.renderSites) {
@@ -234,7 +234,7 @@ export function errBoundaryFindings(cfg: QualityCfg): ErrBoundaryFinding[] {
  *
  * @return Number of source files updated.
  */
-export function fixErrBoundaries(cfg: QualityCfg): number {
+export function fixErrBoundaries(cfg: HygieneCfg): number {
 	let fixedFiles = fixAstroBoundaryIntegrations(cfg.root);
 	for (const info of srcInfos(cfg)) {
 		const unguarded = info.renderSites.filter(s => !isBoundaryExpr(s.expression, info.boundaries));

@@ -3,7 +3,7 @@ title: Packages
 description: Map focused Hygiene capabilities to their commands and owner guides.
 ---
 
-The Hygiene package is the shared runner and distribution for these capabilities. It loads one `quality.json`, applies the common source scope, and runs the configured checks. Capabilities are sections of that package, not separate npm packages.
+The Hygiene package is the shared runner and distribution for these capabilities. It loads one `hygiene.json`, applies the common source scope, and runs the configured checks. Capabilities are sections of that package, not separate npm packages.
 
 | Capability                                            | Responsibility                                                              | Focused command                     |
 | ----------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------- |
@@ -17,17 +17,17 @@ The Hygiene package is the shared runner and distribution for these capabilities
 | [Refactoring](/1-hygiene/1-packages/refactoring/)     | Object forwarding, single-use declarations, and private dead code.          | `pnpm exec refactoring`             |
 | [Reports](/1-hygiene/1-packages/reports/)             | GitHub and history reports plus test-runner reporters.                      | `pnpm exec hygiene-reports`         |
 | [Security](/1-hygiene/1-packages/security/)           | Configured source-security findings.                                        | `pnpm exec security`                |
-| [UI](/1-hygiene/1-packages/ui/)                       | Accessibility, display names, error-boundary setup, and UI recommendations. | `pnpm exec ui-quality`              |
+| [UI](/1-hygiene/1-packages/ui/)                       | Accessibility, display names, error-boundary setup, and UI recommendations. | `pnpm exec ui-hygiene`              |
 
 ## Run one capability or the full workflow
 
-A focused command uses the same `quality.json` and source scope as the aggregate runner. Use it to troubleshoot or run one family. CI should normally use `pnpm exec hygiene quality --all --warn` so the complete configured scope is checked without autofixes. Run builds and functional tests as their own CI steps.
+A focused command uses the same `hygiene.json` and source scope as the aggregate runner. Use it to troubleshoot or run one family. CI should normally use `pnpm exec hygiene hygiene --all --warn` so the complete configured scope is checked without autofixes. Run builds and functional tests as their own CI steps.
 
 | Mode          | Example                                  | Effect                                                                            |
 | ------------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
 | Local focused | `pnpm exec imports`                      | Checks the current changed and untracked source; safe fixes follow configuration. |
 | CI focused    | `pnpm exec imports --all --warn`         | Checks the configured source scope without writes.                                |
-| CI aggregate  | `pnpm exec hygiene quality --all --warn` | Runs every enabled capability in the configured phase order without autofixes.    |
+| CI aggregate  | `pnpm exec hygiene hygiene --all --warn` | Runs every enabled capability in the configured phase order without autofixes.    |
 
 For package scripts, publishing, migration, and consumer updates, use the [Package reference](/1-hygiene/1-packages/package/).
 

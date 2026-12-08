@@ -1,5 +1,5 @@
 ---
-'@terra-symposium/quality': minor
+'@terra-symposium/hygiene': minor
 ---
 
 Audit C function documentation from Clang's AST, including declaration parameters, return contracts, and configurable author ownership.
