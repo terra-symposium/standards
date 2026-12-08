@@ -29,7 +29,7 @@ pnpm add -D @terra-symposium/hygiene
 }
 ```
 
-Enable external checks after installing and configuring their native tools in the consuming repository. Run Quality, then review any edits:
+Enable external checks after installing and configuring their native tools in the consuming repository. Run hygiene, then review any edits:
 
 ```sh
 pnpm exec hygiene
