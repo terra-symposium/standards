@@ -14,7 +14,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import test from 'node:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadQualityCfg } from '@terra-symposium/hygiene/core';
+import { loadHygieneCfg } from '@terra-symposium/hygiene/core';
 import { spawnSync } from 'node:child_process';
 
 /*//////////////////////////////////////////////////
@@ -41,9 +41,9 @@ const available = true;
 export const status = [label, retryCount, available];
 `,
 		);
-		const cfgPath = join(root, 'quality.json');
+		const cfgPath = join(root, 'hygiene.json');
 		writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
-		const cfg = loadQualityCfg(cfgPath);
+		const cfg = loadHygieneCfg(cfgPath);
 		assert.equal(api.singleUseFindings(cfg).filter(f => f.autofixable).length, 3);
 		assert.equal(api.fixSingleUseDecs(cfg), 1);
 		const updated = readFileSync(srcPath, 'utf8');
@@ -85,9 +85,9 @@ function runOptional() {
 console.log(JSON.stringify({ object: runObject(), array: runArray(), delayed: runDelayed(), optional: runOptional(), events }));
 `,
 		);
-		const cfgPath = join(root, 'quality.json');
+		const cfgPath = join(root, 'hygiene.json');
 		writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.js'] }));
-		const cfg = loadQualityCfg(cfgPath);
+		const cfg = loadHygieneCfg(cfgPath);
 		const findings = api.singleUseFindings(cfg);
 		assert.equal(findings.find(f => f.name === 'options')?.autofixable, true);
 		assert.equal(findings.find(f => f.name === 'labels')?.autofixable, true);

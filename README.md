@@ -5,7 +5,7 @@
 Standards gives project teams shared tools and guidance for reliable development.
 
 - **Features:**
-  - Check and safely fix repository source with Quality.
+  - Check and safely fix repository source with Hygiene.
   - Add React and Astro error boundaries.
   - Collect browser test evidence and reporting artifacts.
   - Run ordered test plans with file ownership checks.
@@ -52,11 +52,11 @@ Hygiene runs on changed and untracked files by default. Use `--all` for the conf
 
 ```sh
 pnpm exec hygiene
-pnpm exec hygiene quality --all
-pnpm exec hygiene quality --all --warn
+pnpm exec hygiene hygiene --all
+pnpm exec hygiene hygiene --all --warn
 ```
 
-Consumers own their `quality.json`, native tool settings, application policy, credentials, and test services. Keep secrets in the consuming environment. See the [Hygiene setup guide](docs/1-hygiene/0-getting-started/get-started.md) and the [package migration guide](docs/1-hygiene/2-additional-skills/package/references/migration.md).
+Consumers own their `hygiene.json`, native tool settings, application policy, credentials, and test services. Keep secrets in the consuming environment. See the [Hygiene setup guide](docs/1-hygiene/0-getting-started/get-started.md) and the [package migration guide](docs/1-hygiene/2-additional-skills/package/references/migration.md).
 
 ### Checks
 
@@ -117,7 +117,7 @@ Review the package as a consumer: confirm its exports resolve to shipped declara
 
 Fetch current remote state, rebase the pull-request branch onto its target, run relevant validation and history checks, then push a rewritten branch with `--force-with-lease` when required. Merge into `development` with Rebase and merge; use Squash and merge only for one indivisible change. Promote `development` to `main` through a separate reviewed pull request; do not merge `main` back into `development`.
 
-Open pull requests against `development` and review the results of [`quality.yml`](https://github.com/Terra-Symposium/standards/blob/development/.github/workflows/quality.yml) before merging. Keep unrelated changes out of the pull request. Before discarding changes or rewriting history, inspect the working tree and preserve wanted work.
+Open pull requests against `development` and review the results of [`hygiene.yml`](https://github.com/Terra-Symposium/standards/blob/development/.github/workflows/hygiene.yml) before merging. Keep unrelated changes out of the pull request. Before discarding changes or rewriting history, inspect the working tree and preserve wanted work.
 
 ## Repo
 

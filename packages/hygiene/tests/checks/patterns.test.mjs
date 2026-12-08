@@ -12,7 +12,7 @@ IMPORTS
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
-import { createQualityCfg, fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '../../dist/index.js';
+import { createHygieneCfg, fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
 import { pathToFileURL } from 'node:url';
 import { dirname, relative, resolve } from 'node:path';
@@ -29,7 +29,7 @@ test('repeated-class detection normalizes whitespace and ignores dynamic and one
 	fixtureFile(root, 'src/dynamic.tsx', `<div className={classes} /><div className="rounded {conditional}" />\n`);
 	fixtureFile(root, 'src/tests/fixture.tsx', `<div className="rounded border bg-card" />\n`);
 	fixtureFile(root, 'src/generated/fixture.tsx', `<div className="rounded border bg-card" />\n`);
-	assert.deepEqual(repeatedClassFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], repeatedClasses: { minimumCount: 4 } })), [
+	assert.deepEqual(repeatedClassFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], repeatedClasses: { minimumCount: 4 } })), [
 		{ value: 'rounded border bg-card', count: 6, locations: ['src/generated/fixture.tsx:1', 'src/one.tsx:1', 'src/one.tsx:2', 'src/tests/fixture.tsx:1', 'src/two.tsx:1', 'src/two.tsx:2'] },
 	]);
 });
@@ -39,7 +39,7 @@ test('repeated-class analysis and fixing ignore markup inside JavaScript strings
 	const genSrc = `export const courseHtml = ${JSON.stringify('<div class="rounded border bg-card"></div> <div class="rounded border bg-card"></div> <div class="rounded border bg-card"></div>')};\n`;
 	fixtureFile(root, 'src/course-data.js', genSrc);
 	fixtureFile(root, 'src/view.tsx', '<><div className="rounded border bg-card" /><div className="rounded border bg-card" /><div class="rounded border bg-card" /></>;\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.js', '.tsx'], repeatedClasses: {} });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.js', '.tsx'], repeatedClasses: {} });
 	assert.deepEqual(repeatedClassFindings(cfg), [{ value: 'rounded border bg-card', count: 3, locations: ['src/view.tsx:1', 'src/view.tsx:1', 'src/view.tsx:1'] }]);
 	assert.deepEqual(fixRepeatedClasses(cfg), { fixed: 3, skipped: 0 });
 	assert.equal(fixtureText(root, 'src/course-data.js'), genSrc);
@@ -55,9 +55,9 @@ test('performance patterns are opt-in and report linear lookups nested in collec
 		`type Item = { id: number; name: string; group: number; active: boolean };\ntype CourseRecord = { id: number; group: number };\nconst items: Item[] = [];\nconst records: CourseRecord[] = [];\nconst labels: string[] = [];\nconst result = items.map((item) => records.find((record) => record.id === item.id));\nconst filtered = items.map((item) => records.filter((record) => record.group === item.group));\nconst stringMatch = items.map((item) => item.name.includes(item.id.toString()));\nconst arrayMatch = items.map((item) => labels.includes(item.name));\nconst direct = items.find((item) => item.active);\nconst computed = items.map((item) => createRecords().find((record) => record.id === item.id));\n`,
 	);
 	const base = { root, sourceRoots: ['src'], extensions: ['.ts'] };
-	assert.deepEqual(performancePatternFindings(createQualityCfg(base)), []);
+	assert.deepEqual(performancePatternFindings(createHygieneCfg(base)), []);
 	assert.deepEqual(
-		performancePatternFindings(createQualityCfg({ ...base, performancePatterns: {} })).map(({ method: m, receiver: r, line: l }) => ({ method: m, receiver: r, line: l })),
+		performancePatternFindings(createHygieneCfg({ ...base, performancePatterns: {} })).map(({ method: m, receiver: r, line: l }) => ({ method: m, receiver: r, line: l })),
 		[
 			{ method: 'find', receiver: 'records', line: 6 },
 			{ method: 'filter', receiver: 'records', line: 7 },
@@ -72,7 +72,7 @@ test('UI pattern detection applies configured extensions to all matching files',
 	fixtureFile(root, 'src/ignored.tsx', '<button className="legacy">Ignore</button>\n');
 	fixtureFile(root, 'src/notes.html', '<button class="legacy">HTML</button>\n');
 	fixtureFile(root, 'src/no-match.tsx', '<Button>Shared primitive</Button>\n');
-	const findings = uiPatternFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx', '.html'], uiPatterns: { forbidden: ['<button\\b'], extensions: ['.tsx', '.html'] } }));
+	const findings = uiPatternFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx', '.html'], uiPatterns: { forbidden: ['<button\\b'], extensions: ['.tsx', '.html'] } }));
 	assert.equal(findings.length, 3);
 	assert.deepEqual(
 		findings.map(f => f.file),
@@ -89,11 +89,11 @@ test('regex deduplication inventories literals and RegExp constructors across co
 	fixtureFile(root, 'src/three.ts', `const first = /alpha/;\nvoid first;\n`);
 	fixtureFile(root, 'src/ignored.ts', `const first = /alpha/;\nvoid first;\n`);
 	fixtureFile(root, 'src/tests/test.ts', `const first = /alpha/;\nvoid first;\n`);
-	assert.deepEqual(regexFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { minimumCount: 2 } })), [
+	assert.deepEqual(regexFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { minimumCount: 2 } })), [
 		{ source: 'alpha', count: 5, locations: ['src/ignored.ts:1', 'src/one.ts:1', 'src/tests/test.ts:1', 'src/three.ts:1', 'src/two.ts:1'] },
 		{ source: "'constructor'", count: 2, locations: ['src/one.ts:2', 'src/two.ts:2'] },
 	]);
-	assert.deepEqual(regexFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { minimumCount: 5 } })), [
+	assert.deepEqual(regexFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { minimumCount: 5 } })), [
 		{ source: 'alpha', count: 5, locations: ['src/ignored.ts:1', 'src/one.ts:1', 'src/tests/test.ts:1', 'src/three.ts:1', 'src/two.ts:1'] },
 	]);
 });
@@ -102,7 +102,7 @@ test('shared regex checks can exclude test directories where repeated literals a
 	const root = fixtureRoot('hygiene-regex-skipped-directories-');
 	fixtureFile(root, 'src/use.ts', 'export const sourcePattern = /record/g;\n');
 	fixtureFile(root, 'tests/use.test.ts', 'const one = /record/g;\nconst two = /record/g;\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src', 'tests'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs', skippedDirectories: ['tests'] } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src', 'tests'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs', skippedDirectories: ['tests'] } });
 	assert.deepEqual(regexFindings(cfg), []);
 	assert.equal(fixRegexDedup(cfg).fixed, 0);
 	assert.match(fixtureText(root, 'tests/use.test.ts'), /const one = \/record\/g;/);
@@ -116,7 +116,7 @@ test('regex dedup ignores inline test expressions while keeping named test regex
 		'tests/use.test.ts',
 		`import assert from 'node:assert/strict';\nassert.match('record', /record/);\nassert.match('record', /record/);\nconst reusablePattern = /shared/g;\nvoid reusablePattern;\n`,
 	);
-	assert.deepEqual(regexFindings(createQualityCfg({ root, sourceRoots: ['src', 'tests'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } })), [
+	assert.deepEqual(regexFindings(createHygieneCfg({ root, sourceRoots: ['src', 'tests'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } })), [
 		{ source: 'shared/g', count: 2, locations: ['src/use.ts:1', 'tests/use.test.ts:4'] },
 	]);
 });
@@ -129,12 +129,12 @@ test('repeated-class fixer creates deterministic file-local CLASSES constants an
 		`/*//////////////////////////////////////////////////\nCONFIG\n//////////////////////////////////////////////////*/\nexport const view = <><div className="rounded border bg-card" /><div class="rounded   border bg-card" /><div className="rounded border bg-card" /></>;\n`,
 	);
 	fixtureFile(root, 'src/notes.html', `<div class="rounded border bg-card"></div>\n<div class="rounded border bg-card"></div>\n<div class="rounded border bg-card"></div>\n`);
-	assert.deepEqual(fixRepeatedClasses(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx', '.html'], repeatedClasses: {} })), { fixed: 3, skipped: 0 });
+	assert.deepEqual(fixRepeatedClasses(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx', '.html'], repeatedClasses: {} })), { fixed: 3, skipped: 0 });
 	const src = fixtureText(root, 'src/view.tsx');
 	assert.doesNotMatch(src, /\/\*\/{10,}\r?\n[ \t]*(?:CLASSES|REGEX)[ \t]*\r?\n/u);
 	assert.match(src, /const ROUNDED_BORDER_BG_CARD_CLASS = 'rounded border bg-card';/);
 	assert.equal((src.match(/ROUNDED_BORDER_BG_CARD_CLASS/g) ?? []).length, 4);
-	assert.deepEqual(repeatedClassFindings(createQualityCfg({ root, sourceRoots: ['src/view.tsx'], extensions: ['.tsx'], repeatedClasses: {} })), []);
+	assert.deepEqual(repeatedClassFindings(createHygieneCfg({ root, sourceRoots: ['src/view.tsx'], extensions: ['.tsx'], repeatedClasses: {} })), []);
 	assert.match(fixtureText(root, 'src/notes.html'), /class="rounded border bg-card"/);
 });
 
@@ -146,7 +146,7 @@ test('regex fixer deduplicates stateless literals and preserves fresh stateful i
 		`/*//////////////////////////////////////////////////\nCONFIG\n//////////////////////////////////////////////////*/\nconst first = /alpha/;\nconst second = /alpha/;\nconst stateful = /beta/g;\nconst statefulAgain = /beta/g;\nvoid [first, second, stateful, statefulAgain];\n`,
 	);
 	fixtureFile(root, 'src/other.ts', 'const other = /alpha/;\nvoid other;\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: {} });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: {} });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 4, skipped: 0 });
 	const src = fixtureText(root, 'src/view.ts');
 	assert.doesNotMatch(src, /\/\*\/{10,}\r?\n[ \t]*(?:CLASSES|REGEX)[ \t]*\r?\n/u);
@@ -161,7 +161,7 @@ test('regex fixer inserts declarations after a real CONFIG section, not one insi
 	const root = fixtureRoot('hygiene-regex-template-config-');
 	const cfgText = `/*//////////////////////////////////////////////////\nCONFIG\n//////////////////////////////////////////////////*/`;
 	fixtureFile(root, 'src/view.ts', `const generated = \`${cfgText}\`;\n${cfgText}\nconst first = /alpha/;\nconst second = /alpha/;\nvoid [generated, first, second];\n`);
-	assert.deepEqual(fixRegexDedup(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: {} })), { fixed: 2, skipped: 0 });
+	assert.deepEqual(fixRegexDedup(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: {} })), { fixed: 2, skipped: 0 });
 	const src = fixtureText(root, 'src/view.ts');
 	const genSection = src.indexOf('const generated');
 	const cfgSection = src.indexOf(cfgText, genSection + 1);
@@ -176,7 +176,7 @@ test('regex fixer keeps authored comments and does not generate a section label'
 	const root = fixtureRoot('hygiene-regex-comments-');
 
 	fixtureFile(root, 'src/view.ts', `// Keep this authored note.\nconst first = /alpha/;\nconst second = /alpha/;\nvoid [first, second];\n`);
-	assert.deepEqual(fixRegexDedup(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: {} })), { fixed: 2, skipped: 0 });
+	assert.deepEqual(fixRegexDedup(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: {} })), { fixed: 2, skipped: 0 });
 	const updated = fixtureText(root, 'src/view.ts');
 	assert.match(updated, /\/\/ Keep this authored note\./u);
 	assert.doesNotMatch(updated, /\/\*\/{10,}\r?\n[ \t]*REGEX[ \t]*\r?\n/u);
@@ -193,7 +193,7 @@ test('shared regex registry rewrites TypeScript and MJS literals and constructor
 		`// eslint-disable-next-line @typescript-eslint/no-explicit-any\nconst HygieneRegex = 'local collision';\nexport const alpha = /alpha/g;\nexport const constructorPattern = new RegExp('constructor', 'gy');\nvoid HygieneRegex;\n`,
 	);
 	fixtureFile(root, 'scripts/use.mjs', `export const alpha = /alpha/g;\nexport const constructorPattern = new RegExp('constructor', 'gy');\n`);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src', 'scripts'], extensions: ['.ts', '.mjs'], regexDedup: { extensions: ['.ts', '.mjs'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src', 'scripts'], extensions: ['.ts', '.mjs'], regexDedup: { extensions: ['.ts', '.mjs'], sharedModule: 'shared/regex.mjs' } });
 	assert.equal(regexFindings(cfg).length, 2);
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 4, skipped: 0 });
 	assert.deepEqual(regexFindings(cfg), []);
@@ -262,7 +262,7 @@ test('shared regex pruning preserves exports referenced through a configured nam
 	);
 	fixtureFile(root, 'src/one.ts', 'export const first = /alpha/g;\n');
 	fixtureFile(root, 'src/two.ts', 'export const second = /alpha/g;\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.mjs'], aliases: { '@/': 'src/' }, regexDedup: { extensions: ['.ts', '.mjs'], sharedModule: 'src/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.mjs'], aliases: { '@/': 'src/' }, regexDedup: { extensions: ['.ts', '.mjs'], sharedModule: 'src/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	const registry = fixtureText(root, 'src/regex.mjs');
 	const decs = fixtureText(root, 'src/regex.d.mts');
@@ -289,7 +289,7 @@ test('shared regex regeneration preserves authored registry TSDoc and carries it
 		'shared/regex.d.mts',
 		`// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n${'/**\n * Older declaration description that no longer matches the registry.\n *\n * @returns A stale matcher description.\n */'}\nexport declare const REGEX_COURSE_G_REGEX: () => RegExp;\n`,
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	const registry = fixtureText(root, 'shared/regex.mjs');
 	const decs = fixtureText(root, 'shared/regex.d.mts');
@@ -310,7 +310,7 @@ test('shared regex generation carries authored use-site TSDoc without generating
 	fixtureFile(root, 'package.json', '{"type":"module"}\n');
 	fixtureFile(root, 'src/one.ts', `${'/**\n * Matches course identifiers at an ASCII word boundary.\n */'}\nexport const first = /course\\b/g;\n`);
 	fixtureFile(root, 'src/two.ts', 'export const second = /course\\b/g;\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	const registry = fixtureText(root, 'shared/regex.mjs');
 	const decs = fixtureText(root, 'shared/regex.d.mts');
@@ -342,7 +342,7 @@ test('shared regex regeneration removes obsolete local factories and templated r
 		`// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n/**\n * Matches a course identifier at a word boundary.\n *\n * @return ${oldReturn}\n */\nexport declare const REGEX_COURSE_G_REGEX: () => RegExp;\n`,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 4, skipped: 0 });
 	const registry = fixtureText(root, 'shared/regex.mjs');
 	const decs = fixtureText(root, 'shared/regex.d.mts');
@@ -371,7 +371,7 @@ test('shared regex regeneration cleans stale registry entries when no duplicate 
 		`// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n/**\n *\n */\n/**\n * Matches the retained source token.\n *\n * @return ${oldReturn}\n */\nexport declare const REGEX_KEEP_REGEX: () => RegExp;\n`,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 0 });
 	const registry = fixtureText(root, 'shared/regex.mjs');
 	assert.match(registry, /REGEX_KEEP_REGEX/u);
@@ -392,7 +392,7 @@ test('shared regex regeneration preserves a leading source header before the gen
 	fixtureFile(root, 'shared/regex.mjs', '/**\n * shared/regex.mjs\n */\n\n// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n');
 	fixtureFile(root, 'shared/regex.d.mts', '/**\n * shared/regex.d.mts\n */\n\n// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	assert.match(fixtureText(root, 'shared/regex.mjs'), /^\/\*\*[\s\S]*?\*\/\n\n\/\/ Generated by/u);
 	assert.match(fixtureText(root, 'shared/regex.d.mts'), /^\/\*\*[\s\S]*?\*\/\n\n\/\/ Generated by/u);
@@ -409,7 +409,7 @@ test('changed-file regex fixing retains exports referenced by unchanged source',
 	fixtureFile(root, 'shared/regex.mjs', '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n// @hygiene-regex-key "keep"\nexport const REGEX_KEEP_REGEX = () => /keep/;\n');
 	fixtureFile(root, 'shared/regex.d.mts', '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\nexport declare const REGEX_KEEP_REGEX: () => RegExp;\n');
 	assert.deepEqual(
-		fixRegexDedup(createQualityCfg({ root, sourceRoots: ['src/changed.mjs'], extensions: ['.mjs'], regexDedup: { extensions: ['.mjs'], sharedModule: 'shared/regex.mjs' } }), {
+		fixRegexDedup(createHygieneCfg({ root, sourceRoots: ['src/changed.mjs'], extensions: ['.mjs'], regexDedup: { extensions: ['.mjs'], sharedModule: 'shared/regex.mjs' } }), {
 			files: [resolve(root, 'src/changed.mjs')],
 			sources: new Map(),
 			texts: new Map(),
@@ -434,7 +434,7 @@ test('shared regex allocation keeps distinct line-ending expressions distinct fr
 	);
 	fixtureFile(root, 'shared/regex.d.mts', '// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\nexport declare const REGEX_R_N_G_REGEX: () => RegExp;\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], regexDedup: { extensions: ['.mjs'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], regexDedup: { extensions: ['.mjs'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 4, skipped: 0 });
 	const genEntries = new Map([...fixtureText(root, 'shared/regex.mjs').matchAll(/export const (\w+) = \(\) => \(\n\t([^\n]+)\n\);/gu)].map(([, n, e]) => [e, n]));
 	const crlfName = genEntries.get(crlfSrc);
@@ -465,7 +465,7 @@ test('shared regex imports resolve inside the owning package from shallow and de
 	];
 	for (const [file, src] of files) fixtureFile(root, file, src);
 	assert.deepEqual(
-		fixRegexDedup(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.ts', '.tsx', '.mjs'], regexDedup: { extensions: ['.ts', '.tsx', '.mjs'], sharedModule: 'src/lib/terra/regex.mjs' } })),
+		fixRegexDedup(createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.ts', '.tsx', '.mjs'], regexDedup: { extensions: ['.ts', '.tsx', '.mjs'], sharedModule: 'src/lib/terra/regex.mjs' } })),
 		{ fixed: files.length, skipped: 0 },
 	);
 	const registry = resolve(root, 'src/lib/terra/regex.mjs');
@@ -488,7 +488,7 @@ test('shared regex fixer skips a registry outside the consumer package boundary'
 	fixtureFile(workspaceRoot, 'docs/src/one.ts', 'export const first = /shared/g;\n');
 	fixtureFile(workspaceRoot, 'docs/src/two.ts', 'export const second = /shared/g;\n');
 	assert.deepEqual(
-		fixRegexDedup(createQualityCfg({ root: workspaceRoot, sourceRoots: ['docs/src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'src/lib/terra/regex.mjs' } })),
+		fixRegexDedup(createHygieneCfg({ root: workspaceRoot, sourceRoots: ['docs/src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'src/lib/terra/regex.mjs' } })),
 		{ fixed: 0, skipped: 2 },
 	);
 	assert.equal(fixtureText(workspaceRoot, 'docs/src/one.ts'), 'export const first = /shared/g;\n');
@@ -504,7 +504,7 @@ test('shared regex export allocation avoids names already owned by the registry'
 	fixtureFile(root, 'shared/regex.mjs', `// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\nexport const REGEX_ALPHA_REGEX = () => /existing/;\n`);
 	fixtureFile(root, 'shared/regex.d.mts', `// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\nexport declare const REGEX_ALPHA_REGEX: () => RegExp;\n`);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 2, skipped: 0 });
 	assert.match(fixtureText(root, 'shared/regex.mjs'), /export const REGEX_ALPHA_REGEX_2 =/);
 	assert.match(fixtureText(root, 'src/one.ts'), /\.REGEX_ALPHA_REGEX_2\(\)/);
@@ -514,7 +514,7 @@ test('shared regex fixer leaves a duplicate group unchanged when any consumer is
 	const root = fixtureRoot('hygiene-regex-commonjs-');
 	fixtureFile(root, 'src/one.cjs', 'const first = /alpha/;\n');
 	fixtureFile(root, 'src/two.cjs', 'const second = /alpha/;\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.cjs'], regexDedup: { extensions: ['.cjs'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.cjs'], regexDedup: { extensions: ['.cjs'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 2 });
 	assert.deepEqual(regexFindings(cfg), [{ source: 'alpha', count: 2, locations: ['src/one.cjs:1', 'src/two.cjs:1'] }]);
 	assert.equal(fixtureText(root, 'src/one.cjs'), 'const first = /alpha/;\n');
@@ -527,7 +527,7 @@ test('shared regex fixer does not overwrite an unowned registry or partially rew
 	fixtureFile(root, 'src/two.ts', 'export const second = /alpha/;\n');
 	fixtureFile(root, 'shared/regex.mjs', 'export const userOwned = true;\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], regexDedup: { extensions: ['.ts'], sharedModule: 'shared/regex.mjs' } });
 	assert.deepEqual(fixRegexDedup(cfg), { fixed: 0, skipped: 2 });
 	assert.equal(fixtureText(root, 'shared/regex.mjs'), 'export const userOwned = true;\n');
 	assert.equal(fixtureText(root, 'src/one.ts'), 'export const first = /alpha/;\n');
@@ -535,11 +535,11 @@ test('shared regex fixer does not overwrite an unowned registry or partially rew
 });
 
 test('Tailwind canonical diagnostics support missing configuration, missing stylesheets, skipped v4 packages, fixes, and nested stylesheet loading', async () => {
-	assert.equal(await runTailwindCanonical(createQualityCfg({ root: fixtureRoot('hygiene-tailwind-none-'), sourceRoots: ['src'], extensions: ['.tsx'] })), 0);
+	assert.equal(await runTailwindCanonical(createHygieneCfg({ root: fixtureRoot('hygiene-tailwind-none-'), sourceRoots: ['src'], extensions: ['.tsx'] })), 0);
 	const missingStylesheetRoot = fixtureRoot('hygiene-tailwind-missing-style-');
 	fixtureFile(missingStylesheetRoot, 'package.json', '{}');
 	await assert.rejects(
-		runTailwindCanonical(createQualityCfg({ root: missingStylesheetRoot, sourceRoots: ['src'], extensions: ['.tsx'], tailwindCanonical: { stylesheet: 'missing.css' } })),
+		runTailwindCanonical(createHygieneCfg({ root: missingStylesheetRoot, sourceRoots: ['src'], extensions: ['.tsx'], tailwindCanonical: { stylesheet: 'missing.css' } })),
 		/Tailwind stylesheet not found/,
 	);
 	const root = fixtureRoot('hygiene-tailwind-');
@@ -565,7 +565,7 @@ test('Tailwind canonical diagnostics support missing configuration, missing styl
 	void [view, template, composed];
 `,
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], tailwindCanonical: { stylesheet: 'styles.css' } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], tailwindCanonical: { stylesheet: 'styles.css' } });
 	await assert.rejects(runTailwindCanonical(cfg), /failed with 4 suggestions/);
 	assert.equal(await runTailwindCanonical(cfg, true), 0);
 	assert.equal(fixtureText(root, 'src/view.tsx').split('text-muted').length - 1, 1, 'the dynamic interpolation remains intentionally untouched');
@@ -581,5 +581,5 @@ test('Tailwind canonical diagnostics cleanly skip a package without the unstable
 	fixtureFile(root, 'node_modules/tailwindcss/package.json', JSON.stringify({ name: 'tailwindcss', main: 'index.cjs' }));
 	fixtureFile(root, 'node_modules/tailwindcss/index.cjs', 'module.exports = {};\n');
 	fixtureFile(root, 'src/view.tsx', '<div className="text-muted" />\n');
-	assert.equal(await runTailwindCanonical(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], tailwindCanonical: { stylesheet: 'styles.css' } })), 0);
+	assert.equal(await runTailwindCanonical(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], tailwindCanonical: { stylesheet: 'styles.css' } })), 0);
 });

@@ -12,12 +12,12 @@ IMPORTS
 import ts from 'typescript';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
-import { createQualityAnalysis, displayPath, srcFiles } from '@terra-symposium/hygiene/core';
+import { createHygieneAnalysis, displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // TYPES
-import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneAnalysis, HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -150,13 +150,13 @@ function collectionCallback(node: ts.Node): ts.CallExpression | undefined {
  *
  * @return Repeated linear-lookup findings, with source locations and recommendations.
  */
-export function performancePatternFindings(cfg: QualityCfg, analysis?: QualityAnalysis): PerformancePatternFinding[] {
+export function performancePatternFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): PerformancePatternFinding[] {
 	const settings = cfg.performancePatterns;
 	if (!settings) return [];
 	const exts = new Set(settings.extensions ?? ['.js', '.jsx', '.ts', '.tsx']);
 	const ignoredFiles = new Set(settings.ignoredFiles ?? []);
 	const files = (analysis?.files ?? srcFiles({ ...cfg, extensions: [...exts] })).filter(f => exts.has(f.slice(f.lastIndexOf('.'))));
-	const checker = analysis?.checker ?? createQualityAnalysis({ ...cfg, extensions: [...exts] }).checker;
+	const checker = analysis?.checker ?? createHygieneAnalysis({ ...cfg, extensions: [...exts] }).checker;
 	const findings: PerformancePatternFinding[] = [];
 	for (const file of files) {
 		const display = displayPath(cfg, file);
@@ -202,7 +202,7 @@ HELPERS
  *
  * @return Repeated static class strings that meet the configured minimum count.
  */
-export function repeatedClassFindings(cfg: QualityCfg, analysis?: QualityAnalysis): { value: string; count: number; locations: string[] }[] {
+export function repeatedClassFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): { value: string; count: number; locations: string[] }[] {
 	const settings = cfg.repeatedClasses ?? {};
 	const min = settings.minimumCount ?? 3;
 	const exts = new Set(settings.extensions ?? ['.astro', '.html', '.js', '.jsx', '.ts', '.tsx']);
@@ -377,7 +377,7 @@ function writePatternSrc(file: string, src: string): boolean {
  *
  * @return Counts of replacements made and candidates left unchanged for safety.
  */
-export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis): PatternFixResult {
+export function fixRepeatedClasses(cfg: HygieneCfg, analysis?: HygieneAnalysis): PatternFixResult {
 	const settings = cfg.repeatedClasses ?? {};
 	const min = settings.minimumCount ?? 3;
 	const exts = new Set(settings.extensions ?? ['.astro', '.html', '.js', '.jsx', '.ts', '.tsx']);
@@ -442,7 +442,7 @@ export function fixRepeatedClasses(cfg: QualityCfg, analysis?: QualityAnalysis):
  *
  * @return Matching file/pattern pairs that should use shared UI primitives.
  */
-export function uiPatternFindings(cfg: QualityCfg, analysis?: QualityAnalysis): { file: string; pattern: string; recommendation: string }[] {
+export function uiPatternFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): { file: string; pattern: string; recommendation: string }[] {
 	const settings = cfg.uiPatterns ?? {};
 	const patterns = (settings.forbidden ?? []).map(p => [p, new RegExp(p, 'm')] as const);
 	const exts = settings.extensions ?? ['.astro', '.html', '.jsx', '.tsx'];
@@ -499,7 +499,7 @@ function resTailwindNodeImport(consumerRequire: NodeRequire, root: string, style
 }
 
 /**
- * Runs the Tailwind v4 canonical-class diagnostic used by the quality CLI.
+ * Runs the Tailwind v4 canonical-class diagnostic used by the hygiene CLI.
  *
  * @param cfg Quality configuration containing the Tailwind stylesheet and source roots.
  * @param fix Whether canonical replacements should be written to source files.
@@ -508,7 +508,7 @@ function resTailwindNodeImport(consumerRequire: NodeRequire, root: string, style
  * @return Promise resolving to zero after diagnostics or fixes complete.
  */
 export async function runTailwindCanonical(
-	cfg: QualityCfg,
+	cfg: HygieneCfg,
 	fix = false,
 	output: {
 		quiet?: boolean;
@@ -832,7 +832,7 @@ function regexScriptKind(file: string): ts.ScriptKind {
  *
  * @return Regex candidates with exact source keys and source locations.
  */
-function regexCandidates(cfg: QualityCfg, analysis?: QualityAnalysis): RegexCandidate[] {
+function regexCandidates(cfg: HygieneCfg, analysis?: HygieneAnalysis): RegexCandidate[] {
 	const settings = cfg.regexDedup ?? {};
 	const exts = new Set(settings.extensions ?? ['.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts', '.cts']);
 	const registryPath = settings.sharedModule ? resolve(cfg.root, settings.sharedModule) : '';
@@ -908,7 +908,7 @@ function regexCandidates(cfg: QualityCfg, analysis?: QualityAnalysis): RegexCand
  *
  * @return Whether this is an inline regex expression in a test source file.
  */
-function isInlineTestRegex(cfg: QualityCfg, file: string, node: ts.RegularExpressionLiteral | ts.NewExpression): boolean {
+function isInlineTestRegex(cfg: HygieneCfg, file: string, node: ts.RegularExpressionLiteral | ts.NewExpression): boolean {
 	if (!/(?:^|\/)(?:test|tests|__tests__)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(relative(cfg.root, file).replaceAll('\\', '/'))) return false;
 	const parent = node.parent;
 	return !(ts.isVariableDeclaration(parent) && parent.initializer === node) && !(ts.isPropertyDeclaration(parent) && parent.initializer === node);
@@ -982,7 +982,7 @@ function hasRegExpBinding(ast: ts.SourceFile): boolean {
  *
  * @return Candidate groups keyed by regex source and flags.
  */
-function regexGroups(cfg: QualityCfg, analysis?: QualityAnalysis): Map<string, RegexCandidate[]> {
+function regexGroups(cfg: HygieneCfg, analysis?: HygieneAnalysis): Map<string, RegexCandidate[]> {
 	const groups = new Map<string, RegexCandidate[]>();
 	for (const candidate of regexCandidates(cfg, analysis)) groups.set(candidate.source, [...(groups.get(candidate.source) ?? []), candidate]);
 	return groups;
@@ -996,7 +996,7 @@ function regexGroups(cfg: QualityCfg, analysis?: QualityAnalysis): Map<string, R
  *
  * @return Duplicate regular-expression sources and their source locations.
  */
-export function regexFindings(cfg: QualityCfg, analysis?: QualityAnalysis): { source: string; count: number; locations: string[] }[] {
+export function regexFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): { source: string; count: number; locations: string[] }[] {
 	const min = cfg.regexDedup?.minimumCount ?? 2;
 	return [...regexGroups(cfg, analysis)]
 		.filter(([, c]) => c.length >= min)
@@ -1016,7 +1016,7 @@ export function regexFindings(cfg: QualityCfg, analysis?: QualityAnalysis): { so
  *
  * @return Whether the file is an ESM consumer.
  */
-function isEsmConsumer(cfg: QualityCfg, file: string): boolean {
+function isEsmConsumer(cfg: HygieneCfg, file: string): boolean {
 	if (/\.(?:mjs|mts)$/.test(file)) return true;
 	if (/\.(?:cjs|cts)$/.test(file)) return false;
 	for (let dir = dirname(file); dir.startsWith(cfg.root); dir = dirname(dir)) {
@@ -1111,7 +1111,7 @@ function regexRegistryEntry(src: string, s: ts.Statement): { key: string; name: 
  *
  * @return Whether the import resolves to the shared regex module.
  */
-function resRegexModule(cfg: QualityCfg, importer: string, specifier: string, modulePath: string): boolean {
+function resRegexModule(cfg: HygieneCfg, importer: string, specifier: string, modulePath: string): boolean {
 	const alias = Object.entries(cfg.aliases ?? {})
 		.sort(([l], [r]) => r.length - l.length)
 		.find(([p]) => specifier.startsWith(p));
@@ -1133,7 +1133,7 @@ function resRegexModule(cfg: QualityCfg, importer: string, specifier: string, mo
  *
  * @return Names that are referenced or may be used dynamically.
  */
-function referencedRegexExports(cfg: QualityCfg, modulePath: string, names: Set<string>, analysis?: QualityAnalysis): Set<string> {
+function referencedRegexExports(cfg: HygieneCfg, modulePath: string, names: Set<string>, analysis?: HygieneAnalysis): Set<string> {
 	const referenced = new Set<string>();
 	const exts = cfg.regexDedup?.extensions ?? ['.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts', '.cts'];
 	// A changed-file run narrows cfg.sourceRoots to changed paths. Registry exports
@@ -1568,7 +1568,7 @@ function validRegexOutput(file: string, src: string): boolean {
  *
  * @return Counts of regex expressions replaced and candidates left unchanged for safety.
  */
-export function fixRegexDedup(cfg: QualityCfg, analysis?: QualityAnalysis): PatternFixResult {
+export function fixRegexDedup(cfg: HygieneCfg, analysis?: HygieneAnalysis): PatternFixResult {
 	if (cfg.regexDedup?.sharedModule) return fixRegexDedupShared(cfg, analysis);
 	const min = (cfg.regexDedup ?? {}).minimumCount ?? 2;
 	const groups = regexGroups(cfg, analysis);
@@ -1620,7 +1620,7 @@ export function fixRegexDedup(cfg: QualityCfg, analysis?: QualityAnalysis): Patt
  *
  * @return Counts of shared fixes applied and candidates left for review.
  */
-function fixRegexDedupShared(cfg: QualityCfg, analysis?: QualityAnalysis): PatternFixResult {
+function fixRegexDedupShared(cfg: HygieneCfg, analysis?: HygieneAnalysis): PatternFixResult {
 	const sharedModule = cfg.regexDedup!.sharedModule!;
 	if (!sharedModule.endsWith('.mjs')) throw new Error('regexDedup.sharedModule must name an ESM .mjs file.');
 	const modulePath = resolve(cfg.root, sharedModule);

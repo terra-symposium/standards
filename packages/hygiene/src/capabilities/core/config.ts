@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/config.ts
- * Loads and normalizes repository quality configuration.
+ * Loads and normalizes repository hygiene configuration.
  */
 
 /*//////////////////////////////////////////////////
@@ -12,23 +12,23 @@ import { basename, dirname, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityCfg, QualityScope } from './types.js';
+import type { HygieneCfg, HygieneScope } from './types.js';
 
 /*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
 
 /**
- * Loads the shared quality.json file and resolves its repository source scope.
+ * Loads the shared hygiene.json file and resolves its repository source scope.
  *
- * @param file Optional path to quality.json; otherwise the working directory and its config folder are checked.
+ * @param file Optional path to hygiene.json; otherwise the working directory and its config folder are checked.
  *
  * @return Parsed configuration with absolute root and source-root paths.
  */
-export function loadQualityCfg(file?: string): QualityCfg {
-	const defaultCfg = resolve(process.cwd(), 'quality.json');
-	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/quality.json')));
-	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<QualityCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
+export function loadHygieneCfg(file?: string): HygieneCfg {
+	const defaultCfg = resolve(process.cwd(), 'hygiene.json');
+	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/hygiene.json')));
+	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<HygieneCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
 	const cfgDir = dirname(path);
 	const implicitRoot = basename(cfgDir) === 'config' ? dirname(cfgDir) : cfgDir;
 	const root = raw.root ? resolve(implicitRoot, raw.root) : implicitRoot;
@@ -51,7 +51,7 @@ export function loadQualityCfg(file?: string): QualityCfg {
  *
  * @return The source root, include roots, skipped paths, and supported extensions.
  */
-export function qualityScope(cfg: QualityCfg): QualityScope {
+export function hygieneScope(cfg: HygieneCfg): HygieneScope {
 	return { root: cfg.root, sourceRoots: cfg.sourceRoots, includeRoots: cfg.includeRoots, skippedDirectories: cfg.skippedDirectories, skippedFiles: cfg.skippedFiles, extensions: cfg.extensions };
 }
 
@@ -64,7 +64,7 @@ export function qualityScope(cfg: QualityCfg): QualityScope {
  * @return Whether the selected capability should run under this configuration.
  */
 export function capabilityCheckEnabled(
-	cfg: QualityCfg,
+	cfg: HygieneCfg,
 	check:
 		| 'document'
 		| 'format'
@@ -99,7 +99,7 @@ export function capabilityCheckEnabled(
 }
 
 /**
- * Applies quality.json autofix opt-outs together with the CLI's write mode.
+ * Applies hygiene.json autofix opt-outs together with the CLI's write mode.
  *
  * @param cfg Resolved configuration containing per-fixer opt-outs.
  * @param fix Autofix name whose configured state is being queried.
@@ -108,7 +108,7 @@ export function capabilityCheckEnabled(
  * @return Whether the selected fixer may write changes.
  */
 export function capabilityAutofixEnabled(
-	cfg: QualityCfg,
+	cfg: HygieneCfg,
 	fix:
 		| 'format'
 		| 'name'
@@ -139,6 +139,6 @@ export function capabilityAutofixEnabled(
  *
  * @return Whether the selected command should run.
  */
-export function capabilityCmdEnabled(cfg: QualityCfg, name: string): boolean {
+export function capabilityCmdEnabled(cfg: HygieneCfg, name: string): boolean {
 	return capabilityCheckEnabled(cfg, 'command') && cfg.enabledCommands?.[name] !== false;
 }

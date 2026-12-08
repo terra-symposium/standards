@@ -16,7 +16,7 @@
 
 ### Minor Changes
 
-- Consolidate Quality capabilities under one package with named subpath exports and publish the separate runtime, reporting, and testing packages under one-word names.
+- Consolidate Hygiene capabilities under one package with named subpath exports and publish the separate runtime, reporting, and testing packages under one-word names.
 
 ### Patch Changes
 
@@ -26,4 +26,4 @@
 
 ### Patch Changes
 
-- Publish the current built artifacts for these packages. The previously published versions did not match the release tree, including the Quality Core export required by Formatting.
+- Publish the current built artifacts for these packages. The previously published versions did not match the release tree, including the Hygiene Core export required by Formatting.

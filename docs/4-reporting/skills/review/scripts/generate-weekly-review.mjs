@@ -1,6 +1,6 @@
 /**
  * docs/4-reporting/skills/review/scripts/generate-weekly-review.mjs
- * Builds the weekly repository review report from available quality data.
+ * Builds the weekly repository review report from available hygiene data.
  */
 
 /*//////////////////////////////////////////////////

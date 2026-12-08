@@ -43,7 +43,7 @@ export type LoadMeasurementInput = { name: string; kind: LoadMeasurementKind; du
 export type LoadMeasurement = LoadMeasurementInput & { budget: LoadBudget; grade: LoadGrade };
 
 /**
- * Optional repo-level load testing settings read from quality.json.
+ * Optional repo-level load testing settings read from hygiene.json.
  */
 export type LoadTestingCfg = { enabled?: boolean; defaultBudget?: LoadBudgetOverride; testBudgets?: Record<string, LoadBudgetOverride>; operationBudgets?: Record<string, LoadBudgetOverride> };
 

@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/ui/index.ts
- * Exports UI quality checks and component recommendation helpers.
+ * Exports UI hygiene checks and component recommendation helpers.
  */
 
 export * from './lib/accessibility.js';

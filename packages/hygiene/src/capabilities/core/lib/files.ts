@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/lib/files.ts
- * Shared source discovery and path utilities for quality checks.
+ * Shared source discovery and path utilities for hygiene checks.
  */
 
 /*//////////////////////////////////////////////////
@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
 
 // TYPES
-import type { QualityCfg } from '../types.js';
+import type { HygieneCfg } from '../types.js';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -137,7 +137,7 @@ HELPERS
  *
  * @return Sorted absolute paths for supported files in scope that are not Git-ignored.
  */
-function srcCandidates(cfg: QualityCfg): string[] {
+function srcCandidates(cfg: HygieneCfg): string[] {
 	const roots = [...cfg.sourceRoots, ...(cfg.includeRoots ?? [])];
 	const exts = new Set(cfg.extensions);
 	const skippedFiles = new Set((cfg.skippedFiles ?? []).map(f => resolve(cfg.root, f)));
@@ -225,7 +225,7 @@ function srcCandidates(cfg: QualityCfg): string[] {
  *
  * @return Sorted absolute paths for files that belong to the configured source scope.
  */
-export function srcFiles(cfg: QualityCfg): string[] {
+export function srcFiles(cfg: HygieneCfg): string[] {
 	return srcCandidates(cfg).filter(isProgramSrc);
 }
 
@@ -236,7 +236,7 @@ export function srcFiles(cfg: QualityCfg): string[] {
  *
  * @return Sorted absolute paths for non-program files with JavaScript or TypeScript suffixes.
  */
-export function nonProgramSrcFiles(cfg: QualityCfg): string[] {
+export function nonProgramSrcFiles(cfg: HygieneCfg): string[] {
 	return srcCandidates(cfg).filter(p => JAVASCRIPT_SRC_EXTS.test(p) && !isProgramSrc(p));
 }
 
@@ -247,7 +247,7 @@ export function nonProgramSrcFiles(cfg: QualityCfg): string[] {
  *
  * @return Sorted configured source files that are staged, modified, or untracked.
  */
-export function workingSrcFiles(cfg: QualityCfg): string[] {
+export function workingSrcFiles(cfg: HygieneCfg): string[] {
 	const changed = new Set(
 		[
 			execFileSync('git', ['diff', '--name-only', '--diff-filter=ACMR'], { cwd: cfg.root, encoding: 'utf8' }),
@@ -270,7 +270,7 @@ export function workingSrcFiles(cfg: QualityCfg): string[] {
  *
  * @return A repository-relative path, or the basename when the path is already outside the root.
  */
-export function displayPath(cfg: QualityCfg, fileName: string): string {
+export function displayPath(cfg: HygieneCfg, fileName: string): string {
 	return relative(cfg.root, fileName) || basename(fileName);
 }
 

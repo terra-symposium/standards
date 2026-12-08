@@ -10,7 +10,7 @@
 
 ### Patch Changes
 
-- Report native UI component findings under their own quality check.
+- Report native UI component findings under their own hygiene check.
 
 ## 3.0.0
 
@@ -103,17 +103,17 @@
 
 ### Patch Changes
 
-- Replace the published package README with the concise Quality setup, usage, validation, and contribution guide.
+- Replace the published package README with the concise Hygiene setup, usage, validation, and contribution guide.
 
 ## 2.4.0
 
 ### Minor Changes
 
 - Audit C function documentation from Clang's AST, including declaration parameters, return contracts, and configurable author ownership.
-- Consolidate Quality capabilities under one package with named subpath exports and publish the separate runtime, reporting, and testing packages under one-word names.
-- Keep Knip's project scan aligned with Quality's shared source classifier, map imported dependencies to their declaring package manifest through a temporary overlay, account for configured tools, and resolve nested package executables before changing the working directory.
+- Consolidate Hygiene capabilities under one package with named subpath exports and publish the separate runtime, reporting, and testing packages under one-word names.
+- Keep Knip's project scan aligned with Hygiene's shared source classifier, map imported dependencies to their declaring package manifest through a temporary overlay, account for configured tools, and resolve nested package executables before changing the working directory.
 - Support reasoned inline markers for review-only single-use boundaries, report stale or malformed markers, avoid recommending that inline test regexes move to the shared runtime registry, and keep transitive generated files outside single-use source scope.
-- Add configurable test, page, and operation timing budgets to shared Playwright evidence reporting and expose the settings through `quality.json`.
+- Add configurable test, page, and operation timing budgets to shared Playwright evidence reporting and expose the settings through `hygiene.json`.
 
 ### Patch Changes
 
@@ -121,7 +121,7 @@
 - Keep generated-header files out of formatting and lint checks while continuing to check authored source files.
 - Keep comment and TSDoc diagnostics read-only, resolve the ESLint progress module through the package dependency graph, and restrict callback shortening to explicit aliases.
 - Keep regex deduplication free of generated comment prose, preserve authored TSDoc when applying safe single-use fixes, and retain explicit annotations when inlining could change overload or generic call resolution.
-- Treat Rust `target` directories as generated output during root-wide quality discovery and workspace scanning.
+- Treat Rust `target` directories as generated output during root-wide hygiene discovery and workspace scanning.
 - Ignore inherited Object prototype properties when resolving identifier replacement words.
 - Updated dependencies
 - Updated dependencies
@@ -139,7 +139,7 @@
 
 ### Patch Changes
 
-- fd7c500: Preserve shared regex exports used by unchanged source files when Quality fixes a changed-file scope.
+- fd7c500: Preserve shared regex exports used by unchanged source files when Hygiene fixes a changed-file scope.
 - Updated dependencies [fd7c500]
   - @terra-symposium/standards-patterns@0.2.2
 
@@ -168,10 +168,10 @@
   - @terra-symposium/standards-language-checks@0.2.1
   - @terra-symposium/standards-naming@0.2.1
   - @terra-symposium/standards-patterns@0.2.1
-  - @terra-symposium/standards-quality-core@0.2.1
-  - @terra-symposium/standards-quality-reports@0.2.1
+  - @terra-symposium/standards-hygiene-core@0.2.1
+  - @terra-symposium/standards-hygiene-reports@0.2.1
   - @terra-symposium/standards-security@0.2.1
-  - @terra-symposium/standards-ui-quality@0.2.1
+  - @terra-symposium/standards-ui-hygiene@0.2.1
   - @terra-symposium/standards-documentation@0.2.2
   - @terra-symposium/standards-formatting@0.2.3
   - @terra-symposium/standards-imports@0.2.2
@@ -201,8 +201,8 @@
 ### Patch Changes
 
 - 51eac04: Discover ESLint flat configs from `config/` after all conventional root config filenames.
-- c35b7f2: Discover quality configuration and tool configs from the repository config directory.
-- 38157d8: Prevent overlapping Quality fix runs and restore files if an autofix introduces syntax errors. Reject token-changing object layout rewrites. Support reasoned, declaration-specific single-use exceptions.
+- c35b7f2: Discover hygiene configuration and tool configs from the repository config directory.
+- 38157d8: Prevent overlapping Hygiene fix runs and restore files if an autofix introduces syntax errors. Reject token-changing object layout rewrites. Support reasoned, declaration-specific single-use exceptions.
 - c435ddf: Discover `config/tsconfig.json` when a repository has no root TypeScript project config.
 - 62b2b08: Order test suites by scope, preserve recommendation command exit codes, and clarify malformed ESLint report errors.
 - Updated dependencies [38157d8]
@@ -213,22 +213,22 @@
 
 ### Minor Changes
 
-- Publish quality checks by capability family while keeping the aggregate CLI and compatibility exports.
+- Publish hygiene checks by capability family while keeping the aggregate CLI and compatibility exports.
 
 ### Patch Changes
 
 - Updated dependencies
-  - @terra-symposium/standards-quality-core@0.2.0
+  - @terra-symposium/standards-hygiene-core@0.2.0
   - @terra-symposium/standards-documentation@0.2.0
   - @terra-symposium/standards-formatting@0.2.0
   - @terra-symposium/standards-imports@0.2.0
   - @terra-symposium/standards-naming@0.2.0
   - @terra-symposium/standards-refactoring@0.2.0
   - @terra-symposium/standards-security@0.2.0
-  - @terra-symposium/standards-ui-quality@0.2.0
+  - @terra-symposium/standards-ui-hygiene@0.2.0
   - @terra-symposium/standards-patterns@0.2.0
   - @terra-symposium/standards-language-checks@0.2.0
-  - @terra-symposium/standards-quality-reports@0.2.0
+  - @terra-symposium/standards-hygiene-reports@0.2.0
 
 ## 2.1.2
 
@@ -240,15 +240,15 @@
 
 ### Patch Changes
 
-- Make React application root boundaries mandatory and automatically wrap unguarded JSX and JavaScript roots during Quality fixes.
-- Export the shared React boundary through the Quality package so consumers need only depend on `@terra-symposium/standards-quality`.
-- Run focused commands such as `error-boundaries` without incorrectly applying the full Quality lint-config preflight.
+- Make React application root boundaries mandatory and automatically wrap unguarded JSX and JavaScript roots during Hygiene fixes.
+- Export the shared React boundary through the Hygiene package so consumers need only depend on `@terra-symposium/standards-hygiene`.
+- Run focused commands such as `error-boundaries` without incorrectly applying the full Hygiene lint-config preflight.
 
 ## 2.1.0
 
 ### Minor Changes
 
-- Add the `terra-hygiene-dev` launcher so repositories share Quality's port acquisition and dev-server startup behavior.
+- Add the `terra-hygiene-dev` launcher so repositories share Hygiene's port acquisition and dev-server startup behavior.
 
 ## 2.0.8
 
@@ -266,19 +266,19 @@
 
 ### Patch Changes
 
-- Animate quality check spinners during synchronous work and print each check's findings immediately under its result.
+- Animate hygiene check spinners during synchronous work and print each check's findings immediately under its result.
 
 ## 2.0.5
 
 ### Patch Changes
 
-- Show each quality check as it starts and finishes, and continue the full run after individual checks fail so all errors are reported together.
+- Show each hygiene check as it starts and finishes, and continue the full run after individual checks fail so all errors are reported together.
 
 ## 2.0.4
 
 ### Patch Changes
 
-- Show each configured quality check before it runs and report its result afterward.
+- Show each configured hygiene check before it runs and report its result afterward.
 
 ## 2.0.3
 
@@ -296,23 +296,23 @@
 
 ### Patch Changes
 
-- Honor configured source exclusions, group full-run diagnostics after completed progress, and reuse a bounded ESLint engine to reduce quality-run overhead.
+- Honor configured source exclusions, group full-run diagnostics after completed progress, and reuse a bounded ESLint engine to reduce hygiene-run overhead.
 
 ## 2.0.0
 
 ### Major Changes
 
-- acdba7a: Treat every quality finding as an error and remove non-blocking warning policies.
+- acdba7a: Treat every hygiene finding as an error and remove non-blocking warning policies.
 
 ### Patch Changes
 
-- Wait for each test suite's progress to finish before printing its output, and group all quality findings at the end of the run.
+- Wait for each test suite's progress to finish before printing its output, and group all hygiene findings at the end of the run.
 
 ## 1.0.0
 
 ### Major Changes
 
-- Remove repository-specific source exclusion settings so configured source roots are scanned consistently. Update consumer `quality.json` files that use removed exclusion fields.
+- Remove repository-specific source exclusion settings so configured source roots are scanned consistently. Update consumer `hygiene.json` files that use removed exclusion fields.
 
 ## 0.10.0
 
@@ -337,13 +337,13 @@
 
 ### Patch Changes
 
-- Standardize full quality phases and test progress, group dead-code output, and remove duplicate test declarations.
+- Standardize full hygiene phases and test progress, group dead-code output, and remove duplicate test declarations.
 
 ## 0.8.0
 
 ### Minor Changes
 
-- Fail quality by default when dead-code findings require manual review, with an opt-in warning policy and clear one-by-one remediation guidance.
+- Fail hygiene by default when dead-code findings require manual review, with an opt-in warning policy and clear one-by-one remediation guidance.
 
 ### Patch Changes
 
@@ -360,7 +360,7 @@
 ### Minor Changes
 
 - Add a Tailwind canonical-class check and autofix for arbitrary CSS variable utilities.
-- 10a5480: Add read-only GitHub analytics and agent-ready remediation guidance to quality reports.
+- 10a5480: Add read-only GitHub analytics and agent-ready remediation guidance to hygiene reports.
 
 ### Patch Changes
 
@@ -370,7 +370,7 @@
 
 ### Minor Changes
 
-- d8ad7c5: Add versioned quality and local Git history reports for CI hygiene artifacts.
+- d8ad7c5: Add versioned hygiene and local Git history reports for CI hygiene artifacts.
 
 ## 0.4.54
 
@@ -390,7 +390,7 @@
 
 ### Patch Changes
 
-- Fail before quality mutations with an actionable error when a lint-enabled repository is missing an ESLint flat config.
+- Fail before hygiene mutations with an actionable error when a lint-enabled repository is missing an ESLint flat config.
 
 ## 0.4.50
 
@@ -458,13 +458,13 @@
 
 ### Patch Changes
 
-- Make CLI help exit before quality dispatch so help requests cannot run checks or autofixes.
+- Make CLI help exit before hygiene dispatch so help requests cannot run checks or autofixes.
 
 ## 0.4.38
 
 ### Patch Changes
 
-- Detect TSDoc attached to declarations and scaffold missing parameter and return tags during quality autofix.
+- Detect TSDoc attached to declarations and scaffold missing parameter and return tags during hygiene autofix.
 - Report missing TSDoc descriptions with explicit agent-authorship guidance without generating prose.
 
 ## 0.4.37
@@ -507,8 +507,8 @@
 ### Minor Changes
 
 - 26dafc2: Add opt-in protection for canonical one-line imports that exceed the configured Prettier print width.
-- Standardise quality domains around warning, automatic-fix, working-tree, and full-repository modes, including TypeScript-aware naming fixes.
+- Standardise hygiene domains around warning, automatic-fix, working-tree, and full-repository modes, including TypeScript-aware naming fixes.
 
 ### Patch Changes
 
-- Make quality-stage output readable when stdout and stderr are combined, and ensure the CLI executes correctly when invoked through a symlinked package binary.
+- Make hygiene-stage output readable when stdout and stderr are combined, and ensure the CLI executes correctly when invoked through a symlinked package binary.

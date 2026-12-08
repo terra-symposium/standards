@@ -10,11 +10,11 @@ IMPORTS
 
 // API
 import ts from 'typescript';
-import { createQualityAnalysis, displayPath, srcKind } from '@terra-symposium/hygiene/core';
+import { createHygieneAnalysis, displayPath, srcKind } from '@terra-symposium/hygiene/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneAnalysis, HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -128,7 +128,7 @@ function duplicateJsxForwarding(node: ts.JsxOpeningElement | ts.JsxSelfClosingEl
  *
  * @return Object-forwarding findings discovered in the file.
  */
-function findingsForFile(cfg: QualityCfg, file: string, analysis: QualityAnalysis): ObjectForwardingFinding[] {
+function findingsForFile(cfg: HygieneCfg, file: string, analysis: HygieneAnalysis): ObjectForwardingFinding[] {
 	// hygiene-ignore single-use -- Read source text before selecting a cached parse tree so analysis sees the current file.
 	const src = analysis.texts.get(file) ?? readFileSync(file, 'utf8');
 	const parsed = analysis.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, srcKind(file));
@@ -206,7 +206,7 @@ function findingsForFile(cfg: QualityCfg, file: string, analysis: QualityAnalysi
  * changing their shape can alter behavior.
  *
  * @param cfg Quality configuration controlling the source scope.
- * @param analysis Optional shared parse context for the current quality run.
+ * @param analysis Optional shared parse context for the current hygiene run.
  *
  * @return Object-forwarding errors.
  */
@@ -224,7 +224,7 @@ export function objectForwardingFindings(cfg: QualityCfg, analysis?: QualityAnal
  *
  * @return Counts of exact duplicate properties removed and conservative cases left untouched.
  */
-export function fixObjectForwarding(cfg: QualityCfg, analysis?: QualityAnalysis): { fixed: number; skipped: number } {
+export function fixObjectForwarding(cfg: HygieneCfg, analysis?: HygieneAnalysis): { fixed: number; skipped: number } {
 	let fixed = 0;
 	let skipped = 0;
 	const ctx = analysis ?? createQualityAnalysis(cfg);

@@ -24,7 +24,7 @@ if (args.includes('--help') || args.includes('-h')) {
 	process.exit(0);
 }
 const cfgIndex = args.indexOf('--config');
-const cfg = loadQualityCfg(cfgIndex >= 0 ? args[cfgIndex + 1] : undefined);
+const cfg = loadHygieneCfg(cfgIndex >= 0 ? args[cfgIndex + 1] : undefined);
 const cmd = args.find(a => a === 'github' || a === 'history');
 if (cfgIndex >= 0 && !args[cfgIndex + 1]) throw new Error('--config requires a path.');
 if (cmd === 'github') process.stdout.write(`${JSON.stringify(buildGitHubReport(cfg.github?.repositories ?? [], cfg.github?.requiredFeatures ?? []), null, 2)}\n`);

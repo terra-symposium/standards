@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // COMPONENTS
-import { QualityPlaywrightReporter } from '../../dist/lib/index.js';
+import { HygienePlaywrightReporter } from '../../dist/lib/index.js';
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -85,7 +85,7 @@ test('Playwright reporter counts retries once and writes terminal results in dis
 test('Playwright reporter handles an empty discovery set', () => {
 	const output = [];
 	const progress = [];
-	const reporter = new QualityPlaywrightReporter({ write: chunk => output.push(chunk), writeProgress: chunk => progress.push(chunk) });
+	const reporter = new HygienePlaywrightReporter({ write: chunk => output.push(chunk), writeProgress: chunk => progress.push(chunk) });
 	reporter.onBegin({}, { allTests: () => [] });
 	reporter.onEnd({ status: 'passed' });
 	assert.match(progress.join(''), /0\/0/);

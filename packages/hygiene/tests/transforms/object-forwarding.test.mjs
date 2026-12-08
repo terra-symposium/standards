@@ -11,7 +11,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityAnalysis, createQualityCfg, fixObjectForwarding, objectForwardingFindings } from '../../dist/index.js';
+import { createHygieneAnalysis, createHygieneCfg, fixObjectForwarding, objectForwardingFindings } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
@@ -39,16 +39,16 @@ repo.assign({ organizationId: input.organizationId, userId: input.userId, opport
 `,
 	);
 	// hygiene-ignore single-use -- Keep the reported findings list named while asserting its specific diagnostics.
-	const findings = objectForwardingFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
+	const findings = objectForwardingFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }));
 	assert.deepEqual(findings, []);
 });
 
 test('object forwarding accepts a shared analysis cache without reporting ambiguous projections', () => {
 	const root = fixtureRoot('hygiene-forwarding-analysis-');
 	fixtureFile(root, 'src/main.ts', 'send({ a: first.a, b: first.b, c: first.c }, { a: second.a, b: second.b, c: second.c });\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	// hygiene-ignore single-use -- Keep the shared analysis object so the forwarding check uses one source snapshot.
-	const analysis = createQualityAnalysis(cfg);
+	const analysis = createHygieneAnalysis(cfg);
 	// hygiene-ignore single-use -- Keep the reported findings list named while asserting its specific diagnostics.
 	const findings = objectForwardingFindings(cfg, analysis);
 	assert.deepEqual(findings, []);
@@ -61,7 +61,7 @@ test('object forwarding fixer removes only exact properties already covered by a
 		'src/main.ts',
 		`send({ ...input, organizationId: input.organizationId, userId: input.userId });\nsend({ organizationId: input.organizationId, userId: input.userId, opportunities: input.opportunities });\n`,
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.deepEqual(fixObjectForwarding(cfg), { fixed: 2, skipped: 0 });
 	assert.equal(fixtureText(root, 'src/main.ts'), `send({ ...input });\nsend({ organizationId: input.organizationId, userId: input.userId, opportunities: input.opportunities });\n`);
 	assert.equal(objectForwardingFindings(cfg).length, 0);

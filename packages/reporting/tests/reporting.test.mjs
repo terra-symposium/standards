@@ -609,13 +609,13 @@ test('loads and grades per-test and operation timing budgets', async () => {
 		failMs: 9000,
 	});
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'load-config-'));
-	const cfgFile = path.join(root, 'quality.json');
+	const cfgFile = path.join(root, 'hygiene.json');
 	await fs.writeFile(cfgFile, JSON.stringify({ loadTesting: { enabled: false, defaultBudget: { warnMs: 3000, failMs: 7000 } } }));
 	assert.equal(readLoadTestingCfg(cfgFile).enabled, false);
 	assert.deepEqual(readLoadTestingCfg(cfgFile, { enabled: true }).defaultBudget, { warnMs: 3000, failMs: 7000 });
 	const cfgDir = path.join(root, 'config');
 	await fs.mkdir(cfgDir);
-	await fs.writeFile(path.join(cfgDir, 'quality.json'), JSON.stringify({ loadTesting: { enabled: false } }));
+	await fs.writeFile(path.join(cfgDir, 'hygiene.json'), JSON.stringify({ loadTesting: { enabled: false } }));
 	// hygiene-ignore single-use -- Snapshot the working directory before changing it so cleanup restores the exact path.
 	const prevCwd = process.cwd();
 	process.chdir(root);
@@ -624,7 +624,7 @@ test('loads and grades per-test and operation timing budgets', async () => {
 	} finally {
 		process.chdir(prevCwd);
 	}
-	assert.equal(withResponsivePlaywright({ projects: [{ name: 'browser' }] }, { qualityConfigFile: cfgFile }).metadata.terraLoadTestingEnabled, false);
+	assert.equal(withResponsivePlaywright({ projects: [{ name: 'browser' }] }, { hygieneConfigFile: cfgFile }).metadata.terraLoadTestingEnabled, false);
 	const recorded = [];
 	assert.equal(
 		await timeLoadOp(

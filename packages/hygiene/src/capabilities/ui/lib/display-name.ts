@@ -13,7 +13,7 @@ import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneAnalysis, HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 REGEX
@@ -157,7 +157,7 @@ function candidatesForAssignment(node: ts.Node, name: string, byName: Map<string
  *
  * @return Eligible named declarations, including whether an existing assignment is matching or conflicting.
  */
-function candidatesForFile(file: string, analysis?: QualityAnalysis): Candidate[] {
+function candidatesForFile(file: string, analysis?: HygieneAnalysis): Candidate[] {
 	const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, analysis?.texts.get(file) ?? readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, scriptKind(file));
 	if ((parsed as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length) return [];
 	const candidates: Candidate[] = [];
@@ -204,7 +204,7 @@ function candidatesForFile(file: string, analysis?: QualityAnalysis): Candidate[
  *
  * @return Findings for declarations without an exact conventional displayName assignment.
  */
-function findingsForFile(cfg: QualityCfg, file: string, analysis?: QualityAnalysis): DisplayNameFinding[] {
+function findingsForFile(cfg: HygieneCfg, file: string, analysis?: HygieneAnalysis): DisplayNameFinding[] {
 	const findings: DisplayNameFinding[] = [];
 	for (const candidate of candidatesForFile(file, analysis)) {
 		if (candidate.assignment === 'matching') continue;
@@ -233,7 +233,7 @@ function findingsForFile(cfg: QualityCfg, file: string, analysis?: QualityAnalys
  *
  * @return Missing or conflicting displayName recommendations.
  */
-export function displayNameFindings(cfg: QualityCfg, analysis?: QualityAnalysis): DisplayNameFinding[] {
+export function displayNameFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): DisplayNameFinding[] {
 	return (analysis?.files ?? srcFiles(cfg)).flatMap(f => findingsForFile(cfg, f, analysis));
 }
 
@@ -248,7 +248,7 @@ export function displayNameFindings(cfg: QualityCfg, analysis?: QualityAnalysis)
  *
  * @return Counts of assignments inserted and declarations skipped as conflicting or unsafe to edit.
  */
-export function fixDisplayNames(cfg: QualityCfg, analysis?: QualityAnalysis): { fixed: number; skipped: number } {
+export function fixDisplayNames(cfg: HygieneCfg, analysis?: HygieneAnalysis): { fixed: number; skipped: number } {
 	let fixed = 0;
 	let skipped = 0;
 	for (const file of analysis?.files ?? srcFiles(cfg)) {

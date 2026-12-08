@@ -660,7 +660,7 @@ function inspectFile(
  *
  * @return Configured source files whose extensions support JSX parsing.
  */
-function jsxFiles(cfg: QualityCfg, analysis?: QualityAnalysis): string[] {
+function jsxFiles(cfg: HygieneCfg, analysis?: HygieneAnalysis): string[] {
 	return (analysis?.files ?? srcFiles(cfg)).filter(f => JSX_EXTS.test(f));
 }
 
@@ -689,7 +689,7 @@ PUBLIC API
  * Dynamic child output, dynamic ARIA values, hidden controls, and components without explicit roles are skipped.
  *
  * @param cfg Quality configuration selecting source roots and extensions.
- * @param analysis Optional shared parse context for the current quality run.
+ * @param analysis Optional shared parse context for the current hygiene run.
  *
  * @return Accessible-name findings with a flag for title-based fixes that can be applied safely.
  */
@@ -708,7 +708,7 @@ export function accessibilityFindings(cfg: QualityCfg, analysis?: QualityAnalysi
  *
  * @return Result containing the number of aria-label attributes added or repaired.
  */
-export function fixAccessibleNames(cfg: QualityCfg): { fixed: number } {
+export function fixAccessibleNames(cfg: HygieneCfg): { fixed: number } {
 	let fixed = 0;
 	for (const file of jsxFiles(cfg)) {
 		const { text, parsed } = srcFor(file);

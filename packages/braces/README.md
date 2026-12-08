@@ -43,7 +43,7 @@ See the [upstream guide][braces-guide] for ranges, escaping, options, and more e
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 
-Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
+Hygiene can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 ### Contributing
 

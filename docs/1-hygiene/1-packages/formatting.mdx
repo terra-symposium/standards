@@ -67,7 +67,7 @@ pnpm add -D @terra-symposium/hygiene
 }
 ```
 
-See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
 ## Usage
 
@@ -77,7 +77,7 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Local, changed files | pnpm exec formatting                   | Uses changed and untracked files; supported fixes are enabled by default.                                           |
 | CI, full scope       | pnpm exec formatting --all --warn      | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
-| Aggregate CI         | pnpm exec hygiene quality --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
@@ -87,10 +87,10 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | @terra-symposium/hygiene/formatting/cli | CLI export; installed command: <code>formatting</code>. |
 
 ```ts
-import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
 import { runFormatting } from '@terra-symposium/hygiene/formatting';
 
-runFormatting(loadQualityConfig(), { fix: false });
+runFormatting(loadHygieneConfig(), { fix: false });
 ```
 
 ## Checks and fixes

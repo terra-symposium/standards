@@ -28,7 +28,7 @@ const UNSUPPORTED_REGEX = /Unsupported/;
 TESTS
 //////////////////////////////////////////////////*/
 
-// TEST AND QUALITY METRICS
+// TEST AND HYGIENE METRICS
 test('JUnit counts failures, errors and skipped cases without suite double counting', () => {
 	assert.deepEqual(
 		parseJUnit(
@@ -37,9 +37,9 @@ test('JUnit counts failures, errors and skipped cases without suite double count
 		{ passed: 1, failed: 2, skipped: 1 },
 	);
 });
-test('quality contract rejects unknown versions and counts clean checks', () => {
+test('hygiene contract rejects unknown versions and counts clean checks', () => {
 	assert.deepEqual(
-		parseQualityReport({
+		parseHygieneReport({
 			schemaVersion: 1,
 			checks: [
 				{ name: 'lint', status: 'passed', findings: 0 },
@@ -49,11 +49,11 @@ test('quality contract rejects unknown versions and counts clean checks', () => 
 		}),
 		{ total: 3, enabled: 2, clean: 1, findings: 2 },
 	);
-	assert.throws(() => parseQualityReport({ schemaVersion: 2, checks: [] }), UNSUPPORTED_REGEX);
+	assert.throws(() => parseHygieneReport({ schemaVersion: 2, checks: [] }), UNSUPPORTED_REGEX);
 });
 
 // BUILD REPORT NORMALIZATION
-test('failed Netlify builds still produce both test and quality metric inputs', () => {
+test('failed Netlify builds still produce both test and hygiene metric inputs', () => {
 	const report = buildReportCounts({
 		schemaVersion: 1,
 		repository: 'owner/repo',
@@ -62,14 +62,14 @@ test('failed Netlify builds still produce both test and quality metric inputs', 
 		completedAt: '2026-01-01T00:00:00.000Z',
 		conclusion: 'failure',
 		junitXml: '<testsuite><testcase name="a"><failure/></testcase></testsuite>',
-		quality: { schemaVersion: 1, checks: [{ name: 'lint', status: 'failed', findings: 1 }] },
+		hygiene: { schemaVersion: 1, checks: [{ name: 'lint', status: 'failed', findings: 1 }] },
 		history: null,
 	});
 	assert.deepEqual(report.tests, { passed: 0, failed: 1, skipped: 0 });
-	assert.deepEqual(report.quality, { total: 1, enabled: 1, clean: 0, findings: 1 });
+	assert.deepEqual(report.hygiene, { total: 1, enabled: 1, clean: 0, findings: 1 });
 	assert.equal(report.report.conclusion, 'failure');
 });
-test('history-only build reports leave test and quality metrics missing', () => {
+test('history-only build reports leave test and hygiene metrics missing', () => {
 	const sha = 'a'.repeat(40);
 	const report = buildReportCounts({
 		schemaVersion: 1,
@@ -79,7 +79,7 @@ test('history-only build reports leave test and quality metrics missing', () => 
 		completedAt: '2026-01-01T00:00:00.000Z',
 		conclusion: 'success',
 		junitXml: null,
-		quality: null,
+		hygiene: null,
 		history: {
 			schemaVersion: 1,
 			mode: 'snapshot',
@@ -92,9 +92,9 @@ test('history-only build reports leave test and quality metrics missing', () => 
 		},
 	});
 	assert.equal(report.tests, null);
-	assert.equal(report.quality, null);
+	assert.equal(report.hygiene, null);
 	assert.equal(report.report.history?.commits.length, 1);
-	assert.equal(score(report.tests, report.quality).score, null);
+	assert.equal(score(report.tests, report.hygiene).score, null);
 });
 
 // BUILD AND HISTORY VALIDATION
@@ -108,7 +108,7 @@ test('build reports reject unknown versions, mismatched history heads, and anoth
 		completedAt: '2026-01-01T00:00:00.000Z',
 		conclusion: 'success',
 		junitXml: null,
-		quality: null,
+		hygiene: null,
 		history: null,
 	};
 	assert.equal(parseBuildReport(report).branch, 'development');

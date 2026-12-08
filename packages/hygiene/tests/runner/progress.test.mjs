@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/tests/runner/progress.test.mjs
- * Verifies that quality progress always renders a bar on one updated line.
+ * Verifies that hygiene progress always renders a bar on one updated line.
  */
 
 /*//////////////////////////////////////////////////
@@ -10,7 +10,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { qualityProgress, setQualityProgressSuppressed } from '../../dist/lib/index.js';
+import { hygieneProgress, setHygieneProgressSuppressed } from '../../dist/lib/index.js';
 
 /*//////////////////////////////////////////////////
 TESTS
@@ -31,13 +31,13 @@ test('progress updates always include a bar and rewrite one line even without a 
 	try {
 		stderr.isTTY = false;
 		process.env.CI = 'true';
-		qualityProgress('CI scan', 0, 4, capture);
-		qualityProgress('CI scan', 2, 4, capture);
-		qualityProgress('CI scan', 4, 4, capture);
-		qualityProgress('Empty scan', 0, 0, capture);
+		hygieneProgress('CI scan', 0, 4, capture);
+		hygieneProgress('CI scan', 2, 4, capture);
+		hygieneProgress('CI scan', 4, 4, capture);
+		hygieneProgress('Empty scan', 0, 0, capture);
 		stderr.isTTY = true;
 		delete process.env.CI;
-		qualityProgress('TTY scan', 1, 2, capture);
+		hygieneProgress('TTY scan', 1, 2, capture);
 	} finally {
 		if (hadTTY) stderr.isTTY = origTTY;
 		else delete stderr.isTTY;
@@ -57,9 +57,9 @@ test('progress updates always include a bar and rewrite one line even without a 
 	assert.ok(updates[3]?.includes('[████████████████████████] 0/0'));
 	assert.ok(updates[4]?.includes('[████████████░░░░░░░░░░░░] 1/2'));
 	const streaming = [];
-	qualityProgress('Cases', 1, 1, write => streaming.push(write), { finalize: false });
-	qualityProgress('Cases', 2, 2, write => streaming.push(write), { finalize: false });
-	qualityProgress('Cases', 2, 2, write => streaming.push(write), { finalize: true });
+	hygieneProgress('Cases', 1, 1, write => streaming.push(write), { finalize: false });
+	hygieneProgress('Cases', 2, 2, write => streaming.push(write), { finalize: false });
+	hygieneProgress('Cases', 2, 2, write => streaming.push(write), { finalize: true });
 	assert.deepEqual(
 		streaming.map(w => w.endsWith('\n')),
 		[false, false, true],
@@ -68,11 +68,11 @@ test('progress updates always include a bar and rewrite one line even without a 
 
 test('quiet output suppresses progress writes', () => {
 	const writes = [];
-	setQualityProgressSuppressed(true);
+	setHygieneProgressSuppressed(true);
 	try {
-		qualityProgress('Quiet scan', 1, 2, chunk => writes.push(chunk));
+		hygieneProgress('Quiet scan', 1, 2, chunk => writes.push(chunk));
 	} finally {
-		setQualityProgressSuppressed(false);
+		setHygieneProgressSuppressed(false);
 	}
 	assert.deepEqual(writes, []);
 });

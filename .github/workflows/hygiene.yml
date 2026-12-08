@@ -1,4 +1,4 @@
-name: Shared package quality
+name: Shared package hygiene
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 jobs:
-  quality:
+  hygiene:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,16 +23,16 @@ jobs:
           cache-dependency-path: config/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: uv sync --locked --group dev
-      - name: Capture full-repository quality findings
-        run: pnpm run hygiene:all -- --report-json standards-quality.json
-      - name: Require committed Quality fixes
+      - name: Capture full-repository hygiene findings
+        run: pnpm run hygiene:all -- --report-json standards-hygiene.json
+      - name: Require committed Hygiene fixes
         run: git diff --exit-code
-      - name: Upload quality report
+      - name: Upload hygiene report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: standards-quality
-          path: standards-quality.json
+          name: standards-hygiene
+          path: standards-hygiene.json
           if-no-files-found: warn
 
   build:

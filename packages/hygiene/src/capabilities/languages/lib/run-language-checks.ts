@@ -15,25 +15,25 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 // TYPES
-import type { CapabilityOpts, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { CapabilityOpts, HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
-const PHASES = ['Format', 'Static quality', 'Tests', 'Framework / type checks', 'Build', 'Repository health'];
+const PHASES = ['Format', 'Static hygiene', 'Tests', 'Framework / type checks', 'Build', 'Repository health'];
 
 /*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
 
 /**
- * Runs selected language profiles in Terra's fixed quality phase order.
+ * Runs selected language profiles in Terra's fixed hygiene phase order.
  *
  * @param cfg Resolved repository configuration that selects source profiles, commands, and their working directory.
  * @param opts Whether profile-approved language formatters may write changes.
  */
-export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>): void {
+export function runLangChecks(cfg: HygieneCfg, opts: Pick<CapabilityOpts, 'fix'>): void {
 	const profiles = cfg.languageProfiles ?? [];
 	for (const profile of profiles) if (!isLangProfileId(profile)) throw new Error(`Unknown language profile "${profile}". Available profiles: c, java, python.`);
 	if (new Set(profiles).size !== profiles.length) throw new Error('languageProfiles must not contain duplicate profile names.');
@@ -46,7 +46,7 @@ export function runLangChecks(cfg: QualityCfg, opts: Pick<CapabilityOpts, 'fix'>
 		process.exitCode = 1;
 		console.error(`${fail.name} failed: ${fail.reason}.`);
 	}
-	const configured = new Map((cfg.qualityCommands ?? []).map(c => [c.name, c]));
+	const configured = new Map((cfg.hygieneCommands ?? []).map(c => [c.name, c]));
 	const checks = resolution.checks.filter(c => capabilityCmdEnabled(cfg, c.name));
 	const toolResults = new Map<string, ReturnType<typeof inspectLangProfileTool>>();
 	const toolErr = (tool: NonNullable<(typeof checks)[number]['tool']>): string | undefined => {

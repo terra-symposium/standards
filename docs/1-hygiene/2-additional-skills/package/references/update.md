@@ -3,7 +3,7 @@ title: 'Terra package updates'
 description: 'Guide to terra package updates.'
 ---
 
-Use this skill to roll released Terra packages such as Docs, Quality, or Styling through every consuming repository under `~/Desktop`, then refresh affected local servers that are already running on the device.
+Use this skill to roll released Terra packages such as Docs, Hygiene, or Styling through every consuming repository under `~/Desktop`, then refresh affected local servers that are already running on the device.
 
 ## Find package owners and consumers
 
@@ -16,7 +16,7 @@ Use this skill to roll released Terra packages such as Docs, Quality, or Styling
 
 1. If a requested package change has not been released, complete and validate its source package first. Publish only when the active request authorizes publication; follow [npm access and publishing](npm.md) for npm authentication, trusted publishers, and release verification. Do not create credentials or change package access as part of a routine dependency update.
 2. In every identified consumer, update all applicable manifest declarations and package-manager pins to the intended release. Use that repository's package manager and regenerate its lockfile from the repository root. Preserve peer-dependency, build-script, and workspace policies; do not hand-edit lockfile resolutions.
-3. Install from the updated lockfile and run the package's quality checks plus the affected consumer's quality, type, and build checks. Use focused checks where only one workspace is affected, and record skipped checks or failures rather than reporting the repository as verified.
+3. Install from the updated lockfile and run the package's hygiene checks plus the affected consumer's hygiene, type, and build checks. Use focused checks where only one workspace is affected, and record skipped checks or failures rather than reporting the repository as verified.
 4. Repeat the full package-name and version-literal search after the update. Confirm no manifest, source file, script, plugin, CI workflow, command, or documentation reference remains on an older or unintended version or source. Review each diff for accidental dependency churn and preserve pre-existing changes.
 
 ## Restart existing local servers

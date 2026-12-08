@@ -41,7 +41,7 @@ test('documentation checks stay read-only in warn and fix modes', () => {
 		const src = join(root, 'src/main.ts');
 		const orig = `/**\n *\n */\nexport function value(input: string): string { return input; }\n`;
 		writeFileSync(src, orig);
-		const cfg = join(root, 'quality.json');
+		const cfg = join(root, 'hygiene.json');
 		writeFileSync(cfg, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
 		const script = new URL('../../../dist/capabilities/documentation/cli.js', import.meta.url);
 		const warn = spawnSync(process.execPath, [script.pathname, '--config', cfg, '--all', '--warn'], { cwd: root, encoding: 'utf8' });

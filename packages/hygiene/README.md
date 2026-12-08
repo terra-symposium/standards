@@ -1,4 +1,4 @@
-# Quality
+# Hygiene
 
 ## Overview
 
@@ -6,7 +6,7 @@ Quality helps teams find and safely fix problems in their source code.
 
 - **Features:**
   - Run configured source checks on changed files or the full repository.
-  - Apply supported fixes and produce reviewable quality reports.
+  - Apply supported fixes and produce reviewable hygiene reports.
   - Import focused APIs for formatting, naming, security, and refactoring.
 - **Limitations:** Consumers configure checks, tools, tests, and credentials.
 
@@ -22,7 +22,7 @@ pnpm add -D @terra-symposium/hygiene
 
 ```json
 {
-	"$schema": "./node_modules/@terra-symposium/hygiene/quality.schema.json",
+	"$schema": "./node_modules/@terra-symposium/hygiene/hygiene.schema.json",
 	"sourceRoots": ["src"],
 	"extensions": [".js", ".jsx", ".ts", ".tsx"],
 	"enabledChecks": { "format": false, "lint": false, "knip": false, "dead-code": false }
@@ -42,12 +42,12 @@ git diff
 | Command                                  | Scope                       | Writes fixes? |
 | ---------------------------------------- | --------------------------- | ------------- |
 | `pnpm exec hygiene`                      | Changed and untracked files | Yes           |
-| `pnpm exec hygiene quality --all`        | All configured files        | Yes           |
-| `pnpm exec hygiene quality --all --warn` | All configured files        | No            |
+| `pnpm exec hygiene hygiene --all`        | All configured files        | Yes           |
+| `pnpm exec hygiene hygiene --all --warn` | All configured files        | No            |
 
 The package exports focused APIs under `/core`, `/reports`, `/ui`, `/languages`, `/documentation`, `/formatting`, `/imports`, `/naming`, `/patterns`, `/refactoring`, and `/security`. See the [package guide](../../docs/1-hygiene/1-packages/packages.mdx) for contracts and CLI bins.
 
-`quality.json` selects source roots, checks, autofixes, tools, and repository-owned static commands. Keep builds and functional tests in separate scripts. Put secrets in the consuming environment, never in config or Quality reports. The React and Astro error-boundary check is mandatory.
+`hygiene.json` selects source roots, checks, autofixes, tools, and repository-owned static commands. Keep builds and functional tests in separate scripts. Put secrets in the consuming environment, never in config or Hygiene reports. The React and Astro error-boundary check is mandatory.
 
 For a specific declaration whose identity or evaluation order must remain, place a `// hygiene-ignore single-use -- <concrete reason>` comment immediately before it or its TSDoc. The exemption applies only to that declaration's single-use finding.
 
@@ -58,7 +58,7 @@ For a specific declaration whose identity or evaluation order must remain, place
 - `src/capabilities/`: focused checks and core utilities.
 - `src/lib/`: aggregate orchestration.
 - `tests/`: behavior fixtures and package coverage.
-- `config/`: package quality and test configuration.
+- `config/`: package hygiene and test configuration.
 
 ### Checks
 
@@ -68,7 +68,7 @@ For a specific declaration whose identity or evaluation order must remain, place
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 
-Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
+Hygiene can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 ### Contributing
 

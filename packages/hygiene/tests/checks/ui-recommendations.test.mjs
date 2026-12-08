@@ -10,7 +10,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityCfg, runQualityCli, uiComponentRecommendations } from '../../dist/index.js';
+import { createHygieneCfg, runHygieneCli, uiComponentRecommendations } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot } from '../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
@@ -39,7 +39,7 @@ test('UI recommendations report styled native controls and shared text links wit
 		].join('\n'),
 	);
 	assert.deepEqual(
-		uiComponentRecommendations(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ file: f, line: l, element: e, component: c, import: i, variant: v }) => ({
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ file: f, line: l, element: e, component: c, import: i, variant: v }) => ({
 			file: f,
 			line: l,
 			element: e,
@@ -63,7 +63,7 @@ test('UI recommendations report native buttons with or without classes', () => {
 	const root = fixtureRoot('hygiene-ui-styled-buttons-');
 	fixtureFile(root, 'src/view.tsx', '<><button >Plain</button><button className="rounded-md bg-primary-9 px-4 py-2">Styled</button></>\n');
 	// hygiene-ignore single-use -- Keep findings named before projecting their public diagnostic shape.
-	const findings = uiComponentRecommendations(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }));
+	const findings = uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }));
 	assert.deepEqual(
 		findings.map(({ element, reason }) => ({ element, reason })),
 		[
@@ -81,7 +81,7 @@ test('UI recommendations scan Astro markup and recognize the docs sidebar Button
 		'<footer>\n\t<a href="/" class="text-xs text-primary no-underline hover:underline hover:decoration-2 hover:underline-offset-[0.2em]">\n\t\tBack to Playlist Atlas\n\t</a>\n</footer>\n',
 	);
 	assert.deepEqual(
-		uiComponentRecommendations(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.astro'] })).map(({ file: f, line: l, element: e, component: c, variant: v }) => ({
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.astro'] })).map(({ file: f, line: l, element: e, component: c, variant: v }) => ({
 			file: f,
 			line: l,
 			element: e,
@@ -99,7 +99,7 @@ test('UI recommendation rules override defaults and honor input types and ignore
 	fixtureFile(root, 'src/components/ui/button.tsx', '<button>Primitive implementation</button>\n');
 	assert.deepEqual(
 		uiComponentRecommendations(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.tsx'],
@@ -124,7 +124,7 @@ test('UI recommendations report native textareas regardless of classes', () => {
 	const root = fixtureRoot('hygiene-ui-textarea-');
 	fixtureFile(root, 'src/view.tsx', '<textarea />\n');
 	assert.deepEqual(
-		uiComponentRecommendations(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component, import: importPath }) => ({ element, component, importPath })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component, import: importPath }) => ({ element, component, importPath })),
 		[{ element: 'textarea', component: 'Textarea', importPath: '@terra-symposium/styling/ui' }],
 	);
 });
@@ -156,7 +156,7 @@ test('UI recommendations cover every supported native form control', () => {
 		].join('\n'),
 	);
 	assert.deepEqual(
-		uiComponentRecommendations(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
 		[
 			{ element: 'button', component: 'Button' },
 			{ element: 'input', component: 'Input' },
@@ -182,7 +182,7 @@ test('UI recommendations include hidden file pickers in the shared input rule', 
 	const root = fixtureRoot('hygiene-ui-hidden-file-');
 	fixtureFile(root, 'src/view.tsx', '<input type="file" className="hidden" />\n');
 	assert.deepEqual(
-		uiComponentRecommendations(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
 		[{ element: 'input', component: 'Input' }],
 	);
 });
@@ -191,7 +191,7 @@ test('UI recommendations cover radio controls, fieldsets, legends, and labels', 
 	const root = fixtureRoot('hygiene-ui-form-primitives-');
 	fixtureFile(root, 'src/view.tsx', '<fieldset className="space-y-2"><legend className="font-bold">Choice</legend><label className="flex gap-2"><input type="radio" /> Yes</label></fieldset>\n');
 	assert.deepEqual(
-		uiComponentRecommendations(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
 		[
 			{ element: 'fieldset', component: 'Fieldset' },
 			{ element: 'legend', component: 'Legend' },
@@ -205,7 +205,7 @@ test('ui-recommendations reports errors and fails when findings remain', async (
 	const root = fixtureRoot('hygiene-ui-recommendation-cli-');
 	fixtureFile(root, 'src/view.tsx', '<><button className="px-4 py-2">Save</button><a href="/" className="text-primary hover:underline">Home</a></>\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	// hygiene-ignore single-use -- Snapshot console.info before replacing it so cleanup restores the original logger.
 	const origInfo = console.info;
 	// hygiene-ignore single-use -- Snapshot console.error before replacing it so cleanup restores the original logger.
@@ -214,7 +214,7 @@ test('ui-recommendations reports errors and fails when findings remain', async (
 	console.error = (...vals) => output.push(vals.join(' '));
 	process.exitCode = 0;
 	try {
-		await runQualityCli(cfg, ['ui-recommendations', '--all']);
+		await runHygieneCli(cfg, ['ui-recommendations', '--all']);
 	} finally {
 		console.info = origInfo;
 		console.error = origErr;

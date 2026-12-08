@@ -205,7 +205,7 @@ This checklist inventories repository-owned functions, documents, and configurat
 
 - [ ] `parseJUnit` (line 34): Test valid, malformed, empty, and boundary input; assert exact output or error. Candidate coverage: [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
 - [ ] `visit` (line 37): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
-- [ ] `parseQualityReport` (line 66): Test valid, malformed, empty, and boundary input; assert exact output or error. Candidate coverage: [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
+- [ ] `parseHygieneReport` (line 66): Test valid, malformed, empty, and boundary input; assert exact output or error. Candidate coverage: [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
 - [ ] `score` (line 101): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
 
 ### `apps/hygiene/src/lib/server/report-auth.ts`
@@ -624,7 +624,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@515` (line 515): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
 - [ ] `callback@515` (line 515): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
 - [ ] `callback@516` (line 516): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
-- [ ] `profileQualityCheckEnabled` (line 532): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
+- [ ] `profileHygieneCheckEnabled` (line 532): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
 - [ ] `inspectLanguageProfileTool` (line 545): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
 - [ ] `parseVersion` (line 549): Test valid, malformed, empty, and boundary input; assert exact output or error. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
 - [ ] `compVersions` (line 556): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/language-profiles.test.mjs`](../packages/hygiene/tests/runner/language-profiles.test.mjs).
@@ -926,7 +926,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 
 ### `packages/hygiene/src/capabilities/core/analysis.ts`
 
-- [ ] `createQualityAnalysis` (line 35): Test successful mutation, duplicate/conflict, validation, and failed-write behavior. No direct test file is linked yet.
+- [ ] `createHygieneAnalysis` (line 35): Test successful mutation, duplicate/conflict, validation, and failed-write behavior. No direct test file is linked yet.
 - [ ] `callback@38` (line 38): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `callback@52` (line 52): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `callback@53` (line 53): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
@@ -938,10 +938,10 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 
 ### `packages/hygiene/src/capabilities/core/config.ts`
 
-- [ ] `loadQualityConfig` (line 27): Test found, missing, unauthorized, and upstream-failure results. No direct test file is linked yet.
+- [ ] `loadHygieneConfig` (line 27): Test found, missing, unauthorized, and upstream-failure results. No direct test file is linked yet.
 - [ ] `callback@38` (line 38): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `callback@39` (line 39): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
-- [ ] `qualityScope` (line 53): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
+- [ ] `hygieneScope` (line 53): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `capabilityCheckEnabled` (line 65): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `capabilityAutofixEnabled` (line 108): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 - [ ] `capabilityCommandEnabled` (line 140): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
@@ -977,8 +977,8 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 
 ### `packages/hygiene/src/capabilities/core/lib/progress.ts`
 
-- [ ] `setQualityProgressSuppressed` (line 18): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/progress.test.mjs`](../packages/hygiene/tests/runner/progress.test.mjs).
-- [ ] `qualityProgress` (line 37): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/progress.test.mjs`](../packages/hygiene/tests/runner/progress.test.mjs).
+- [ ] `setHygieneProgressSuppressed` (line 18): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/progress.test.mjs`](../packages/hygiene/tests/runner/progress.test.mjs).
+- [ ] `hygieneProgress` (line 37): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/progress.test.mjs`](../packages/hygiene/tests/runner/progress.test.mjs).
 - [ ] `callback@37` (line 37): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/progress.test.mjs`](../packages/hygiene/tests/runner/progress.test.mjs).
 
 ### `packages/hygiene/src/capabilities/core/lib/source-kind.ts`
@@ -1065,8 +1065,8 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 
 ### `packages/hygiene/src/capabilities/reports/lib/node-reporter.ts`
 
-- [ ] `qualityNodeReporterOptions` (line 49): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
-- [ ] `qualityNodeReporter` (line 88): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
+- [ ] `hygieneNodeReporterOptions` (line 49): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
+- [ ] `hygieneNodeReporter` (line 88): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
 - [ ] `callback@89` (line 89): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
 - [ ] `identity` (line 110): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
 - [ ] `isFileSuite` (line 123): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
@@ -1075,7 +1075,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `rememberPending` (line 151): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
 - [ ] `takePending` (line 162): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
 - [ ] `fmtNodeResult` (line 212): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
-- [ ] `defaultQualityNodeReporter` (line 246): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
+- [ ] `defaultHygieneNodeReporter` (line 246): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/node-reporter.test.mjs`](../packages/hygiene/tests/reports/node-reporter.test.mjs).
 
 ### `packages/hygiene/src/capabilities/reports/lib/playwright-reporter.ts`
 
@@ -1086,7 +1086,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `onTestBegin` (line 95): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
 - [ ] `onTestEnd` (line 105): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
 - [ ] `onEnd` (line 115): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
-- [ ] `qualityStatus` (line 122): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
+- [ ] `hygieneStatus` (line 122): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
 - [ ] `testName` (line 135): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
 - [ ] `printsToStdio` (line 150): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
 - [ ] `finish` (line 159): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/reports/playwright-reporter.test.mjs`](../packages/hygiene/tests/reports/playwright-reporter.test.mjs).
@@ -1187,12 +1187,12 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@184` (line 184): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `projectTsconfig` (line 194): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@197` (line 197): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `qualityCheckEnabled` (line 268): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `qualityAutofixEnabled` (line 283): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `qualityCmdEnabled` (line 296): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `qualityRecommendationEnabled` (line 308): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `loadQualityCfg` (line 319): Test found, missing, unauthorized, and upstream-failure results. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `createQualityCfg` (line 336): Test successful mutation, duplicate/conflict, validation, and failed-write behavior. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `hygieneCheckEnabled` (line 268): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `hygieneAutofixEnabled` (line 283): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `hygieneCmdEnabled` (line 296): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `hygieneRecommendationEnabled` (line 308): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `loadHygieneCfg` (line 319): Test found, missing, unauthorized, and upstream-failure results. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `createHygieneCfg` (line 336): Test successful mutation, duplicate/conflict, validation, and failed-write behavior. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@339` (line 339): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@353` (line 353): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@354` (line 354): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1201,19 +1201,19 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@361` (line 361): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `toolPath` (line 375): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `canUseLocalEslintApi` (line 389): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `qualityLabel` (line 404): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `hygieneLabel` (line 404): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@424` (line 424): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `qualityHeader` (line 435): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `hygieneHeader` (line 435): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `printCheckStatus` (line 459): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `printSkippedCheckStatus` (line 473): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `startQualitySpinner` (line 487): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `stopQualitySpinner` (line 508): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `recordQualityDetail` (line 524): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `startHygieneSpinner` (line 487): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `stopHygieneSpinner` (line 508): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `recordHygieneDetail` (line 524): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@530` (line 530): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `printQualityDetails` (line 538): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `recordQualityFailure` (line 550): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `printHygieneDetails` (line 538): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `recordHygieneFailure` (line 550): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `continueAfterFailure` (line 572): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `beginQualityPhase` (line 590): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `beginHygienePhase` (line 590): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `workspaceManifests` (line 602): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `visit` (line 611): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `scriptNameForInvocation` (line 645): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1240,8 +1240,8 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `runTestSuite` (line 830): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `withoutNodeReporterArgs` (line 841): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@867` (line 867): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `runQualityPhase` (line 912): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `qualityInvocations` (line 913): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `runHygienePhase` (line 912): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `hygieneInvocations` (line 913): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@915` (line 915): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@916` (line 916): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@918` (line 918): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1454,7 +1454,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@3476` (line 3476): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3493` (line 3493): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3493` (line 3493): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `runQuality` (line 3509): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `runHygiene` (line 3509): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3537` (line 3537): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3545` (line 3545): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3557` (line 3557): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1466,7 +1466,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@3578` (line 3578): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3579` (line 3579): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `runDocumentation` (line 3594): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `runQualityCli` (line 3608): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `runHygieneCli` (line 3608): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3612` (line 3612): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `writeReport` (line 3621): Test successful mutation, duplicate/conflict, validation, and failed-write behavior. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3622` (line 3622): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1479,7 +1479,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@3663` (line 3663): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3663` (line 3663): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3663` (line 3663): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `runFullQuality` (line 3690): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `runFullHygiene` (line 3690): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `runConfiguredCmds` (line 3707): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `fix` (line 3715): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `sFix` (line 3731): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1517,7 +1517,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `runDiffCheck` (line 3837): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3844` (line 3844): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3850` (line 3850): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `dispatchQualityCli` (line 3866): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `dispatchHygieneCli` (line 3866): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3883` (line 3883): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `fix` (line 3898): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3905` (line 3905): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1526,7 +1526,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@3967` (line 3967): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@3977` (line 3977): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@4004` (line 4004): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
-- [ ] `runQualityFromCfg` (line 4034): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
+- [ ] `runHygieneFromCfg` (line 4034): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@4036` (line 4036): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `callback@4041` (line 4041): Test expected input/output, empty and boundary cases, and a relevant failure path. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
 - [ ] `validCliArgs` (line 4065): Test valid, malformed, empty, and boundary input; assert exact output or error. Candidate coverage: [`packages/hygiene/tests/runner/runner.test.mjs`](../packages/hygiene/tests/runner/runner.test.mjs).
@@ -1576,7 +1576,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 
 - [ ] `draw` (line 23): Test expected input/output, empty and boundary cases, and a relevant failure path. No direct test file is linked yet.
 
-### `packages/hygiene/src/lib/ui-quality.ts`
+### `packages/hygiene/src/lib/ui-hygiene.ts`
 
 - [ ] File behavior: execute or compile this source, including expected output and failure handling. No direct test file is linked yet.
 
@@ -1868,7 +1868,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@64` (line 64): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. No direct test file is linked yet.
 - [ ] `callback@68` (line 68): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. No direct test file is linked yet.
 
-### `packages/hygiene/tests/runner/quality.test.mjs`
+### `packages/hygiene/tests/runner/hygiene.test.mjs`
 
 - [ ] `callback@26` (line 26): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. No direct test file is linked yet.
 - [ ] `callback@29` (line 29): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. No direct test file is linked yet.
@@ -2042,7 +2042,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `callback@1364` (line 1364): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
 - [ ] `callback@1371` (line 1371): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
 - [ ] `callback@1374` (line 1374): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
-- [ ] `runQuality` (line 1424): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
+- [ ] `runHygiene` (line 1424): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
 - [ ] `callback@1438` (line 1438): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
 - [ ] `callback@1494` (line 1494): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
 - [ ] `callback@1499` (line 1499): Run this test and verify its assertions cover the helper, failure path, and relevant fixture. Candidate coverage: [`packages/testing/tests/runner.test.mjs`](../packages/testing/tests/runner.test.mjs).
@@ -3061,7 +3061,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] [`docs/index.md`](../docs/index.md): Render, check links and examples, then review each factual claim and instruction against the current implementation.
 - [ ] [`.agents/README.md`](../.agents/README.md): Render, check links and examples, then review each factual claim and instruction against the current implementation.
 - [ ] [`docs/contributing/0-workspace/getting-started.mdx`](../docs/contributing/0-workspace/getting-started.mdx): Render, check links and examples, then review each factual claim and instruction against the current implementation.
-- [ ] [`docs/contributing/1-quality/change-validation.mdx`](../docs/contributing/1-quality/change-validation.mdx): Render, check links and examples, then review each factual claim and instruction against the current implementation.
+- [ ] [`docs/contributing/1-hygiene/change-validation.mdx`](../docs/contributing/1-hygiene/change-validation.mdx): Render, check links and examples, then review each factual claim and instruction against the current implementation.
 - [ ] [`docs/contributing/2-authoring/authoring.mdx`](../docs/contributing/2-authoring/authoring.mdx): Render, check links and examples, then review each factual claim and instruction against the current implementation.
 - [ ] [`docs/contributing/3-releases/package-release.mdx`](../docs/contributing/3-releases/package-release.mdx): Render, check links and examples, then review each factual claim and instruction against the current implementation.
 - [ ] [`docs/error-boundaries/0-concepts/boundary-model.mdx`](../docs/error-boundaries/0-concepts/boundary-model.mdx): Render, check links and examples, then review each factual claim and instruction against the current implementation.
@@ -3117,7 +3117,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `.github/dependabot.yml`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `.github/workflows/portfolio-release.yml`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `.github/workflows/publish-packages.yml`: validate syntax or schema, exercise its owning tool, and check references to this file.
-- [ ] `.github/workflows/quality.yml`: validate syntax or schema, exercise its owning tool, and check references to this file.
+- [ ] `.github/workflows/hygiene.yml`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `.github/workflows/release.yml`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `.gitignore`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `LICENSE`: validate syntax or schema, exercise its owning tool, and check references to this file.
@@ -3135,7 +3135,7 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `config/patches/@terra-symposium__docs@0.4.3.patch`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `config/pnpm-lock.yaml`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `config/pyproject.toml`: validate syntax or schema, exercise its owning tool, and check references to this file.
-- [ ] `config/quality.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
+- [ ] `config/hygiene.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `config/tests.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `config/tsconfig.base.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `docs/error-boundaries/assets/sanity-error-analysis.png`: render or load this asset and inspect the visual or byte-level result.
@@ -3147,9 +3147,9 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 - [ ] `packages/error-boundaries/package.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `packages/hygiene/config/tsconfig.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `packages/hygiene/package.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
-- [ ] `packages/hygiene/quality-configs/checkstyle.xml`: validate syntax or schema, exercise its owning tool, and check references to this file.
-- [ ] `packages/hygiene/quality-configs/pmd-rules.xml`: validate syntax or schema, exercise its owning tool, and check references to this file.
-- [ ] `packages/hygiene/quality.schema.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
+- [ ] `packages/hygiene/hygiene-configs/checkstyle.xml`: validate syntax or schema, exercise its owning tool, and check references to this file.
+- [ ] `packages/hygiene/hygiene-configs/pmd-rules.xml`: validate syntax or schema, exercise its owning tool, and check references to this file.
+- [ ] `packages/hygiene/hygiene.schema.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `packages/reporting/config/tsconfig.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `packages/reporting/package.json`: validate syntax or schema, exercise its owning tool, and check references to this file.
 - [ ] `packages/testing/action.yml`: validate syntax or schema, exercise its owning tool, and check references to this file.

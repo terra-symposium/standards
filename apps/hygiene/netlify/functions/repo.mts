@@ -77,7 +77,7 @@ export default async function handler(req: Request): Promise<Response> {
 				...r,
 				metrics: score(
 					r.tests_passed === null ? null : { passed: Number(r.tests_passed), failed: Number(r.tests_failed), skipped: Number(r.tests_skipped) },
-					r.checks_enabled === null ? null : { total: Number(r.checks_total), enabled: Number(r.checks_enabled), clean: Number(r.checks_clean), findings: Number(r.quality_findings) },
+					r.checks_enabled === null ? null : { total: Number(r.checks_total), enabled: Number(r.checks_enabled), clean: Number(r.checks_clean), findings: Number(r.hygiene_findings) },
 				),
 			})),
 			commits,

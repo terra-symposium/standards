@@ -42,7 +42,7 @@ export type NormLoadTestingCfg = {
 	root?: string;
 };
 /**
- * Optional inputs that have higher precedence than quality.json values.
+ * Optional inputs that have higher precedence than hygiene.json values.
  */
 export type LoadTestingOverrides = LoadTestingCfg;
 
@@ -62,7 +62,7 @@ const isRec = (val: unknown): val is Record<string, unknown> => !!val && typeof 
 /**
  * Validates one partial budget and returns a fresh object.
  *
- * @param val Budget from quality.json or test code.
+ * @param val Budget from hygiene.json or test code.
  * @param label Location used in configuration errors.
  *
  * @return A validated partial budget.
@@ -117,9 +117,9 @@ const completeBudget = (val: LoadBudget, label: string): LoadBudget => {
 
 // CONFIGURATION NORMALIZATION
 /**
- * Normalizes raw settings and applies explicit options over quality.json settings.
+ * Normalizes raw settings and applies explicit options over hygiene.json settings.
  *
- * @param raw Values read from quality.json.
+ * @param raw Values read from hygiene.json.
  * @param overrides Explicit reporting options with higher precedence.
  *
  * @return Validated settings with defaults applied.
@@ -155,17 +155,17 @@ export const normLoadTestingCfg = (raw: LoadTestingCfg = {}, overrides: LoadTest
 
 // REPOSITORY CONFIGURATION FILE
 /**
- * Reads load settings from a repository's root or config/quality.json and applies explicit overrides.
- * Missing quality configuration preserves the shared 2s/5s defaults.
+ * Reads load settings from a repository's root or config/hygiene.json and applies explicit overrides.
+ * Missing hygiene configuration preserves the shared 2s/5s defaults.
  *
- * @param file Optional quality.json path; defaults to the root file, then config/quality.json.
+ * @param file Optional hygiene.json path; defaults to the root file, then config/hygiene.json.
  * @param overrides Explicit settings with higher precedence than the file.
  *
  * @return Validated and normalized settings.
  */
 export const readLoadTestingCfg = (file: string | undefined = undefined, overrides: LoadTestingOverrides = {}): NormLoadTestingCfg => {
-	const rootCfg = path.resolve(process.cwd(), 'quality.json');
-	const cfgFile = path.resolve(file ?? (fs.existsSync(rootCfg) ? rootCfg : path.resolve(process.cwd(), 'config/quality.json')));
+	const rootCfg = path.resolve(process.cwd(), 'hygiene.json');
+	const cfgFile = path.resolve(file ?? (fs.existsSync(rootCfg) ? rootCfg : path.resolve(process.cwd(), 'config/hygiene.json')));
 	if (!fs.existsSync(cfgFile)) return { ...normLoadTestingCfg({}, overrides), root: process.cwd() };
 	let parsed: unknown;
 	try {

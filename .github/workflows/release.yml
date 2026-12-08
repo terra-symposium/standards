@@ -27,9 +27,9 @@ jobs:
         run: npm install --global npm@11.5.1
       - run: pnpm install --frozen-lockfile
       - run: uv sync --locked --group dev
-      - name: Verify full-repository quality
+      - name: Verify full-repository hygiene
         run: pnpm run hygiene:all
-      - name: Require committed Quality fixes
+      - name: Require committed Hygiene fixes
         run: git diff --exit-code
       - run: pnpm --filter @terra-symposium/hygiene test
       - run: pnpm --filter @terra-symposium/cloud-runtime build

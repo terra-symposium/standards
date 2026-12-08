@@ -14,7 +14,7 @@ import { createHistReport, isHistSrcPath } from '../../dist/lib/index.js';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { runQualityFromCfg } from '../../dist/lib/runner.js';
+import { runHygieneFromCfg } from '../../dist/lib/runner.js';
 import { tmpdir } from 'node:os';
 
 /*//////////////////////////////////////////////////
@@ -121,12 +121,12 @@ test('push deltas contain commits after the supplied base and the CLI writes sch
 		process.env.GITHUB_REPOSITORY = 'owner/repo';
 		process.env.GITHUB_REF_NAME = 'main';
 		process.chdir(root);
-		runQualityFromCfg(undefined, ['history', '--branch', 'main', '--report-json', 'history.json']);
+		runHygieneFromCfg(undefined, ['history', '--branch', 'main', '--report-json', 'history.json']);
 		const snapshot = JSON.parse(readFileSync(join(root, 'history.json'), 'utf8'));
 		assert.equal(snapshot.schemaVersion, 1);
 		assert.equal(snapshot.mode, 'snapshot');
 		assert.equal(snapshot.branch, 'main');
-		runQualityFromCfg(undefined, ['history', '--branch', 'main', '--base-sha', secondSha, '--report-json', 'delta.json']);
+		runHygieneFromCfg(undefined, ['history', '--branch', 'main', '--base-sha', secondSha, '--report-json', 'delta.json']);
 		const deltaReport = JSON.parse(readFileSync(join(root, 'delta.json'), 'utf8'));
 		assert.equal(deltaReport.mode, 'delta');
 		assert.equal(deltaReport.baseSha, secondSha);

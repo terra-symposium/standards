@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const KNIP_BIN = fileURLToPath(new URL('../../../../config/node_modules/.bin/knip', import.meta.url));
 // hygiene-ignore single-use -- Keep the installed ESLint executable path for the isolated consumer fixture.
 const ESLINT_BIN = fileURLToPath(new URL('../../../../config/node_modules/.bin/eslint', import.meta.url));
-// hygiene-ignore single-use -- Keep the built Quality runner path for the isolated consumer fixture.
+// hygiene-ignore single-use -- Keep the built Hygiene runner path for the isolated consumer fixture.
 const RUNNER = fileURLToPath(new URL('../../dist/lib/runner.js', import.meta.url));
 
 /*//////////////////////////////////////////////////
@@ -51,7 +51,7 @@ test('Knip source ownership counts only declared dependencies imported by mapped
 		writeFileSync(join(root, 'src', 'meta-resolve.mjs'), "const dependencyPath = import.meta.resolve('meta-resolve-dep');\nconsole.log(dependencyPath);\n");
 		writeFileSync(join(root, 'src', 'theme.css'), '@import "style-dep";\n');
 		writeFileSync(
-			join(root, 'quality.json'),
+			join(root, 'hygiene.json'),
 			JSON.stringify({
 				root: '.',
 				sourceRoots: ['.'],

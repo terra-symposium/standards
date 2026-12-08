@@ -14,7 +14,7 @@ import { extname } from 'node:path';
 import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 
 // TYPES
-import type { QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -173,11 +173,11 @@ API
 /**
  * Reports missing or misplaced import groups across configured source files.
  *
- * @param cfg Repository quality configuration that defines the source roots.
+ * @param cfg Repository hygiene configuration that defines the source roots.
  *
  * @return Findings for import sections that differ from the canonical grouping.
  */
-export function importGroupFindings(cfg: QualityCfg): ImportGroupFinding[] {
+export function importGroupFindings(cfg: HygieneCfg): ImportGroupFinding[] {
 	return srcFiles(cfg).flatMap(file => {
 		if (!SRC_EXTS.has(extname(file))) return [];
 		const src = readFileSync(file, 'utf8');
@@ -196,11 +196,11 @@ export function importGroupFindings(cfg: QualityCfg): ImportGroupFinding[] {
 /**
  * Rewrites safe import regions across the configured source files.
  *
- * @param cfg Repository quality configuration that defines the source roots.
+ * @param cfg Repository hygiene configuration that defines the source roots.
  *
  * @return Number of files whose imports were rewritten.
  */
-export function fixImportGroups(cfg: QualityCfg): number {
+export function fixImportGroups(cfg: HygieneCfg): number {
 	let fixed = 0;
 	for (const file of srcFiles(cfg)) {
 		if (!SRC_EXTS.has(extname(file))) continue;

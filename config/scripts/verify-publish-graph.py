@@ -150,7 +150,7 @@ def verify_version_integrity(destination: pathlib.Path) -> None:
 
 
 def verify_isolated_install(destination: pathlib.Path) -> None:
-    """Install local tarballs into a fresh consumer and import the Quality graph.
+    """Install local tarballs into a fresh consumer and import the Hygiene graph.
 
     Args:
         destination (pathlib.Path): Temporary directory for tarballs and the consumer.
@@ -187,14 +187,14 @@ def verify_isolated_install(destination: pathlib.Path) -> None:
         if package["name"] == "@terra-symposium/hygiene":
             with tarfile.open(archive) as contents:
                 packed = set(contents.getnames())
-            required = {"package/quality.schema.json"}
+            required = {"package/hygiene.schema.json"}
             required.update(f"package/{path}" for path in package["bin"].values())
             for target in package["exports"].values():
                 if isinstance(target, dict) and "types" in target:
                     required.add(f"package/{target['types'].removeprefix('./')}")
             missing = sorted(required - packed)
             if missing:
-                raise RuntimeError(f"Quality tarball lacks required files: {missing}")
+                raise RuntimeError(f"Hygiene tarball lacks required files: {missing}")
         dependencies[package["name"]] = f"file:{archive}"
 
     consumer = destination / "consumer"

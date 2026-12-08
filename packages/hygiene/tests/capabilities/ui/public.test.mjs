@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/ui/public.test.mjs
- * Verifies the public UI quality capability API.
+ * Verifies the public UI hygiene capability API.
  */
 
 /*//////////////////////////////////////////////////

@@ -10,7 +10,7 @@ skill: true
 
 Choose the workflow that matches the requested review. An ordinary weekly contributor report uses the text-only contributor activity workflow; select the weekly extension only when the user requests its presentation or deck. If the subject or deliverable is unclear, establish it before acting.
 
-- [Repository review](references/daily.md) audits and repairs quality, maintenance, dependency, and pull request findings across its defined repositories.
+- [Repository review](references/daily.md) audits and repairs hygiene, maintenance, dependency, and pull request findings across its defined repositories.
 - [Contributor activity review](references/contributors.md) compares activity with goals.
 - [Weekly contributor deck](references/weekly.md) compares Terra activity with stated goals and produces a verified presentation.
 

@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { accessibilityFindings, createQualityCfg, displayNameFindings, fixAccessibleNames, fixDisplayNames, qualityCheckEnabled, runQualityCli } from '../dist/index.js';
+import { accessibilityFindings, createHygieneCfg, displayNameFindings, fixAccessibleNames, fixDisplayNames, hygieneCheckEnabled, runHygieneCli } from '../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
@@ -22,21 +22,21 @@ HELPERS
 //////////////////////////////////////////////////*/
 
 /**
- * Creates a quality config scoped to one JSX fixture.
+ * Creates a hygiene config scoped to one JSX fixture.
  *
  * @param src JSX contents written to the fixture's view component.
  *
- * @return Fixture root and quality configuration targeting the view component.
+ * @return Fixture root and hygiene configuration targeting the view component.
  */
 function fixtureCfg(src) {
 	const root = fixtureRoot('hygiene-accessibility-');
 	fixtureFile(root, 'src/view.tsx', src);
-	return { root, cfg: createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }) };
+	return { root, cfg: createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] }) };
 }
 
 // hygiene-ignore single-use -- Keep the documented verifySafeFixSourceOwnership declaration so its parameter and return contract remains attached.
 /**
- * Confirms the explicit quality fix command preserves workflow behavior and generated assets.
+ * Confirms the explicit hygiene fix command preserves workflow behavior and generated assets.
  *
  * @return Nothing.
  */
@@ -49,7 +49,7 @@ function verifySafeFixSrcOwnership() {
 		root,
 		'scripts/run-hygiene.mjs',
 		`import { appendFileSync } from 'node:fs';
-import { runQualityFromCfg } from './quality-stub.mjs';
+import { runHygieneFromCfg } from './hygiene-stub.mjs';
 
 /** Preserve the CLI argument order while identifiers receive concise aliases. */
 function recordEvaluation(name, value) {
@@ -59,16 +59,16 @@ function recordEvaluation(name, value) {
 
 const repositoryRoot = recordEvaluation('root', process.cwd());
 const command = recordEvaluation('args', process.argv.slice(2));
-await runQualityFromCfg(repositoryRoot, command);
+await runHygieneFromCfg(repositoryRoot, command);
 `,
 	);
 	fixtureFile(
 		root,
-		'scripts/quality-stub.mjs',
+		'scripts/hygiene-stub.mjs',
 		`import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export async function runQualityFromCfg(root, args) {
+export async function runHygieneFromCfg(root, args) {
 	appendFileSync(join(root, 'forwarded-args.jsonl'), JSON.stringify(args) + '\\n');
 }
 `,
@@ -86,7 +86,7 @@ export async function runQualityFromCfg(root, args) {
 //# sourceMappingURL=bundle.js.map
 `,
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['.'],
 		extensions: ['.js', '.mjs', '.ts', '.tsx'],
@@ -124,27 +124,27 @@ export async function runQualityFromCfg(root, args) {
 	const beforeMinified = readFileSync(join(root, 'content/viewer/bundle.js'), 'utf8');
 	// hygiene-ignore single-use -- Snapshot the workflow file before automation rewrites it for the preservation assertion.
 	const origWorkflow = readFileSync(workflow, 'utf8');
-	runQualityCli(cfg, ['quality', '--warn', '--skip-commands', '--skip-recommendations']);
+	runHygieneCli(cfg, ['hygiene', '--warn', '--skip-commands', '--skip-recommendations']);
 	assert.equal(readFileSync(workflow, 'utf8'), origWorkflow, 'warning mode must not modify an untracked source');
 	assert.equal(readFileSync(courseDataPath, 'utf8'), beforeCourseData);
 	assert.equal(readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8'), beforeDec);
 	assert.equal(readFileSync(join(root, 'content/viewer/bundle.js'), 'utf8'), beforeMinified);
-	runQualityCli(cfg, ['quality', '--safe-fix', '--skip-commands', '--skip-recommendations']);
+	runHygieneCli(cfg, ['hygiene', '--safe-fix', '--skip-commands', '--skip-recommendations']);
 	const fixedWorkflow = readFileSync(workflow, 'utf8');
 	assert.match(fixedWorkflow, /const repoRoot = recordEvaluation\(["']root["'], process\.cwd\(\)\);/u);
 	assert.match(fixedWorkflow, /const cmd = recordEvaluation\(["']args["'], process\.argv\.slice\(2\)\);/u);
-	assert.match(fixedWorkflow, /runQualityFromCfg\(repoRoot, cmd\)/u);
+	assert.match(fixedWorkflow, /runHygieneFromCfg\(repoRoot, cmd\)/u);
 	assert.match(fixedWorkflow, /\/\*\* Preserve the CLI argument order while identifiers receive concise aliases\. \*\//u);
-	assert.ok(fixedWorkflow.indexOf('node:fs') < fixedWorkflow.indexOf('quality-stub.mjs'));
+	assert.ok(fixedWorkflow.indexOf('node:fs') < fixedWorkflow.indexOf('hygiene-stub.mjs'));
 	assert.doesNotMatch(fixedWorkflow, /\/\/\s*(?:API|IMPORTS|HELPERS|CONFIG)\b/u);
 	assert.equal(readFileSync(courseDataPath, 'utf8'), beforeCourseData);
 	assert.equal(readFileSync(join(root, 'src/vite-env.d.ts'), 'utf8'), beforeDec);
 	assert.equal(readFileSync(join(root, 'content/viewer/bundle.js'), 'utf8'), beforeMinified);
 	assert.deepEqual(execFileSync('git', ['ls-files', 'scripts/run-hygiene.mjs'], { cwd: root, encoding: 'utf8' }).trim(), '');
-	const execution = spawnSync(process.execPath, [workflow, 'quality', '--warn', 'extra'], { cwd: root, encoding: 'utf8' });
+	const execution = spawnSync(process.execPath, [workflow, 'hygiene', '--warn', 'extra'], { cwd: root, encoding: 'utf8' });
 	assert.equal(execution.status, 0, execution.stderr);
 	assert.equal(readFileSync(join(root, 'evaluation-order.log'), 'utf8'), 'root\nargs\n');
-	assert.deepEqual(JSON.parse(readFileSync(join(root, 'forwarded-args.jsonl'), 'utf8')), ['quality', '--warn', 'extra']);
+	assert.deepEqual(JSON.parse(readFileSync(join(root, 'forwarded-args.jsonl'), 'utf8')), ['hygiene', '--warn', 'extra']);
 	return root;
 }
 
@@ -177,14 +177,14 @@ const view = <>
 });
 
 test('new default-path checks require an explicit rollout toggle', () => {
-	const cfg = createQualityCfg({ root: fixtureRoot('hygiene-check-rollout-'), sourceRoots: ['src'], extensions: ['.tsx'] });
-	assert.equal(qualityCheckEnabled(cfg, 'accessibility'), false);
-	assert.equal(qualityCheckEnabled(cfg, 'display-name'), false);
-	assert.equal(qualityCheckEnabled(cfg, 'documented-cmds'), false);
-	const enabled = createQualityCfg({ ...cfg, enabledChecks: { accessibility: true, 'display-name': true, 'documented-cmds': true } });
-	assert.equal(qualityCheckEnabled(enabled, 'accessibility'), true);
-	assert.equal(qualityCheckEnabled(enabled, 'display-name'), true);
-	assert.equal(qualityCheckEnabled(enabled, 'documented-cmds'), true);
+	const cfg = createHygieneCfg({ root: fixtureRoot('hygiene-check-rollout-'), sourceRoots: ['src'], extensions: ['.tsx'] });
+	assert.equal(hygieneCheckEnabled(cfg, 'accessibility'), false);
+	assert.equal(hygieneCheckEnabled(cfg, 'display-name'), false);
+	assert.equal(hygieneCheckEnabled(cfg, 'documented-cmds'), false);
+	const enabled = createHygieneCfg({ ...cfg, enabledChecks: { accessibility: true, 'display-name': true, 'documented-cmds': true } });
+	assert.equal(hygieneCheckEnabled(enabled, 'accessibility'), true);
+	assert.equal(hygieneCheckEnabled(enabled, 'display-name'), true);
+	assert.equal(hygieneCheckEnabled(enabled, 'documented-cmds'), true);
 });
 
 test('explicit safe fixes preserve untracked workflow semantics and leave captured assets untouched', () => {
@@ -329,7 +329,7 @@ test('displayName findings report direct forwardRef components and ignore wrappe
 		'src/components.tsx',
 		`const Missing = forwardRef<HTMLButtonElement, Props>((props, ref) => <button ref={ref} {...props} />);\nconst AlsoMissing = React.forwardRef((props, ref) => <button ref={ref} {...props} />);\nconst Wrapped = memo(forwardRef((props, ref) => <button ref={ref} {...props} />));\nconst Existing = React.forwardRef(() => null);\nExisting.displayName = 'Existing';\n`,
 	);
-	assert.deepEqual(displayNameFindings(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })), [
+	assert.deepEqual(displayNameFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })), [
 		{ file: 'src/components.tsx', line: 1, column: 7, component: 'Missing', recommendation: "add Missing.displayName = 'Missing'" },
 		{ file: 'src/components.tsx', line: 2, column: 7, component: 'AlsoMissing', recommendation: "add AlsoMissing.displayName = 'AlsoMissing'" },
 	]);
@@ -343,7 +343,7 @@ test('displayName autofix is idempotent and preserves conflicting assignments', 
 		'src/components.tsx',
 		`const First = forwardRef(() => null);\nconst Existing = forwardRef(() => null);\nExisting.displayName = 'SpecializedName';\nconst Inline = forwardRef(() => null); const Other = React.forwardRef(() => null);\n`,
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.deepEqual(fixDisplayNames(cfg), { fixed: 1, skipped: 3 });
 	assert.match(fixtureText(root, 'src/components.tsx'), /First\.displayName = 'First'/);
 	assert.match(fixtureText(root, 'src/components.tsx'), /Existing\.displayName = 'SpecializedName'/);
@@ -357,7 +357,7 @@ test('displayName assignments resolve within lexical scope when component names 
 		'src/components.tsx',
 		`function first() {\n\tconst Button = forwardRef(() => null);\n\tButton.displayName = 'Button';\n}\nfunction second() {\n\tconst Button = forwardRef(() => null);\n}\n`,
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.deepEqual(
 		displayNameFindings(cfg).map(({ component: c, line: l }) => ({ component: c, line: l })),
 		[{ component: 'Button', line: 6 }],
@@ -374,7 +374,7 @@ test('displayName accepts a shared primitive name while preserving review for cu
 		'src/components.tsx',
 		`const AccordionTrigger = React.forwardRef(() => null);\nAccordionTrigger.displayName = AccordionPrimitive.Trigger.displayName;\nconst Custom = React.forwardRef(() => null);\nCustom.displayName = 'SpecializedName';\n`,
 	);
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	assert.deepEqual(displayNameFindings(cfg), [{ file: 'src/components.tsx', line: 3, column: 7, component: 'Custom', recommendation: 'review existing Custom.displayName assignment' }]);
 	assert.deepEqual(fixDisplayNames(cfg), { fixed: 0, skipped: 1 });
 	assert.match(fixtureText(root, 'src/components.tsx'), /AccordionTrigger\.displayName = AccordionPrimitive\.Trigger\.displayName/);
@@ -384,7 +384,7 @@ test('displayName accepts a shared primitive name while preserving review for cu
 test('displayName fixer leaves malformed source untouched', () => {
 	const root = fixtureRoot('hygiene-display-name-malformed-');
 	fixtureFile(root, 'src/components.tsx', 'const Broken = forwardRef(() => <button>');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
 	// hygiene-ignore single-use -- Snapshot source text before the tested fix so the later assertion compares original bytes.
 	const before = fixtureText(root, 'src/components.tsx');
 	assert.deepEqual(displayNameFindings(cfg), []);

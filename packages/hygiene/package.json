@@ -13,7 +13,7 @@
 		"hygiene": "dist/lib/runner.js",
 		"hygiene-dev": "dist/lib/dev.js",
 		"hygiene-reports": "dist/capabilities/reports/cli.js",
-		"ui-quality": "dist/capabilities/ui/cli.js",
+		"ui-hygiene": "dist/capabilities/ui/cli.js",
 		"language-checks": "dist/capabilities/languages/cli.js",
 		"documentation": "dist/capabilities/documentation/cli.js",
 		"formatting": "dist/capabilities/formatting/cli.js",
@@ -63,7 +63,7 @@
 			"types": "./dist/capabilities/security/index.d.ts",
 			"import": "./dist/capabilities/security/index.js"
 		},
-		"./ui-quality": "./dist/lib/ui-quality.js",
+		"./ui-hygiene": "./dist/lib/ui-hygiene.js",
 		"./language-checks": "./dist/lib/language-checks.js",
 		"./reports": {
 			"types": "./dist/capabilities/reports/index.d.ts",
@@ -132,12 +132,12 @@
 	},
 	"files": [
 		"dist",
-		"quality.schema.json",
-		"quality-configs"
+		"hygiene.schema.json",
+		"hygiene-configs"
 	],
 	"scripts": {
-		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality",
-		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" quality --all",
+		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene",
+		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene --all",
 		"build": "tsc -p config/tsconfig.json",
 		"test": "npm run build && mkdir -p tests/results && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=tests/results/junit.xml",
 		"prepare": "npm run build",

@@ -653,7 +653,7 @@ export default class ProgressReporter {
 			reportFile: opts.reportFile || 'report.xlsx',
 			slideshowFile: opts.slideshowFile || 'report.pptx',
 			supplementalResultsFile: opts.supplementalResultsFile,
-			loadTesting: readLoadTestingCfg(opts.qualityConfigFile, opts.loadTesting),
+			loadTesting: readLoadTestingCfg(opts.hygieneConfigFile, opts.loadTesting),
 			screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
 		};
 	}

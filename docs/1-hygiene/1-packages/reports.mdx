@@ -67,7 +67,7 @@ pnpm add -D @terra-symposium/hygiene
 }
 ```
 
-See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
 ## Usage
 
@@ -75,15 +75,15 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 | Context | Command | Scope and effect |
 | --- | --- | --- |
-| Local GitHub report | pnpm exec hygiene-reports github --config config/quality.json | Reads configured GitHub repositories and prints JSON; does not modify source. |
-| Local history report | pnpm exec hygiene-reports history --config config/quality.json | Reads the current checkout and prints JSON. |
-| CI, persist history | pnpm exec hygiene-reports history --config config/quality.json --report-json dist/history.json | Writes only the explicitly selected report file and prints JSON. |
+| Local GitHub report | pnpm exec hygiene-reports github --config config/hygiene.json | Reads configured GitHub repositories and prints JSON; does not modify source. |
+| Local history report | pnpm exec hygiene-reports history --config config/hygiene.json | Reads the current checkout and prints JSON. |
+| CI, persist history | pnpm exec hygiene-reports history --config config/hygiene.json --report-json dist/history.json | Writes only the explicitly selected report file and prints JSON. |
 
 ### API and exports
 
 | Entry point | Representative exports |
 | --- | --- |
-| @terra-symposium/hygiene/reports | <code>buildGitHubReport</code>, <code>createHistoryReport</code>, <code>writeHistoryReport</code>, <code>qualityNodeReporter</code>, and <code>QualityPlaywrightReporter</code>. |
+| @terra-symposium/hygiene/reports | <code>buildGitHubReport</code>, <code>createHistoryReport</code>, <code>writeHistoryReport</code>, <code>hygieneNodeReporter</code>, and <code>HygienePlaywrightReporter</code>. |
 | Explicit subpaths | <code>/reports/github</code>, <code>/reports/history</code>, <code>/reports/node-reporter</code>, <code>/reports/playwright-reporter</code>, and <code>/reports/cli</code>. |
 | CLI | <code>hygiene-reports</code> with <code>github</code> and <code>history</code> commands. |
 

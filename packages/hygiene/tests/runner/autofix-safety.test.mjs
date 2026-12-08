@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/tests/runner/autofix-safety.test.mjs
- * Checks that Quality autofixes preserve source files across failures.
+ * Checks that Hygiene autofixes preserve source files across failures.
  */
 
 /*//////////////////////////////////////////////////

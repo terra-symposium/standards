@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/src/capabilities/core/analysis.ts
- * Builds reusable TypeScript analysis data for repository quality checks.
+ * Builds reusable TypeScript analysis data for repository hygiene checks.
  */
 
 /*//////////////////////////////////////////////////
@@ -20,16 +20,16 @@ TYPES
 //////////////////////////////////////////////////*/
 
 /**
- * Shared parsed sources, texts, and checker for one quality analysis run.
+ * Shared parsed sources, texts, and checker for one hygiene analysis run.
  */
-export type QualityAnalysis = ReturnType<typeof createQualityAnalysis>;
+export type HygieneAnalysis = ReturnType<typeof createHygieneAnalysis>;
 
 /*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
 
 /**
- * Builds the shared TypeScript program and source cache for a quality run.
+ * Builds the shared TypeScript program and source cache for a hygiene run.
  *
  * @param cfg Repository root and source-scope settings used to select files for the shared program.
  *

@@ -11,7 +11,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQualityCfg, securityFindings } from '../../dist/index.js';
+import { createHygieneCfg, securityFindings } from '../../dist/index.js';
 import { execFileSync } from 'node:child_process';
 import { fixtureFile, fixtureRoot } from '../../support/fixtures.mjs';
 
@@ -27,7 +27,7 @@ test('security checks detect environment files, forbidden terms/imports, client 
 	fixtureFile(root, 'src/runtime/view.ts', 'const token = process.env.TOKEN;\nvoid token;\n');
 	fixtureFile(root, 'src/unscoped/view.ts', 'const token = process.env.TOKEN;\nvoid token;\n');
 	const findings = securityFindings(
-		createQualityCfg({
+		createHygieneCfg({
 			root,
 			sourceRoots: ['src'],
 			extensions: ['.ts'],
@@ -59,9 +59,9 @@ test('security checks honor tracked visibility and runtime-root exceptions in a 
 	execFileSync('git', ['init', '-q'], { cwd: root });
 	execFileSync('git', ['add', '.gitignore'], { cwd: root });
 	execFileSync('git', ['add', '-f', '.env.committed'], { cwd: root });
-	execFileSync('git', ['-c', 'user.name=quality-test', '-c', 'user.email=quality@example.test', 'commit', '-qm', 'fixture'], { cwd: root });
+	execFileSync('git', ['-c', 'user.name=hygiene-test', '-c', 'user.email=hygiene@example.test', 'commit', '-qm', 'fixture'], { cwd: root });
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], security: {} });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], security: {} });
 	assert.deepEqual(securityFindings(cfg), [{ file: '.env.committed', message: 'environment files must not be committed' }]);
 });
 
@@ -70,7 +70,7 @@ test('security runtime roots accept exact files and the legacy root alias', () =
 	fixtureFile(root, 'src/config/runtime.mjs', 'const token = process.env.TOKEN;\nvoid token;\n');
 	fixtureFile(root, 'src/runtime/legacy.mjs', 'const token = process.env.TOKEN;\nvoid token;\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], security: { runtimeRoots: ['src/config/runtime.mjs'], allowProcessEnvRoots: ['src/runtime'] } });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.mjs'], security: { runtimeRoots: ['src/config/runtime.mjs'], allowProcessEnvRoots: ['src/runtime'] } });
 	assert.deepEqual(securityFindings(cfg), []);
 });
 
@@ -80,6 +80,6 @@ test('security runtime checks ignore prose and data files while scanning executa
 	fixtureFile(root, 'data/example.json', JSON.stringify({ example: 'process.env.SECRET dotenv.config()' }));
 	fixtureFile(root, 'src/runtime.ts', 'const token = process.env.TOKEN;\nvoid token;\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.md', '.json', '.ts'], security: {} });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.md', '.json', '.ts'], security: {} });
 	assert.deepEqual(securityFindings(cfg), [{ file: 'src/runtime.ts', message: 'process.env access is outside a configured runtime root' }]);
 });

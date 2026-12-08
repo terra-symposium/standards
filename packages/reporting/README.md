@@ -37,7 +37,7 @@ export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chrom
 
 The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`, and `/core`. See the [reporting guide](../../docs/4-reporting/0-getting-started/overview.mdx) for options and examples.
 
-`loadTest` reads `loadTesting` from `quality.json` by default. Configure Playwright authentication and storage in the consuming repository. Review screenshots and diagnostics before sharing them because they may contain application data.
+`loadTest` reads `loadTesting` from `hygiene.json` by default. Configure Playwright authentication and storage in the consuming repository. Review screenshots and diagnostics before sharing them because they may contain application data.
 
 ## Development
 
@@ -55,7 +55,7 @@ The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 
-Quality can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
+Hygiene can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
 ### Contributing
 

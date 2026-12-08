@@ -83,7 +83,7 @@ pnpm add -D @terra-symposium/hygiene
 }
 ```
 
-See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
 
 ## Usage
 
@@ -91,9 +91,9 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 
 | Context              | Command                                           | Scope and effect                                                                                                    |
 | -------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Local, changed files | pnpm exec ui-quality                              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
-| CI, full scope       | pnpm exec ui-quality --all --warn                 | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
-| Aggregate CI         | pnpm exec hygiene quality --all --warn            | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Local, changed files | pnpm exec ui-hygiene                              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec ui-hygiene --all --warn                 | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn            | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 | CI, recommendations  | pnpm exec hygiene ui-recommendations --all --warn | Read-only configured component recommendations.                                                                     |
 
 ### API and exports
@@ -101,14 +101,14 @@ See the [shared quality configuration guide](/1-hygiene/0-getting-started/get-st
 | Entry point                     | Representative exports                                                                                                                                 |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | @terra-symposium/hygiene/ui     | <code>accessibilityFindings</code>, <code>displayNameFindings</code>, <code>errorBoundaryFindings</code>, and <code>uiComponentRecommendations</code>. |
-| @terra-symposium/hygiene/ui/cli | CLI export; installed command: <code>ui-quality</code>.                                                                                                |
+| @terra-symposium/hygiene/ui/cli | CLI export; installed command: <code>ui-hygiene</code>.                                                                                                |
 | Peer                            | <code>@terra-symposium/boundaries</code> supplies runtime implementations.                                                                             |
 
 ```ts
-import { loadQualityConfig } from '@terra-symposium/hygiene/core';
+import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
 import { accessibilityFindings } from '@terra-symposium/hygiene/ui';
 
-const findings = accessibilityFindings(loadQualityConfig());
+const findings = accessibilityFindings(loadHygieneConfig());
 ```
 
 ## Checks and fixes

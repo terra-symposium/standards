@@ -1,6 +1,6 @@
 /**
  * packages/hygiene/src/lib/spinner-worker.ts
- * Animates a quality check while synchronous work blocks the runner's main thread.
+ * Animates a hygiene check while synchronous work blocks the runner's main thread.
  */
 
 /*//////////////////////////////////////////////////

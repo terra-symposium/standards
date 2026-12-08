@@ -50,4 +50,4 @@ Exhaustiveness means each material state and risk has an owner at the cheapest r
 
 Avoid duplicating lower-level contracts in expensive browser tests unless they prove an additional user or integration boundary. Add source-contract tests when they provide the cheapest reliable proof, not as a blanket prerequisite for every change. Assert observable outcomes rather than incidental implementation details.
 
-For a Quality public API test, build its package before running focused Node tests such as `node --test packages/hygiene/tests/runner/quality.test.mjs`. Verify `packages/hygiene/package.json` runtime and types exports and use an isolated package-name consumer import and type-resolution fixture; a direct `dist` import or TypeScript alias alone does not prove the published interface.
+For a Hygiene public API test, build its package before running focused Node tests such as `node --test packages/hygiene/tests/runner/hygiene.test.mjs`. Verify `packages/hygiene/package.json` runtime and types exports and use an isolated package-name consumer import and type-resolution fixture; a direct `dist` import or TypeScript alias alone does not prove the published interface.

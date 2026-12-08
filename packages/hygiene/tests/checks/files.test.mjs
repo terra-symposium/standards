@@ -13,7 +13,7 @@ IMPORTS
 import assert from 'node:assert/strict';
 import { symlinkSync } from 'node:fs';
 import test from 'node:test';
-import { createQualityCfg, displayPath, isFile, nonProgramSrcFiles, srcFiles, workingSrcFiles } from '../../dist/index.js';
+import { createHygieneCfg, displayPath, isFile, nonProgramSrcFiles, srcFiles, workingSrcFiles } from '../../dist/index.js';
 import { execFileSync } from 'node:child_process';
 import { fixtureFile, fixtureRoot } from '../../support/fixtures.mjs';
 import { join } from 'node:path';
@@ -31,13 +31,13 @@ test('source discovery scans configured roots and include roots, handles direct 
 	fixtureFile(root, 'src/ignored/generated.ts', 'export const generated = true;\n');
 	fixtureFile(root, 'include/index.js', 'export const included = true;\n');
 	fixtureFile(root, 'include/notes.md', '# not source\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], includeRoots: ['include'], extensions: ['.ts', '.js'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], includeRoots: ['include'], extensions: ['.ts', '.js'] });
 	const discovered = [main, join(root, 'include/index.js'), join(root, 'src/ignored/generated.ts'), join(root, 'src/nested/keep.ts'), join(root, 'src/nested/skip.ts')].sort();
 	assert.deepEqual(srcFiles(cfg), discovered);
 	fixtureFile(root, 'src/new.ts', 'export const newFile = true;\n');
 	assert.deepEqual(srcFiles(cfg), [...discovered, join(root, 'src/new.ts')].sort());
-	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: [main], extensions: ['.ts'] })), [main]);
-	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['does-not-exist'], extensions: ['.ts'] })), []);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: [main], extensions: ['.ts'] })), [main]);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: ['does-not-exist'], extensions: ['.ts'] })), []);
 });
 
 test('source discovery includes test and spec files under configured roots', () => {
@@ -47,7 +47,7 @@ test('source discovery includes test and spec files under configured roots', () 
 	fixtureFile(root, 'src/feature.test.ts', 'export const testFeature = true;\n');
 	fixtureFile(root, 'src/feature.spec.tsx', 'export const specFeature = true;\n');
 	assert.deepEqual(
-		srcFiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] })),
+		srcFiles(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] })),
 		[implementation, join(root, 'src/feature.spec.tsx'), join(root, 'src/feature.test.ts')].sort(),
 	);
 });
@@ -57,8 +57,8 @@ test('source discovery ignores symlink entries and direct symlink roots', () => 
 	const tgt = fixtureFile(root, 'config/package.json', '{"name":"fixture"}\n');
 	const alias = join(root, 'package.json');
 	symlinkSync(tgt, alias);
-	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.json'] })), [tgt]);
-	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: [alias], extensions: ['.json'] })), []);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.json'] })), [tgt]);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: [alias], extensions: ['.json'] })), []);
 });
 
 test('source discovery separates captured prose and archived Gem attachments from authored source', () => {
@@ -102,7 +102,7 @@ This captured page contains ordinary course text.
 	const gemAttch = fixtureFile(root, '.agents/personas/gems/content/blocks-mtwolpip.tsx', 'export function oldBlocks() { return []; }\n');
 	// hygiene-ignore single-use -- Keep the gem tool fixture path distinct from archived attachment code.
 	const gemTool = fixtureFile(root, '.agents/personas/scripts/check.ts', 'export function checkPersonas() { return true; }\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.js', '.tsx', '.ts'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.js', '.tsx', '.ts'] });
 	assert.deepEqual(
 		srcFiles(cfg),
 		[app, authoredLongLine, gemTool, importedJsx, jsxFragment].sort((l, r) => l.localeCompare(r)),
@@ -126,7 +126,7 @@ test('root-wide source discovery excludes nested pnpm dependency sources', () =>
 	// hygiene-ignore single-use -- Keep the app source fixture path for the Git-tracking discovery assertion.
 	const appSrc = fixtureFile(root, 'src/main.ts', 'export const ready = true;\n');
 	fixtureFile(root, 'node_modules/.pnpm/toolkit@1.0.0/node_modules/toolkit/uncheckedindexed.ts', 'const index = 0;\nexport const result = index + 1;\n');
-	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.ts'] })), [appSrc]);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.ts'] })), [appSrc]);
 });
 
 test('root-wide source discovery excludes Rust target build artifacts', () => {
@@ -135,7 +135,7 @@ test('root-wide source discovery excludes Rust target build artifacts', () => {
 	const appSrc = fixtureFile(root, 'src/main.ts', 'export const ready = true;\n');
 	fixtureFile(root, 'aussieplusplus/target/doc/search-index.js', 'var searchIndex = [];\n');
 	fixtureFile(root, 'aussieplusplus/target/debug/build/generated.rs', 'pub fn generated() {}\n');
-	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.js', '.rs', '.ts'] })), [appSrc]);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.js', '.rs', '.ts'] })), [appSrc]);
 });
 
 test('source discovery excludes ignored local artifacts while retaining tracked files', () => {
@@ -147,7 +147,7 @@ test('source discovery excludes ignored local artifacts while retaining tracked 
 	execFileSync('git', ['add', '.gitignore'], { cwd: root });
 	execFileSync('git', ['add', '-f', 'config.json'], { cwd: root });
 	fixtureFile(root, '.local-auth.json', '{"storageState":"private"}\n');
-	assert.deepEqual(srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.json'] })), [tracked]);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.json'] })), [tracked]);
 });
 
 test('root-wide source discovery excludes Python virtual-environment packages', () => {
@@ -162,7 +162,7 @@ test('root-wide source discovery excludes Python virtual-environment packages', 
 	fixtureFile(root, 'config/.nox/py/lib/python3.13/site-packages/third_party/native.c', 'int vendored(void) { return 0; }\n');
 	fixtureFile(root, 'config/.venv/lib/python3.13/site-packages/third_party/__pycache__/cache.py', 'def cached(): ...\n');
 	assert.deepEqual(
-		srcFiles(createQualityCfg({ root, sourceRoots: ['.'], extensions: ['.c', '.py', '.pyi'] })),
+		srcFiles(createHygieneCfg({ root, sourceRoots: ['.'], extensions: ['.c', '.py', '.pyi'] })),
 		[appC, appPython].sort((l, r) => l.localeCompare(r)),
 	);
 });
@@ -174,14 +174,14 @@ test('working-tree discovery includes modified and untracked sources but exclude
 	fixtureFile(root, 'src/deleted.ts', 'export const deleted = true;\n');
 	execFileSync('git', ['init', '-q'], { cwd: root });
 	execFileSync('git', ['add', '.'], { cwd: root });
-	execFileSync('git', ['-c', 'user.name=quality-test', '-c', 'user.email=quality@example.test', 'commit', '-qm', 'fixture'], { cwd: root });
+	execFileSync('git', ['-c', 'user.name=hygiene-test', '-c', 'user.email=hygiene@example.test', 'commit', '-qm', 'fixture'], { cwd: root });
 	fixtureFile(root, 'src/changed.ts', 'export const changed = true;\n');
 	fixtureFile(root, 'src/new.ts', 'export const added = true;\n');
 	fixtureFile(root, 'src/ignored.ts', 'export const ignored = true;\n');
 	// hygiene-ignore single-use -- Keep the deleted source path named for the tracked-file exclusion assertion.
 	const deleted = join(root, 'src/deleted.ts');
 	execFileSync('git', ['rm', '-q', deleted], { cwd: root });
-	assert.deepEqual(workingSrcFiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), [join(root, 'src/changed.ts'), join(root, 'src/new.ts')]);
+	assert.deepEqual(workingSrcFiles(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), [join(root, 'src/changed.ts'), join(root, 'src/new.ts')]);
 });
 
 test('working-tree discovery includes staged-only source changes used by pre-commit checks', () => {
@@ -191,19 +191,19 @@ test('working-tree discovery includes staged-only source changes used by pre-com
 	fixtureFile(root, 'src/deleted.ts', 'export const deleted = true;\n');
 	execFileSync('git', ['init', '-q'], { cwd: root });
 	execFileSync('git', ['add', '.'], { cwd: root });
-	execFileSync('git', ['-c', 'user.name=quality-test', '-c', 'user.email=quality@example.test', 'commit', '-qm', 'fixture'], { cwd: root });
+	execFileSync('git', ['-c', 'user.name=hygiene-test', '-c', 'user.email=hygiene@example.test', 'commit', '-qm', 'fixture'], { cwd: root });
 	fixtureFile(root, 'src/modified.ts', 'export const modified = true;\n');
 	fixtureFile(root, 'src/added.ts', 'export const added = true;\n');
 	fixtureFile(root, 'src/ignored.ts', 'export const ignored = true;\n');
 	execFileSync('git', ['add', 'src/modified.ts', 'src/added.ts'], { cwd: root });
 	execFileSync('git', ['rm', '-q', 'src/deleted.ts'], { cwd: root });
-	assert.deepEqual(workingSrcFiles(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), [join(root, 'src/added.ts'), join(root, 'src/modified.ts')]);
+	assert.deepEqual(workingSrcFiles(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] })), [join(root, 'src/added.ts'), join(root, 'src/modified.ts')]);
 });
 
 test('path utilities distinguish files, directories, missing paths, and repository-relative display names', () => {
 	const root = fixtureRoot('hygiene-paths-');
 	const file = fixtureFile(root, 'src/main.ts', 'const value = true;\n');
-	const cfg = createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	assert.equal(isFile(file), true);
 	assert.equal(isFile(join(root, 'src')), false);
 	assert.equal(isFile(join(root, 'missing.ts')), false);

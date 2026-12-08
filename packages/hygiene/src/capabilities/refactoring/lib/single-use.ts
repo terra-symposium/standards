@@ -10,7 +10,7 @@ IMPORTS
 // API
 import ts from 'typescript';
 import { basename, dirname, join, normalize, relative, resolve, sep } from 'node:path';
-import { hasGenSrcHeader, qualityProgress, srcFiles } from '@terra-symposium/hygiene/core';
+import { hasGenSrcHeader, hygieneProgress, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
 // TYPES
@@ -104,7 +104,7 @@ HELPERS
  * @param total Total items scheduled for the current phase.
  */
 const reportProgress = (label: string, idx: number, total: number): void => {
-	if (idx === 0 || idx === total || idx % Math.max(1, Math.ceil(total / 20)) === 0) qualityProgress(label, idx, total);
+	if (idx === 0 || idx === total || idx % Math.max(1, Math.ceil(total / 20)) === 0) hygieneProgress(label, idx, total);
 };
 /**
  * Detects authored TSDoc that the single-use fixer must preserve for agent review.
@@ -122,7 +122,7 @@ const SINGLE_USE_IGNORE_PREFIX_REGEX = /^\/\/\s*hygiene-ignore\s+single-use\b/;
 const SINGLE_USE_IGNORE_DOC_GAP_REGEX = /^[ \t]*\r?\n[ \t]*\/\*\*[\s\S]*?\*\/[ \t]*\r?\n[ \t]*$/;
 const singleUseDirectiveFindingStarts = new WeakMap<SingleUseFinding, number>();
 const rejectedInlineCandidates = new Map<string, string>();
-const astroConsumerCache = new WeakMap<QualityCfg, { signature: string; consumers: Set<string> }>();
+const astroConsumerCache = new WeakMap<HygieneCfg, { signature: string; consumers: Set<string> }>();
 const repeatedCallbackOwnerCache = new WeakMap<ts.SourceFile, Set<ts.Symbol>>();
 const dynamicScopeCache = new WeakMap<ts.SourceFile, boolean>();
 /**
@@ -158,7 +158,7 @@ const isImportNode = (n: ts.Node): boolean => {
  * @return Every marker and the declaration it protects, when present.
  */
 function singleUseIgnoreDirectives(
-	cfg: QualityCfg,
+	cfg: HygieneCfg,
 	srcs: readonly ts.SourceFile[],
 	candidates: readonly Candidate[],
 ): {
@@ -215,7 +215,7 @@ function singleUseIgnoreDirectives(
  *
  * @return A blocking finding that requires the marker to be corrected or removed.
  */
-function singleUseDirectiveFinding(cfg: QualityCfg, directive: SingleUseIgnoreDirective): SingleUseFinding {
+function singleUseDirectiveFinding(cfg: HygieneCfg, directive: SingleUseIgnoreDirective): SingleUseFinding {
 	const finding: SingleUseFinding = {
 		file: relative(cfg.root, directive.source.fileName),
 		line: directive.line,
@@ -240,7 +240,7 @@ function singleUseDirectiveFinding(cfg: QualityCfg, directive: SingleUseIgnoreDi
  *
  * @return TypeScript program configured for repository JavaScript and TypeScript sources.
  */
-function programFor(cfg: QualityCfg): ts.Program {
+function programFor(cfg: HygieneCfg): ts.Program {
 	return ts.createProgram({
 		rootNames: srcFiles(cfg).filter(f => C_M_JS_JSX_TS_TSX_REGEX.test(f)),
 		options: {
@@ -264,19 +264,19 @@ function programFor(cfg: QualityCfg): ts.Program {
  *
  * @return TypeScript program used to inspect and validate the configured source files.
  */
-export function deadCodeTypeProgram(cfg: QualityCfg): ts.Program {
+export function deadCodeTypeProgram(cfg: HygieneCfg): ts.Program {
 	return programFor(cfg);
 }
 
 /**
- * Checks the single-use-specific scope without changing other quality checks.
+ * Checks the single-use-specific scope without changing other hygiene checks.
  *
  * @param cfg Quality configuration containing source roots.
  * @param file Absolute source path being considered.
  *
  * @return `true` when the file is in scope for the single-use rule.
  */
-function inSingleUseScope(cfg: QualityCfg, file: string): boolean {
+function inSingleUseScope(cfg: HygieneCfg, file: string): boolean {
 	if (file.split(sep).some(p => p === 'node_modules' || p === '.pnpm')) return false;
 	return [...cfg.sourceRoots, ...(cfg.includeRoots ?? [])].some(r => file === r || file.startsWith(`${r}${sep}`));
 }
@@ -290,7 +290,7 @@ function inSingleUseScope(cfg: QualityCfg, file: string): boolean {
  *
  * @return Candidate declarations and references grouped by canonical symbol.
  */
-function collect(cfg: QualityCfg, program: ts.Program, checker: ts.TypeChecker): { candidates: Candidate[]; references: Map<ts.Symbol, Ref[]> } {
+function collect(cfg: HygieneCfg, program: ts.Program, checker: ts.TypeChecker): { candidates: Candidate[]; references: Map<ts.Symbol, Ref[]> } {
 	const candidates: Candidate[] = [];
 	const decByLocation = new Map<string, Candidate>();
 	const refs = new Map<ts.Symbol, Ref[]>();
@@ -444,7 +444,7 @@ function typeRefs(candidate: Candidate, refs: Map<ts.Symbol, Ref[]>): Ref[] {
  *
  * @return Source-and-name keys for declarations referenced from Astro files.
  */
-function astroConsumersFor(cfg: QualityCfg, program: ts.Program): Set<string> {
+function astroConsumersFor(cfg: HygieneCfg, program: ts.Program): Set<string> {
 	const checker = program.getTypeChecker();
 	const astroFiles = srcFiles({
 		...cfg,
@@ -524,7 +524,7 @@ function hasAstroConsumer(candidate: Candidate, consumers: Set<string>, checker:
  *
  * @return Whether this named export is protected by configuration.
  */
-function isCfgdPublicContract(cfg: QualityCfg, candidate: Candidate, checker: ts.TypeChecker): boolean {
+function isCfgdPublicContract(cfg: HygieneCfg, candidate: Candidate, checker: ts.TypeChecker): boolean {
 	if (!cfg.frameworkEntryExports?.[relative(cfg.root, candidate.file).split(sep).join('/')]?.includes(candidate.name.text)) return false;
 	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
 	const exported = moduleSymbol && checker.getExportsOfModule(moduleSymbol).find(s => s.name === candidate.name.text);
@@ -554,7 +554,7 @@ function isModuleExport(candidate: Candidate, checker: ts.TypeChecker): boolean 
  *
  * @return Whether the declaration is reachable from a package entry point.
  */
-function isPackageEntryExport(cfg: QualityCfg, candidate: Candidate, checker: ts.TypeChecker, program: ts.Program): boolean {
+function isPackageEntryExport(cfg: HygieneCfg, candidate: Candidate, checker: ts.TypeChecker, program: ts.Program): boolean {
 	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
 	const exported = moduleSymbol && checker.getExportsOfModule(moduleSymbol).find(s => s.name === candidate.name.text);
 	if (!exported || canonical(checker, exported) !== candidate.symbol) return false;
@@ -1439,7 +1439,7 @@ function isExportSpecifierRef(ref: Ref): boolean {
  *
  * @return Single-use recommendations with their locations and safety decisions.
  */
-function findingsFromAnalysis(cfg: QualityCfg, checker: ts.TypeChecker, candidates: Candidate[], refs: Map<ts.Symbol, Ref[]>, astroConsumers: Set<string>, program: ts.Program): SingleUseFinding[] {
+function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidates: Candidate[], refs: Map<ts.Symbol, Ref[]>, astroConsumers: Set<string>, program: ts.Program): SingleUseFinding[] {
 	const findings: SingleUseFinding[] = [];
 	const { directives, byCandidate } = singleUseIgnoreDirectives(cfg, program.getSourceFiles(), candidates);
 	const usedDirectives = new Set<SingleUseIgnoreDirective>();
@@ -1564,7 +1564,7 @@ function findingsFromAnalysis(cfg: QualityCfg, checker: ts.TypeChecker, candidat
  *
  * @return Single-use recommendations with their locations and safety decisions.
  */
-export function singleUseFindings(cfg: QualityCfg): SingleUseFinding[] {
+export function singleUseFindings(cfg: HygieneCfg): SingleUseFinding[] {
 	const program = programFor(cfg);
 	const checker = program.getTypeChecker();
 	const { candidates, references: refs } = collect(cfg, program, checker);
@@ -1774,7 +1774,7 @@ function reactCreateElName(src: ts.SourceFile): string {
 export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map<string, string>): boolean {
 	const files = [...updates.keys()];
 	const total = files.length * 2;
-	qualityProgress('TypeScript validation', 0, total);
+	hygieneProgress('TypeScript validation', 0, total);
 	const opts = program.getCompilerOptions();
 	const host = ts.createCompilerHost(opts);
 	const origHostMethods = {
@@ -1785,7 +1785,7 @@ export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map
 	for (const [fileIndex, file] of files.entries()) {
 		const sourceFile = program.getSourceFile(file);
 		if (sourceFile) origDiagnostics.push(...ts.getPreEmitDiagnostics(program, sourceFile));
-		qualityProgress('TypeScript validation', fileIndex + 1, total);
+		hygieneProgress('TypeScript validation', fileIndex + 1, total);
 	}
 	const virtualFiles = new Map([...updates].map(([f, t]) => [f, t]));
 	host.getSourceFile = (fileName, langVer, onErr, shouldCreateNewSrcFile) => {
@@ -1841,7 +1841,7 @@ export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map
 				currCounts.set(diagnostic.file.fileName, counts);
 			}
 		}
-		qualityProgress('TypeScript validation', files.length + fileIndex + 1, total);
+		hygieneProgress('TypeScript validation', files.length + fileIndex + 1, total);
 	}
 	return [...currCounts].some(([f, a]) => [...a].some(([k, c]) => c > (prevCounts.get(f)?.get(k) ?? 0)));
 }
@@ -1856,7 +1856,7 @@ export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map
  *
  * @return Number of files changed across all passes.
  */
-export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>, onPass?: (pass: number, changedFiles: number) => void, finalFindings?: SingleUseFinding[]): number {
+export function fixSingleUseDecs(cfg: HygieneCfg, changedFileNames?: Set<string>, onPass?: (pass: number, changedFiles: number) => void, finalFindings?: SingleUseFinding[]): number {
 	rejectedInlineCandidates.clear();
 	const changedFiles = new Set<string>();
 	for (let pass = 0; pass < 1000; pass++) {
@@ -2199,6 +2199,6 @@ export function fixSingleUseDecs(cfg: QualityCfg, changedFileNames?: Set<string>
  *
  * @return Number of files containing edits.
  */
-export function fixSingleUseTypes(cfg: QualityCfg): number {
+export function fixSingleUseTypes(cfg: HygieneCfg): number {
 	return fixSingleUseDecs(cfg);
 }

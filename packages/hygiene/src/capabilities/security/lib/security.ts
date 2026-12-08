@@ -15,7 +15,7 @@ import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import * as ts from 'typescript';
 
 // TYPES
-import type { QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -50,7 +50,7 @@ HELPERS
  *
  * @return Configured security findings for visible source files and root-level environment files.
  */
-export function securityFindings(cfg: QualityCfg): SecurityFinding[] {
+export function securityFindings(cfg: HygieneCfg): SecurityFinding[] {
 	// ENV
 	const settings = cfg.security ?? {};
 	const findings: SecurityFinding[] = [];
