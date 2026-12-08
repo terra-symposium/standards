@@ -138,7 +138,7 @@ Put a `@terra-test-source` marker before a function's TSDoc block. A marker betw
 
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
-| `pnpm run quality:all` | Full configured Quality scope |
+| `pnpm run hygiene:all` | Full configured Hygiene scope |
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
 

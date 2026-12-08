@@ -492,7 +492,7 @@ Use these checks when Hygiene cannot find its configuration, select files, or ru
 
 | Problem | Resolution |
 | --- | --- |
-| `quality.json` was not found | From the repository root, the CLI loads `quality.json` first and falls back to `config/quality.json`. If the file is elsewhere, pass its path with `--config PATH`. |
+| `hygiene.json` was not found | From the repository root, the CLI loads `hygiene.json` first and falls back to `config/hygiene.json`. If the file is elsewhere, pass its path with `--config PATH`. |
 | A check reports no selected files | Confirm `sourceRoots` and `extensions`. Changed-file mode only includes tracked changes and untracked files that are not ignored; use `--all` to select the complete configured source scope. |
 | Lint says an ESLint flat config is required | Add a supported flat config file at `root` or under `configRoot` (for example, `eslint.config.mjs`) or set `enabledChecks.lint` to `false` until the repository has one. |
 | A configured executable cannot be found | Install that tool in the consuming repository. A configured executable name first checks `<root>/node_modules/.bin`; a configured path containing a slash is used as provided. |

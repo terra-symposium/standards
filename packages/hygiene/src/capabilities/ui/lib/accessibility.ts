@@ -14,7 +14,7 @@ import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneAnalysis, HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 REGEX
@@ -672,7 +672,7 @@ function jsxFiles(cfg: HygieneCfg, analysis?: HygieneAnalysis): string[] {
  *
  * @return Source text and its parsed JSX tree.
  */
-function srcFor(file: string, analysis?: QualityAnalysis): { text: string; parsed: ts.SourceFile } {
+function srcFor(file: string, analysis?: HygieneAnalysis): { text: string; parsed: ts.SourceFile } {
 	const text = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
 	return {
 		text,
@@ -693,7 +693,7 @@ PUBLIC API
  *
  * @return Accessible-name findings with a flag for title-based fixes that can be applied safely.
  */
-export function accessibilityFindings(cfg: QualityCfg, analysis?: QualityAnalysis): AccessibilityFinding[] {
+export function accessibilityFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): AccessibilityFinding[] {
 	return jsxFiles(cfg, analysis).flatMap(f => {
 		const { parsed } = srcFor(f, analysis);
 		return inspectFile(cfg, f, parsed).findings;

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Hygiene helps maintainers review test and Quality reports in one dashboard.
+Hygiene helps maintainers review test and Hygiene reports in one dashboard.
 
 - **Features:**
   - Review repository checks, test reports, and local analysis together.
@@ -18,7 +18,7 @@ Use the Netlify CLI to run the dashboard and Functions together. Connect a dedic
 
 ### Usage
 
-The dashboard tracks `main` and `development` by default. GitHub Actions reports are distinct from **Local analysis** imported from a checkout. The score combines test and Quality rates only when both reports exist; unavailable data stays unavailable.
+The dashboard tracks `main` and `development` by default. GitHub Actions reports are distinct from **Local analysis** imported from a checkout. The score combines test and Hygiene rates only when both reports exist; unavailable data stays unavailable.
 
 For a local checkout, the importers are `history:import` and `reports:import`. The [operations guide](OPERATIONS.md) gives copyable commands and describes branch and remote checks.
 

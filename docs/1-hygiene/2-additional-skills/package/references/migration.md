@@ -12,10 +12,10 @@ Remove the former Hygiene packages listed below from the manifest. Use the match
 
 | Former package                               | Current import                           |
 | -------------------------------------------- | ---------------------------------------- |
-| `@terra-symposium/standards-quality`         | `@terra-symposium/hygiene`               |
-| `@terra-symposium/standards-quality-core`    | `@terra-symposium/hygiene/core`          |
-| `@terra-symposium/standards-quality-reports` | `@terra-symposium/hygiene/reports`       |
-| `@terra-symposium/standards-ui-quality`      | `@terra-symposium/hygiene/ui`            |
+| `@terra-symposium/standards-hygiene`         | `@terra-symposium/hygiene`               |
+| `@terra-symposium/standards-hygiene-core`    | `@terra-symposium/hygiene/core`          |
+| `@terra-symposium/standards-hygiene-reports` | `@terra-symposium/hygiene/reports`       |
+| `@terra-symposium/standards-ui-hygiene`      | `@terra-symposium/hygiene/ui`            |
 | `@terra-symposium/standards-language-checks` | `@terra-symposium/hygiene/languages`     |
 | `@terra-symposium/standards-documentation`   | `@terra-symposium/hygiene/documentation` |
 | `@terra-symposium/standards-formatting`      | `@terra-symposium/hygiene/formatting`    |

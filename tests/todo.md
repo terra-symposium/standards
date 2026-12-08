@@ -92,7 +92,7 @@ This checklist inventories repository-owned functions, documents, and configurat
 ### `apps/hygiene/scripts/import-local-build-report.ts`
 
 - [x] `run`: [`apps/hygiene/tests/import-local-build-report.test.ts`](../apps/hygiene/tests/import-local-build-report.test.ts) asserts `CI=true`, command/args/cwd/quiet stdio, exit-status fallback, and spawn-error propagation.
-- [x] `main`: the same test file exercises a successful detached-worktree import, parsed JUnit and Quality summaries, timestamp validation before DB access, a failed test command stored as a failure conclusion, the development-policy fallback when target config is absent, and cleanup when a child process throws. It uses a temporary Git checkout and injected DB/runner/ingestion adapters; it does not contact Neon or execute the target repo's suite.
+- [x] `main`: the same test file exercises a successful detached-worktree import, parsed JUnit and Hygiene summaries, timestamp validation before DB access, a failed test command stored as a failure conclusion, the development-policy fallback when target config is absent, and cleanup when a child process throws. It uses a temporary Git checkout and injected DB/runner/ingestion adapters; it does not contact Neon or execute the target repo's suite.
 - [x] CLI error handler: the same test file checks safe handling of `Error` and non-`Error` values and a failing process exit code.
 - Shared `opt`, `optionalOpt`, Git origin validation, and revision resolution now use the common helpers tested in [`apps/hygiene/tests/local-import-utils.test.ts`](../apps/hygiene/tests/local-import-utils.test.ts); the importer no longer keeps duplicate private copies.
 
@@ -192,12 +192,12 @@ This checklist inventories repository-owned functions, documents, and configurat
 
 - [x] `parseHistoryReport`: valid snapshots, required snapshot commits, head/last-commit parity, duplicate SHA rejection, invalid metadata/counts, and empty-delta base rules are asserted in [`apps/hygiene/tests/history.test.ts`](../apps/hygiene/tests/history.test.ts).
 - [x] Commit projection callback: tests assert the normalized field allowlist and discard an extra input field in [`apps/hygiene/tests/history.test.ts`](../apps/hygiene/tests/history.test.ts).
-- [x] `parseBuildReport`: raw JUnit and Quality inputs become counts; malformed metadata, invalid JUnit, and history repository/branch/head mismatch are rejected in [`apps/hygiene/tests/history.test.ts`](../apps/hygiene/tests/history.test.ts).
+- [x] `parseBuildReport`: raw JUnit and Hygiene inputs become counts; malformed metadata, invalid JUnit, and history repository/branch/head mismatch are rejected in [`apps/hygiene/tests/history.test.ts`](../apps/hygiene/tests/history.test.ts).
 - [x] `reportTgtsTrackedBranch`: repository matching is case-insensitive while branch enablement is exact in [`apps/hygiene/tests/history.test.ts`](../apps/hygiene/tests/history.test.ts).
 
 ### `apps/hygiene/src/lib/server/ingest.ts`
 
-- [x] `buildReportCounts`: normalized JUnit and quality counts, missing metrics, and rejection of a null report are asserted in [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
+- [x] `buildReportCounts`: normalized JUnit and hygiene counts, missing metrics, and rejection of a null report are asserted in [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
 - [x] `buildRunId`: deterministic positive safe integer, retry stability, case-insensitive repository identity, and changed completion time are asserted in [`apps/hygiene/tests/metrics.test.ts`](../apps/hygiene/tests/metrics.test.ts).
 - [x] `persistHistoryReport`: build and local-history ingestion assert the shared SQL client, eligible branch guard, history-report/commit upsert intent, snapshot deletion intent, and branch summary update in [`apps/hygiene/tests/ingest.test.ts`](../apps/hygiene/tests/ingest.test.ts). The recording adapter does not prove SQL execution, transaction atomicity, conflict outcomes, or persistence.
 - [x] `ingestHistoryReport`: malformed input opens no connection; repository mismatch and disabled branch stop before history persistence; the valid snapshot path asserts stable identity and CTE query values in [`apps/hygiene/tests/ingest.test.ts`](../apps/hygiene/tests/ingest.test.ts).
@@ -515,8 +515,8 @@ link. Private helpers remain owner-covered only where public outcomes are assert
 
 ### `packages/hygiene/src/capabilities/formatting/lib/collapse.ts`
 
-- [x] `collapseTypesAndObjects`: Exact outputs for objects, type literals, mapped types, and interfaces; no-op/idempotence; JSX and unsupported-extension skips; CRLF; missing-file failure; and existing parse-diagnostic recovery are asserted in [`packages/hygiene/tests/capabilities/formatting/collapse.test.mjs`](../packages/hygiene/tests/capabilities/formatting/collapse.test.mjs) and [`packages/hygiene/tests/runner/quality.test.mjs`](../packages/hygiene/tests/runner/quality.test.mjs).
-- [x] Literal safety: comments make candidates ineligible; strings, templates, regexes, and JSX content retain their meaningful whitespace. Token and syntax preservation are asserted in [`packages/hygiene/tests/capabilities/formatting/collapse-safety.test.mjs`](../packages/hygiene/tests/capabilities/formatting/collapse-safety.test.mjs) and the quality runner cases.
+- [x] `collapseTypesAndObjects`: Exact outputs for objects, type literals, mapped types, and interfaces; no-op/idempotence; JSX and unsupported-extension skips; CRLF; missing-file failure; and existing parse-diagnostic recovery are asserted in [`packages/hygiene/tests/capabilities/formatting/collapse.test.mjs`](../packages/hygiene/tests/capabilities/formatting/collapse.test.mjs) and [`packages/hygiene/tests/runner/hygiene.test.mjs`](../packages/hygiene/tests/runner/hygiene.test.mjs).
+- [x] Literal safety: comments make candidates ineligible; strings, templates, regexes, and JSX content retain their meaningful whitespace. Token and syntax preservation are asserted in [`packages/hygiene/tests/capabilities/formatting/collapse-safety.test.mjs`](../packages/hygiene/tests/capabilities/formatting/collapse-safety.test.mjs) and the hygiene runner cases.
 - [x] Private candidate-span, JSX search, literal protection, traversal, edit ordering/application, and diagnostic formatting helpers are explicitly owner-covered by assertion-linked outcomes in `config/test-coverage.json`.
 
 ### `packages/hygiene/src/capabilities/formatting/lib/inline-if.ts`

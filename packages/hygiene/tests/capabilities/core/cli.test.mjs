@@ -17,7 +17,7 @@ test('dispatch resolves config and selected files and passes safe write options'
 	const src = join(root, 'src/main.ts');
 	mkdirSync(cfgRoot, { recursive: true });
 	mkdirSync(join(root, 'src'));
-	const cfgPath = join(cfgRoot, 'quality.json');
+	const cfgPath = join(cfgRoot, 'hygiene.json');
 	writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
 	writeFileSync(src, 'export const value = 1;\n');
 	try {
@@ -47,7 +47,7 @@ test('--all dispatches the complete configured scope without changed-file discov
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-core-cli-all-'));
 	const cfgRoot = join(root, 'config');
 	mkdirSync(cfgRoot, { recursive: true });
-	const cfgPath = join(cfgRoot, 'quality.json');
+	const cfgPath = join(cfgRoot, 'hygiene.json');
 	writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
 	try {
 		let dispatched;
@@ -91,7 +91,7 @@ test('finding arrays are serialized and set a failing process exit status', () =
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-core-cli-findings-'));
 	const cfgRoot = join(root, 'config');
 	mkdirSync(cfgRoot, { recursive: true });
-	const cfgPath = join(cfgRoot, 'quality.json');
+	const cfgPath = join(cfgRoot, 'hygiene.json');
 	writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
 	const moduleUrl = new URL('../../../dist/capabilities/core/index.js', import.meta.url).href;
 	const script = `import {runCapabilityCli} from ${JSON.stringify(moduleUrl)}; await runCapabilityCli('format', () => [{file:'src/main.ts',message:'formatting needed'}], ['--config',${JSON.stringify(cfgPath)},'--all']);`;

@@ -247,9 +247,9 @@ test('score averages components and disappears with missing data', () => {
 test('score omits rates when the available denominator is zero', () => {
 	assert.deepEqual(score({ passed: 0, failed: 0, skipped: 0 }, { total: 0, enabled: 0, clean: 0, findings: 0 }), {
 		tests: { passed: 0, failed: 0, skipped: 0 },
-		quality: { total: 0, enabled: 0, clean: 0, findings: 0 },
+		hygiene: { total: 0, enabled: 0, clean: 0, findings: 0 },
 		testRate: null,
-		qualityRate: null,
+		hygieneRate: null,
 		score: null,
 	});
 });

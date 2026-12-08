@@ -63,7 +63,7 @@ test('build parser drops raw artifacts and returns metric counts with normalized
 		completedAt: '2026-12-01T12:00:00.000Z',
 		conclusion: 'failure',
 		junitXml: '<testsuite tests="2"><testcase name="ok"/><testcase name="bad"><failure/></testcase></testsuite>',
-		quality: { schemaVersion: 1, checks: [{ name: 'lint', status: 'findings', findings: 2 }] },
+		hygiene: { schemaVersion: 1, checks: [{ name: 'lint', status: 'findings', findings: 2 }] },
 		history: snapshot,
 	});
 	assert.deepEqual(report, {
@@ -74,7 +74,7 @@ test('build parser drops raw artifacts and returns metric counts with normalized
 		completedAt: '2026-12-01T12:00:00.000Z',
 		conclusion: 'failure',
 		tests: { passed: 1, failed: 1, skipped: 0 },
-		quality: { total: 1, enabled: 1, clean: 0, findings: 2 },
+		hygiene: { total: 1, enabled: 1, clean: 0, findings: 2 },
 		history: parseHistoryReport(snapshot),
 	});
 	assert.ok(!('junitXml' in report));
@@ -90,7 +90,7 @@ test('build parser drops raw artifacts and returns metric counts with normalized
 				completedAt: '2026-12-01T12:00:00.000Z',
 				conclusion: 'success',
 				junitXml: 42,
-				quality: null,
+				hygiene: null,
 				history: null,
 			}),
 		/Invalid JUnit report/u,
@@ -105,7 +105,7 @@ test('build parser drops raw artifacts and returns metric counts with normalized
 				completedAt: '2026-12-01T12:00:00.000Z',
 				conclusion: 'success',
 				junitXml: null,
-				quality: null,
+				hygiene: null,
 				history: { ...snapshot, branch: 'development' },
 			}),
 		/does not match repository/u,

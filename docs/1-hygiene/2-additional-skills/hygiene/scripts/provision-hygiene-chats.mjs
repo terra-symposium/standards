@@ -47,7 +47,7 @@ function opts(args) {
 			vals.push = true;
 		} else if (arg === '--no-push') vals.push = false;
 		else if (arg === '--help') {
-			console.log('Usage: provision-quality-chats.mjs [--root DIR] [--env ID] [--exclude-repo NAME] [--commit] [--push] [--dry-run]');
+			console.log('Usage: provision-hygiene-chats.mjs [--root DIR] [--env ID] [--exclude-repo NAME] [--commit] [--push] [--dry-run]');
 			process.exit(0);
 		} else {
 			throw new Error(`Unknown option: ${arg}`);

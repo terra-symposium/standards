@@ -37,7 +37,7 @@ const build: BuildReport = {
 	completedAt: '2026-12-01T12:00:00.000Z',
 	conclusion: 'success',
 	tests: { passed: 4, failed: 1, skipped: 2 },
-	quality: { total: 3, enabled: 3, clean: 2, findings: 1 },
+	hygiene: { total: 3, enabled: 3, clean: 2, findings: 1 },
 	history: null,
 };
 
