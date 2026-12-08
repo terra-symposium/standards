@@ -21,7 +21,7 @@ Thirty canonical skills across six Desktop repositories were audited. Each scena
 ## Terra Standards
 
 - `agents` — Could select AGENTS, skill, documentation, or prompt homes. Initial audit lacked absent-AGENTS and flat-layout guidance. The skill now requires incoming-reference and packaged link checks; final repeat passed. The auditor did not regenerate plugin output.
-- `all-repos` — Could identify the six Terra repositories and report each exact gate and exit. Initial audit lacked read-only and dirty-tree boundaries; repeat passed. No Quality run occurred.
+- `all-repos` — Could identify the six Terra repositories and report each exact gate and exit. Initial audit lacked read-only and dirty-tree boundaries; repeat passed. No hygiene run occurred.
 - `ci` — Could distinguish PR head from a synthetic merge SHA and treat missing logs as unknown. Initial SHA and log gaps were repaired; repeat passed. No CI run was accessed.
 - `commit` — Could stage the requested set and stop after a local commit when appropriate. Initial skill overreached into push and PR creation; repeat passed. No commit was made.
 - `dependabot-remediation` — Could select the highest-severity, oldest-numbered alert when one alert was unspecified, then distinguish local repair from remote closure. Repeat passed. No live alert data was supplied.

@@ -173,7 +173,7 @@ function reactRootRenders(src: ts.SourceFile): RenderSite[] {
 /**
  * Parses each configured JavaScript and TypeScript source file once for this check.
  *
- * @param cfg Quality configuration defining source roots and extensions.
+ * @param cfg hygiene configuration defining source roots and extensions.
  *
  * @return Parsed source files with root render sites.
  */
@@ -191,7 +191,7 @@ function srcInfos(cfg: HygieneCfg): { file: string; text: string; source: ts.Sou
 /**
  * Finds React root mounts whose top-level element does not use an error boundary.
  *
- * @param cfg Quality configuration defining source roots and extensions.
+ * @param cfg hygiene configuration defining source roots and extensions.
  *
  * @return Actionable findings for unguarded client-rendered app roots.
  */
@@ -230,7 +230,7 @@ export function errBoundaryFindings(cfg: HygieneCfg): ErrBoundaryFinding[] {
 /**
  * Wraps unguarded JSX React roots and adds the shared boundary import when needed.
  *
- * @param cfg Quality configuration defining source roots and extensions.
+ * @param cfg hygiene configuration defining source roots and extensions.
  *
  * @return Number of source files updated.
  */

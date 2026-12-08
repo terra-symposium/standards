@@ -173,7 +173,7 @@ export const readLoadTestingCfg = (file: string | undefined = undefined, overrid
 	} catch (err) {
 		throw new Error(`Could not read load testing settings from ${cfgFile}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
 	}
-	if (!isRec(parsed)) throw new Error(`Quality configuration at ${cfgFile} must contain a JSON object.`);
+	if (!isRec(parsed)) throw new Error(`hygiene configuration at ${cfgFile} must contain a JSON object.`);
 	const root = typeof parsed.root === 'string' ? path.resolve(path.dirname(cfgFile), parsed.root) : path.dirname(cfgFile);
 	if (parsed.loadTesting === undefined) return { ...normLoadTestingCfg({}, overrides), root };
 	if (!isRec(parsed.loadTesting)) throw new Error(`loadTesting in ${cfgFile} must be an object.`);

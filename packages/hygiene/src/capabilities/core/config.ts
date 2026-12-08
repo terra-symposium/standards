@@ -59,7 +59,7 @@ export function hygieneScope(cfg: HygieneCfg): HygieneScope {
  * Applies the aggregate runner's default and opt-in check semantics to a capability CLI.
  *
  * @param cfg Resolved configuration containing global and per-check enable switches.
- * @param check Quality check whose enabled state is being queried.
+ * @param check hygiene check whose enabled state is being queried.
  *
  * @return Whether the selected capability should run under this configuration.
  */
