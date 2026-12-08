@@ -125,6 +125,10 @@ export const REPLACEMENTS = replacementMap([
 	['operator', 'op'],
 	['value', 'val'],
 ]);
+const CALLBACK_REPLACEMENTS = replacementMap([
+	['event', 'e'],
+	['row', 'r'],
+]);
 export const CALLBACK_METHODS = new Set([
 	'addEventListener',
 	'every',
@@ -153,6 +157,7 @@ export const CALLBACK_METHODS = new Set([
  * @return The configured replacement when the current context permits it.
  */
 function replacementFor(word: string, kind: RenameKind): string | undefined {
+	if (kind.callback && Object.hasOwn(CALLBACK_REPLACEMENTS, word)) return CALLBACK_REPLACEMENTS[word];
 	if (!Object.hasOwn(REPLACEMENTS, word)) return undefined;
 	if (word === 'index' || word === 'indexes') return kind.callback || kind.numericIndex ? REPLACEMENTS[word] : undefined;
 	return REPLACEMENTS[word];
@@ -233,6 +238,7 @@ function replacementMap(groups: readonly [names: string | readonly string[], rep
 	 * @return Pluralized spelling using the supported English suffix rules.
 	 */
 	const plural = (word: string): string => {
+		if (word === 'index') return 'indexes';
 		if (/[^aeiou]y$/i.test(word)) return `${word.slice(0, -1)}ies`;
 		if (/(?:s|x|z|ch|sh)$/i.test(word)) return word.length <= 4 ? word : `${word}es`;
 		return `${word}s`;
@@ -300,8 +306,7 @@ export function renameId(name: string, kind: RenameKind = {}): string {
 	})(
 		name,
 		tokens.map(t => {
-			const lower = t.toLowerCase();
-			const replacement = replacementFor(lower, kind) ?? t;
+			const replacement = replacementFor(t.toLowerCase(), kind) ?? t;
 			return replacement === t
 				? t
 				: (function tokenCase(orig: string, replacement: string): string {
@@ -394,7 +399,7 @@ function callbackKind(n: ts.Identifier): RenameKind | undefined {
 			const numericIndex = callback.parameters[1] === param && n.text === 'index';
 			// hygiene-ignore single-use -- Keep the collection-method condition named for the callback decision.
 			const parentIsCollection = ts.isCallExpression(p.parent) && ts.isPropertyAccessExpression(p.parent.expression) && COLLECTION_CALLBACK_METHODS.has(p.parent.expression.name.text);
-			if (!collection && !parentIsCollection && renameId(n.text, { numericIndex }) === n.text) return { disabled: true };
+			if (!collection && !parentIsCollection && renameId(n.text, { callback: true, numericIndex }) === n.text) return { disabled: true };
 			break;
 		}
 	}

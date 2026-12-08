@@ -22,13 +22,18 @@ TYPES
 /**
  * A JSX parent with multiple sibling Terra Styling controls that can share one mapped form field group.
  */
-export type MappedFormFieldsFinding = { file: string; line: number; column: number; controls: number; reason: string };
+export type MappedFormFieldsFinding = {
+	file: string;
+	line: number;
+	column: number;
+	controls: number;
+	reason: string;
+};
 
 /*//////////////////////////////////////////////////
 CONSTANTS
 //////////////////////////////////////////////////*/
 
-const DEFAULT_EXTS = ['.jsx', '.tsx'];
 const STYLING_MODULE = /^@terra-symposium\/styling(?:\/|$)/u;
 const FIELD_COMPONENT = /(?:Input|Select|Checkbox|Radio|Switch|Toggle|Textarea|Slider|Combobox|DatePicker|TimePicker|MappedFormField)$/u;
 const LOCAL_FIELD_WRAPPER = /^(?:Surface|Terra)(?:Input|Select|Checkbox|Radio|Switch|Toggle|Textarea|Slider|Combobox|DatePicker|TimePicker)$/u;
@@ -44,7 +49,10 @@ HELPERS
  *
  * @return Locally bound names imported from Terra Styling modules.
  */
-function stylingImports(src: ts.SourceFile): { fields: Set<string>; mapped: Set<string> } {
+function stylingImports(src: ts.SourceFile): {
+	fields: Set<string>;
+	mapped: Set<string>;
+} {
 	const fields = new Set<string>();
 	const mapped = new Set<string>();
 	for (const statement of src.statements) {
@@ -82,9 +90,9 @@ function jsxComponent(node: ts.Node): string | undefined {
  */
 function hasReasonedIgnore(src: ts.SourceFile, node: ts.Node): boolean {
 	const start = node.getStart(src);
-	const lineStart = src.getLineStarts()[src.getLineAndCharacterOfPosition(start).line] ?? start;
-	const priorStart = src.getLineStarts()[Math.max(0, src.getLineAndCharacterOfPosition(start).line - 2)] ?? lineStart;
-	return /\/\/\s*hygiene-ignore mapped-form-fields\s+--\s+\S[^\r\n]*/u.test(src.text.slice(priorStart, start));
+	const startLine = src.getLineAndCharacterOfPosition(start).line;
+	const lineStarts = src.getLineStarts();
+	return /\/\/\s*hygiene-ignore mapped-form-fields\s+--\s+\S[^\r\n]*/u.test(src.text.slice(lineStarts[Math.max(0, startLine - 2)] ?? lineStarts[startLine] ?? start, start));
 }
 
 /**
@@ -130,7 +138,10 @@ FINDINGS
  */
 export function mappedFormFieldsFindings(cfg: QualityCfg): MappedFormFieldsFinding[] {
 	const findings: MappedFormFieldsFinding[] = [];
-	const scoped = { ...cfg, extensions: cfg.uiMappedFormFields?.extensions ?? DEFAULT_EXTS };
+	const scoped = {
+		...cfg,
+		extensions: cfg.uiMappedFormFields?.extensions ?? ['.jsx', '.tsx'],
+	};
 	for (const file of srcFiles(scoped)) {
 		const src = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.jsx') ? ts.ScriptKind.JSX : ts.ScriptKind.TSX);
 		const terraComponents = stylingImports(src);
@@ -162,10 +173,9 @@ export function mappedFormFieldsFindings(cfg: QualityCfg): MappedFormFieldsFindi
 			};
 			visitWrapper(src);
 		}
-		const mappedNames = terraComponents.mapped;
 		const visit = (node: ts.Node): void => {
 			if (ts.isJsxElement(node)) {
-				const controls = siblingFieldCount(node, terraNames, wrappers, mappedNames);
+				const controls = siblingFieldCount(node, terraNames, wrappers, terraComponents.mapped);
 				if (controls >= 2 && !hasReasonedIgnore(src, node)) {
 					const { line, character } = src.getLineAndCharacterOfPosition(node.getStart(src));
 					findings.push({

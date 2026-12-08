@@ -793,13 +793,13 @@ test('naming leaves unconfigured callback parameters descriptive', () => {
 	assert.equal(readFileSync(file, 'utf8'), 'const output = content.map((line) => (line ? ` * ${line}` : " *"));\nvoid output;\n');
 });
 
-test('naming preserves parameters on object property render callbacks', () => {
+test('naming shortens configured object render callback aliases and preserves unknown names', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-render-callback-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	writeFileSync(file, 'const spec = { render: (member) => member.signature };\nvoid spec;\n');
+	writeFileSync(file, 'const spec = { render: (row) => row.signature, header: (member) => member.signature };\nvoid spec;\n');
 	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const spec = { render: (member) => member.signature };\nvoid spec;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const spec = { render: (r) => r.signature, header: (member) => member.signature };\nvoid spec;\n');
 });
 
 test('naming preserves TypeScript traversal callback parameters', () => {

@@ -17,10 +17,39 @@ import { spawnSync } from 'node:child_process';
 
 // TYPES
 import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
+const S_A_Z_A_Z0_9_S_U_REGEX = /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u;
+
 const TESTS_TESTS_U_REGEX = /(?:^|\/)(?:__tests__|tests?)(?:\/|$)/u;
 const TEST_SPEC_CM_JT_SX_U_REGEX = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 const DESCRIBE_IT_SUITE_TEST_U_REGEX = /^(?:describe|it|suite|test)$/u;
 const TEST_RUNNER_MODULE_U_REGEX = /^(?:node:test|bun:test|vitest|@playwright\/test|ava)$/u;
+// hygiene-ignore single-use -- Keep recognized function-phase labels as a named policy set for the scope detector.
+const FN_PHASE_SECTIONS = new Set(['STATES', 'INIT', 'CONFIG', 'PROCESSING', 'RENDER']);
+
+/**
+ * Identifies a phase heading scoped to a function body.
+ *
+ * @param offset Comment offset in the source file.
+ * @param label Section label from the comment text.
+ * @param parsed Parsed source tree containing the comment.
+ *
+ * @return Whether the heading is a recognized function phase marker.
+ */
+function isFnPhaseSection(offset: number, label: string, parsed: ts.SourceFile): boolean {
+	if (!FN_PHASE_SECTIONS.has(label)) return false;
+	let found = false;
+	const visit = (node: ts.Node): void => {
+		if (found || ts.isJSDoc(node)) return;
+		const body = ts.isFunctionLike(node) ? (node as ts.FunctionLikeDeclaration & { body?: ts.Block }).body : undefined;
+		if (body && offset > body.getStart(parsed) && offset < body.getEnd()) {
+			found = true;
+			return;
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(parsed);
+	return found;
+}
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -1257,7 +1286,7 @@ function hasBannerBetween(src: string, sections: ReturnType<typeof sectionCommen
 function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.SourceFile, lineOffset = 0): DocFinding[] {
 	const sections = sectionCommentRanges(src).flatMap(r => {
 		const text = src.slice(r.start, r.end);
-		const match = r.kind === 'banner' ? CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text) : /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u.exec(text);
+		const match = r.kind === 'banner' ? CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text) : S_A_Z_A_Z0_9_S_U_REGEX.exec(text);
 		return match ? [{ ...r, label: match[1]!.trim(), banner: r.kind === 'banner' }] : [];
 	});
 	const code: number[] = [];
@@ -1285,21 +1314,27 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
 	const importSection = sections.find(s => s.label === 'IMPORTS' && s.banner);
 	const firstRenderedComponent = firstComponent(parsed);
 	for (const [index, section] of sections.entries()) {
+		const fnPhase = isFnPhaseSection(section.start, section.label, parsed);
 		const importGroup = Boolean(
 			importSection && !section.banner && section.start > importSection.end && section.start < (sections.find(n => n.banner && n.start > importSection.start)?.start ?? src.length),
 		);
 		if (sectionRanges.has(section.start) && needsBlankLineBeforeSection(src, section.start)) report(section.start, section.label, 'add a blank line before this comment section');
 		if (section.banner && needsBlankLineAfterSection(src, section.end)) report(section.start, section.label, 'add a blank line after this comment section');
 		if (!section.banner && hasBlankLineAfterGroup(src, section.end)) report(section.start, section.label, 'remove the blank line after this comment group');
-		if (!importGroup && seen.has(section.label)) report(section.start, section.label, 'merge duplicate section headings');
-		if (!importGroup) seen.add(section.label);
+		if (!importGroup && !fnPhase && seen.has(section.label)) report(section.start, section.label, 'merge duplicate section headings');
+		if (!importGroup && !fnPhase) seen.add(section.label);
 		const nextBanner = sections.slice(index + 1).find(n => n.banner);
-		const nextComponentBanner =
-			nextBanner?.label === 'COMPONENTS' &&
-			firstRenderedComponent &&
-			firstRenderedComponent.getStart(parsed) > nextBanner.end &&
-			firstRenderedComponent.getStart(parsed) < (sections.slice(index + 2).find(n => n.banner)?.start ?? src.length);
-		if (!importGroup && !code.some(o => o >= section.end && o < (nextBanner?.start ?? src.length)) && !nextComponentBanner)
+		if (
+			!importGroup &&
+			!fnPhase &&
+			!code.some(o => o >= section.end && o < (nextBanner?.start ?? src.length)) &&
+			!(
+				nextBanner?.label === 'COMPONENTS' &&
+				firstRenderedComponent &&
+				firstRenderedComponent.getStart(parsed) > nextBanner.end &&
+				firstRenderedComponent.getStart(parsed) < (sections.slice(index + 2).find(n => n.banner)?.start ?? src.length)
+			)
+		)
 			report(section.start, section.label, 'remove the empty section heading or add its source content');
 	}
 	const imports = parsed.statements.filter((s): s is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(s) || ts.isImportEqualsDeclaration(s));
@@ -1326,31 +1361,29 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
 		if (types.length) {
 			const firstType = types[0]!;
 			const lastType = types.at(-1)!;
-			const lastImportEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
 			const typeIndexes = types.map(type => parsed.statements.indexOf(type));
-			if (!(typeIndexes.at(-1)! - typeIndexes[0]! + 1 === typeIndexes.length) || !hasBannerBetween(src, sectionCommentRanges(src), 'TYPES', firstType.getStart(parsed), lastImportEnd))
+			if (
+				!(typeIndexes.at(-1)! - typeIndexes[0]! + 1 === typeIndexes.length) ||
+				!hasBannerBetween(src, sectionCommentRanges(src), 'TYPES', firstType.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1)
+			)
 				report(firstType.getStart(parsed), 'TYPES', 'group all top-level type declarations under one TYPES section after imports');
 			if (lastType.getEnd() < firstType.getStart(parsed)) report(lastType.getStart(parsed), 'TYPES', 'group all top-level type declarations under one TYPES section after imports');
 		}
 	}
 	if (extname(file) === '.astro') {
-		const lastImportEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
 		const typeDecs = parsed.statements.filter(s => ts.isTypeAliasDeclaration(s) || ts.isInterfaceDeclaration(s));
 		const firstType = typeDecs[0];
-		const lastTypeEnd = typeDecs.at(-1)?.getEnd() ?? lastImportEnd;
-		if (firstType && !hasBannerBetween(src, sectionCommentRanges(src), 'TYPES', firstType.getStart(parsed), lastImportEnd))
+		if (firstType && !hasBannerBetween(src, sectionCommentRanges(src), 'TYPES', firstType.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1))
 			report(firstType.getStart(parsed), 'TYPES', 'add a TYPES section after imports and before Astro prop types');
 		const firstCfg = firstAstroVal(parsed);
-		if (firstCfg && !hasBannerBetween(src, sectionCommentRanges(src), 'CONFIG', firstCfg.getStart(parsed), lastTypeEnd))
+		if (firstCfg && !hasBannerBetween(src, sectionCommentRanges(src), 'CONFIG', firstCfg.getStart(parsed), typeDecs.at(-1)?.getEnd() ?? imports.at(-1)?.getEnd() ?? importSection?.end ?? -1))
 			report(firstCfg.getStart(parsed), 'CONFIG', 'add a CONFIG section after imports and types and before Astro values');
 		const cfgSection = sections.find(s => s.label === 'CONFIG' && s.banner);
 		if (cfgSection && firstType && cfgSection.start < firstType.getStart(parsed)) report(cfgSection.start, 'CONFIG', 'move the CONFIG section after Astro prop types');
 	}
 	if (firstRenderedComponent) {
-		const componentStart = firstRenderedComponent.getStart(parsed);
-		const lastImportEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
-		if (!hasBannerBetween(src, sectionCommentRanges(src), 'COMPONENTS', componentStart, lastImportEnd))
-			report(componentStart, 'COMPONENTS', 'add a COMPONENTS section after imports and before the first component');
+		if (!hasBannerBetween(src, sectionCommentRanges(src), 'COMPONENTS', firstRenderedComponent.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1))
+			report(firstRenderedComponent.getStart(parsed), 'COMPONENTS', 'add a COMPONENTS section after imports and before the first component');
 	}
 	if (TESTS_TESTS_U_REGEX.test(file.replaceAll('\\', '/')) || TEST_SPEC_CM_JT_SX_U_REGEX.test(file)) {
 		const firstTest = firstTestStatement(parsed);
@@ -1365,9 +1398,8 @@ function sectionFindings(cfg: QualityCfg, file: string, src: string, parsed: ts.
 			statement.expression.expression.text === 'runCapabilityCli',
 	);
 	if (cliEntry) {
-		const cliStart = cliEntry.getStart(parsed);
-		const lastImportEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
-		if (!hasBannerBetween(src, sectionCommentRanges(src), 'CLI', cliStart, lastImportEnd)) report(cliStart, 'CLI', 'add a CLI section after imports and before the CLI entrypoint');
+		if (!hasBannerBetween(src, sectionCommentRanges(src), 'CLI', cliEntry.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1))
+			report(cliEntry.getStart(parsed), 'CLI', 'add a CLI section after imports and before the CLI entrypoint');
 	}
 	return findings;
 }
@@ -1407,28 +1439,20 @@ function ensureSectionBanner(file: string, src: string, label: 'CLI' | 'COMPONEN
 	if (!tgt) return src;
 	const sections = sectionCommentRanges(src);
 	const imports = parsed.statements.filter((s): s is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(s) || ts.isImportEqualsDeclaration(s));
-	const lastImportEnd = imports.at(-1)?.getEnd() ?? -1;
 	const tgtStart = tgt.getStart(parsed);
-	if (hasBannerBetween(src, sections, label, tgtStart, lastImportEnd)) return src;
+	if (hasBannerBetween(src, sections, label, tgtStart, imports.at(-1)?.getEnd() ?? -1)) return src;
 	const tgtGroup = sections.find(section => {
-		if (section.kind !== 'group' || section.start <= lastImportEnd || section.start >= tgtStart) return false;
+		if (section.kind !== 'group' || section.start <= (imports.at(-1)?.getEnd() ?? -1) || section.start >= tgtStart) return false;
 		return new RegExp(`^//\\s+${label}\\s*$`, 'u').test(src.slice(section.start, section.end));
 	});
 	if (tgtGroup) {
-		const lineStart = src.lastIndexOf('\n', tgtGroup.start - 1) + 1;
-		const newlineAt = src.indexOf('\n', tgtGroup.end);
-		const lineEnd = newlineAt < 0 ? tgtGroup.end : newlineAt + 1;
 		const newline = src.includes('\r\n') ? '\r\n' : '\n';
-		const banner = `/*//////////////////////////////////////////////////${newline}${label}${newline}//////////////////////////////////////////////////*/${newline}`;
-		return `${src.slice(0, lineStart)}${banner}${src.slice(lineEnd)}`;
+		return `${src.slice(0, src.lastIndexOf('\n', tgtGroup.start - 1) + 1)}/*//////////////////////////////////////////////////${newline}${label}${newline}//////////////////////////////////////////////////*/${newline}${src.slice(src.indexOf('\n', tgtGroup.end) < 0 ? tgtGroup.end : src.indexOf('\n', tgtGroup.end) + 1)}`;
 	}
-	const comments = ts.getLeadingCommentRanges(src, tgt.getFullStart()) ?? [];
 	const sectionStarts = new Set(sections.map(section => section.start));
-	const anchor = [...comments].reverse().find(comment => !sectionStarts.has(comment.pos))?.pos ?? tgtStart;
-	const lineStart = src.lastIndexOf('\n', anchor - 1) + 1;
 	const newline = src.includes('\r\n') ? '\r\n' : '\n';
-	const banner = `/*//////////////////////////////////////////////////${newline}${label}${newline}//////////////////////////////////////////////////*/${newline}`;
-	return `${src.slice(0, lineStart)}${banner}${src.slice(lineStart)}`;
+	const anchor = [...(ts.getLeadingCommentRanges(src, tgt.getFullStart()) ?? [])].reverse().find(comment => !sectionStarts.has(comment.pos))?.pos ?? tgtStart;
+	return `${src.slice(0, src.lastIndexOf('\n', anchor - 1) + 1)}/*//////////////////////////////////////////////////${newline}${label}${newline}//////////////////////////////////////////////////*/${newline}${src.slice(src.lastIndexOf('\n', anchor - 1) + 1)}`;
 }
 
 /**
@@ -1446,17 +1470,16 @@ function ensureAstroFrontmatterSections(file: string, src: string): string {
 	const sections = sectionCommentRanges(frontmatter.text);
 	const imports = parsed.statements.filter((s): s is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(s) || ts.isImportEqualsDeclaration(s));
 	const importSection = sections.find(s => s.kind === 'banner' && CLASS_3_T_R_N_T_IMPORTS_T_R_N_3_U_REGEX.test(frontmatter.text.slice(s.start, s.end)));
-	const lastImportEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
 	const types = parsed.statements.filter(s => ts.isTypeAliasDeclaration(s) || ts.isInterfaceDeclaration(s));
 	const firstType = types[0];
-	const lastTypeEnd = types.at(-1)?.getEnd() ?? lastImportEnd;
-	const hasTypes = firstType && hasBannerBetween(frontmatter.text, sections, 'TYPES', firstType.getStart(parsed), lastImportEnd);
+	const hasTypes = firstType && hasBannerBetween(frontmatter.text, sections, 'TYPES', firstType.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1);
 	const firstVariable = firstAstroVal(parsed);
 	const cfgSection = sections.find(s => {
 		if (s.kind !== 'banner') return false;
 		return /^\/\*\/{3,}[ \t]*\r?\n[ \t]*CONFIG[ \t]*\r?\n\/{3,}\*\/$/u.test(frontmatter.text.slice(s.start, s.end));
 	});
-	const hasCfg = firstVariable && hasBannerBetween(frontmatter.text, sections, 'CONFIG', firstVariable.getStart(parsed), lastTypeEnd);
+	const hasCfg =
+		firstVariable && hasBannerBetween(frontmatter.text, sections, 'CONFIG', firstVariable.getStart(parsed), types.at(-1)?.getEnd() ?? imports.at(-1)?.getEnd() ?? importSection?.end ?? -1);
 	if ((!imports.length || importSection) && (!firstType || hasTypes) && (!firstVariable || hasCfg)) return src;
 
 	const newline = src.includes('\r\n') ? '\r\n' : '\n';
@@ -1471,36 +1494,43 @@ function ensureAstroFrontmatterSections(file: string, src: string): string {
 		});
 	}
 	if (firstType && !hasTypes) {
-		const anchor = (ts.getLeadingCommentRanges(frontmatter.text, firstType.getFullStart()) ?? [])[0]?.pos ?? firstType.getStart(parsed);
-		const lineStart = frontmatter.text.lastIndexOf('\n', anchor - 1) + 1;
 		edits.push({
-			start: frontmatter.offset + lineStart,
-			end: frontmatter.offset + lineStart,
+			start: frontmatter.offset + frontmatter.text.lastIndexOf('\n', ((ts.getLeadingCommentRanges(frontmatter.text, firstType.getFullStart()) ?? [])[0]?.pos ?? firstType.getStart(parsed)) - 1) + 1,
+			end: frontmatter.offset + frontmatter.text.lastIndexOf('\n', ((ts.getLeadingCommentRanges(frontmatter.text, firstType.getFullStart()) ?? [])[0]?.pos ?? firstType.getStart(parsed)) - 1) + 1,
 			text: banner('TYPES'),
 		});
 	}
 	if (firstVariable && !hasCfg) {
-		const comments = ts.getLeadingCommentRanges(frontmatter.text, firstVariable.getFullStart()) ?? [];
 		const sectionStarts = new Set(sections.map(section => section.start));
-		const anchor = [...comments].reverse().find(comment => !sectionStarts.has(comment.pos))?.pos ?? firstVariable.getStart(parsed);
-		const lineStart = frontmatter.text.lastIndexOf('\n', anchor - 1) + 1;
 		edits.push({
-			start: frontmatter.offset + lineStart,
-			end: frontmatter.offset + lineStart,
+			start:
+				frontmatter.offset +
+				frontmatter.text.lastIndexOf(
+					'\n',
+					([...(ts.getLeadingCommentRanges(frontmatter.text, firstVariable.getFullStart()) ?? [])].reverse().find(comment => !sectionStarts.has(comment.pos))?.pos ?? firstVariable.getStart(parsed)) -
+						1,
+				) +
+				1,
+			end:
+				frontmatter.offset +
+				frontmatter.text.lastIndexOf(
+					'\n',
+					([...(ts.getLeadingCommentRanges(frontmatter.text, firstVariable.getFullStart()) ?? [])].reverse().find(comment => !sectionStarts.has(comment.pos))?.pos ?? firstVariable.getStart(parsed)) -
+						1,
+				) +
+				1,
 			text: banner('CONFIG'),
 		});
 	}
 	if (firstType && cfgSection && cfgSection.start < firstType.getStart(parsed)) {
-		const lineStart = frontmatter.offset + frontmatter.text.lastIndexOf('\n', cfgSection.start - 1) + 1;
-		const lineEnd = src.indexOf('\n', frontmatter.offset + cfgSection.end);
 		edits.push({
-			start: lineStart,
-			end: lineEnd < 0 ? frontmatter.offset + cfgSection.end : lineEnd + 1,
+			start: frontmatter.offset + frontmatter.text.lastIndexOf('\n', cfgSection.start - 1) + 1,
+			end: src.indexOf('\n', frontmatter.offset + cfgSection.end) < 0 ? frontmatter.offset + cfgSection.end : src.indexOf('\n', frontmatter.offset + cfgSection.end) + 1,
 			text: '',
 		});
 		if (firstVariable) {
-			const anchor = (ts.getLeadingCommentRanges(frontmatter.text, firstVariable.getFullStart()) ?? [])[0]?.pos ?? firstVariable.getStart(parsed);
-			const insertAt = frontmatter.offset + frontmatter.text.lastIndexOf('\n', anchor - 1) + 1;
+			const insertAt =
+				frontmatter.offset + frontmatter.text.lastIndexOf('\n', ((ts.getLeadingCommentRanges(frontmatter.text, firstVariable.getFullStart()) ?? [])[0]?.pos ?? firstVariable.getStart(parsed)) - 1) + 1;
 			edits.push({ start: insertAt, end: insertAt, text: banner('CONFIG') });
 		}
 	}
@@ -1509,6 +1539,7 @@ function ensureAstroFrontmatterSections(file: string, src: string): string {
 	return updated;
 }
 
+// hygiene-ignore single-use -- Keep the multi-file type grouping transform named so its policy and source-preservation logic stay together.
 /**
  * Collects top-level interfaces and aliases into one TYPES section after imports.
  *
@@ -1528,52 +1559,58 @@ function ensureTopLevelTypes(file: string, src: string): string {
 		if (s.kind !== 'banner') return false;
 		return CLASS_3_T_R_N_T_IMPORTS_T_R_N_3_U_REGEX.test(src.slice(s.start, s.end));
 	});
-	const lastImportEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
-	const typeIndexes = types.map(type => parsed.statements.indexOf(type));
-	const contiguous = typeIndexes.at(-1)! - typeIndexes[0]! + 1 === typeIndexes.length;
 	const firstType = types[0]!;
-	const hasTypesBanner = hasBannerBetween(src, sections, 'TYPES', firstType.getStart(parsed), lastImportEnd);
 	const newline = src.includes('\r\n') ? '\r\n' : '\n';
-	if (contiguous && hasTypesBanner) return src;
+	if (
+		parsed.statements.indexOf(types.at(-1)!) - parsed.statements.indexOf(firstType) + 1 === types.length &&
+		hasBannerBetween(src, sections, 'TYPES', firstType.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1)
+	)
+		return src;
 
 	const sectionStarts = new Set(sections.filter(s => s.kind === 'banner').map(s => s.start));
 	const chunks = types.map(type => {
-		const attached = (ts.getLeadingCommentRanges(src, type.getFullStart()) ?? []).find(comment => {
-			if (sectionStarts.has(comment.pos)) return false;
-			const text = src.slice(comment.pos, comment.end);
-			return !S_S_0_240_BSRC_U_REGEX.test(text);
-		});
-		const startOffset = attached?.pos ?? type.getStart(parsed);
-		const start = src.lastIndexOf('\n', startOffset - 1) + 1;
+		const startOffset =
+			(ts.getLeadingCommentRanges(src, type.getFullStart()) ?? []).find(comment => {
+				if (sectionStarts.has(comment.pos)) return false;
+				return !S_S_0_240_BSRC_U_REGEX.test(src.slice(comment.pos, comment.end));
+			})?.pos ?? type.getStart(parsed);
 		const endOffset = type.getEnd();
 		const newlineAt = src.indexOf('\n', endOffset);
-		const end = newlineAt < 0 ? endOffset : newlineAt + 1;
-		return { start, end, text: src.slice(start, end).trimEnd() };
+		return {
+			start: src.lastIndexOf('\n', startOffset - 1) + 1,
+			end: newlineAt < 0 ? endOffset : newlineAt + 1,
+			text: src.slice(src.lastIndexOf('\n', startOffset - 1) + 1, newlineAt < 0 ? endOffset : newlineAt + 1).trimEnd(),
+		};
 	});
-	const typeBanners = sections
-		.filter(s => s.kind === 'banner' && /^\/\*\/{3,}[ \t]*\r?\n[ \t]*TYPES[ \t]*\r?\n\/{3,}\*\/$/u.test(src.slice(s.start, s.end)))
-		.map(s => {
-			const start = src.lastIndexOf('\n', s.start - 1) + 1;
-			const newlineAt = src.indexOf('\n', s.end);
-			return { start, end: newlineAt < 0 ? s.end : newlineAt + 1 };
-		});
 	const affectedLabels = new Set(
 		types.flatMap(type => {
 			const section = [...sections].filter(item => item.kind === 'banner' && item.start < type.getStart(parsed)).at(-1);
 			if (!section) return [];
-			const text = src.slice(section.start, section.end);
-			const label = CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text)?.[1];
+			const label = CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(src.slice(section.start, section.end))?.[1];
 			return label ? [label] : [];
 		}),
 	);
 	affectedLabels.add('TYPES');
-	const removals = [...chunks, ...typeBanners].map(({ start, end }) => ({ start, end })).sort((a, b) => a.start - b.start);
-	const mergedRemovals = removals.reduce<{ start: number; end: number }[]>((result, curr) => {
-		const prev = result.at(-1);
-		if (prev && curr.start <= prev.end) prev.end = Math.max(prev.end, curr.end);
-		else result.push({ ...curr });
-		return result;
-	}, []);
+	const mergedRemovals = [
+		...chunks,
+		...sections
+			.filter(s => s.kind === 'banner' && /^\/\*\/{3,}[ \t]*\r?\n[ \t]*TYPES[ \t]*\r?\n\/{3,}\*\/$/u.test(src.slice(s.start, s.end)))
+			.map(s => {
+				const newlineAt = src.indexOf('\n', s.end);
+				return {
+					start: src.lastIndexOf('\n', s.start - 1) + 1,
+					end: newlineAt < 0 ? s.end : newlineAt + 1,
+				};
+			}),
+	]
+		.map(({ start, end }) => ({ start, end }))
+		.sort((a, b) => a.start - b.start)
+		.reduce<{ start: number; end: number }[]>((result, curr) => {
+			const prev = result.at(-1);
+			if (prev && curr.start <= prev.end) prev.end = Math.max(prev.end, curr.end);
+			else result.push({ ...curr });
+			return result;
+		}, []);
 	let anchor = imports.at(-1)?.getEnd() ?? importSection?.end ?? 0;
 	if (!imports.length) {
 		const header = (ts.getLeadingCommentRanges(src, 0) ?? []).find(comment => S_S_0_240_BSRC_U_REGEX.test(src.slice(comment.pos, comment.end)));
@@ -1585,11 +1622,8 @@ function ensureTopLevelTypes(file: string, src: string): string {
 	for (const removal of mergedRemovals) if (removal.end <= anchor) anchor -= removal.end - removal.start;
 	let updated = src;
 	for (const removal of mergedRemovals.reverse()) updated = `${updated.slice(0, removal.start)}${updated.slice(removal.end)}`;
-	const movedTypes = chunks.map(chunk => chunk.text).join(`${newline}${newline}`);
-	const typeBanner = `/*//////////////////////////////////////////////////${newline}TYPES${newline}//////////////////////////////////////////////////*/`;
 	const normAnchor = Math.max(0, Math.min(anchor, updated.length));
-	const insertion = `${newline}${typeBanner}${newline}${newline}${movedTypes}${newline}`;
-	updated = `${updated.slice(0, normAnchor)}${insertion}${updated.slice(normAnchor)}`;
+	updated = `${updated.slice(0, normAnchor)}${newline}/*//////////////////////////////////////////////////${newline}TYPES${newline}//////////////////////////////////////////////////*/${newline}${newline}${chunks.map(chunk => chunk.text).join(`${newline}${newline}`)}${newline}${updated.slice(normAnchor)}`;
 	return removeEmptyBanners(file, normSectionCommentSpacing(updated), affectedLabels);
 }
 
@@ -1610,18 +1644,23 @@ function removeEmptyBanners(file: string, src: string, labels?: Set<string>): st
 	});
 	const edits = sections.flatMap((section, i) => {
 		const text = src.slice(section.start, section.end);
-		const label = section.kind === 'banner' ? CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text)?.[1] : /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u.exec(text)?.[1];
-		if (!label || (labels && !labels.has(label))) return [];
+		const label = section.kind === 'banner' ? CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text)?.[1] : S_A_Z_A_Z0_9_S_U_REGEX.exec(text)?.[1];
+		if (!label || isFnPhaseSection(section.start, label, parsed) || (labels && !labels.has(label))) return [];
 		const next = label === 'IMPORTS' ? (sections.slice(i + 1).find(candidate => candidate.kind === 'banner')?.start ?? src.length) : (sections[i + 1]?.start ?? src.length);
-		const statements =
-			label === 'IMPORTS'
+		if (
+			(label === 'IMPORTS'
 				? parsed.statements.filter((statement): statement is ts.ImportDeclaration | ts.ImportEqualsDeclaration => ts.isImportDeclaration(statement) || ts.isImportEqualsDeclaration(statement))
-				: parsed.statements;
-		const hasCode = statements.some(statement => statement.getStart(parsed) >= section.end && statement.getStart(parsed) < next);
-		if (hasCode) return [];
-		const start = src.lastIndexOf('\n', section.start - 1) + 1;
+				: parsed.statements
+			).some(statement => statement.getStart(parsed) >= section.end && statement.getStart(parsed) < next)
+		)
+			return [];
 		const newlineAt = src.indexOf('\n', section.end);
-		return [{ start, end: newlineAt < 0 ? section.end : newlineAt + 1 }];
+		return [
+			{
+				start: src.lastIndexOf('\n', section.start - 1) + 1,
+				end: newlineAt < 0 ? section.end : newlineAt + 1,
+			},
+		];
 	});
 	let updated = src;
 	for (const edit of edits.reverse()) updated = `${updated.slice(0, edit.start)}${updated.slice(edit.end)}`;
@@ -1637,9 +1676,10 @@ function removeEmptyBanners(file: string, src: string, labels?: Set<string>): st
  * @return Source with unique, populated section headings.
  */
 function normSectionHeadings(file: string, src: string): string {
+	const parsed = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, docScriptKind(file));
 	const sections = sectionCommentRanges(src).flatMap(section => {
 		const text = src.slice(section.start, section.end);
-		const match = section.kind === 'banner' ? CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text) : /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u.exec(text);
+		const match = section.kind === 'banner' ? CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(text) : S_A_Z_A_Z0_9_S_U_REGEX.exec(text);
 		return match
 			? [
 					{
@@ -1655,12 +1695,14 @@ function normSectionHeadings(file: string, src: string): string {
 	const seen = new Set<string>();
 	const edits: { start: number; end: number }[] = [];
 	for (const section of sections) {
-		const importGroup = Boolean(importSection && !section.banner && section.start > importSection.end && section.start < (firstOtherBanner?.start ?? src.length));
-		if (importGroup) continue;
+		if (isFnPhaseSection(section.start, section.label, parsed)) continue;
+		if (importSection && !section.banner && section.start > importSection.end && section.start < (firstOtherBanner?.start ?? src.length)) continue;
 		if (seen.has(section.label)) {
-			const start = src.lastIndexOf('\n', section.start - 1) + 1;
 			const newlineAt = src.indexOf('\n', section.end);
-			edits.push({ start, end: newlineAt < 0 ? section.end : newlineAt + 1 });
+			edits.push({
+				start: src.lastIndexOf('\n', section.start - 1) + 1,
+				end: newlineAt < 0 ? section.end : newlineAt + 1,
+			});
 		} else seen.add(section.label);
 	}
 	let updated = src;
@@ -1786,13 +1828,11 @@ export function docFindings(cfg: QualityCfg, analysis?: QualityAnalysis): DocFin
 export function docSrcFile(cfg: QualityCfg, file: string): boolean {
 	if (extname(file) === '.astro') {
 		const src = readFileSync(file, 'utf8');
-		const frontmatter = duplicateImportSrc(file, src);
-		if (!frontmatter) return false;
+		if (!duplicateImportSrc(file, src)) return false;
 		const sectioned = ensureAstroFrontmatterSections(file, src);
 		const updatedFrontmatter = duplicateImportSrc(file, sectioned);
 		if (!updatedFrontmatter) return false;
-		const updated = normSectionHeadings(file, updatedFrontmatter.text);
-		const output = `${sectioned.slice(0, updatedFrontmatter.offset)}${updated}${sectioned.slice(updatedFrontmatter.offset + updatedFrontmatter.text.length)}`;
+		const output = `${sectioned.slice(0, updatedFrontmatter.offset)}${normSectionHeadings(file, updatedFrontmatter.text)}${sectioned.slice(updatedFrontmatter.offset + updatedFrontmatter.text.length)}`;
 		if (output === src) return false;
 		writeFileSync(file, output);
 		return true;

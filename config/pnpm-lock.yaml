@@ -105,6 +105,9 @@ importers:
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
+      tailwindcss:
+        specifier: 3.4.19
+        version: 3.4.19(tsx@4.23.15)(yaml@2.9.1)
       tsx:
         specifier: ^4.20.6
         version: 4.23.15
