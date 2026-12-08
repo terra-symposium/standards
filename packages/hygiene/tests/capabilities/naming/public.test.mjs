@@ -59,8 +59,14 @@ test('compound response names use the canonical replacement map without renaming
 			file,
 			'type GoogleTokenResponse = { response: string };\nconst tokenResponse: GoogleTokenResponse = { response: "ok" };\nconst response = tokenResponse.response;\nconsume(response);\n',
 		);
-		const cfg = { root, sourceRoots: [join(root, 'src')], extensions: ['.ts'] };
-		assert.equal(api.fixNaming(cfg), 1);
+		assert.equal(
+			api.fixNaming({
+				root,
+				sourceRoots: [join(root, 'src')],
+				extensions: ['.ts'],
+			}),
+			1,
+		);
 		assert.equal(readFileSync(file, 'utf8'), 'type GoogleTokenRes = { response: string };\nconst tokenRes: GoogleTokenRes = { response: "ok" };\nconst res = tokenRes.response;\nconsume(res);\n');
 	} finally {
 		rmSync(root, { recursive: true, force: true });
@@ -79,9 +85,17 @@ test('naming checks ignore Markdown prose in a full-repository source scope', ()
 		writeFileSync(join(root, 'src/native.c'), 'int f(void) { return (size_t)((const unsigned char *)end - p); }\nint g(void) { return strtod((const char *)value, &end); }\n');
 		writeFileSync(join(root, 'src/media.h'), 'typedef struct RcImage { int width; int height; } RcImage;\n');
 		writeFileSync(code, 'const repository = "ok";\nvoid repository;\n');
-		const cfg = { root, sourceRoots: [root], extensions: ['.c', '.h', '.md', '.json', '.rs', '.ts'] };
+		const cfg = {
+			root,
+			sourceRoots: [root],
+			extensions: ['.c', '.h', '.md', '.json', '.rs', '.ts'],
+		};
 		assert.deepEqual(
-			api.namingFindings(cfg).map(({ file: f, name: n, suggestion: s }) => ({ file: f, name: n, suggestion: s })),
+			api.namingFindings(cfg).map(({ file: f, name: n, suggestion: s }) => ({
+				file: f,
+				name: n,
+				suggestion: s,
+			})),
 			[{ file: 'src/main.ts', name: 'repository', suggestion: 'repo' }],
 		);
 		assert.equal(api.fixNaming(cfg), 1);

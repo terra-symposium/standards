@@ -61,7 +61,7 @@
 			"ignoreDependencies": ["@terra-symposium/styling"]
 		},
 		"apps/hygiene": {
-			"entry": ["src/pages/index.astro", "config/**/*.mjs", "netlify/functions/*.mts", "scripts/*.ts", "tests/*.test.ts"],
+			"entry": ["src/pages/index.astro", "config/**/*.mjs", "netlify/functions/*.mts", "scripts/*.ts", "tests/*.test.ts", "postcss.config.cjs", "tailwind.config.mjs"],
 			"project": ["src/**/*.ts", "src/**/*.tsx", "config/**/*.mjs", "netlify/functions/**/*.mts", "scripts/**/*.ts", "tests/**/*.ts"]
 		}
 	},

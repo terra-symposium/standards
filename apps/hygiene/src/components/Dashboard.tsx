@@ -25,7 +25,14 @@ type Repo = { id: number; owner: string; name: string; private: boolean };
 /**
  * Commit measurements and timestamp used by history charts and tables.
  */
-type Commit = { position: number; sha: string; committed_at: string; additions: number; deletions: number; source_lines: number };
+type Commit = {
+	position: number;
+	sha: string;
+	committed_at: string;
+	additions: number;
+	deletions: number;
+	source_lines: number;
+};
 
 /**
  * Repository detail response returned by the dashboard API.
@@ -96,7 +103,11 @@ function percent(val: number | null): string {
  * @returns A localized calendar date.
  */
 function date(val: string): string {
-	return new Date(val).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+	return new Date(val).toLocaleDateString(undefined, {
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric',
+	});
 }
 
 /**
@@ -170,7 +181,10 @@ export default function Dashboard() {
 					return;
 				}
 				if (!res.ok) throw new Error('Could not load repositories');
-				const data = (await res.json()) as { user: string; repositories: Repo[] };
+				const data = (await res.json()) as {
+					user: string;
+					repositories: Repo[];
+				};
 				setUser(data.user);
 				setRepos(data.repositories);
 				setSelected(data.repositories[0]?.id ?? null);
@@ -205,7 +219,7 @@ export default function Dashboard() {
 	const kpis = [
 		{
 			key: 'score',
-			className: 'kpi feature',
+			className: 'min-h-[158px] rounded-[10px] border border-[#487558] bg-[linear-gradient(145deg,#1b3e30,#14291f)] p-[22px]',
 			label: (
 				<>
 					HYGIENE SCORE <span>ⓘ</span>
@@ -214,7 +228,7 @@ export default function Dashboard() {
 			value: (
 				<>
 					{latest?.metrics.score ?? '—'}
-					<small>{latest?.metrics.score === null || !latest ? '' : '/ 100'}</small>
+					<small className='text-[16px] tracking-normal text-[#749781]'>{latest?.metrics.score === null || !latest ? '' : '/ 100'}</small>
 				</>
 			),
 			detail:
@@ -224,14 +238,14 @@ export default function Dashboard() {
 		},
 		{
 			key: 'test-rate',
-			className: 'kpi',
+			className: 'min-h-[158px] rounded-[10px] border border-[#274036] bg-[#11231f] p-[22px]',
 			label: 'TEST PASS RATE',
 			value: percent(latest?.metrics.testRate ?? null),
 			detail: latest?.metrics.tests ? `${latest.metrics.tests.passed} passed · ${latest.metrics.tests.failed} failed · ${latest.metrics.tests.skipped} skipped` : 'JUnit report missing',
 		},
 		{
 			key: 'quality-rate',
-			className: 'kpi',
+			className: 'min-h-[158px] rounded-[10px] border border-[#274036] bg-[#11231f] p-[22px]',
 			label: 'QUALITY CHECK RATE',
 			value: percent(latest?.metrics.qualityRate ?? null),
 			detail: latest?.metrics.quality
@@ -240,29 +254,29 @@ export default function Dashboard() {
 		},
 		{
 			key: 'source-lines',
-			className: 'kpi',
+			className: 'min-h-[158px] rounded-[10px] border border-[#274036] bg-[#11231f] p-[22px]',
 			label: 'SOURCE LINES',
 			value: latestCommit?.source_lines.toLocaleString() ?? '—',
 			detail: latestCommit ? `As of ${date(latestCommit.committed_at)}` : 'Waiting for a full history report',
 		},
 	];
 	return (
-		<div className='app-shell'>
-			<aside className='sidebar'>
-				<div className='brand'>
-					<span className='brand-mark'>T</span>
+		<div className='flex min-h-screen max-[760px]:block'>
+			<aside className='flex w-[246px] shrink-0 flex-col border-r border-[#244039] bg-[#0e1e1c] px-[18px] py-[30px] max-[1100px]:w-[200px] max-[760px]:block max-[760px]:w-auto max-[760px]:p-[15px]'>
+				<div className="flex items-center gap-[11px] px-[10px] text-[20px] font-bold tracking-[0.08em] [font-family:'Space_Grotesk',sans-serif] max-[760px]:inline-flex">
+					<span className='grid h-9 w-9 place-items-center rounded-lg bg-[#9cddae] text-2xl text-[#0d241b]'>T</span>
 					<span>
-						TERRA <small>SHARED</small>
+						TERRA <small className='block text-[10px] leading-none tracking-[0.24em] text-[#82b19b]'>SHARED</small>
 					</span>
 				</div>
 				<div className='side-label'>WORKSPACE</div>
-				<div className='side-item active'>
+				<div className='flex h-10 items-center gap-[11px] rounded-[7px] border-0 bg-[#1b332c] px-[13px] text-[13px] text-[#d7f5df] max-[760px]:hidden'>
 					◉ <span>Overview</span>
 				</div>
-				<div className='side-label repos-label'>CONNECTED REPOSITORIES</div>
+				<div className='side-label mt-[37px] max-[760px]:hidden'>CONNECTED REPOSITORIES</div>
 				{repos.map(r => (
 					<Button
-						className={`repo-button ${selected === r.id ? 'selected' : ''}`}
+						className={`flex h-10 w-full shrink-0 items-center gap-[11px] overflow-hidden rounded-[7px] border-0 bg-transparent px-[13px] text-left text-[13px] text-[#a6c2b4] text-ellipsis whitespace-nowrap max-[760px]:hidden ${selected === r.id ? 'bg-[#1a302a] text-[#e7f7ec]' : ''}`}
 						variant='plain'
 						key={r.id}
 						onClick={() => {
@@ -273,26 +287,26 @@ export default function Dashboard() {
 							setSetupOpen(false);
 						}}
 					>
-						<span className='repo-dot' />
+						<span className='h-[7px] w-[7px] shrink-0 rounded-full bg-[#91dcae]' />
 						{r.name}
 					</Button>
 				))}
-				<div className='side-bottom'>
-					<span className='status-dot' /> Read-only GitHub App
+				<div className='mt-auto flex items-center gap-[9px] border-t border-[#244039] px-[11px] pt-4 text-[11px] text-[#89a89a] max-[760px]:hidden'>
+					<span className='h-[7px] w-[7px] shrink-0 rounded-full bg-[#91dcae]' /> Read-only GitHub App
 				</div>
 			</aside>
 			<main>
-				<header className='topbar'>
+				<header className='flex h-[72px] items-center justify-between border-b border-[#244039] px-[42px] text-[12px] text-[#8fae9f] max-[1100px]:px-[25px] max-[760px]:h-[54px] max-[760px]:px-[18px]'>
 					<span>
-						Engineering intelligence <span className='slash'>/</span> Overview
+						Engineering intelligence <span className='mx-[10px] text-[#476456]'>/</span> Overview
 					</span>
-					<div>
+					<div className='flex items-center gap-3'>
 						{user ? (
 							<>
-								<span className='avatar'>{user[0]?.toUpperCase()}</span>
+								<span className='grid h-[27px] w-[27px] place-items-center rounded-full bg-[#365448] font-bold text-[#d9f2df]'>{user[0]?.toUpperCase()}</span>
 								<span>{user}</span>
 								<Button
-									className='subtle'
+									className='border-0 bg-transparent py-0 pr-0 pl-[13px] text-[#9bd9b2]'
 									variant='plain'
 									size='sm'
 									onClick={() => {
@@ -307,9 +321,9 @@ export default function Dashboard() {
 						)}
 					</div>
 				</header>
-				<div className='content'>
+				<div className='mx-auto max-w-[1500px] px-[42px] pt-[43px] pb-[90px] max-[1100px]:px-[25px] max-[1100px]:py-[30px] max-[760px]:px-[18px] max-[760px]:py-[28px]'>
 					{loading ? (
-						<div className='empty-state'>Loading repository hygiene…</div>
+						<div className='px-[50px] py-[50px] text-center text-[#729280]'>Loading repository hygiene…</div>
 					) : !user ? (
 						<div className='intro'>
 							<div className='eyebrow'>REPOSITORY HYGIENE</div>
@@ -330,23 +344,23 @@ export default function Dashboard() {
 						</div>
 					) : (
 						<>
-							<div className='heading'>
+							<div className='flex items-end justify-between gap-5 max-[760px]:block'>
 								<div>
 									<div className='eyebrow'>
-										REPOSITORY HEALTH <span className='eyebrow-sep'>/</span> LIVE OVERVIEW
+										REPOSITORY HEALTH <span className='px-[7px] text-[#4a6c59]'>/</span> LIVE OVERVIEW
 									</div>
-									<h1>{detail ? detail.repository.name : 'Repository overview'}</h1>
-									<p>{detail ? `${detail.repository.owner}/${detail.repository.name}` : 'Loading metrics…'}</p>
+									<h1 className="my-[10px] mb-1 text-[37px] leading-[1.2] tracking-[-0.045em] [font-family:'Space_Grotesk',sans-serif]">{detail ? detail.repository.name : 'Repository overview'}</h1>
+									<p className='m-0 text-[13px] text-[#789787]'>{detail ? `${detail.repository.owner}/${detail.repository.name}` : 'Loading metrics…'}</p>
 								</div>
-								<div className='heading-actions'>
-									<span className='privacy'>● {detail?.repository.private ? 'Private' : 'Public'} repository</span>
+								<div className='flex items-center gap-[13px] text-[12px] max-[760px]:mt-[19px] max-[760px]:flex-wrap'>
+									<span className='text-[#9bb5a8]'>● {detail?.repository.private ? 'Private' : 'Public'} repository</span>
 									<Button className='github-link refresh-button' variant='plain' size='sm' onClick={() => setRefreshKey(val => val + 1)}>
 										Refresh data
 									</Button>
 									<Button className='github-link refresh-button' variant='plain' size='sm' onClick={() => setSetupOpen(open => !open)}>
 										Local report setup
 									</Button>
-									<a className='github-link add-repository' href='https://github.com/apps/hygiene/installations/new' target='_blank' rel='noreferrer'>
+									<a className='github-link whitespace-nowrap' href='https://github.com/apps/hygiene/installations/new' target='_blank' rel='noreferrer'>
 										Add repositories ↗
 									</a>
 									<a className='github-link' href={detail ? `https://github.com/${detail.repository.owner}/${detail.repository.name}` : '#'} target='_blank' rel='noreferrer'>
@@ -355,19 +369,19 @@ export default function Dashboard() {
 								</div>
 							</div>
 							{setupOpen && (
-								<section className='panel collector-setup'>
+								<section className='panel mt-4'>
 									<div className='panel-head'>
 										<div>
 											<div className='eyebrow'>LOCAL REPORTS</div>
-											<h2>Collect reports from a local checkout</h2>
+											<h2 className="mb-2 mt-[7px] text-[18px] tracking-[-0.025em] [font-family:'Space_Grotesk',sans-serif]">Collect reports from a local checkout</h2>
 										</div>
 									</div>
-									<p>
+									<p className='text-[12px] leading-[1.7] text-[#94b1a0]'>
 										For <code>Terra-Symposium/terra-symposium-website</code>, this command runs its JUnit suite and Terra Hygiene report from a clean snapshot of the selected branch, then saves only
 										normalized counts in Neon. It does not deploy or use GitHub Actions.
 									</p>
-									<pre>
-										<code>{`pnpm --dir apps/hygiene run reports:import -- --repository ${detail ? `${detail.repository.owner}/${detail.repository.name}` : 'OWNER/REPOSITORY'} --checkout /path/to/checkout --branch ${branch}`}</code>
+									<pre className='overflow-x-auto rounded-md border border-[#36564a] bg-[#0d1b18] p-3 text-[12px] text-[#d8f0df]'>
+										<code className='text-[#d8f0df]'>{`pnpm --dir apps/hygiene run reports:import -- --repository ${detail ? `${detail.repository.owner}/${detail.repository.name}` : 'OWNER/REPOSITORY'} --checkout /path/to/checkout --branch ${branch}`}</code>
 									</pre>
 									<p className='history-note'>
 										The current local importer is configured for the Terra Symposium website test suite. Reports are labeled Local analysis in the dashboard. Other repositories need their JUnit test
@@ -375,14 +389,14 @@ export default function Dashboard() {
 									</p>
 								</section>
 							)}
-							<div className='branches'>
-								<span>BRANCH</span>
+							<div className='my-[38px] mb-6 flex items-center gap-2 max-[760px]:flex-wrap'>
+								<span className='mr-[13px] text-[10px] font-bold tracking-[0.17em] text-[#688c79]'>BRANCH</span>
 								{detail?.branches
 									.filter(i => i.enabled)
 									.map(i => (
 										<Button
 											key={i.name}
-											className={branch === i.name ? 'active' : ''}
+											className={`rounded-md border px-[14px] py-2 text-[12px] ${branch === i.name ? 'border-[#a0dfb3] bg-[#a0dfb3] font-bold text-[#0b2619]' : 'border-[#2b473a] bg-[#172a25] text-[#a7c3b1]'}`}
 											variant={branch === i.name ? 'primary' : 'outline'}
 											size='sm'
 											onClick={() => {
@@ -395,7 +409,8 @@ export default function Dashboard() {
 										</Button>
 									))}
 								<form
-									onSubmit={event => {
+									className='ml-auto flex items-center gap-[5px] max-[760px]:ml-0'
+									onSubmit={e => {
 										void (async function addBranch(event: React.FormEvent<HTMLFormElement>) {
 											event.preventDefault();
 											if (!selected) return;
@@ -406,7 +421,10 @@ export default function Dashboard() {
 													await fetch(`/api/repo?id=${selected}`, {
 														method: 'POST',
 														headers: { 'Content-Type': 'application/json' },
-														body: JSON.stringify({ branch: name, enabled: true }),
+														body: JSON.stringify({
+															branch: name,
+															enabled: true,
+														}),
 													})
 												).ok
 											) {
@@ -417,7 +435,7 @@ export default function Dashboard() {
 											setBranch(name);
 											setCommitPage(1);
 											input.value = '';
-										})(event);
+										})(e);
 									}}
 								>
 									<MappedFormFields
@@ -427,27 +445,40 @@ export default function Dashboard() {
 												id: 'branch-input',
 												label: 'Additional branch',
 												labelClassName: 'sr-only',
-												control: <Input id='branch-input' name='branch' aria-label='Additional branch' placeholder='Add branch' pattern='[A-Za-z0-9._/-]+' />,
+												control: (
+													<Input
+														className='w-[115px] rounded-md border border-[#2b473a] bg-[#10221d] px-[9px] py-2 text-[12px] text-[#e7f4e7]'
+														id='branch-input'
+														name='branch'
+														aria-label='Additional branch'
+														placeholder='Add branch'
+														pattern='[A-Za-z0-9._/-]+'
+													/>
+												),
 											},
 										]}
 										layout='inline'
 									/>
-									<Button title='Track branch' variant='outline' size='sm'>
+									<Button className='px-3 py-[7px]' title='Track branch' variant='outline' size='sm'>
 										+
 									</Button>
 								</form>
 							</div>
-							{err && <div className='error'>{err}</div>}
-							<section className='kpis'>
+							{err && <div className='my-[15px] rounded-[7px] bg-[#542c2c] px-4 py-3 text-[#f7c4bc]'>{err}</div>}
+							<section className='grid grid-cols-4 gap-[14px] max-[1100px]:grid-cols-2'>
 								{kpis.map(({ key: k, className: c, label: l, value: v, detail: d }) => (
 									<div className={c} key={k}>
-										<div className='kpi-label'>{l}</div>
-										<div className='kpi-value'>{v}</div>
-										<p>{d}</p>
+										<div className='flex justify-between text-[10px] font-bold tracking-[0.16em] text-[#9cbbaa]'>{l}</div>
+										<div
+											className={`my-[17px] mb-[7px] text-[38px] leading-[1.15] tracking-[-0.06em] text-[#e8f4e8] [font-family:'Space_Grotesk',sans-serif] ${k === 'score' ? 'text-[#a5e7b8]' : ''}`}
+										>
+											{v}
+										</div>
+										<p className='m-0 text-[11px] leading-[1.5] text-[#85a493]'>{d}</p>
 									</div>
 								))}
 							</section>
-							<div className='grid'>
+							<div className='my-[14px] grid grid-cols-2 gap-[14px] max-[760px]:grid-cols-1'>
 								<section className='panel'>
 									<div className='panel-head'>
 										<div>
@@ -490,7 +521,7 @@ export default function Dashboard() {
 									</div>
 								</section>
 							</div>
-							<section className='panel history'>
+							<section className='panel mt-[14px]'>
 								<div className='panel-head'>
 									<div>
 										<div className='eyebrow'>COMMIT HISTORY</div>
@@ -510,7 +541,7 @@ export default function Dashboard() {
 										{histMsg}
 									</p>
 								)}
-								<div className='table-wrap'>
+								<div className='overflow-x-auto'>
 									<table>
 										<thead>
 											<tr>
@@ -530,8 +561,8 @@ export default function Dashboard() {
 														</a>
 													</td>
 													<td>{date(c.committed_at)}</td>
-													<td className='added'>+{c.additions}</td>
-													<td className='removed'>−{c.deletions}</td>
+													<td className='text-[#92d4a1]'>+{c.additions}</td>
+													<td className='text-[#dc9e8a]'>−{c.deletions}</td>
 													<td>{c.source_lines.toLocaleString()}</td>
 												</tr>
 											))}
@@ -539,12 +570,12 @@ export default function Dashboard() {
 									</table>
 									{detail && !detail.commitTotal && currBranch?.history_status === 'complete' && <div className='empty'>This branch has no reachable commits.</div>}
 								</div>
-								<div className='pagination'>
+								<div className='flex items-center justify-between gap-4 pt-[15px] text-[11px] text-[#7fa08c] max-[760px]:flex-col max-[760px]:items-start'>
 									<span>
 										Showing {(detail?.commitTotal ? (commitPage - 1) * (detail.commitPageSize ?? 25) + 1 : 0).toLocaleString()}–
 										{Math.min(commitPage * (detail?.commitPageSize ?? 25), detail?.commitTotal ?? 0).toLocaleString()} of {(detail?.commitTotal ?? 0).toLocaleString()} indexed commits
 									</span>
-									<div>
+									<div className='flex items-center gap-3 max-[760px]:w-full max-[760px]:justify-between'>
 										<Button variant='outline' size='sm' onClick={() => setCommitPage(page => Math.max(1, page - 1))} disabled={commitPage <= 1}>
 											Previous
 										</Button>

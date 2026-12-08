@@ -552,8 +552,9 @@ export async function runTailwindCanonical(
 			let importedPath = resolve(base, id);
 			if (!existsSync(importedPath)) {
 				try {
-					const paths = [base, cfg.root, resolve(cfg.root, 'astro'), dirname(stylesheetPath), resolve(dirname(stylesheetPath), '..')];
-					importedPath = consumerRequire.resolve(id === 'tailwindcss' ? 'tailwindcss/index.css' : id, { paths });
+					importedPath = consumerRequire.resolve(id === 'tailwindcss' ? 'tailwindcss/index.css' : id, {
+						paths: [base, cfg.root, resolve(cfg.root, 'astro'), dirname(stylesheetPath), resolve(dirname(stylesheetPath), '..')],
+					});
 				} catch {
 					throw new Error(`Tailwind stylesheet import not found: ${id}`);
 				}

@@ -13,6 +13,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { join } from 'node:path';
 // prettier-ignore
 import { createQualityAnalysis, createQualityCfg, docSrcFile, docFindings, docCmdFindings, duplicateImportFindings, fixDocCmds, fixDuplicateImports, maintainSrcFile, removeNonCodeComments } from '../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
@@ -236,7 +237,7 @@ test('documentation inserts a source COMPONENTS banner before the first JSX comp
 
 test('documentation promotes an existing COMPONENTS group to a source banner', () => {
 	const root = fixtureRoot('hygiene-component-group-');
-	const file = fixtureFile(root, 'src/card.tsx', "/*/////\nIMPORTS\n/////*/\n\nimport { Card } from 'ui';\n\n// COMPONENTS\n/** Renders a card. */\nexport function CardView() { return <Card />; }\n");
+	fixtureFile(root, 'src/card.tsx', "/*/////\nIMPORTS\n/////*/\n\nimport { Card } from 'ui';\n\n// COMPONENTS\n/** Renders a card. */\nexport function CardView() { return <Card />; }\n");
 	const cfg = createQualityCfg({
 		root,
 		sourceRoots: ['src'],
@@ -244,7 +245,7 @@ test('documentation promotes an existing COMPONENTS group to a source banner', (
 		documentation: { required: { functions: false, importSection: true } },
 	});
 	assert.ok(docFindings(cfg).some(({ name, reason }) => name === 'COMPONENTS' && reason === 'add a COMPONENTS section after imports and before the first component'));
-	assert.equal(docSrcFile(cfg, file), true);
+	assert.equal(docSrcFile(cfg, join(root, 'src/card.tsx')), true);
 	assert.match(fixtureText(root, 'src/card.tsx'), /\n\/\*\/{3,}\nCOMPONENTS\n/u);
 	assert.equal(
 		docFindings(cfg).some(({ name, reason }) => name === 'COMPONENTS' && reason === 'add a COMPONENTS section after imports and before the first component'),
@@ -306,8 +307,7 @@ test('documentation inserts IMPORTS before TESTS while preserving the file heade
 	});
 	assert.ok(docFindings(cfg).some(({ name, reason }) => name === 'IMPORTS' && reason === 'add an IMPORTS section heading before static imports'));
 	assert.equal(docSrcFile(cfg, file), true);
-	const output = fixtureText(root, 'tests/sample.test.ts');
-	assert.match(output, /\* Checks a small public contract\.[\s\S]*IMPORTS[\s\S]*import test[\s\S]*TESTS[\s\S]*test\('sample'/u);
+	assert.match(fixtureText(root, 'tests/sample.test.ts'), /\* Checks a small public contract\.[\s\S]*IMPORTS[\s\S]*import test[\s\S]*TESTS[\s\S]*test\('sample'/u);
 	assert.deepEqual(
 		docFindings(cfg).filter(({ kind }) => kind === 'section'),
 		[],
@@ -317,12 +317,12 @@ test('documentation inserts IMPORTS before TESTS while preserving the file heade
 
 test('test section detection follows runner aliases and ignores unrelated imports', () => {
 	const root = fixtureRoot('hygiene-aliased-test-section-');
-	const aliased = fixtureFile(root, 'tests/alias.test.ts', "import { test as setup } from 'node:test';\nsetup('sample', () => {});\n");
-	const namespaced = fixtureFile(root, 'tests/namespace.spec.ts', "import * as nodeTest from 'node:test';\nnodeTest.describe('sample', () => {});\n");
-	const defaultAlias = fixtureFile(root, 'tests/default.test.ts', "import setup from 'node:test';\nsetup('sample', () => {});\n");
-	const commonJsAlias = fixtureFile(root, 'tests/commonjs.test.ts', "const { test: setup } = require('node:test');\nsetup('sample', () => {});\n");
-	const commonJsNamespace = fixtureFile(root, 'tests/commonjs-namespace.test.ts', "const nodeTest = require('node:test');\nnodeTest.describe('sample', () => {});\n");
-	const unrelated = fixtureFile(root, 'tests/unrelated.test.ts', "import { test } from 'unrelated-module';\ntest('sample', () => {});\n");
+	fixtureFile(root, 'tests/alias.test.ts', "import { test as setup } from 'node:test';\nsetup('sample', () => {});\n");
+	fixtureFile(root, 'tests/namespace.spec.ts', "import * as nodeTest from 'node:test';\nnodeTest.describe('sample', () => {});\n");
+	fixtureFile(root, 'tests/default.test.ts', "import setup from 'node:test';\nsetup('sample', () => {});\n");
+	fixtureFile(root, 'tests/commonjs.test.ts', "const { test: setup } = require('node:test');\nsetup('sample', () => {});\n");
+	fixtureFile(root, 'tests/commonjs-namespace.test.ts', "const nodeTest = require('node:test');\nnodeTest.describe('sample', () => {});\n");
+	fixtureFile(root, 'tests/unrelated.test.ts', "import { test } from 'unrelated-module';\ntest('sample', () => {});\n");
 	const cfg = createQualityCfg({
 		root,
 		sourceRoots: ['tests'],
@@ -330,11 +330,14 @@ test('test section detection follows runner aliases and ignores unrelated import
 		documentation: { required: { functions: false, importSection: true } },
 	});
 	assert.equal(docFindings(cfg).filter(({ reason }) => reason === 'add a TESTS section after imports and before the first test').length, 5);
-	assert.equal(docSrcFile(cfg, aliased), true);
-	assert.equal(docSrcFile(cfg, namespaced), true);
-	assert.equal(docSrcFile(cfg, defaultAlias), true);
-	assert.equal(docSrcFile(cfg, commonJsAlias), true);
-	assert.equal(docSrcFile(cfg, commonJsNamespace), true);
+	assert.equal(docSrcFile(cfg, join(root, 'tests/alias.test.ts')), true);
+	assert.equal(docSrcFile(cfg, join(root, 'tests/namespace.spec.ts')), true);
+	assert.equal(docSrcFile(cfg, join(root, 'tests/default.test.ts')), true);
+	assert.equal(docSrcFile(cfg, join(root, 'tests/unrelated.test.ts')), true);
+	assert.match(fixtureText(root, 'tests/unrelated.test.ts'), /IMPORTS/u);
+	assert.doesNotMatch(fixtureText(root, 'tests/unrelated.test.ts'), /TESTS/u);
+	assert.equal(docSrcFile(cfg, join(root, 'tests/commonjs.test.ts')), true);
+	assert.equal(docSrcFile(cfg, join(root, 'tests/commonjs-namespace.test.ts')), true);
 	assert.match(fixtureText(root, 'tests/alias.test.ts'), /from 'node:test';\n\n\/\*\/{3,}\nTESTS\n/u);
 	assert.match(fixtureText(root, 'tests/namespace.spec.ts'), /from 'node:test';\n\n\/\*\/{3,}\nTESTS\n/u);
 	assert.match(fixtureText(root, 'tests/default.test.ts'), /from 'node:test';\n\n\/\*\/{3,}\nTESTS\n/u);
@@ -373,14 +376,36 @@ test('documentation merges repeated section headings while preserving their sour
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'duplicate section cleanup is idempotent');
 
-	const adjacent = fixtureFile(root, 'src/adjacent.ts', '/*/////\nCONFIG\n/////*/\n/*/////\nCONFIG\n/////*/\nconst value = 1;\nvoid value;\n');
+	fixtureFile(root, 'src/adjacent.ts', '/*/////\nCONFIG\n/////*/\n/*/////\nCONFIG\n/////*/\nconst value = 1;\nvoid value;\n');
 	assert.ok(docFindings(cfg).some(({ file: f, reason }) => f === 'src/adjacent.ts' && reason === 'merge duplicate section headings'));
-	assert.equal(docSrcFile(cfg, adjacent), true);
+	assert.equal(docSrcFile(cfg, join(root, 'src/adjacent.ts')), true);
 	assert.equal((fixtureText(root, 'src/adjacent.ts').match(/CONFIG/g) ?? []).length, 1);
 	assert.equal(
 		docFindings(cfg).some(({ file: f, reason }) => f === 'src/adjacent.ts' && reason === 'merge duplicate section headings'),
 		false,
 	);
+});
+
+test('function phase groups may repeat and survive section cleanup', () => {
+	const root = fixtureRoot('hygiene-function-phase-sections-');
+	// hygiene-ignore single-use -- Keep the fixture path so findings are checked before the same file is normalized.
+	const file = fixtureFile(
+		root,
+		'src/components.tsx',
+		"/*//////////////////////////////////////////////////\nCOMPONENTS\n//////////////////////////////////////////////////*/\n\nfunction First() {\n\t// STATES\n\tconst [open, setOpen] = useState(false);\n\n\t// CONFIG\n\tconst title = 'First';\n\n\t// INIT\n\tuseEffect(() => setOpen(true), []);\n\n\t// PROCESSING\n\tconst toggle = () => setOpen(!open);\n\n\t// RENDER\n\treturn <button onClick={toggle}>{title}</button>;\n}\n\nfunction Second() {\n\t// STATES\n\tconst [open, setOpen] = useState(false);\n\n\t// CONFIG\n\tconst title = 'Second';\n\n\t// INIT\n\tuseEffect(() => setOpen(true), []);\n\n\t// PROCESSING\n\tconst toggle = () => setOpen(!open);\n\n\t// RENDER\n\treturn <button onClick={toggle}>{title}</button>;\n}\n",
+	);
+	const cfg = createQualityCfg({
+		root,
+		sourceRoots: ['src'],
+		extensions: ['.tsx'],
+		documentation: { required: { functions: false, importSection: true } },
+	});
+	assert.deepEqual(
+		docFindings(cfg).filter(({ kind }) => kind === 'section'),
+		[],
+	);
+	assert.equal(docSrcFile(cfg, file), false);
+	assert.equal((fixtureText(root, 'src/components.tsx').match(/\/\/ RENDER/g) ?? []).length, 2);
 });
 
 test('section cleanup recognizes comments after generic TypeScript arrows', () => {
@@ -428,12 +453,12 @@ test('docSrcFile removes empty section banners without removing the following co
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'empty section cleanup is idempotent');
 
-	const noImports = fixtureFile(root, 'src/no-imports.ts', '/*/////\nIMPORTS\n/////*/\n\nconst ready = true;\nvoid ready;\n');
-	assert.equal(docSrcFile(cfg, noImports), true);
+	fixtureFile(root, 'src/no-imports.ts', '/*/////\nIMPORTS\n/////*/\n\nconst ready = true;\nvoid ready;\n');
+	assert.equal(docSrcFile(cfg, join(root, 'src/no-imports.ts')), true);
 	assert.doesNotMatch(fixtureText(root, 'src/no-imports.ts'), /IMPORTS/u);
 
-	const astro = fixtureFile(root, 'src/surface.astro', '---\n/*/////\nFAILURE SURFACE\n/////*/\n\n/*/////\nCONFIG\n/////*/\n\nconst ready = true;\n---\n<div>{ready}</div>\n');
-	assert.equal(docSrcFile(cfg, astro), true);
+	fixtureFile(root, 'src/surface.astro', '---\n/*/////\nFAILURE SURFACE\n/////*/\n\n/*/////\nCONFIG\n/////*/\n\nconst ready = true;\n---\n<div>{ready}</div>\n');
+	assert.equal(docSrcFile(cfg, join(root, 'src/surface.astro')), true);
 	assert.doesNotMatch(fixtureText(root, 'src/surface.astro'), /FAILURE SURFACE/u);
 	assert.match(fixtureText(root, 'src/surface.astro'), /CONFIG[\s\S]*const ready/u);
 });
@@ -479,8 +504,7 @@ test('Astro frontmatter inserts IMPORTS before TYPES and CONFIG', () => {
 		documentation: { required: { functions: false, importSection: true } },
 	});
 	assert.equal(docSrcFile(cfg, file), true);
-	const output = fixtureText(root, 'src/surface.astro');
-	assert.match(output, /---\n\/\*\/{3,}\nIMPORTS[\s\S]*import Layout[\s\S]*TYPES[\s\S]*interface Props[\s\S]*CONFIG[\s\S]*Astro\.props/u);
+	assert.match(fixtureText(root, 'src/surface.astro'), /---\n\/\*\/{3,}\nIMPORTS[\s\S]*import Layout[\s\S]*TYPES[\s\S]*interface Props[\s\S]*CONFIG[\s\S]*Astro\.props/u);
 	assert.deepEqual(
 		docFindings(cfg).filter(({ kind }) => kind === 'section'),
 		[],

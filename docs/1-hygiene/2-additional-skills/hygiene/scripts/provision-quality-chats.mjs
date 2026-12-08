@@ -95,6 +95,7 @@ async function repoIdentity(root) {
  * @return Instructions to show or submit for this repository.
  */
 function promptFor(repo, opts) {
+	// hygiene-ignore single-use -- Keep the authorization choice named so prompt assembly cannot obscure the commit and push policy.
 	const publication = opts.push
 		? 'The user authorized committing task-only changes and pushing them normally to the matching branch; verify the remote SHA afterward.'
 		: opts.commit

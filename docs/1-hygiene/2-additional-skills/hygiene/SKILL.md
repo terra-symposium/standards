@@ -228,6 +228,37 @@ For a large component or test, keep the flow in order: inputs, derived state, ha
 
 Treat size as a signal, not the reason to split. Extract a unit when it has a distinct responsibility, lifecycle, data shape, side-effect boundary, or testable contract. Give it a clear name and small public surface; use phase comments to expose the remaining flow, not to justify keeping a unit that should be split.
 
+### Function phase groups
+
+Use uppercase `//` group labels inside functions when the body has distinct phases. These labels are function-local and may repeat across functions in one file; keep them separate from file-level section banners. Put a React component's hooks and local setup near the top, its effects in `// INIT`, event and data handlers in `// PROCESSING`, and its JSX return in `// RENDER`:
+
+```tsx
+function Panel() {
+	// STATES
+	const [open, setOpen] = useState(false);
+
+	// CONFIG
+	const title = open ? 'Details' : 'Summary';
+
+	// INIT
+	useEffect(() => {
+		// Synchronize with an external source.
+	}, []);
+
+	// PROCESSING
+	const toggle = () => setOpen(current => !current);
+
+	// RENDER
+	return <button onClick={toggle}>{title}</button>;
+}
+```
+
+- Put all `useState` and other state hooks together under one `// STATES` label near the top of the component. Keep derived values and local constants there as well when they form one short setup block; add a separate `// CONFIG` label when the setup is substantial or serves a distinct purpose.
+- Keep `useEffect` hooks together under `// INIT`, after state and configuration and before processing handlers where dependencies allow. Retain the established hook order and do not move hooks into module scope. When an effect depends on a callback, keep that callback before `// INIT` and label its actual role; do not move declarations across dependencies just to force a phase order.
+- Group event handlers, transformations, and imperative work under `// PROCESSING` when that phase is substantial. Use `// CONFIG` for local options or derived setup that is distinct from state.
+- Put `// RENDER` immediately before the component's render phase, including conditional early returns that decide what UI to show. Do not add a label to every nested callback return, JSX branch, or trivial one-phase helper.
+- Use only labels that clarify a real boundary. Omit empty groups and do not add comments that merely restate the next statement.
+
 Keep registration-time helpers above tests when evaluation order requires it; place runtime-only helpers after the final test section when repository conventions call for it.
 
 ### Type-definition files

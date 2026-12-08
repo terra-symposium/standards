@@ -15,6 +15,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
 // TYPES
 import type { QualityCfg } from '@terra-symposium/hygiene/core';
+const WHITESPACE_REGEX = /\s+/u;
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -1567,9 +1568,71 @@ export function singleUseFindings(cfg: QualityCfg): SingleUseFinding[] {
 	const program = programFor(cfg);
 	const checker = program.getTypeChecker();
 	const { candidates, references: refs } = collect(cfg, program, checker);
-	return [...findingsFromAnalysis(cfg, checker, candidates, refs, astroConsumersFor(cfg, program), program), ...singleUseComponentFindings(cfg)];
+	return [...findingsFromAnalysis(cfg, checker, candidates, refs, astroConsumersFor(cfg, program), program), ...singleUseComponentFindings(cfg), ...singleUseCssClassFindings(cfg)];
 }
 
+// hygiene-ignore single-use -- Keep the authored CSS scan separate from TypeScript and component analysis because it has a distinct input model and recommendation.
+/**
+ * Finds authored CSS classes that have exactly one static class-attribute use.
+ *
+ * @param cfg Quality configuration defining source roots and skipped directories.
+ *
+ * @return Review findings for CSS classes with one source use.
+ */
+function singleUseCssClassFindings(cfg: QualityCfg): SingleUseFinding[] {
+	const isIncluded = (file: string): boolean =>
+		!(cfg.singleUse?.skippedDirectories ?? []).some(dir => {
+			const skipped = resolve(cfg.root, dir.replaceAll('\\', '/'));
+			return file === skipped || file.startsWith(`${skipped}${sep}`);
+		});
+	const cssFiles = srcFiles({ ...cfg, extensions: ['.css'] }).filter(isIncluded);
+	const codeFiles = srcFiles({
+		...cfg,
+		extensions: ['.astro', '.html', '.js', '.jsx', '.mjs', '.tsx'],
+	}).filter(isIncluded);
+	const classUses = new Map<string, number>();
+	for (const file of codeFiles) {
+		const text = readFileSync(file, 'utf8');
+		const classAttrs = /\bclass(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)'|`([^`$]*)`)/gu;
+		for (const match of text.matchAll(classAttrs)) {
+			for (const name of (match[1] ?? match[2] ?? match[3] ?? '').split(WHITESPACE_REGEX).filter(Boolean)) {
+				classUses.set(name, (classUses.get(name) ?? 0) + 1);
+			}
+		}
+		for (const match of text.matchAll(/\bclass(?:Name)?\s*=\s*\{\s*`([^`]*)`\s*\}/gu)) {
+			for (const name of match[1]!
+				.replace(/\$\{[^}]*\}/gu, ' ')
+				.split(WHITESPACE_REGEX)
+				.filter(Boolean))
+				classUses.set(name, (classUses.get(name) ?? 0) + 1);
+		}
+		for (const match of text.matchAll(/\bclass(?:Name)?\s*=\s*\{([^{}'"`]*)['"]([^'"]*)['"]([^{}]*)\}/gu)) {
+			for (const name of match[2]!.split(WHITESPACE_REGEX).filter(Boolean)) classUses.set(name, (classUses.get(name) ?? 0) + 1);
+		}
+	}
+	const findings: SingleUseFinding[] = [];
+	for (const file of cssFiles) {
+		const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, match => match.replace(/[^\n]/gu, ' '));
+		const seen = new Set<string>();
+		for (const match of text.matchAll(/\.(-?[_a-zA-Z]+[_a-zA-Z0-9-]*)/gu)) {
+			const name = match[1];
+			if (!name || seen.has(name) || classUses.get(name) !== 1) continue;
+			seen.add(name);
+			findings.push({
+				file: relative(cfg.root, file),
+				line: text.slice(0, match.index ?? 0).split('\n').length,
+				name,
+				decision: 'REVIEW',
+				autofixable: false,
+				reason: 'CSS class has exactly one static class-attribute use',
+				agentAction: "Move this class's styles to Tailwind classes on its element or component, then remove the class and its CSS rules if no consumers remain.",
+			});
+		}
+	}
+	return findings;
+}
+
+// hygiene-ignore single-use -- Keep component import-graph analysis separate because it uses a different consumer boundary than declaration references.
 /**
  * Finds local UI component modules that have exactly one importing consumer.
  *
@@ -1596,8 +1659,7 @@ function singleUseComponentFindings(cfg: QualityCfg): SingleUseFinding[] {
 	for (const file of files) {
 		const raw = readFileSync(file, 'utf8');
 		const frontmatter = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(raw);
-		const script = frontmatter?.[1] ?? raw;
-		const parsed = ts.createSourceFile(file, script, ts.ScriptTarget.Latest, true, file.endsWith('.jsx') ? ts.ScriptKind.JSX : ts.ScriptKind.TSX);
+		const parsed = ts.createSourceFile(file, frontmatter?.[1] ?? raw, ts.ScriptTarget.Latest, true, file.endsWith('.jsx') ? ts.ScriptKind.JSX : ts.ScriptKind.TSX);
 		const markup = frontmatter ? raw.slice(frontmatter[0].length) : '';
 		for (const statement of parsed.statements) {
 			if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || !statement.importClause) continue;
