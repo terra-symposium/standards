@@ -151,7 +151,7 @@ Use this sequence for each repository:
 - Distinguish local package validation from CI enforcement. If consuming repos need an unreleased API, validate against the current package source and record the limitation; add the CI gate only after a compatible package version is published and the repository installs it.
 - Keep reports below `tests/results/`; use one canonical workbook and deck per repo, grouped by domain, and update only executed identities.
 - Add repo-specific commands and limits to its `tests/README.md`. Copy general lessons back into this Standards guide so the next repository can apply them.
-- Run every declared test command, including full builds, units, integration, browser projects, quality, manifest checks, and opt-in live suites when their prerequisites are available. Record unrun environments separately; do not claim “all green” while one remains unverified.
+- Run every declared test command, including full builds, units, integration, browser projects, Hygiene checks, manifest checks, and opt-in live suites when their prerequisites are available. Record unrun environments separately; do not claim “all green” while one remains unverified.
 
 ## 7. Lessons from the Terra repos
 

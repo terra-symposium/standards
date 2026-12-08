@@ -72,7 +72,7 @@ tests/
 ├── socials/
 ├── platform/                     # app-wide platform contracts
 ├── shared/                       # cross-domain errors, queries, and text helpers
-├── tooling/                      # cloud, generation, quality, runner, and setup
+├── tooling/                      # cloud, generation, hygiene, runner, and setup
 ├── harness/                      # shared test runtime only
 ├── results/                      # generated evidence, never a source domain
 ├── README.md
