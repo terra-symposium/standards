@@ -46,7 +46,7 @@ test('configuration reader uses explicit files and the repository config fallbac
 	const prev = process.cwd();
 	try {
 		await fs.mkdir(path.join(root, 'config'));
-		await fs.writeFile(path.join(root, 'config/quality.json'), JSON.stringify({ root: 'workspace', loadTesting: { enabled: false, defaultBudget: { warnMs: 500, failMs: 900 } } }));
+		await fs.writeFile(path.join(root, 'config/hygiene.json'), JSON.stringify({ root: 'workspace', loadTesting: { enabled: false, defaultBudget: { warnMs: 500, failMs: 900 } } }));
 		process.chdir(root);
 		assert.deepEqual(readLoadTestingCfg(), {
 			enabled: false,

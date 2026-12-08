@@ -1469,7 +1469,7 @@ WORKSPACE JUNIT AGGREGATION
 test('workspace JUnit conversion derives package domains and normalizes failed and skipped cases', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-junit-'));
 	try {
-		const file = path.join(root, 'packages/hygiene/tests/runner/quality.test.mjs');
+		const file = path.join(root, 'packages/hygiene/tests/runner/hygiene.test.mjs');
 		const xml = `<testsuites><testcase name="passes" time="0.125" file="${file}"></testcase><testcase name="fails &amp; reports" time="0.25" file="${file}"><failure message="assertion &amp; output">expected &lt;1&gt;</failure></testcase><testcase name="skips" time="0" file="${file}"><skipped message="no CI range"/></testcase></testsuites>`;
 		const cases = await parseJUnit(xml, 'packages/hygiene/tests/results/junit.xml', '@terra-symposium/hygiene', root);
 		assert.deepEqual(
@@ -1512,7 +1512,7 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 
 		const suiteFailure = (
 			await parseJUnit(
-				`<testsuites><testcase name="tests/runner/quality.test.mjs" time="0" file="${file}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
+				`<testsuites><testcase name="tests/runner/hygiene.test.mjs" time="0" file="${file}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
 				'packages/hygiene/tests/results/junit.xml',
 				'@terra-symposium/hygiene',
 				root,
@@ -1548,7 +1548,7 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 		};
 		const reconciled = mergeResults([suiteFailure, cases[1], unexecutedFailure, movedOld, uncompletedOld], [cases[0], cases[2], migratedCase]);
 		assert.equal(
-			reconciled.some(i => i.file === file && i.title === 'tests/runner/quality.test.mjs'),
+			reconciled.some(i => i.file === file && i.title === 'tests/runner/hygiene.test.mjs'),
 			false,
 		);
 		assert.equal(reconciled.find(i => i.title === 'fails & reports').status, 'failed');

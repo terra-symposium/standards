@@ -30,9 +30,9 @@ Start with the source, route, package, or product workflow that owns the behavio
 | ----------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `docs`      | Editor, document workspace, authored blocks, package exports                      | Workspace CRUD; Markdown rendering; Docs package API        |
 | `scraping`  | Canvas, browser workflows, collections, transcripts, syllabus extraction, tooling | Canvas normalization; browser scrape; CLI/package contracts |
-| `standards` | Hygiene, Testing, Reporting, actions, standards tooling                           | Reporter workbook; suite manifest; quality runner           |
+| `standards` | Hygiene, Testing, Reporting, actions, standards tooling                           | Reporter workbook; suite manifest; hygiene runner           |
 | `styling`   | UI components, theme, generated documents, tooling and package surface            | Form controls; hue utilities; spreadsheet export            |
-| `systems`   | Systems-owned content, route integration, repository tooling                      | Content-domain rendering; quality/config helpers            |
+| `systems`   | Systems-owned content, route integration, repository tooling                      | Content-domain rendering; hygiene/config helpers            |
 | `website`   | Product domains and host-only integration                                         | `dashboard/stimulus`, `public/articles`, `access`, `sanity` |
 
 Within each repository, use folders for **product/source domains**, then subfolders for meaningful feature boundaries. Do not create a directory solely to say `unit`, `integration`, `visual`, `regression`, or to contain one file. Keep test files, fixtures, harnesses, and focused configs with their domain when they serve only that domain. Put genuinely shared runner support under `tests/harness/` (or the established equivalent), not in a second peer copy of a domain. Remove empty folders and merge duplicate peers after a move.

@@ -210,8 +210,8 @@ function findingsForFile(cfg: HygieneCfg, file: string, analysis: HygieneAnalysi
  *
  * @return Object-forwarding errors.
  */
-export function objectForwardingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): ObjectForwardingFinding[] {
-	const ctx = analysis ?? createQualityAnalysis(cfg);
+export function objectForwardingFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): ObjectForwardingFinding[] {
+	const ctx = analysis ?? createHygieneAnalysis(cfg);
 	return ctx.files.flatMap(f => findingsForFile(cfg, f, ctx));
 }
 
@@ -227,7 +227,7 @@ export function objectForwardingFindings(cfg: QualityCfg, analysis?: QualityAnal
 export function fixObjectForwarding(cfg: HygieneCfg, analysis?: HygieneAnalysis): { fixed: number; skipped: number } {
 	let fixed = 0;
 	let skipped = 0;
-	const ctx = analysis ?? createQualityAnalysis(cfg);
+	const ctx = analysis ?? createHygieneAnalysis(cfg);
 	for (const file of ctx.files) {
 		if (!/\.[cm]?(?:js|jsx|ts|tsx)$/.test(file)) continue;
 		const src = ctx.texts.get(file) ?? readFileSync(file, 'utf8');

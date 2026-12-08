@@ -2,7 +2,7 @@
 
 ## Overview
 
-Quality helps teams find and safely fix problems in their source code.
+Hygiene helps teams find and safely fix problems in their source code.
 
 - **Features:**
   - Run configured source checks on changed files or the full repository.
@@ -14,7 +14,7 @@ Quality helps teams find and safely fix problems in their source code.
 
 ### Installation
 
-Use Node.js 18.18 or later. Install the package and create a `quality.json` at the repository root (or under `config/`):
+Use Node.js 18.18 or later. Install the package and create a `hygiene.json` at the repository root (or under `config/`):
 
 ```sh
 pnpm add -D @terra-symposium/hygiene

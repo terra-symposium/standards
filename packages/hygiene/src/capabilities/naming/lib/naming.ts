@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // TYPES
-import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneAnalysis, HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -844,7 +844,7 @@ function isAstroCallbackFinding(file: string, src: string, start: number): boole
  *
  * @return Number of source files whose declarations or parameter documentation changed.
  */
-export function fixNaming(cfg: QualityCfg): number {
+export function fixNaming(cfg: HygieneCfg): number {
 	const files = srcFiles(cfg).filter(f => C_M_JS_JSX_TS_TSX_U_REGEX.test(f));
 	const findings = namingFindings(cfg).filter(f => f.safe !== false && C_M_JS_JSX_TS_TSX_U_REGEX.test(f.file));
 	const astroByFile = new Map<string, { file: string; virtualFile: string; offset: number; source: string }>();
@@ -1048,7 +1048,7 @@ function parameterTagEdits(file: string, virtual: { offset: number; source: stri
  *
  * @return Safe local-binding aliases that can be removed, whether or not autofix is enabled.
  */
-export function aliasFindings(cfg: QualityCfg, analysisOrFix: QualityAnalysis | boolean = false, legacyFix = false): AliasFinding[] {
+export function aliasFindings(cfg: HygieneCfg, analysisOrFix: HygieneAnalysis | boolean = false, legacyFix = false): AliasFinding[] {
 	const analysis = typeof analysisOrFix === 'object' ? analysisOrFix : undefined;
 	const files = (analysis?.files ?? srcFiles(cfg)).filter(f => /\.(?:c|m)?(?:js|ts)x?$/.test(f));
 	const srcTexts = analysis?.texts ?? new Map(files.map(f => [f, readFileSync(f, 'utf8')]));

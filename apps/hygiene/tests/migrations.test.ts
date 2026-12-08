@@ -46,7 +46,7 @@ test('dashboard migrations create the current schema, defaults, and constraints'
 		await database.exec(await readFile(join(migrationDir, '003_local_history_reports.sql'), 'utf8'));
 		await database.exec(await readFile(join(migrationDir, '004_build_report_tokens.sql'), 'utf8'));
 		await database.exec(await readFile(join(migrationDir, '005_run_source.sql'), 'utf8'));
-		await database.exec(await readFile(join(migrationDir, '006_quality_policy_source.sql'), 'utf8'));
+		await database.exec(await readFile(join(migrationDir, '006_hygiene_policy_source.sql'), 'utf8'));
 
 		const branchNames = (await database.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'branches' ORDER BY column_name")).rows.map(
 			({ column_name: col_name }) => col_name,
@@ -82,7 +82,7 @@ test('dashboard migrations create the current schema, defaults, and constraints'
 		const repoCols = await database.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'repositories'");
 		assert.ok(repoCols.rows.some(({ column_name: col_name }) => col_name === 'report_token_hash'));
 		const runCols = await database.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'runs'");
-		assert.ok(runCols.rows.some(({ column_name: col_name }) => col_name === 'quality_policy_branch'));
+		assert.ok(runCols.rows.some(({ column_name: col_name }) => col_name === 'hygiene_policy_branch'));
 		await assert.rejects(database.exec(`UPDATE runs SET run_source = 'unknown' WHERE run_id = 100`), /check constraint/i);
 		await database.exec(`
 			INSERT INTO history_reports (repository_id, run_id, run_attempt, branch, mode, head_sha)

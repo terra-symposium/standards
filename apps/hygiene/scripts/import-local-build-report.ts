@@ -1,4 +1,4 @@
-/** Imports test and Quality results from a verified local checkout. */
+/** Imports test and Hygiene results from a verified local checkout. */
 import { basename, join, resolve } from 'node:path';
 import { db } from '../src/lib/server/db.js';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';

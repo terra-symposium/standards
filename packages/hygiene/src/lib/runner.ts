@@ -50,7 +50,7 @@ import { spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 
 // DATA
-import { QUALITY_CHECK_NAMES } from '@terra-symposium/hygiene/core';
+import { HYGIENE_CHECK_NAMES } from '@terra-symposium/hygiene/core';
 import { LANG_CAPABILITIES } from '@terra-symposium/hygiene/languages';
 import { PROTECTED_IDS } from '@terra-symposium/hygiene/naming';
 
@@ -205,10 +205,10 @@ const CJS_JS_JSX_MJS_TS_TSX_REGEX = /\.(?:cjs|js|jsx|mjs|ts|tsx)$/;
 const G_REGEX = () => /-/g;
 const C_M_JS_TS_REGEX = /\.(?:c|m)?(?:js|ts)$/;
 const CLI_CMDS = new Set([
-	'quality',
+	'hygiene',
 	'history',
-	'quality:all',
-	'quality:baseline',
+	'hygiene:all',
+	'hygiene:baseline',
 	'document',
 	'maintain',
 	'format',
@@ -344,7 +344,7 @@ HELPERS
  *
  * @return `true` unless the check is explicitly disabled.
  */
-export function qualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): boolean {
+export function hygieneCheckEnabled(cfg: HygieneCfg, check: HygieneCheckName): boolean {
 	if (check === 'error-boundaries') return true;
 	if (check === 'accessibility' || check === 'display-name' || check === 'documented-cmds') return cfg.enabledChecks?.[check] === true;
 	return cfg.enabledChecks?.[check] !== false;
@@ -359,7 +359,7 @@ export function qualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): b
  *
  * @return `true` when both the invocation and configuration permit autofix.
  */
-export function qualityAutofixEnabled(cfg: QualityCfg, check: QualityAutofixName, cliFix = true): boolean {
+export function hygieneAutofixEnabled(cfg: HygieneCfg, check: HygieneAutofixName, cliFix = true): boolean {
 	if (check === 'errorBoundaries') return cliFix;
 	return cliFix && cfg.autofix?.[check] !== false;
 }
@@ -384,8 +384,8 @@ export function hygieneCmdEnabled(cfg: HygieneCfg, name: string): boolean {
  *
  * @return `true` when recommendations and this recommendation are enabled.
  */
-export function qualityRecommendationEnabled(cfg: QualityCfg, name: string): boolean {
-	return qualityCheckEnabled(cfg, 'recommend') && cfg.enabledRecommendations?.[name] !== false;
+export function hygieneRecommendationEnabled(cfg: HygieneCfg, name: string): boolean {
+	return hygieneCheckEnabled(cfg, 'recommend') && cfg.enabledRecommendations?.[name] !== false;
 }
 
 /**
@@ -403,7 +403,7 @@ function loadHygieneCfg(file?: string): HygieneCfg {
 	const cfgDir = dirname(path);
 	const implicitCfgRoot = basename(cfgDir) === 'config' ? dirname(cfgDir) : cfgDir;
 	const root = raw.root ? resolve(implicitCfgRoot, raw.root) : implicitCfgRoot;
-	return createQualityCfg({
+	return createHygieneCfg({
 		...raw,
 		root,
 		configRoot: raw.configRoot ? resolve(root, raw.configRoot) : cfgDir === implicitCfgRoot ? resolve(root, 'config') : cfgDir,
@@ -419,8 +419,8 @@ function loadHygieneCfg(file?: string): HygieneCfg {
  */
 export function createHygieneCfg(cfg: HygieneCfg): HygieneCfg {
 	const root = resolve(cfg.root);
-	const unknownChecks = Object.keys(cfg.enabledChecks ?? {}).filter(c => !QUALITY_CHECK_NAMES.includes(c as QualityCheckName));
-	if (unknownChecks.length) throw new Error(`Unknown quality check${unknownChecks.length === 1 ? '' : 's'}: ${unknownChecks.join(', ')}. Available checks: ${QUALITY_CHECK_NAMES.join(', ')}.`);
+	const unknownChecks = Object.keys(cfg.enabledChecks ?? {}).filter(c => !HYGIENE_CHECK_NAMES.includes(c as HygieneCheckName));
+	if (unknownChecks.length) throw new Error(`Unknown hygiene check${unknownChecks.length === 1 ? '' : 's'}: ${unknownChecks.join(', ')}. Available checks: ${HYGIENE_CHECK_NAMES.join(', ')}.`);
 	const langProfiles = cfg.languageProfiles ?? [];
 	if (!Array.isArray(langProfiles)) throw new Error('languageProfiles must be an array of profile names.');
 	for (const profile of langProfiles) {
@@ -462,7 +462,7 @@ export function createHygieneCfg(cfg: HygieneCfg): HygieneCfg {
  *
  * @return Executable path or name suitable for spawning.
  */
-function toolPath(cfg: QualityCfg, cfgd: string | undefined, fallback: string): string {
+function toolPath(cfg: HygieneCfg, cfgd: string | undefined, fallback: string): string {
 	if (cfgd && (cfgd.includes('/') || cfgd.includes('\\'))) return isAbsolute(cfgd) ? cfgd : resolve(cfg.root, cfgd);
 	const executable = cfgd ?? fallback;
 	const local = resolve(cfg.root, 'node_modules', '.bin', executable);
@@ -528,9 +528,9 @@ function hygieneHeader(name: string, detail: string): void {
 	}
 	if (outputPhase) {
 		if (outputPhase === 'PREPARING SAFE FIXES' || name.includes('/')) return;
-		qualityCheckName = qualityLabel(name);
-		qualityDetails = [];
-		startQualitySpinner(qualityCheckName);
+		hygieneCheckName = hygieneLabel(name);
+		hygieneDetails = [];
+		startHygieneSpinner(hygieneCheckName);
 		return;
 	}
 	console.error(`\n=== ${name} ===`);
@@ -547,9 +547,9 @@ function hygieneHeader(name: string, detail: string): void {
  */
 function printCheckStatus(name: string, findings: number): void {
 	if (!outputPhase || outputPhase === 'PREPARING SAFE FIXES') return;
-	stopQualitySpinner();
-	console.error(`  ${findings ? '✗' : '✓'} ${qualityLabel(name)}`);
-	printQualityDetails();
+	stopHygieneSpinner();
+	console.error(`  ${findings ? '✗' : '✓'} ${hygieneLabel(name)}`);
+	printHygieneDetails();
 }
 
 /**
@@ -561,9 +561,9 @@ function printCheckStatus(name: string, findings: number): void {
  */
 function printSkippedCheckStatus(name: string): void {
 	if (!outputPhase || outputPhase === 'PREPARING SAFE FIXES') return;
-	stopQualitySpinner();
-	console.error(`  ↷ ${qualityLabel(name)}`);
-	printQualityDetails();
+	stopHygieneSpinner();
+	console.error(`  ↷ ${hygieneLabel(name)}`);
+	printHygieneDetails();
 }
 
 /**
@@ -588,7 +588,7 @@ function startHygieneSpinner(label: string): void {
 		console.error(`  ⠋ ${label}`);
 		return;
 	}
-	qualitySpinner = { worker, state };
+	hygieneSpinner = { worker, state };
 }
 
 /**
@@ -599,7 +599,7 @@ function startHygieneSpinner(label: string): void {
 function stopHygieneSpinner(): void {
 	const spinner = qualitySpinner;
 	if (!spinner) return;
-	qualitySpinner = undefined;
+	hygieneSpinner = undefined;
 	Atomics.store(spinner.state, 0, 1);
 	Atomics.notify(spinner.state, 0);
 	if (Atomics.wait(spinner.state, 2, 0, 1000) === 'timed-out') void spinner.worker.terminate();
@@ -617,8 +617,8 @@ function recordHygieneDetail(detail: string): void {
 		for (const line of compactOutput(detail)) console.error(`  ${line}`);
 		return;
 	}
-	if (!qualityCheckName) qualityCheckName = 'Quality Runner';
-	qualityDetails.push(...compactOutput(detail).map(l => `    - ${l.trim().replace(/^[-•]\s*/u, '')}`));
+	if (!hygieneCheckName) hygieneCheckName = 'Hygiene Runner';
+	hygieneDetails.push(...compactOutput(detail).map(l => `    - ${l.trim().replace(/^[-•]\s*/u, '')}`));
 }
 
 /**
@@ -644,12 +644,12 @@ function recordQualityFail(name: string, err: unknown): void {
 	if (stage) stage.status = 'failed';
 	process.exitCode = 1;
 	if (outputPhase) {
-		if (!qualityCheckName) {
-			qualityCheckName = qualityLabel(name);
-			startQualitySpinner(qualityCheckName);
+		if (!hygieneCheckName) {
+			hygieneCheckName = hygieneLabel(name);
+			startHygieneSpinner(hygieneCheckName);
 		}
-		recordQualityDetail(detail);
-	} else console.error(`${qualityLabel(name)}: ${detail}`);
+		recordHygieneDetail(detail);
+	} else console.error(`${hygieneLabel(name)}: ${detail}`);
 }
 
 /**
@@ -793,7 +793,7 @@ function invocationText(cfg: HygieneCfg, check: HygieneInvocation): string {
 	return `${check.name} ${check.command} ${scriptNameForInvocation(check)} ${(function scriptsForInvocation(cfg: QualityCfg, check: QualityInvocation): string[] {
 		const scriptName = scriptNameForInvocation(check);
 		if (!scriptName) return [];
-		const selectors = (function workspaceFilters(check: QualityInvocation): string[] {
+		const selectors = (function workspaceFilters(check: HygieneInvocation): string[] {
 			const args = check.args ?? [];
 			const selectors: string[] = [];
 			for (let idx = 0; idx < args.length; idx++) {
@@ -819,11 +819,11 @@ function invocationText(cfg: HygieneCfg, check: HygieneInvocation): string {
  *
  * @return The output and execution phase selected by Terra Hygiene.
  */
-function phaseForInvocation(cfg: QualityCfg, check: QualityInvocation): QualityPhase {
+function phaseForInvocation(cfg: HygieneCfg, check: HygieneInvocation): HygienePhase {
 	if (check.phase) return check.phase;
 	const text = invocationText(cfg, check);
 	if (
-		(function isTestInvocation(cfg: QualityCfg, check: QualityInvocation): boolean {
+		(function isTestInvocation(cfg: HygieneCfg, check: HygieneInvocation): boolean {
 			return (
 				testRunner(cfg, check) !== 'unknown' ||
 				/\b(?:test|tests|spec|specs|playwright|vitest|jest|mocha|e2e|contract|integration)\b/u.test(invocationText(cfg, check)) ||
@@ -836,7 +836,7 @@ function phaseForInvocation(cfg: QualityCfg, check: QualityInvocation): QualityP
 	if (/\b(?:typecheck|type-check|types|tsc|astro\s+check)\b/u.test(text)) return 'Framework / type checks';
 	if (/\b(?:build|compile|bundle)\b/u.test(text)) return 'Build';
 	if (/\b(?:github|diff|repository-health|repo-health)\b/u.test(text)) return 'Repository health';
-	return 'Static quality';
+	return 'Static hygiene';
 }
 
 /**
@@ -847,7 +847,7 @@ function phaseForInvocation(cfg: QualityCfg, check: QualityInvocation): QualityP
  *
  * @return Node, Playwright, or unknown when the runner cannot be inferred safely.
  */
-function testRunner(cfg: QualityCfg, check: QualityInvocation): 'node' | 'playwright' | 'unknown' {
+function testRunner(cfg: HygieneCfg, check: HygieneInvocation): 'node' | 'playwright' | 'unknown' {
 	const text = invocationText(cfg, check);
 	const args = check.args ?? [];
 	if (BPLAYWRIGHT_B_U_REGEX.test(text) || /\bplaywright\b/iu.test(args.join(' '))) return 'playwright';
@@ -898,7 +898,7 @@ function printChildOutput(val: string | Buffer | null | undefined): void {
  *
  * @return Child-process exit status, or `1` when spawning fails without a status.
  */
-function run(cfg: QualityCfg, cmd: string, args: string[], opts: { quietSuccess?: boolean } = {}): number {
+function run(cfg: HygieneCfg, cmd: string, args: string[], opts: { quietSuccess?: boolean } = {}): number {
 	const result = spawnSync(cmd, args, {
 		cwd: cfg.root,
 		stdio: ['inherit', 'pipe', 'pipe'],
@@ -912,15 +912,15 @@ function run(cfg: QualityCfg, cmd: string, args: string[], opts: { quietSuccess?
 	}
 	if (outputPhase && status) {
 		const output = [...compactOutput(result.stdout?.toString() ?? ''), ...compactOutput(result.stderr?.toString() ?? '')];
-		recordQualityDetail(`${basename(cmd)} failed (exit ${status})`);
-		for (const line of output) recordQualityDetail(line);
+		recordHygieneDetail(`${basename(cmd)} failed (exit ${status})`);
+		for (const line of output) recordHygieneDetail(line);
 	} else if (!outputPhase && (!opts.quietSuccess || status)) {
 		printChildOutput(result.stdout);
 		printChildOutput(result.stderr);
 	}
 	if (result.error) {
 		const msg = `${cmd} failed: ${result.error.message}`;
-		if (outputPhase) recordQualityDetail(msg);
+		if (outputPhase) recordHygieneDetail(msg);
 		else console.error(`  ${msg}`);
 	}
 	return status;
@@ -934,12 +934,12 @@ function run(cfg: QualityCfg, cmd: string, args: string[], opts: { quietSuccess?
  *
  * @return Exit status and captured output for this check's detail list.
  */
-function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: number; output: string[] } {
+function runTestSuite(cfg: HygieneCfg, check: HygieneInvocation): { status: number; output: string[] } {
 	const runner = testRunner(cfg, check);
 	const args = [...(check.args ?? [])];
 	const env = { ...process.env };
 	if (runner === 'node') {
-		env.NODE_OPTIONS = qualityNodeReporterOpts(env.NODE_OPTIONS, new URL('./node-reporter.js', import.meta.url).href);
+		env.NODE_OPTIONS = hygieneNodeReporterOpts(env.NODE_OPTIONS, new URL('./node-reporter.js', import.meta.url).href);
 		env.HYGIENE_NODE_REPORTER_OWNER = '1';
 		args.splice(
 			0,
@@ -979,7 +979,7 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
 			else args.splice(separator, 0, reporterArg);
 		}
 	}
-	qualityHeader(`command:${check.name}`, '');
+	hygieneHeader(`command:${check.name}`, '');
 	let status = 1;
 	let output: string[] = [];
 	try {
@@ -1002,8 +1002,8 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
 	if (status) {
 		process.exitCode = 1;
 		if (outputPhase) {
-			recordQualityDetail(`Command failed (exit ${status})`);
-			for (const line of output) recordQualityDetail(line);
+			recordHygieneDetail(`Command failed (exit ${status})`);
+			for (const line of output) recordHygieneDetail(line);
 		} else for (const line of output) console.error(`  ${line}`);
 	} else if (!outputPhase) for (const line of output) console.error(`  ${line}`);
 	printCheckStatus(check.name, status ? 1 : 0);
@@ -1021,20 +1021,20 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
  *
  * @return Number of commands that failed in this phase.
  */
-function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: ResolvedLangCheck[], toolResults: Map<string, ReturnType<typeof inspectLangProfileTool>>): number {
-	const cmds = (function qualityInvocations(cfg: QualityCfg, profileChecks: ResolvedLangCheck[]): QualityInvocation[] {
-		const configured = cfg.qualityCommands ?? [];
+function runHygienePhase(cfg: HygieneCfg, phase: HygienePhase, profileChecks: ResolvedLangCheck[], toolResults: Map<string, ReturnType<typeof inspectLangProfileTool>>): number {
+	const cmds = (function hygieneInvocations(cfg: HygieneCfg, profileChecks: ResolvedLangCheck[]): HygieneInvocation[] {
+		const configured = cfg.hygieneCommands ?? [];
 		const profileNames = new Set(profileChecks.map(c => c.name));
 		const configuredByName = new Map(configured.map(c => [c.name, c]));
 		return [
-			...profileChecks.map((c): QualityInvocation => {
+			...profileChecks.map((c): HygieneInvocation => {
 				const override = configuredByName.get(c.name);
 				return override
 					? {
 							...override,
 							phase: c.phase,
 							profileId: c.profileId,
-							qualityChecks: c.qualityChecks,
+							hygieneChecks: c.hygieneChecks,
 						}
 					: {
 							name: c.name,
@@ -1043,18 +1043,18 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 							phase: c.phase,
 							profileId: c.profileId,
 							profileTool: c.tool,
-							qualityChecks: c.qualityChecks,
+							hygieneChecks: c.hygieneChecks,
 						};
 			}),
 			...configured.filter(c => !profileNames.has(c.name)),
 		];
-	})(cfg, profileChecks).filter(c => qualityCmdEnabled(cfg, c.name) && phaseForInvocation(cfg, c) === phase);
+	})(cfg, profileChecks).filter(c => hygieneCmdEnabled(cfg, c.name) && phaseForInvocation(cfg, c) === phase);
 	/**
 	 * Checks and caches the required tool for a configured language profile.
 	 *
-	 * @param check Quality invocation or check being evaluated.
+	 * @param check Hygiene invocation or check being evaluated.
 	 */
-	const requireProfileTool = (check: QualityInvocation): void => {
+	const requireProfileTool = (check: HygieneInvocation): void => {
 		if (!check.profileTool) return;
 		const toolKey = JSON.stringify([check.profileTool.command, check.profileTool.versionArgs, check.profileTool.minimumVersion]);
 		let toolResult = toolResults.get(toolKey);
@@ -1066,16 +1066,16 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 	};
 	let fails = 0;
 	if (phase === 'Tests') {
-		const suites = (function uniqueTestSuites(checks: QualityInvocation[]): QualityInvocation[] {
+		const suites = (function uniqueTestSuites(checks: HygieneInvocation[]): HygieneInvocation[] {
 			const seen = new Set<string>();
 			/**
 			 * Orders test commands so unit and integration checks run before broader suites.
 			 *
-			 * @param check Quality invocation or check being evaluated.
+			 * @param check Hygiene invocation or check being evaluated.
 			 *
 			 * @return Priority rank used to order the selected test commands.
 			 */
-			const rank = (check: QualityInvocation): number => {
+			const rank = (check: HygieneInvocation): number => {
 				const name = check.name.toLowerCase();
 				if (/\bunit\b/u.test(name)) return 0;
 				if (/\bintegration\b/u.test(name)) return 1;
@@ -1104,7 +1104,7 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
 		return fails;
 	}
 	for (const check of cmds) {
-		qualityHeader(`command:${check.name}`, '');
+		hygieneHeader(`command:${check.name}`, '');
 		let status = 1;
 		try {
 			requireProfileTool(check);
@@ -1139,9 +1139,9 @@ function runQualityPhase(cfg: QualityCfg, phase: QualityPhase, profileChecks: Re
  *
  * @return Nothing; terminal output and an optional JSON report mark each check skipped.
  */
-function reportSkippedLangChecks(cfg: QualityCfg, skipped: SkippedLangCheck[]): void {
+function reportSkippedLangChecks(cfg: HygieneCfg, skipped: SkippedLangCheck[]): void {
 	for (const check of skipped) {
-		if (!qualityCmdEnabled(cfg, check.name)) continue;
+		if (!hygieneCmdEnabled(cfg, check.name)) continue;
 		const name = `command:${check.name}`;
 		if (reportStages)
 			reportStages.set(name, {
@@ -1150,7 +1150,7 @@ function reportSkippedLangChecks(cfg: QualityCfg, skipped: SkippedLangCheck[]): 
 				findings: 0,
 				reason: check.reason,
 			});
-		console.error(`  ↷ ${qualityLabel(check.name)} skipped: ${check.reason}.`);
+		console.error(`  ↷ ${hygieneLabel(check.name)} skipped: ${check.reason}.`);
 	}
 }
 
@@ -1161,9 +1161,9 @@ function reportSkippedLangChecks(cfg: QualityCfg, skipped: SkippedLangCheck[]): 
  * @param cfg hygiene configuration that defines this check and its repository scope.
  * @param failed Language-profile checks that could not be configured.
  */
-function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLangCheck[]): void {
+function reportFailedLangChecks(cfg: HygieneCfg, failed: SkippedLangCheck[]): void {
 	for (const check of failed) {
-		if (!qualityCmdEnabled(cfg, check.name)) continue;
+		if (!hygieneCmdEnabled(cfg, check.name)) continue;
 		const name = `command:${check.name}`;
 		if (reportStages)
 			reportStages.set(name, {
@@ -1173,7 +1173,7 @@ function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLangCheck[]): vo
 				reason: check.reason,
 			});
 		process.exitCode = 1;
-		console.error(`  ✗ ${qualityLabel(check.name)} failed: ${check.reason}.`);
+		console.error(`  ✗ ${hygieneLabel(check.name)} failed: ${check.reason}.`);
 	}
 }
 
@@ -1185,9 +1185,9 @@ function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLangCheck[]): vo
  * @param checks Resolved language checks or invocations selected for this phase.
  * @param toolResults Cache of inspected language-profile tool versions.
  */
-function runLangProfileFixes(cfg: QualityCfg, checks: ResolvedLangCheck[], toolResults: Map<string, ReturnType<typeof inspectLangProfileTool>>): void {
+function runLangProfileFixes(cfg: HygieneCfg, checks: ResolvedLangCheck[], toolResults: Map<string, ReturnType<typeof inspectLangProfileTool>>): void {
 	for (const check of checks) {
-		if (!check.autofix || cfg.qualityCommands?.some(c => c.name === check.name) || !qualityAutofixEnabled(cfg, check.autofix.name) || !qualityCmdEnabled(cfg, check.name)) continue;
+		if (!check.autofix || cfg.hygieneCommands?.some(c => c.name === check.name) || !hygieneAutofixEnabled(cfg, check.autofix.name) || !hygieneCmdEnabled(cfg, check.name)) continue;
 		if (check.tool) {
 			const toolKey = JSON.stringify([check.tool.command, check.tool.versionArgs, check.tool.minimumVersion]);
 			let toolResult = toolResults.get(toolKey);
@@ -1252,7 +1252,7 @@ function snapshotFiles(cfg: HygieneCfg, files: string[]): Map<string, string> {
  *
  * @return Number of changed files.
  */
-function changedFileCount(cfg: QualityCfg, files: string[], before: Map<string, string>): number {
+function changedFileCount(cfg: HygieneCfg, files: string[], before: Map<string, string>): number {
 	return files.filter(f => before.get(f) !== readFileSync(resolve(cfg.root, f), 'utf8')).length;
 }
 
@@ -1315,10 +1315,10 @@ function scopedCfg(cfg: HygieneCfg, all: boolean): HygieneCfg {
  *
  * @return Nothing; failures are reflected in the process exit code.
  */
-function runLint(cfg: QualityCfg, opts: QualityOpts, exhaustive = false, deadCodeCoordinated = false): void {
+function runLint(cfg: HygieneCfg, opts: HygieneOpts, exhaustive = false, deadCodeCoordinated = false): void {
 	const files = filesFor(cfg, opts.all).filter(f => /\.(?:astro|cjs|js|jsx|mjs|ts|tsx)$/.test(f) && !hasGenSrcHeader(readFileSync(f, 'utf8')));
 	if (!files.length) return;
-	qualityHeader('lint', `${opts.fix ? 'Fixing' : 'Checking'} ${files.length} source files with ESLint`);
+	hygieneHeader('lint', `${opts.fix ? 'Fixing' : 'Checking'} ${files.length} source files with ESLint`);
 	const flags = [
 		'--cache',
 		'--cache-strategy',
@@ -1333,13 +1333,13 @@ function runLint(cfg: QualityCfg, opts: QualityOpts, exhaustive = false, deadCod
 	let failed = false;
 	const before = opts.fix ? snapshotFiles(cfg, files) : undefined;
 	let completed = 0;
-	qualityProgress('ESLint', completed, files.length);
+	hygieneProgress('ESLint', completed, files.length);
 	let apiUnavailable = !canUseLocalEslintApi(cfg);
 	if (!apiUnavailable) {
 		const result = spawnSync(process.execPath, ['--input-type=module'], {
 			cwd: cfg.root,
 			stdio: ['pipe', 'pipe', 'inherit'],
-			input: (function eslintApiSrc(cfg: QualityCfg, files: string[], opts: QualityOpts, exhaustive: boolean, deadCodeCoordinated: boolean): string {
+			input: (function eslintApiSrc(cfg: HygieneCfg, files: string[], opts: HygieneOpts, exhaustive: boolean, deadCodeCoordinated: boolean): string {
 				return `
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -1423,8 +1423,8 @@ try {
 				const details = compactOutput(childOutput);
 				if (result.error) details.push(result.error.message);
 				if (outputPhase) {
-					recordQualityDetail(`ESLint failed (exit ${status})`);
-					for (const line of details) recordQualityDetail(line);
+					recordHygieneDetail(`ESLint failed (exit ${status})`);
+					for (const line of details) recordHygieneDetail(line);
 				} else printChildOutput(childOutput);
 			} else if (!outputPhase && childOutput) printChildOutput(childOutput);
 		}
@@ -1434,7 +1434,7 @@ try {
 		for (const filesBatch of argBatches(files)) {
 			const status = run(cfg, toolPath(cfg, cfg.tools?.eslint, 'eslint'), [...flags, ...(eslintCfg ? ['--config', eslintCfg] : []), ...filesBatch], { quietSuccess: opts.fix });
 			completed += filesBatch.length;
-			qualityProgress('ESLint', completed, files.length);
+			hygieneProgress('ESLint', completed, files.length);
 			if (status) {
 				failed = true;
 				process.exitCode = status;
@@ -1459,7 +1459,7 @@ try {
  *
  * @return Number of unused function declarations removed.
  */
-function fixUnusedDecs(cfg: QualityCfg, reports: EslintReport[], changedFiles: Set<string>, importedConsumers = importedExportConsumers(cfg)): number {
+function fixUnusedDecs(cfg: HygieneCfg, reports: EslintReport[], changedFiles: Set<string>, importedConsumers = importedExportConsumers(cfg)): number {
 	let fixed = 0;
 	for (const report of reports) {
 		const unusedMsgs = report.messages.filter(m => m.ruleId === 'unused-imports/no-unused-vars');
@@ -1646,7 +1646,7 @@ function flattenKnipItems(val: unknown): unknown[] {
  *
  * @return Whether the local ESLint API matches the configured executable.
  */
-function canUseFocusedEslint(cfg: QualityCfg, flatCfg: string | undefined): boolean {
+function canUseFocusedEslint(cfg: HygieneCfg, flatCfg: string | undefined): boolean {
 	if (!flatCfg) return false;
 	const cfgdTool = cfg.tools?.eslint;
 	if (cfgdTool && cfgdTool !== 'eslint' && resolve(cfg.root, cfgdTool) !== resolve(cfg.root, 'node_modules', '.bin', 'eslint')) return false;
@@ -1663,7 +1663,7 @@ function canUseFocusedEslint(cfg: QualityCfg, flatCfg: string | undefined): bool
  *
  * @return JavaScript module source for ESLint's temporary config loader.
  */
-function focusedEslintCfgSrc(cfg: QualityCfg, flatCfg: string, files: string[]): string {
+function focusedEslintCfgSrc(cfg: HygieneCfg, flatCfg: string, files: string[]): string {
 	return `
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -1748,7 +1748,7 @@ try {
  *
  * @return ESLint process result, or `undefined` when the extraction requires the full-config fallback.
  */
-function runFocusedEslint(cfg: QualityCfg, flatCfg: string, files: string[]): ReturnType<typeof spawnSync> | undefined {
+function runFocusedEslint(cfg: HygieneCfg, flatCfg: string, files: string[]): ReturnType<typeof spawnSync> | undefined {
 	const result = spawnSync(process.execPath, ['--input-type=module'], {
 		cwd: cfg.root,
 		encoding: 'utf8',
@@ -1770,14 +1770,14 @@ function runFocusedEslint(cfg: QualityCfg, flatCfg: string, files: string[]): Re
  *
  * @return Validated ESLint reports for the selected source files.
  */
-function collectEslintReports(cfg: QualityCfg, all: boolean, selectedFiles?: string[]): EslintReport[] {
+function collectEslintReports(cfg: HygieneCfg, all: boolean, selectedFiles?: string[]): EslintReport[] {
 	const files = (selectedFiles ?? filesFor(cfg, all)).filter(f => CJS_JS_JSX_MJS_TS_TSX_REGEX.test(f));
 	const reports: EslintReport[] = [];
 	const flatCfg = findEslintCfg(cfg.root, cfg.configRoot);
 	const eslintPath = toolPath(cfg, cfg.tools?.eslint, 'eslint');
 	const focusedEslint = canUseFocusedEslint(cfg, flatCfg);
 	let completed = 0;
-	qualityProgress('ESLint dead-code', completed, files.length);
+	hygieneProgress('ESLint dead-code', completed, files.length);
 	for (const filesBatch of argBatches(files)) {
 		reports.push(
 			...parseEslintReports(
@@ -1792,7 +1792,7 @@ function collectEslintReports(cfg: QualityCfg, all: boolean, selectedFiles?: str
 			),
 		);
 		completed += filesBatch.length;
-		qualityProgress('ESLint dead-code', completed, files.length);
+		hygieneProgress('ESLint dead-code', completed, files.length);
 	}
 	return reports;
 }
@@ -1853,7 +1853,7 @@ function parseEslintReports(result: ReturnType<typeof spawnSync>, files: string[
  *
  * @return Findings with only unambiguous, side-effect-free function removals marked fixable.
  */
-function unusedDecFindings(cfg: QualityCfg, reports: EslintReport[]): DeadCodeFinding[] {
+function unusedDecFindings(cfg: HygieneCfg, reports: EslintReport[]): DeadCodeFinding[] {
 	const findings: DeadCodeFinding[] = [];
 	for (const report of reports) {
 		const src = readFileSync(report.filePath, 'utf8');
@@ -1973,8 +1973,8 @@ function runCfgdCmd(cfg: HygieneCfg, name: string): void {
  */
 function runRecommendationCmds(cfg: HygieneCfg): void {
 	for (const check of cfg.recommendationCommands ?? []) {
-		if (!qualityRecommendationEnabled(cfg, check.name)) continue;
-		qualityHeader(`recommendation:${check.name}`, '');
+		if (!hygieneRecommendationEnabled(cfg, check.name)) continue;
+		hygieneHeader(`recommendation:${check.name}`, '');
 		let status = 1;
 		try {
 			status = run(cfg, check.command, check.args ?? []);
@@ -2013,8 +2013,8 @@ function runProjectTypecheck(cfg: HygieneCfg): void {
 	if (status || diagnosticsReported) {
 		const lines = compactOutput(output);
 		if (outputPhase) {
-			recordQualityDetail(`${cfg.typecheckCommand.command} ${status ? `failed (exit ${status})` : 'reported diagnostics'}`);
-			for (const line of lines) recordQualityDetail(line);
+			recordHygieneDetail(`${cfg.typecheckCommand.command} ${status ? `failed (exit ${status})` : 'reported diagnostics'}`);
+			for (const line of lines) recordHygieneDetail(line);
 		} else printChildOutput(output);
 	}
 	if (status || diagnosticsReported) process.exitCode = status || 1;
@@ -2034,7 +2034,7 @@ function runProjectTypecheck(cfg: HygieneCfg): void {
  *
  * @return Nothing; unambiguous missing local imports are written into source files.
  */
-function repairMissingImports(cfg: QualityCfg, program: ts.Program, checker: ts.TypeChecker): void {
+function repairMissingImports(cfg: HygieneCfg, program: ts.Program, checker: ts.TypeChecker): void {
 	const candidates = new Map<string, ts.SourceFile[]>();
 	const scopedSrcs = new Set(
 		srcFiles(cfg)
@@ -2366,7 +2366,7 @@ function packageNameFromSpecifier(specifier: string): string | undefined {
  *
  * @return Mutable Knip settings used for cwd selection and content-artifact patterns.
  */
-function loadKnipCfg(cfg: QualityCfg, knipCfg: string | undefined): Record<string, unknown> {
+function loadKnipCfg(cfg: HygieneCfg, knipCfg: string | undefined): Record<string, unknown> {
 	if (!knipCfg) {
 		const cfgPackage = resolve(cfg.configRoot ?? resolve(cfg.root, 'config'), 'package.json');
 		const packagePath = existsSync(cfgPackage) ? cfgPackage : resolve(cfg.root, 'package.json');
@@ -2418,7 +2418,7 @@ function loadKnipCfg(cfg: QualityCfg, knipCfg: string | undefined): Record<strin
  *
  * @return Whether configured tool usage was added to the settings.
  */
-function addConfiguredToolsToKnipCfg(cfg: QualityCfg, config: Record<string, unknown>): boolean {
+function addConfiguredToolsToKnipCfg(cfg: HygieneCfg, config: Record<string, unknown>): boolean {
 	const dependencyNames = new Set<string>();
 	const binaryNames = new Set<string>();
 	for (const configuredPath of Object.values(cfg.tools ?? {})) {
@@ -2443,7 +2443,7 @@ function addConfiguredToolsToKnipCfg(cfg: QualityCfg, config: Record<string, unk
  *
  * @return Resolved executable path when it exists locally.
  */
-function configuredToolPath(cfg: QualityCfg, configuredPath: string): string | undefined {
+function configuredToolPath(cfg: HygieneCfg, configuredPath: string): string | undefined {
 	if (configuredPath.includes('/') || configuredPath.includes('\\')) {
 		const path = isAbsolute(configuredPath) ? configuredPath : resolve(cfg.root, configuredPath);
 		return existsSync(path) ? path : undefined;
@@ -2460,7 +2460,7 @@ function configuredToolPath(cfg: QualityCfg, configuredPath: string): string | u
  *
  * @return Owning package root when the dependency is declared.
  */
-function toolDependencyOwner(cfg: QualityCfg, executablePath: string, dependencyName: string): string | undefined {
+function toolDependencyOwner(cfg: HygieneCfg, executablePath: string, dependencyName: string): string | undefined {
 	let dir = dirname(executablePath);
 	while (dir === cfg.root || dir.startsWith(`${cfg.root}${sep}`)) {
 		const manifestPath = join(dir, 'package.json');
@@ -2506,7 +2506,7 @@ function mergeKnipNames(existing: unknown, additions: Set<string>): string[] {
  *
  * @return The directory Knip should use as its working root.
  */
-function knipWorkingDir(cfg: QualityCfg, knipCfg: string | undefined, knipSettings: Record<string, unknown>): string {
+function knipWorkingDir(cfg: HygieneCfg, knipCfg: string | undefined, knipSettings: Record<string, unknown>): string {
 	const cfgRoot = resolve(cfg.configRoot ?? resolve(cfg.root, 'config'));
 	const cfgPath = knipCfg ? relative(cfgRoot, knipCfg) : existsSync(join(cfgRoot, 'package.json')) ? '' : '..';
 	const workspaces = knipSettings.workspaces;
@@ -2623,7 +2623,7 @@ function assertKnipPath(cfg: HygieneCfg, path: string, label: string): string {
  *
  * @return Whether the configured file or supported TypeScript route pattern includes the export.
  */
-function isFrameworkEntryExport(cfg: QualityCfg, file: string, name: string): boolean {
+function isFrameworkEntryExport(cfg: HygieneCfg, file: string, name: string): boolean {
 	const publicRoute = !basename(file).startsWith('_');
 	return Object.entries(cfg.frameworkEntryExports ?? {}).some(([p, n]) => {
 		return (
@@ -2752,7 +2752,7 @@ function fixKnipExports(cfg: HygieneCfg, changedFiles: Set<string>): void {
 /**
  * Finds export names that configured source files import and actually reference.
  */
-const importedExportConsumerCache = new WeakMap<QualityCfg, { signature: string; consumers: Map<string, Set<string>> }>();
+const importedExportConsumerCache = new WeakMap<HygieneCfg, { signature: string; consumers: Map<string, Set<string>> }>();
 /**
  * Builds a cache of exported names referenced by configured source consumers.
  *
@@ -2778,9 +2778,9 @@ function importedExportConsumers(cfg: HygieneCfg): Map<string, Set<string>> {
 	};
 	const moduleResolutionCache = ts.createModuleResolutionCache(cfg.root, f => f, compilerOpts);
 	const progressStep = Math.max(1, Math.ceil(srcFiles.length / 20));
-	qualityProgress('Knip import consumers', 0, srcFiles.length);
+	hygieneProgress('Knip import consumers', 0, srcFiles.length);
 	for (const [srcIdx, file] of srcFiles.entries()) {
-		if (srcIdx % progressStep === 0 || srcIdx + 1 === srcFiles.length) qualityProgress('Knip import consumers', srcIdx + 1, srcFiles.length);
+		if (srcIdx % progressStep === 0 || srcIdx + 1 === srcFiles.length) hygieneProgress('Knip import consumers', srcIdx + 1, srcFiles.length);
 		const raw = readFileSync(file, 'utf8');
 		const astro = file.endsWith('.astro') ? /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw) : null;
 		if (file.endsWith('.astro') && !astro) continue;
@@ -2931,8 +2931,8 @@ function acceptTypeSafeEdits(
  *
  * @return Remaining findings after any eligible fixes and verification.
  */
-function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true, emit = true, changedFileNames?: Set<string>): DeadCodeFinding[] {
-	if (emit) qualityHeader('dead-code', `${fix ? 'Fixing safe cases and checking' : 'Read-only check of'} unused files, exports, declarations, and single-use code`);
+function runDeadCode(cfg: HygieneCfg, fix: boolean, all: boolean, verify = true, emit = true, changedFileNames?: Set<string>): DeadCodeFinding[] {
+	if (emit) hygieneHeader('dead-code', `${fix ? 'Fixing safe cases and checking' : 'Read-only check of'} unused files, exports, declarations, and single-use code`);
 	let verificationStarted = false;
 	/**
 	 * Starts the dead-code verification phase once per run.
@@ -2941,7 +2941,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 	const beginVerification = (): void => {
 		if (verificationStarted) return;
 		verificationStarted = true;
-		if (emit) qualityHeader('dead-code/verification', 'Verify remaining unused files, exports, declarations, and single-use code');
+		if (emit) hygieneHeader('dead-code/verification', 'Verify remaining unused files, exports, declarations, and single-use code');
 	};
 	const changedFiles = new Set<string>();
 	const srcSnapshot = fix ? new Map(filesFor(cfg, true).map(f => [f, readFileSync(f, 'utf8')])) : new Map<string, string>();
@@ -2981,14 +2981,14 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 		return dirtyFiles.length ? scanEslint(dirtyFiles) : [];
 	};
 	if (fix) {
-		if (emit) qualityHeader('dead-code/safe-fixes', 'Apply only mechanically proven fixes');
-		if (qualityCheckEnabled(cfg, 'knip')) {
-			if (emit) qualityHeader('dead-code/knip-fix', 'Removing only unambiguous unused export modifiers');
+		if (emit) hygieneHeader('dead-code/safe-fixes', 'Apply only mechanically proven fixes');
+		if (hygieneCheckEnabled(cfg, 'knip')) {
+			if (emit) hygieneHeader('dead-code/knip-fix', 'Removing only unambiguous unused export modifiers');
 			fixKnipExports(cfg, changedFiles);
 		}
-		importedConsumersForRun = qualityCheckEnabled(cfg, 'knip') || qualityCheckEnabled(cfg, 'lint') ? importedExportConsumers(cfg) : undefined;
-		if (qualityCheckEnabled(cfg, 'lint')) {
-			if (emit) qualityHeader('dead-code/eslint-fix', 'Scan configured files and apply only safe unused-declaration fixes');
+		importedConsumersForRun = hygieneCheckEnabled(cfg, 'knip') || hygieneCheckEnabled(cfg, 'lint') ? importedExportConsumers(cfg) : undefined;
+		if (hygieneCheckEnabled(cfg, 'lint')) {
+			if (emit) hygieneHeader('dead-code/eslint-fix', 'Scan configured files and apply only safe unused-declaration fixes');
 			let reportsToFix = scanEslint();
 			for (let round = 0; round < 5; round++) {
 				if (!reportsToFix.some(r => r.messages.some(m => m.ruleId === 'unused-imports/no-unused-vars'))) break;
@@ -2999,7 +2999,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 				reportsToFix = scanDirtyEslintFiles();
 			}
 		}
-		if (emit) qualityHeader('dead-code/single-use', 'Scan declarations and references, classify candidates, and inline only proven cases');
+		if (emit) hygieneHeader('dead-code/single-use', 'Scan declarations and references, classify candidates, and inline only proven cases');
 		const singleUseChangedFiles = new Set<string>();
 		fixSingleUseDecs(
 			cfg,
@@ -3037,15 +3037,15 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 			for (const [file, text] of accepted) if (readFileSync(file, 'utf8') !== text) writeFileSync(file, text);
 		}
 		if (verify) beginVerification();
-		if (qualityCheckEnabled(cfg, 'lint')) scanDirtyEslintFiles();
+		if (hygieneCheckEnabled(cfg, 'lint')) scanDirtyEslintFiles();
 	}
 	if (!verify) return [];
 	beginVerification();
 	const findings: DeadCodeFinding[] = [];
-	if (qualityCheckEnabled(cfg, 'knip')) {
-		if (emit) qualityHeader('dead-code/knip', 'Checking unused files, exports, dependencies, and reachability');
+	if (hygieneCheckEnabled(cfg, 'knip')) {
+		if (emit) hygieneHeader('dead-code/knip', 'Checking unused files, exports, dependencies, and reachability');
 		findings.push(
-			...(function collectKnipFindings(cfg: QualityCfg, importedConsumers = importedExportConsumers(cfg)): DeadCodeFinding[] {
+			...(function collectKnipFindings(cfg: HygieneCfg, importedConsumers = importedExportConsumers(cfg)): DeadCodeFinding[] {
 				const issues = readKnipIssues(cfg);
 				const findings: DeadCodeFinding[] = [];
 				for (const issue of issues) {
@@ -3087,7 +3087,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 			})(cfg, importedConsumersForRun),
 		);
 	}
-	if (qualityCheckEnabled(cfg, 'lint')) {
+	if (hygieneCheckEnabled(cfg, 'lint')) {
 		if (!fix) scanEslint();
 		findings.push(...unusedDecFindings(cfg, [...eslintReportsByPath.values()]));
 	}
@@ -3150,7 +3150,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 			}
 			lines.push(`  ${errs.length} error${errs.length === 1 ? '' : 's'}.`);
 			if (outputPhase) {
-				for (const line of lines.slice(0, -1)) recordQualityDetail(line.replace(/^\s*-\s*/u, ''));
+				for (const line of lines.slice(0, -1)) recordHygieneDetail(line.replace(/^\s*-\s*/u, ''));
 			} else for (const line of lines) console.error(line);
 			if (errs.length) process.exitCode = 1;
 		})(finalFindings, fix);
@@ -3199,7 +3199,7 @@ function printFindings<T>(findings: readonly T[], fmt: (finding: T) => string, a
 		return;
 	}
 	if (outputPhase) {
-		for (const finding of findings) recordQualityDetail(fmt(finding));
+		for (const finding of findings) recordHygieneDetail(fmt(finding));
 	} else {
 		const lines = findings.map(f => `  - ${compactOutput(fmt(f)).join(' ')}`);
 		console.error(`  ${findings.length} ${advisory ? 'advisory finding' : 'error'}${findings.length === 1 ? '' : 's'}:`);
@@ -3218,7 +3218,7 @@ function printFindings<T>(findings: readonly T[], fmt: (finding: T) => string, a
  * @return Findings produced by the check.
  */
 function runFindingCheck<T>(name: string, detail: string, check: () => T[], fmt: (finding: T) => string): T[] {
-	qualityHeader(name, detail);
+	hygieneHeader(name, detail);
 	try {
 		const findings = check();
 		printFindings(findings, fmt);
@@ -3256,11 +3256,11 @@ function reportUnavailableGitHub(detail: string, blocking: boolean): void {
  * @param explicit Whether GitHub reporting was requested as the command itself.
  * @param warn Whether findings should be reported without setting a failing exit code.
  */
-function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false, warn = false): void {
-	qualityHeader('github', 'Reading open issues, Dependabot, code scanning, and secret scanning alerts');
+function runGitHubCheck(cfg: HygieneCfg, repos: string[] = [], explicit = false, warn = false): void {
+	hygieneHeader('github', 'Reading open issues, Dependabot, code scanning, and secret scanning alerts');
 	const tgts = repos.length ? repos : (cfg.github?.repositories ?? [inferGitHubRepo(cfg.root)].filter((r): r is string => Boolean(r)));
 	if (!tgts.length) {
-		const detail = 'Set github.repositories in quality.json or pass --repository owner/name.';
+		const detail = 'Set github.repositories in hygiene.json or pass --repository owner/name.';
 		reportGitHubData = {
 			schemaVersion: 1,
 			generatedAt: new Date().toISOString(),
@@ -3289,7 +3289,7 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
 		const failed = reportGitHubData.state === 'partial';
 		updateGitHubStage(failed ? 'failed' : findings.length ? 'findings' : 'passed', findings.length);
 		const blockingFindings = findings.some(f => f.category !== 'issue' && f.category !== 'setting');
-		if (outputPhase) for (const line of fmtGitHubReport(reportGitHubData)) recordQualityDetail(line);
+		if (outputPhase) for (const line of fmtGitHubReport(reportGitHubData)) recordHygieneDetail(line);
 		else for (const line of fmtGitHubReport(reportGitHubData)) console.warn(`  ${line}`);
 		if (!warn && blockingFindings) process.exitCode = 1;
 		if (failed && !warn) process.exitCode = 1;
@@ -3313,7 +3313,7 @@ function runGitHubCheck(cfg: QualityCfg, repos: string[] = [], explicit = false,
  * @param status Result state to record.
  * @param findings Number of GitHub findings in the report.
  */
-function updateGitHubStage(status: QualityJsonReport['checks'][number]['status'], findings: number): void {
+function updateGitHubStage(status: HygieneJsonReport['checks'][number]['status'], findings: number): void {
 	const stage = reportStages?.get('github');
 	if (stage) {
 		stage.status = status;
@@ -3361,7 +3361,7 @@ function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 	if (qualityCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
 	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
 	for (const [name, check] of checks) {
-		qualityHeader(name, `Checking ${name.replace(G_REGEX(), ' ')}`);
+		hygieneHeader(name, `Checking ${name.replace(G_REGEX(), ' ')}`);
 		try {
 			const findings = check();
 			const advisory = name === 'performance-patterns' || name === 'ui-patterns';
@@ -3388,12 +3388,12 @@ function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
  *
  * @return Promise resolving when the diagnostic or autofix completes.
  */
-function runTailwindCanonicalCheck(cfg: QualityCfg, fix: boolean): Promise<void> {
-	qualityHeader('tailwind-canonical', `${fix ? 'Fixing and checking' : 'Checking'} canonical Tailwind classes`);
+function runTailwindCanonicalCheck(cfg: HygieneCfg, fix: boolean): Promise<void> {
+	hygieneHeader('tailwind-canonical', `${fix ? 'Fixing and checking' : 'Checking'} canonical Tailwind classes`);
 	let skipped = false;
 	return runTailwindCanonical(cfg, fix, {
 		quiet: Boolean(outputPhase),
-		onFinding: recordQualityDetail,
+		onFinding: recordHygieneDetail,
 		onSkip: () => {
 			skipped = true;
 		},
@@ -3809,7 +3809,7 @@ export function runHygiene(
 	cfg: QualityCfg,
 	_strict = false,
 	all = true,
-	analysis?: QualityAnalysis,
+	analysis?: HygieneAnalysis,
 ): {
 	imports: ReturnType<typeof checkImports>;
 	naming: ReturnType<typeof namingFindings>;
@@ -3829,8 +3829,8 @@ export function runHygiene(
 	};
 	let duplicateImports: ReturnType<typeof duplicateImportFindings> = [];
 	let importGroups: ReturnType<typeof importGroupFindings> = [];
-	if (qualityCheckEnabled(cfg, 'import')) {
-		qualityHeader('imports', 'Checking local import resolution');
+	if (hygieneCheckEnabled(cfg, 'import')) {
+		hygieneHeader('imports', 'Checking local import resolution');
 		let findings = 0;
 		try {
 			result.imports = checkImports(scoped);
@@ -3858,36 +3858,36 @@ export function runHygiene(
 		}
 		printCheckStatus('imports', findings);
 	}
-	if (qualityCheckEnabled(cfg, 'name'))
+	if (hygieneCheckEnabled(cfg, 'name'))
 		result.naming = runFindingCheck(
 			'naming',
 			'Checking concise, consistent symbol names',
 			() => namingFindings(scoped, ctx),
 			f => `Naming error: ${f.file}: ${f.name} -> ${f.suggestion}${f.reason ? `; ${f.reason}` : ''}`,
 		);
-	if (qualityCheckEnabled(cfg, 'alias'))
+	if (hygieneCheckEnabled(cfg, 'alias'))
 		result.aliases = runFindingCheck(
 			'aliases',
 			'Checking for unnecessary compatibility aliases',
 			() => aliasFindings(scoped, ctx),
 			f => `Alias: ${f.file}:${f.line} ${f.kind} ${f.name} -> ${f.replacement}`,
 		);
-	if (qualityCheckEnabled(cfg, 'forward'))
+	if (hygieneCheckEnabled(cfg, 'forward'))
 		result.forwarding = runFindingCheck(
 			'forwarding',
 			'Checking object-forwarding opportunities',
 			() => objectForwardingFindings(scoped, ctx),
 			f => `Forwarding error: ${f.file}:${f.line}:${f.column} ${f.callee} repeats ${f.source}.${f.properties.join(', ')}; ${f.recommendation}.`,
 		);
-	if (qualityCheckEnabled(cfg, 'document'))
+	if (hygieneCheckEnabled(cfg, 'document'))
 		result.documentation = runFindingCheck(
 			'documentation',
 			'Checking meaningful file, function, and parameter documentation',
 			() => docFindings(scoped, ctx),
 			f => `Documentation error: ${f.file}:${f.line}:${f.column} ${f.name}; ${f.reason}.`,
 		);
-	if (qualityCheckEnabled(cfg, 'ui-recommendations')) {
-		qualityHeader('ui-recommendations', 'Checking for native controls that should use Terra Styling components');
+	if (hygieneCheckEnabled(cfg, 'ui-recommendations')) {
+		hygieneHeader('ui-recommendations', 'Checking for native controls that should use Terra Styling components');
 		const uiRecommendations = uiComponentRecommendations(scoped);
 		printFindings(uiRecommendations, f => `UI component error: ${f.file}:${f.line}:${f.column} <${f.element}> should use ${f.component} from '${f.import}'. ${f.reason}`);
 		printCheckStatus('ui-recommendations', uiRecommendations.length);
@@ -3907,10 +3907,10 @@ export function runHygiene(
  *
  * @return Nothing; maintenance and formatter failures are reflected in the process exit code.
  */
-function runDocumentation(cfg: QualityCfg, opts: QualityOpts, quiet: boolean): void {
-	if (!qualityCheckEnabled(cfg, 'document')) return;
-	qualityHeader('documentation', 'Checking documentation structure and meaningful descriptions');
-	if (!quiet) runQuality(cfg, opts.strict, opts.all);
+function runDocumentation(cfg: HygieneCfg, opts: HygieneOpts, quiet: boolean): void {
+	if (!hygieneCheckEnabled(cfg, 'document')) return;
+	hygieneHeader('documentation', 'Checking documentation structure and meaningful descriptions');
+	if (!quiet) runHygiene(cfg, opts.strict, opts.all);
 }
 
 /**
@@ -3921,24 +3921,24 @@ function runDocumentation(cfg: QualityCfg, opts: QualityOpts, quiet: boolean): v
  *
  * @return A completion promise for asynchronous checks, or nothing for synchronous commands.
  */
-export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): void | Promise<void> {
+export function runHygieneCli(cfg: HygieneCfg, args = process.argv.slice(2)): void | Promise<void> {
 	validCliArgs(args);
 	const reportIdx = args.indexOf('--report-json');
 	const reportPath = reportIdx < 0 ? undefined : args[reportIdx + 1];
 	const cmdArgs = reportIdx < 0 ? args : args.filter((_, i) => i !== reportIdx && i !== reportIdx + 1);
-	if (!reportPath) return dispatchQualityCli(cfg, cmdArgs);
+	if (!reportPath) return dispatchHygieneCli(cfg, cmdArgs);
 	reportStages = new Map();
 	reportStageName = undefined;
 	reportGitHubData = undefined;
 	/**
-	 * Writes the collected quality stage results to the requested JSON report.
+	 * Writes the collected hygiene stage results to the requested JSON report.
 	 *
 	 */
 	const writeReport = (): void => {
 		const executed = [...(reportStages?.values() ?? [])].filter(s => {
 			if (s.name.includes('/') || s.name.startsWith('recommendation:')) return false;
 			if (
-				!qualityCheckEnabled(
+				!hygieneCheckEnabled(
 					cfg,
 					(
 						{
@@ -3948,8 +3948,8 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 							forwarding: 'forward',
 							documentation: 'document',
 							typecheck: 'type',
-						} as Record<string, QualityCheckName>
-					)[s.name] ?? ((s.name.startsWith('command:') ? 'command' : s.name) as QualityCheckName),
+						} as Record<string, HygieneCheckName>
+					)[s.name] ?? ((s.name.startsWith('command:') ? 'command' : s.name) as HygieneCheckName),
 				)
 			)
 				return false;
@@ -3980,8 +3980,8 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 				{
 					schemaVersion: 1,
 					generatedAt: new Date().toISOString(),
-					command: cmdArgs.find(a => !a.startsWith('-')) ?? 'quality',
-					scope: cmdArgs.includes('--all') || cmdArgs.includes('quality:all') ? 'all' : 'changed',
+					command: cmdArgs.find(a => !a.startsWith('-')) ?? 'hygiene',
+					scope: cmdArgs.includes('--all') || cmdArgs.includes('hygiene:all') ? 'all' : 'changed',
 					checks: [
 						...executed,
 						...[
@@ -4019,7 +4019,7 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 					],
 					capabilities,
 					...(reportGitHubData ? { github: reportGitHubData } : {}),
-				} satisfies QualityJsonReport,
+				} satisfies HygieneJsonReport,
 				null,
 				2,
 			)}\n`,
@@ -4028,7 +4028,7 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
 		reportStageName = undefined;
 	};
 	try {
-		const result = dispatchQualityCli(cfg, cmdArgs);
+		const result = dispatchHygieneCli(cfg, cmdArgs);
 		if (result instanceof Promise) return result.finally(writeReport);
 	} catch (err) {
 		writeReport();
@@ -4047,10 +4047,10 @@ export function runQualityCli(cfg: QualityCfg, args = process.argv.slice(2)): vo
  *
  * @return A promise only when the asynchronous Tailwind check is selected.
  */
-function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): void | Promise<void> {
+function runFullHygiene(cfg: HygieneCfg, args: string[], opts: HygieneOpts): void | Promise<void> {
 	process.exitCode = 0;
-	qualityCheckName = undefined;
-	qualityDetails = [];
+	hygieneCheckName = undefined;
+	hygieneDetails = [];
 	const profileResolution = opts.skipCommands ? { checks: [], skipped: [], failed: [] } : resLangProfiles(cfg);
 	const profileToolResults = new Map<string, ReturnType<typeof inspectLangProfileTool>>();
 	if (!opts.skipCommands) {
@@ -4058,28 +4058,28 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 		reportFailedLangChecks(cfg, profileResolution.failed);
 	}
 	/**
-	 * Runs the configured commands assigned to one quality phase.
+	 * Runs the configured commands assigned to one hygiene phase.
 	 *
-	 * @param phase Quality phase whose configured commands should run.
+	 * @param phase Hygiene phase whose configured commands should run.
 	 *
 	 * @return Number of configured command failures in the phase.
 	 */
-	const runConfiguredCmds = (phase: QualityPhase): number => runQualityPhase(cfg, phase, profileResolution.checks, profileToolResults);
+	const runConfiguredCmds = (phase: HygienePhase): number => runHygienePhase(cfg, phase, profileResolution.checks, profileToolResults);
 	/**
 	 * Checks whether a configured autofix is enabled for this invocation.
 	 *
-	 * @param check Quality invocation or check being evaluated.
+	 * @param check Hygiene invocation or check being evaluated.
 	 *
 	 * @return Whether the named autofix is enabled for this run.
 	 */
-	const fix = (check: QualityAutofixName): boolean => qualityAutofixEnabled(cfg, check, opts.fix);
+	const fix = (check: HygieneAutofixName): boolean => hygieneAutofixEnabled(cfg, check, opts.fix);
 	const scoped = scopedCfg(cfg, opts.all);
 	if (opts.fix) {
 		outputPhase = 'PREPARING SAFE FIXES';
 		console.error('\nPREPARING SAFE FIXES');
-		qualityCheckName = 'Safe Fixes';
-		qualityDetails = [];
-		startQualitySpinner(qualityCheckName);
+		hygieneCheckName = 'Safe Fixes';
+		hygieneDetails = [];
+		startHygieneSpinner(hygieneCheckName);
 	}
 	let sFixFailed = false;
 	/**
@@ -4091,38 +4091,38 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 	const sFix = (name: string, action: () => void): void => {
 		if (!continueAfterFail(name, action)) sFixFailed = true;
 	};
-	if (fix('duplicateImports') && qualityCheckEnabled(cfg, 'import'))
+	if (fix('duplicateImports') && hygieneCheckEnabled(cfg, 'import'))
 		sFix('duplicate imports', () => {
 			const removed = fixDuplicateImports(filesFor(cfg, opts.all));
 			if (removed && !outputPhase) console.info(`Import fixer: ${removed} repeated declaration${removed === 1 ? '' : 's'} removed.`);
 		});
-	if (opts.fix && qualityCheckEnabled(cfg, 'import')) sFix('import groups', () => void fixImportGroups(scoped));
-	if (opts.fix && qualityCheckEnabled(cfg, 'name') && fix('name'))
+	if (opts.fix && hygieneCheckEnabled(cfg, 'import')) sFix('import groups', () => void fixImportGroups(scoped));
+	if (opts.fix && hygieneCheckEnabled(cfg, 'name') && fix('name'))
 		sFix('naming', () => {
 			if (namingFindings(scopedCfg(cfg, opts.all)).length) fixNames(cfg, opts.all);
 		});
-	if (fix('accessibility') && qualityCheckEnabled(cfg, 'accessibility')) sFix('accessibility', () => fixAccessibleNames(scoped));
-	if (fix('displayName') && qualityCheckEnabled(cfg, 'display-name')) sFix('display-name', () => fixDisplayNames(scoped));
-	if (fix('documentedCmds') && qualityCheckEnabled(cfg, 'documented-cmds')) sFix('documented-cmds', () => fixDocCmds(cfg));
-	if (fix('forward') && qualityCheckEnabled(cfg, 'forward'))
+	if (fix('accessibility') && hygieneCheckEnabled(cfg, 'accessibility')) sFix('accessibility', () => fixAccessibleNames(scoped));
+	if (fix('displayName') && hygieneCheckEnabled(cfg, 'display-name')) sFix('display-name', () => fixDisplayNames(scoped));
+	if (fix('documentedCmds') && hygieneCheckEnabled(cfg, 'documented-cmds')) sFix('documented-cmds', () => fixDocCmds(cfg));
+	if (fix('forward') && hygieneCheckEnabled(cfg, 'forward'))
 		sFix('forwarding', () => {
 			const result = fixObjectForwarding(scoped);
 			if ((result.fixed || result.skipped) && !outputPhase)
 				console.info(`Forwarding fixer: ${result.fixed} exact duplicates removed${result.skipped ? `; ${result.skipped} unsafe cases left unchanged` : ''}.`);
 		});
-	if (fix('repeatedClasses') && qualityCheckEnabled(cfg, 'repeated-classes'))
+	if (fix('repeatedClasses') && hygieneCheckEnabled(cfg, 'repeated-classes'))
 		sFix('repeated-classes', () => {
 			const result = fixRepeatedClasses(scoped);
 			if ((result.fixed || result.skipped) && !outputPhase) console.info(`Class fixer: ${result.fixed} attributes replaced${result.skipped ? `; ${result.skipped} unsafe cases left unchanged` : ''}.`);
 		});
-	if (fix('regexDedup') && qualityCheckEnabled(cfg, 'regex-dedup'))
+	if (fix('regexDedup') && hygieneCheckEnabled(cfg, 'regex-dedup'))
 		sFix('regex-dedup', () => {
 			const result = fixRegexDedup(scoped);
 			if ((result.fixed || result.skipped) && !outputPhase) console.info(`Regex fixer: ${result.fixed} literals replaced${result.skipped ? `; ${result.skipped} unsafe cases left unchanged` : ''}.`);
 		});
-	if (fix('lint') && qualityCheckEnabled(cfg, 'lint')) sFix('lint', () => runLint(cfg, { ...opts, fix: true }, true, true));
-	if (opts.fix && qualityCheckEnabled(cfg, 'alias')) sFix('aliases', () => void aliasFindings(scoped, true));
-	if (qualityCheckEnabled(cfg, 'document'))
+	if (fix('lint') && hygieneCheckEnabled(cfg, 'lint')) sFix('lint', () => runLint(cfg, { ...opts, fix: true }, true, true));
+	if (opts.fix && hygieneCheckEnabled(cfg, 'alias')) sFix('aliases', () => void aliasFindings(scoped, true));
+	if (hygieneCheckEnabled(cfg, 'document'))
 		sFix('documentation', () => {
 			if (opts.fix && qualityAutofixEnabled(cfg, 'document', opts.fix)) {
 				for (const finding of docFindings(scopedCfg(cfg, opts.all)).filter(
@@ -4153,9 +4153,9 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 		});
 	if (opts.fix && !opts.skipCommands && profileResolution.checks.some(c => c.autofix)) sFix('native language fixes', () => runLangProfileFixes(cfg, profileResolution.checks, profileToolResults));
 	if (opts.fix) {
-		stopQualitySpinner();
+		stopHygieneSpinner();
 		console.error(`  ${sFixFailed ? '✗' : '✓'} Safe Fixes`);
-		printQualityDetails();
+		printHygieneDetails();
 	}
 	outputPhase = undefined;
 	beginQualityPhase('Format');
@@ -4167,12 +4167,12 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 	 *
 	 */
 	const continueStaticAndLater = (): void => {
-		if (qualityCheckEnabled(cfg, 'dead-code')) {
+		if (hygieneCheckEnabled(cfg, 'dead-code')) {
 			let deadCodeChangedFiles: string[] = [];
 			continueAfterFail('dead-code', () => {
 				deadCodeChangedFiles = runDeadCodeCmd(cfg, qualityAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
 			});
-			if (deadCodeChangedFiles.length && qualityCheckEnabled(cfg, 'format')) {
+			if (deadCodeChangedFiles.length && hygieneCheckEnabled(cfg, 'format')) {
 				// hygiene-ignore single-use -- Snapshot the earlier format failure before rerunning format after dead-code fixes.
 				const fmtFailedBeforeDeadCode = reportStages?.get('format')?.status === 'failed';
 				continueAfterFail('format', () => runQualityFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
@@ -4186,7 +4186,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 		qualityHeader('source-analysis', '');
 		let analysis: QualityAnalysis | undefined;
 		try {
-			analysis = createQualityAnalysis(scoped);
+			analysis = createHygieneAnalysis(scoped);
 			printCheckStatus('source-analysis', 0);
 		} catch (err) {
 			recordQualityFail('source-analysis', err);
@@ -4222,7 +4222,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
 		console.error(`\n${process.exitCode ? '✗' : '✓'} Quality complete`);
 		outputPhase = undefined;
 	};
-	if (cfg.tailwindCanonical && qualityCheckEnabled(cfg, 'tailwind-canonical'))
+	if (cfg.tailwindCanonical && hygieneCheckEnabled(cfg, 'tailwind-canonical'))
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical'))
 			.catch((e: unknown) => {
 				recordQualityFail('tailwind-canonical', e);
@@ -4240,7 +4240,7 @@ function runFullQuality(cfg: QualityCfg, args: string[], opts: QualityOpts): voi
  *
  * @return A completion promise for asynchronous checks, or nothing for synchronous commands.
  */
-function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<void> {
+function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<void> {
 	validCliArgs(args);
 	if (args.includes('--version') || args.includes('-v')) {
 		console.info((JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../package.json'), 'utf8')) as { version: string }).version);
@@ -4256,10 +4256,10 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		);
 		return;
 	}
-	const cmd = args.find(a => !a.startsWith('-')) ?? 'quality';
-	const opts: QualityOpts = {
+	const cmd = args.find(a => !a.startsWith('-')) ?? 'hygiene';
+	const opts: HygieneOpts = {
 		fix: !args.includes('--warn') && (args.includes('--fix') || args.includes('--safe-fix')),
-		all: args.includes('--all') || cmd === 'quality:all',
+		all: args.includes('--all') || cmd === 'hygiene:all',
 		strict: args.includes('--strict'),
 		skipCommands: args.includes('--skip-commands'),
 		skipRecommendations: args.includes('--skip-recommendations'),
@@ -4267,19 +4267,19 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 	/**
 	 * Checks whether a configured autofix is enabled for this invocation.
 	 *
-	 * @param check Quality invocation or check being evaluated.
+	 * @param check Hygiene invocation or check being evaluated.
 	 *
 	 * @return Whether the named autofix is enabled for this run.
 	 */
-	const fix = (check: QualityAutofixName): boolean => qualityAutofixEnabled(cfg, check, opts.fix);
+	const fix = (check: HygieneAutofixName): boolean => hygieneAutofixEnabled(cfg, check, opts.fix);
 	if (
 		cfg.tailwindCanonical &&
-		qualityCheckEnabled(cfg, 'tailwind-canonical') &&
-		!['quality', 'quality:all', 'quality:baseline'].includes(cmd) &&
-		['imports', 'quality:patterns', 'types:architecture'].includes(cmd)
+		hygieneCheckEnabled(cfg, 'tailwind-canonical') &&
+		!['hygiene', 'hygiene:all', 'hygiene:baseline'].includes(cmd) &&
+		['imports', 'hygiene:patterns', 'types:architecture'].includes(cmd)
 	)
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical')).then(() => {
-			return dispatchQualityCli(
+			return dispatchHygieneCli(
 				{
 					...cfg,
 					enabledChecks: { ...cfg.enabledChecks, 'tailwind-canonical': false },
@@ -4300,35 +4300,35 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 	}
 	if (cmd === 'document' || cmd === 'maintain') {
 		runDocumentation(cfg, opts, args.includes('--quiet'));
-		if (qualityCheckEnabled(cfg, 'format')) runQualityFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
+		if (hygieneCheckEnabled(cfg, 'format')) runHygieneFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
 		return;
 	}
 	if (cmd === 'format') {
-		if (!qualityCheckEnabled(cfg, 'format')) return;
-		runQualityFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
+		if (!hygieneCheckEnabled(cfg, 'format')) return;
+		runHygieneFmt(cfg, { ...opts, fix: fix('format') }, args.slice(1));
 		return;
 	}
 	if (cmd === 'naming') {
-		if (qualityCheckEnabled(cfg, 'name') && fix('name')) fixNames(cfg, opts.all);
-		runQuality(cfg, opts.strict, opts.all);
+		if (hygieneCheckEnabled(cfg, 'name') && fix('name')) fixNames(cfg, opts.all);
+		runHygiene(cfg, opts.strict, opts.all);
 		return;
 	}
 	if (cmd === 'domain') {
 		const name = args[args.indexOf('domain') + 1];
-		if (!name) throw new Error('Pass a quality domain name.');
+		if (!name) throw new Error('Pass a hygiene domain name.');
 		runCfgdCmd(cfg, name);
 		return;
 	}
 	if (cmd === 'single-use') {
-		runDeadCodeCmd(cfg, qualityAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
+		runDeadCodeCmd(cfg, hygieneAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
 		return;
 	}
 	if (cmd === 'dead-code') {
-		runDeadCodeCmd(cfg, qualityAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
+		runDeadCodeCmd(cfg, hygieneAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
 		return;
 	}
 	if (cmd === 'tailwind-canonical') {
-		if (!qualityCheckEnabled(cfg, 'tailwind-canonical') || !cfg.tailwindCanonical) return;
+		if (!hygieneCheckEnabled(cfg, 'tailwind-canonical') || !cfg.tailwindCanonical) return;
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical'));
 	}
 	if (cmd === 'security' || cmd === 'repeated-classes' || cmd === 'regex-dedup' || cmd === 'ui-patterns' || cmd === 'mapped-form-fields') {
@@ -4353,7 +4353,7 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 			return;
 		}
 		const findings = cmd === 'repeated-classes' ? repeatedClassFindings(cfg) : regexFindings(cfg);
-		qualityHeader(cmd, `Checking ${cmd.replace(G_REGEX(), ' ')}`);
+		hygieneHeader(cmd, `Checking ${cmd.replace(G_REGEX(), ' ')}`);
 		printFindings(
 			findings as readonly GenericFinding[],
 			f =>
@@ -4387,26 +4387,26 @@ function dispatchQualityCli(cfg: QualityCfg, args: string[]): void | Promise<voi
 		if (findings.length) process.exitCode = 1;
 		return;
 	}
-	if (cfg.qualityCommands?.some(c => c.name === cmd)) {
+	if (cfg.hygieneCommands?.some(c => c.name === cmd)) {
 		runCfgdCmd(cfg, cmd);
 		return;
 	}
-	if (cmd === 'lint') return qualityCheckEnabled(cfg, 'lint') ? runLint(cfg, { ...opts, fix: fix('lint') }) : undefined;
+	if (cmd === 'lint') return hygieneCheckEnabled(cfg, 'lint') ? runLint(cfg, { ...opts, fix: fix('lint') }) : undefined;
 	if (cmd === 'knip') {
-		runDeadCodeCmd(cfg, qualityAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
+		runDeadCodeCmd(cfg, hygieneAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
 		return;
 	}
 	if (cmd === 'types') {
-		if (!qualityCheckEnabled(cfg, 'type')) return;
+		if (!hygieneCheckEnabled(cfg, 'type')) return;
 		runTypecheck(cfg, opts.all ? [] : filesFor(cfg, false));
 		if (cfg.typecheckExtensions?.length && !cfg.typecheckRoots?.length) runProjectTypecheck(cfg);
 		return;
 	}
-	if (cmd === 'imports' || cmd === 'quality:patterns' || cmd === 'types:architecture') {
-		runQuality(cfg, opts.strict, opts.all);
+	if (cmd === 'imports' || cmd === 'hygiene:patterns' || cmd === 'types:architecture') {
+		runHygiene(cfg, opts.strict, opts.all);
 		return;
 	}
-	if (cmd === 'quality' || cmd === 'quality:all' || cmd === 'quality:baseline') return runFullQuality(cfg, args, opts);
+	if (cmd === 'hygiene' || cmd === 'hygiene:all' || cmd === 'hygiene:baseline') return runFullHygiene(cfg, args, opts);
 }
 
 // hygiene-ignore single-use -- Keep the documented acquireHygieneLock declaration so its parameter and return contract remains attached.
@@ -4435,16 +4435,16 @@ function acquireHygieneLock(root: string): () => void {
 				if (owner > 0) process.kill(owner, 0);
 			} catch (probe) {
 				if ((probe as NodeJS.ErrnoException).code !== 'ESRCH')
-					throw new Error(`Quality is already running for ${root}.`, {
+					throw new Error(`Hygiene is already running for ${root}.`, {
 						cause: probe,
 					});
 				rmSync(lockDir, { recursive: true, force: true });
 				continue;
 			}
-			throw new Error(`Quality is already running for ${root} (PID ${owner}).`, { cause: err });
+			throw new Error(`Hygiene is already running for ${root} (PID ${owner}).`, { cause: err });
 		}
 	}
-	throw new Error(`Could not acquire the Quality lock for ${root}.`);
+	throw new Error(`Could not acquire the Hygiene lock for ${root}.`);
 }
 
 /**
@@ -4481,7 +4481,7 @@ export function syntaxGuard(cfg: HygieneCfg): () => void {
 			if (!introduced.length) continue;
 			writeFileSync(path, orig);
 			process.exitCode = 1;
-			console.error(`Quality restored ${relative(cfg.root, path)} after an autofix introduced syntax errors: ${introduced.join('; ')}`);
+			console.error(`Hygiene restored ${relative(cfg.root, path)} after an autofix introduced syntax errors: ${introduced.join('; ')}`);
 		}
 	};
 }
@@ -4494,14 +4494,14 @@ export function syntaxGuard(cfg: HygieneCfg): () => void {
  *
  * @return A completion promise for asynchronous checks, or nothing for synchronous commands.
  */
-export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): void | Promise<void> {
+export function runHygieneFromCfg(file?: string, args = process.argv.slice(2)): void | Promise<void> {
 	validCliArgs(args);
 	if (args.some(a => ['--version', '-v', '--help', '-h'].includes(a))) {
-		runQualityCli({} as QualityCfg, args);
+		runHygieneCli({} as HygieneCfg, args);
 		return;
 	}
 	const reportIdx = args.indexOf('--report-json');
-	const cmd = args.find((a, i) => (reportIdx < 0 || i !== reportIdx + 1) && !a.startsWith('-')) ?? 'quality';
+	const cmd = args.find((a, i) => (reportIdx < 0 || i !== reportIdx + 1) && !a.startsWith('-')) ?? 'hygiene';
 	if (cmd === 'history') {
 		const reportPath = reportIdx < 0 ? undefined : args[reportIdx + 1];
 		if (!reportPath) throw new Error('hygiene history requires --report-json <path>.');
@@ -4513,15 +4513,15 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
 		});
 		return;
 	}
-	const cfg = loadQualityCfg(file);
-	if (new Set(['quality', 'quality:all', 'quality:baseline', 'document', 'maintain', 'dead-code', 'knip', 'lint', 'naming', 'single-use']).has(cmd) && qualityCheckEnabled(cfg, 'lint')) {
+	const cfg = loadHygieneCfg(file);
+	if (new Set(['hygiene', 'hygiene:all', 'hygiene:baseline', 'document', 'maintain', 'dead-code', 'knip', 'lint', 'naming', 'single-use']).has(cmd) && hygieneCheckEnabled(cfg, 'lint')) {
 		if (!findEslintCfg(cfg.root, cfg.configRoot))
 			throw new Error(
 				`ESLint flat config is required for ${cmd}. Add eslint.config.js, eslint.config.mjs, or eslint.config.ts at ${cfg.root} or ${cfg.configRoot ?? resolve(cfg.root, 'config')} before running Terra Hygiene.`,
 			);
 	}
 	if (args.includes('--warn')) {
-		const result = runQualityCli(cfg, args);
+		const result = runHygieneCli(cfg, args);
 		if (result instanceof Promise)
 			return result.finally(() => {
 				process.exitCode = 0;
@@ -4529,12 +4529,12 @@ export function runQualityFromCfg(file?: string, args = process.argv.slice(2)): 
 		process.exitCode = 0;
 		return;
 	}
-	if (!new Set(['quality', 'quality:all', 'quality:baseline']).has(cmd)) return runQualityCli(cfg, args);
-	const release = acquireQualityLock(cfg.root);
+	if (!new Set(['hygiene', 'hygiene:all', 'hygiene:baseline']).has(cmd)) return runHygieneCli(cfg, args);
+	const release = acquireHygieneLock(cfg.root);
 	let valid: () => void;
 	try {
 		valid = syntaxGuard(cfg);
-		const result = runQualityCli(cfg, args);
+		const result = runHygieneCli(cfg, args);
 		const finish = (): void => {
 			try {
 				valid();
@@ -4568,9 +4568,9 @@ function validCliArgs(args: string[]): void {
 		} else if (idx >= 0 && (!args[idx + 1] || args[idx + 1].startsWith('-') || args.lastIndexOf(flag) !== idx)) throw new Error(`${flag} requires one value.`);
 	}
 	const cmdArgs = args.filter((_, i) => i !== reportIdx + 1 || reportIdx < 0);
-	const cmd = cmdArgs.find(a => !a.startsWith('-')) ?? 'quality';
+	const cmd = cmdArgs.find(a => !a.startsWith('-')) ?? 'hygiene';
 	const unknownFlags = cmdArgs.filter(a => a.startsWith('-') && !CLI_FLAGS.has(a));
-	if (!CLI_CMDS.has(cmd) || unknownFlags.length) throw new Error(`Unknown quality CLI arguments: ${[...(!CLI_CMDS.has(cmd) ? [cmd] : []), ...unknownFlags].join(', ')}`);
+	if (!CLI_CMDS.has(cmd) || unknownFlags.length) throw new Error(`Unknown hygiene CLI arguments: ${[...(!CLI_CMDS.has(cmd) ? [cmd] : []), ...unknownFlags].join(', ')}`);
 }
 
 /**
@@ -4634,7 +4634,7 @@ export function runHygieneFmt(
 		...suppliedArgs.filter(a => !suppliedTgts.includes(a)),
 		...tgts,
 	].filter(a => a.startsWith('-'));
-	qualityHeader('format', `${opts.fix ? 'Fixing' : 'Checking'} formatting in ${tgts.length} source files`);
+	hygieneHeader('format', `${opts.fix ? 'Fixing' : 'Checking'} formatting in ${tgts.length} source files`);
 	const before = opts.fix ? snapshotFiles(cfg, tgts) : undefined;
 	const fmt = toolPath(cfg, cfg.tools?.prettier, 'prettier');
 	if (
@@ -4662,12 +4662,12 @@ export function runHygieneFmt(
 		}
 	} else if (opts.fix) {
 		const message = 'Prettier is unavailable; skipped object and type compaction.';
-		if (outputPhase) recordQualityDetail(message);
+		if (outputPhase) recordHygieneDetail(message);
 		else console.error(`  ${message}`);
 	}
 	let failed = false;
 	let completed = 0;
-	qualityProgress('Prettier', completed, tgts.length);
+	hygieneProgress('Prettier', completed, tgts.length);
 	const prettierCfg = [
 		'.prettierrc',
 		'.prettierrc.json',
@@ -4692,7 +4692,7 @@ export function runHygieneFmt(
 			quietSuccess: true,
 		});
 		completed += tgtBatch.length;
-		qualityProgress('Prettier', completed, tgts.length);
+		hygieneProgress('Prettier', completed, tgts.length);
 		if (status) {
 			failed = true;
 			process.exitCode = status;
@@ -4731,7 +4731,7 @@ export function runHygieneFmt(
 			if (existsSync(path) && readFileSync(path, 'utf8') !== orig) writeFileSync(path, orig);
 		}
 		const message = 'Prettier failed; restored source files because formatting did not complete.';
-		if (outputPhase) recordQualityDetail(message);
+		if (outputPhase) recordHygieneDetail(message);
 		else console.error(`  ${message}`);
 	}
 	if (before && !outputPhase) console.error(`  fixed ${changedFileCount(cfg, tgts, before)} files`);
@@ -4761,7 +4761,7 @@ export function runTypecheck(cfg: HygieneCfg, args: string[] = []): void {
 	const typecheckFiles = cfg.typecheckExtensions?.length
 		? srcFiles(cfg).filter((f) => cfg.typecheckExtensions?.includes(f.slice(f.lastIndexOf('.'))) && (!cfg.typecheckRoots?.length || cfg.typecheckRoots.some((r) => f.startsWith(`${r}/`) || f.startsWith(`${r}\\`))),)
 		: [];
-	qualityHeader('typecheck', `Checking ${args.length ? 'the selected source files' : 'the configured TypeScript project'}`);
+	hygieneHeader('typecheck', `Checking ${args.length ? 'the selected source files' : 'the configured TypeScript project'}`);
 	const result = spawnSync(
 		toolPath(cfg, tsc, 'tsc'),
 		typecheckFiles.length
@@ -4791,8 +4791,8 @@ export function runTypecheck(cfg: HygieneCfg, args: string[] = []): void {
 	if (status) {
 		const output = [...compactOutput(result.stdout?.toString() ?? ''), ...compactOutput(result.stderr?.toString() ?? '')];
 		if (outputPhase) {
-			recordQualityDetail(`${toolPath(cfg, tsc, 'tsc')} failed (exit ${status})`);
-			for (const line of output) recordQualityDetail(line);
+			recordHygieneDetail(`${toolPath(cfg, tsc, 'tsc')} failed (exit ${status})`);
+			for (const line of output) recordHygieneDetail(line);
 		} else {
 			printChildOutput(result.stdout);
 			printChildOutput(result.stderr);
@@ -4802,9 +4802,9 @@ export function runTypecheck(cfg: HygieneCfg, args: string[] = []): void {
 	printCheckStatus('typecheck', status ? 1 : 0);
 }
 if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
-	setQualityProgressSuppressed(true);
-	Promise.resolve(runQualityFromCfg()).catch((e: unknown) => {
-		stopQualitySpinner();
+	setHygieneProgressSuppressed(true);
+	Promise.resolve(runHygieneFromCfg()).catch((e: unknown) => {
+		stopHygieneSpinner();
 		console.error(e instanceof Error ? e.message : e);
 		process.exitCode = 1;
 	});

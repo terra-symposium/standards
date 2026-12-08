@@ -61,7 +61,7 @@ test('repository route returns selected branch history and clamps commit paginat
 		if (query.includes('SELECT id')) return [repo];
 		if (query.includes('SELECT name, enabled')) return [{ name: 'main', enabled: true, history_status: 'complete', history_count: 50 }];
 		if (query.includes('SELECT run_id'))
-			return [{ run_id: 11, run_attempt: 1, tests_passed: 9, tests_failed: 1, tests_skipped: 0, checks_total: 2, checks_enabled: 2, checks_clean: 2, quality_findings: 0 }];
+			return [{ run_id: 11, run_attempt: 1, tests_passed: 9, tests_failed: 1, tests_skipped: 0, checks_total: 2, checks_enabled: 2, checks_clean: 2, hygiene_findings: 0 }];
 		if (query.includes('SELECT count(*)')) return [{ total: 50 }];
 		if (query.includes('SELECT position, sha')) return [{ position: 26, sha: 'sha-26' }];
 		if (query.includes('SELECT position, committed_at')) return [{ position: 1, committed_at: '2026-01-01', source_lines: 4 }];
@@ -86,6 +86,6 @@ test('repository route returns selected branch history and clamps commit paginat
 	assert.equal(result.commitTotal, 50);
 	assert.equal(result.commits.length, 1);
 	assert.deepEqual(result.latestCommit, { position: 26, sha: 'sha-26' });
-	assert.deepEqual(result.runs[0].metrics, { tests: { passed: 9, failed: 1, skipped: 0 }, quality: { total: 2, enabled: 2, clean: 2, findings: 0 }, testRate: 0.9, qualityRate: 1, score: 95 });
+	assert.deepEqual(result.runs[0].metrics, { tests: { passed: 9, failed: 1, skipped: 0 }, hygiene: { total: 2, enabled: 2, clean: 2, findings: 0 }, testRate: 0.9, hygieneRate: 1, score: 95 });
 	assert.ok(state.calls.some(c => c.query.includes('OFFSET')));
 });

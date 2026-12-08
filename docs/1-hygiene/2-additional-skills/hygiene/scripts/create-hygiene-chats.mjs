@@ -16,7 +16,7 @@ import { basename, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const WORK_WORKTREE_CLONE_I_REGEX = /(?:^|[-_])(work|worktree|clone)(?:$|[-_])/i;
 
-const defaultRoot = resolve(process.env.QUALITY_REPO_ROOT || `${homedir()}/Desktop`);
+const defaultRoot = resolve(process.env.HYGIENE_REPO_ROOT || `${homedir()}/Desktop`);
 const ignoredDirNames = new Set(['.git', '.next', '.nuxt', '.turbo', '.venv', '.codex', '.cache', '.pnpm-store', 'build', 'coverage', 'dist', 'node_modules', 'target', 'vendor']);
 // hygiene-ignore single-use -- Reuse the canonical remote alias map while deduplicating repository checkouts.
 const canonicalRemoteAliases = new Map([['github.com/terra-symposium/terra-symposium-website', 'github.com/terra-symposium/website']]);
@@ -212,7 +212,7 @@ function printHelp() {
 		[
 			'Create one Codex Cloud Hygiene task for every discovered Git repository in a single concurrent batch.',
 			'',
-			'Usage: node create-quality-chats.mjs [options]',
+			'Usage: node create-hygiene-chats.mjs [options]',
 			'',
 			'Options:',
 			`  --root <path>          Repository search root (default: ${defaultRoot})`,

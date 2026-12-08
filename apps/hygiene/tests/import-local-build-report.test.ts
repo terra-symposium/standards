@@ -91,7 +91,7 @@ test('local build report import validates the checkout, records parsed outputs, 
 		assert.equal(ingested[0][2], 'local');
 		assert.equal(ingested[0][3], 'main');
 		assert.deepEqual(ingested[0][1].tests, { passed: 1, failed: 0, skipped: 1 });
-		assert.deepEqual(ingested[0][1].quality, { total: 1, enabled: 1, clean: 1, findings: 0 });
+		assert.deepEqual(ingested[0][1].hygiene, { total: 1, enabled: 1, clean: 1, findings: 0 });
 		assert.equal(ingested[0][1].conclusion, 'success');
 		assert.equal(ingested[0][1].completedAt, '2026-12-03T01:02:03Z');
 		assert.match(logs[0], /Imported local report for terra-symposium\/standards \(main\)/);
@@ -145,13 +145,13 @@ test('local build report removes its detached worktree when a child command thro
 				db: (() => sql) as unknown as typeof db,
 				run: (_command, args) => {
 					if (args.includes('--test')) return 2;
-					throw new Error('Quality process could not start');
+					throw new Error('Hygiene process could not start');
 				},
 				ingest: (async () => {}) as typeof ingestBuildReport,
 				localEnvPath: join(checkout.root, 'absent.env'),
 				log: () => {},
 			}),
-			/Quality process could not start/,
+			/Hygiene process could not start/,
 		);
 		assert.deepEqual(worktreePaths(checkout.root), [realpathSync(checkout.root)]);
 	} finally {
@@ -181,7 +181,7 @@ test('local build report rejects invalid timestamps before database access', asy
 });
 
 // @terra-test-id hygiene.import-local-build-report.policy-fallback
-test('local build report uses development policy when the target revision has no Quality config', async () => {
+test('local build report uses development policy when the target revision has no Hygiene config', async () => {
 	const checkout = createCheckout({ targetPolicy: false });
 	try {
 		let policyBranch = '';
@@ -244,7 +244,7 @@ function createCheckout(opts: { targetPolicy?: boolean } = {}): { parent: string
 		writeFileSync(join(root, dir, '.fixture'), 'directory\n');
 	}
 	mkdirSync(join(root, 'config'));
-	if (opts.targetPolicy !== false) writeFileSync(join(root, 'config/quality.json'), '{"version":1}\n');
+	if (opts.targetPolicy !== false) writeFileSync(join(root, 'config/hygiene.json'), '{"version":1}\n');
 	git(root, ['init', '-q']);
 	git(root, ['config', 'user.name', 'Test']);
 	git(root, ['config', 'user.email', 'test@example.invalid']);
@@ -254,9 +254,9 @@ function createCheckout(opts: { targetPolicy?: boolean } = {}): { parent: string
 	const mainSha = git(root, ['rev-parse', 'HEAD']);
 	let developmentSha = mainSha;
 	if (opts.targetPolicy === false) {
-		writeFileSync(join(root, 'config/quality.json'), '{"version":1}\n');
-		git(root, ['add', 'config/quality.json']);
-		git(root, ['commit', '-qm', 'development Quality policy']);
+		writeFileSync(join(root, 'config/hygiene.json'), '{"version":1}\n');
+		git(root, ['add', 'config/hygiene.json']);
+		git(root, ['commit', '-qm', 'development Hygiene policy']);
 		developmentSha = git(root, ['rev-parse', 'HEAD']);
 	}
 	for (const dir of ['node_modules', 'astro/node_modules', 'sanity/node_modules']) mkdirSync(join(root, dir), { recursive: true });
