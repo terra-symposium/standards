@@ -58,6 +58,13 @@ jobs:
           if ! npm view "@terra-symposium/testing@$version" version >/dev/null 2>&1; then npm publish --access public; fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+      - name: Publish Cloud runtime when missing
+        working-directory: packages/cloud-runtime
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! npm view "@terra-symposium/cloud-runtime@$version" version >/dev/null 2>&1; then npm publish --access public; fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
       - name: Validate Docs source ref
         run: |
           [[ "$DOCS_REF" =~ ^[0-9a-f]{40}$ ]]
