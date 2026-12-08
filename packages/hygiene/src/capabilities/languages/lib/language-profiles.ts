@@ -560,7 +560,7 @@ export function resLangProfiles(cfg: HygieneCfg): LangProfileResolution {
  * Applies the runner's opt-in defaults without importing its runtime module.
  *
  * @param cfg Normalized project hygiene configuration.
- * @param check Quality check whose enablement should be evaluated.
+ * @param check hygiene check whose enablement should be evaluated.
  *
  * @return Whether the profile check should run under the configured toggle.
  */

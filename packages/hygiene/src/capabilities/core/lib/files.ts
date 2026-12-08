@@ -133,7 +133,7 @@ HELPERS
 /**
  * Discovers regular files under configured roots without scanning Git-ignored artifacts or symbolic links.
  *
- * @param cfg Quality configuration containing roots, extensions, explicit exclusions, and the repository's Git ignore rules.
+ * @param cfg hygiene configuration containing roots, extensions, explicit exclusions, and the repository's Git ignore rules.
  *
  * @return Sorted absolute paths for supported files in scope that are not Git-ignored.
  */
@@ -221,7 +221,7 @@ function srcCandidates(cfg: HygieneCfg): string[] {
 /**
  * Discovers authored source under the configured roots using the shared program classifier.
  *
- * @param cfg Quality configuration containing roots, extensions, and excluded paths.
+ * @param cfg hygiene configuration containing roots, extensions, and excluded paths.
  *
  * @return Sorted absolute paths for files that belong to the configured source scope.
  */
@@ -232,7 +232,7 @@ export function srcFiles(cfg: HygieneCfg): string[] {
 /**
  * Finds code-like files rejected by the shared classifier as captured content or generated bundles.
  *
- * @param cfg Quality configuration containing roots, extensions, and excluded paths.
+ * @param cfg hygiene configuration containing roots, extensions, and excluded paths.
  *
  * @return Sorted absolute paths for non-program files with JavaScript or TypeScript suffixes.
  */
@@ -243,7 +243,7 @@ export function nonProgramSrcFiles(cfg: HygieneCfg): string[] {
 /**
  * Returns configured source files changed in the index or working tree, including untracked files.
  *
- * @param cfg Quality configuration whose repository root is used to query Git.
+ * @param cfg hygiene configuration whose repository root is used to query Git.
  *
  * @return Sorted configured source files that are staged, modified, or untracked.
  */
@@ -265,7 +265,7 @@ export function workingSrcFiles(cfg: HygieneCfg): string[] {
 /**
  * Converts an absolute file path into the repository-relative path shown in diagnostics.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param fileName Absolute path to the source file.
  *
  * @return A repository-relative path, or the basename when the path is already outside the root.

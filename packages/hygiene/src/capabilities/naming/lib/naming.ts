@@ -683,7 +683,7 @@ export function decScope(n: ts.Identifier): ts.Node {
 /**
  * Reports concise-name drift without mutating the consumer repository.
  *
- * @param cfg Quality configuration defining source scope and naming protections.
+ * @param cfg hygiene configuration defining source scope and naming protections.
  * @param analysis Optional shared program and source cache for the current hygiene run.
  *
  * @return Concise-name findings for declarations that can be renamed safely.
@@ -833,7 +833,7 @@ function isAstroCallbackFinding(file: string, src: string, start: number): boole
 /**
  * Applies safe renames identified by namingFindings and updates bound references and parameter docs.
  *
- * @param cfg Quality configuration defining the source files and protected names eligible for safe renaming.
+ * @param cfg hygiene configuration defining the source files and protected names eligible for safe renaming.
  *
  * @return Number of source files whose declarations or parameter documentation changed.
  */
@@ -1035,7 +1035,7 @@ function parameterTagEdits(file: string, virtual: { offset: number; source: stri
 /**
  * Finds and optionally removes declarations that only rename another symbol.
  *
- * @param cfg Quality configuration defining the source scope and protected identifiers.
+ * @param cfg hygiene configuration defining the source scope and protected identifiers.
  * @param analysisOrFix Shared analysis context, or the legacy boolean autofix flag.
  * @param legacyFix Autofix flag used when an analysis context is supplied.
  *

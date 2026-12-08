@@ -304,7 +304,7 @@ function eslintFilePattern(root: string, file: string): string {
 /**
  * Resolves the configured TypeScript project, preferring `configRoot/tsconfig.json` over the root fallback.
  *
- * @param cfg Quality configuration containing repository paths.
+ * @param cfg hygiene configuration containing repository paths.
  *
  * @return Absolute TypeScript configuration path.
  */
@@ -339,7 +339,7 @@ HELPERS
 /**
  * Checks whether a built-in hygiene check is enabled by configuration.
  *
- * @param cfg Quality configuration containing check toggles.
+ * @param cfg hygiene configuration containing check toggles.
  * @param check Built-in check name to query.
  *
  * @return `true` unless the check is explicitly disabled.
@@ -353,7 +353,7 @@ export function qualityCheckEnabled(cfg: QualityCfg, check: QualityCheckName): b
 /**
  * Determines whether a check may apply its configured autofix for the current CLI invocation.
  *
- * @param cfg Quality configuration containing autofix toggles.
+ * @param cfg hygiene configuration containing autofix toggles.
  * @param check Autofix-capable check name to query.
  * @param cliFix Whether the invocation allows writes.
  *
@@ -367,7 +367,7 @@ export function qualityAutofixEnabled(cfg: QualityCfg, check: QualityAutofixName
 /**
  * Checks whether a configured repository command is enabled.
  *
- * @param cfg Quality configuration containing command toggles.
+ * @param cfg hygiene configuration containing command toggles.
  * @param name Configured command name to query.
  *
  * @return `true` when command checks and this command are enabled.
@@ -379,7 +379,7 @@ export function hygieneCmdEnabled(cfg: HygieneCfg, name: string): boolean {
 /**
  * Checks whether a configured recommendation command is enabled.
  *
- * @param cfg Quality configuration containing recommendation toggles.
+ * @param cfg hygiene configuration containing recommendation toggles.
  * @param name Recommendation name to query.
  *
  * @return `true` when recommendations and this recommendation are enabled.
@@ -456,7 +456,7 @@ export function createHygieneCfg(cfg: HygieneCfg): HygieneCfg {
 /**
  * Resolves a configured tool name to a repository-local executable when available.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param cfgd Explicit tool path or executable name.
  * @param fallback Default executable name when no tool is configured.
  *
@@ -473,7 +473,7 @@ function toolPath(cfg: QualityCfg, cfgd: string | undefined, fallback: string): 
 /**
  * Checks whether a configured ESLint executable resolves to the repository's package installation.
  *
- * @param cfg Quality configuration containing the repository and tool roots.
+ * @param cfg hygiene configuration containing the repository and tool roots.
  *
  * @return Whether the local ESLint API can preserve the configured tool.
  */
@@ -784,7 +784,7 @@ function matchesWorkspaceFilter(root: string, selector: string, manifest: Worksp
 /**
  * Reads one display string for the command and its selected package script.
  *
- * @param cfg Quality configuration containing the repository root.
+ * @param cfg hygiene configuration containing the repository root.
  * @param check Configured command to describe.
  *
  * @return Lowercase command and script text; free-form argument values are excluded.
@@ -814,7 +814,7 @@ function invocationText(cfg: HygieneCfg, check: HygieneInvocation): string {
 /**
  * Assigns a configured command to the fixed runner phase order.
  *
- * @param cfg Quality configuration containing repository commands.
+ * @param cfg hygiene configuration containing repository commands.
  * @param check Configured command to classify.
  *
  * @return The output and execution phase selected by Terra Hygiene.
@@ -842,7 +842,7 @@ function phaseForInvocation(cfg: QualityCfg, check: QualityInvocation): QualityP
 /**
  * Identifies the runner family for configured test-command reporting.
  *
- * @param cfg Quality configuration containing repository commands.
+ * @param cfg hygiene configuration containing repository commands.
  * @param check Configured test command to classify.
  *
  * @return Node, Playwright, or unknown when the runner cannot be inferred safely.
@@ -891,7 +891,7 @@ function printChildOutput(val: string | Buffer | null | undefined): void {
 /**
  * Runs one subprocess from the configured repository root and returns its exit status.
  *
- * @param cfg Quality configuration defining the subprocess working directory.
+ * @param cfg hygiene configuration defining the subprocess working directory.
  * @param cmd Executable path or command name.
  * @param args Arguments passed to the executable.
  * @param opts Optional output policy; successful output can be suppressed for autofix passes.
@@ -929,7 +929,7 @@ function run(cfg: QualityCfg, cmd: string, args: string[], opts: { quietSuccess?
 /**
  * Runs one selected test command with shared case reporting when its runner is known.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param check Test command selected by hygiene.json.
  *
  * @return Exit status and captured output for this check's detail list.
@@ -1014,7 +1014,7 @@ function runTestSuite(cfg: QualityCfg, check: QualityInvocation): { status: numb
 /**
  * Runs configured and profile-provided checks assigned to one fixed phase.
  *
- * @param cfg Quality configuration containing the repository root and command toggles.
+ * @param cfg hygiene configuration containing the repository root and command toggles.
  * @param phase Fixed Hygiene runner phase to execute.
  * @param profileChecks Native profile checks resolved for this full hygiene run.
  * @param toolResults Cached native-tool version probes shared across profile checks.
@@ -1158,7 +1158,7 @@ function reportSkippedLangChecks(cfg: QualityCfg, skipped: SkippedLangCheck[]): 
 /**
  * Marks required profile configuration failures without stopping unrelated checks.
  *
- * @param cfg Quality configuration that defines this check and its repository scope.
+ * @param cfg hygiene configuration that defines this check and its repository scope.
  * @param failed Language-profile checks that could not be configured.
  */
 function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLangCheck[]): void {
@@ -1181,7 +1181,7 @@ function reportFailedLangChecks(cfg: QualityCfg, failed: SkippedLangCheck[]): vo
 /**
  * Applies profile-provided safe fixes while preserving the normal read-only check commands.
  *
- * @param cfg Quality configuration that defines this check and its repository scope.
+ * @param cfg hygiene configuration that defines this check and its repository scope.
  * @param checks Resolved language checks or invocations selected for this phase.
  * @param toolResults Cache of inspected language-profile tool versions.
  */
@@ -1234,7 +1234,7 @@ function hasCfgdGitDiffCheck(cfg: HygieneCfg): boolean {
  * Captures source text so automatic tools can report changed-file counts without
  * replaying their successful per-file output.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param files Files modified by the automatic tool.
  *
  * @return Text snapshots keyed by absolute filename.
@@ -1246,7 +1246,7 @@ function snapshotFiles(cfg: HygieneCfg, files: string[]): Map<string, string> {
 /**
  * Counts files whose contents differ from a prior snapshot.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param files Files to compare.
  * @param before Initial file contents.
  *
@@ -1284,7 +1284,7 @@ function argBatches(files: string[]): string[][] {
 /**
  * Selects either the complete configured scope or the changed working-tree scope.
  *
- * @param cfg Quality configuration defining source discovery.
+ * @param cfg hygiene configuration defining source discovery.
  * @param all Whether to include every configured source file.
  *
  * @return Source files for the requested run scope.
@@ -1296,7 +1296,7 @@ function filesFor(cfg: HygieneCfg, all: boolean): string[] {
 /**
  * Restricts a configuration to the files selected for a changed-file run.
  *
- * @param cfg Quality configuration to scope.
+ * @param cfg hygiene configuration to scope.
  * @param all Whether the full source scope should remain unchanged.
  *
  * @return Original configuration for full runs, or a configuration rooted at changed files.
@@ -1308,7 +1308,7 @@ function scopedCfg(cfg: HygieneCfg, all: boolean): HygieneCfg {
 /**
  * Runs ESLint over the selected files in one API pass.
  *
- * @param cfg Quality configuration defining the repository and ESLint executable.
+ * @param cfg hygiene configuration defining the repository and ESLint executable.
  * @param opts CLI options controlling scope and autofix.
  * @param exhaustive Whether ESLint must report zero warnings.
  * @param deadCodeCoordinated Whether the canonical dead-code coordinator owns unused-variable reporting.
@@ -1452,7 +1452,7 @@ try {
  * private. This pass completes that mechanical cleanup without guessing about
  * variables whose initializers may have side effects.
  *
- * @param cfg Quality configuration defining the repository and ESLint executable.
+ * @param cfg hygiene configuration defining the repository and ESLint executable.
  * @param reports ESLint reports containing unused private function declarations.
  * @param changedFiles Set updated with files modified by the fixer.
  * @param importedConsumers Export names referenced by configured source files.
@@ -1641,7 +1641,7 @@ function flattenKnipItems(val: unknown): unknown[] {
 /**
  * Uses the repository's resolved unused-variable rule without evaluating its unrelated lint rules.
  *
- * @param cfg Quality configuration defining the repository and selected ESLint executable.
+ * @param cfg hygiene configuration defining the repository and selected ESLint executable.
  * @param flatCfg Resolved flat ESLint config path.
  *
  * @return Whether the local ESLint API matches the configured executable.
@@ -1657,7 +1657,7 @@ function canUseFocusedEslint(cfg: QualityCfg, flatCfg: string | undefined): bool
 /**
  * Builds a temporary flat config containing only each selected file's unused-variable rule.
  *
- * @param cfg Quality configuration defining the repository.
+ * @param cfg hygiene configuration defining the repository.
  * @param flatCfg Original flat ESLint config used to resolve parser, plugin, and rule settings.
  * @param files Source files passed to the focused detector.
  *
@@ -1742,7 +1742,7 @@ try {
 /**
  * Runs the unused-variable detector under the extracted repository rule configuration.
  *
- * @param cfg Quality configuration defining the repository.
+ * @param cfg hygiene configuration defining the repository.
  * @param flatCfg Original flat ESLint config used to resolve the detector rule.
  * @param files Source files in this argument-safe batch.
  *
@@ -1764,7 +1764,7 @@ function runFocusedEslint(cfg: QualityCfg, flatCfg: string, files: string[]): Re
 /**
  * Runs ESLint's machine-readable pass once for the selected source files.
  *
- * @param cfg Quality configuration defining source files and the ESLint executable.
+ * @param cfg hygiene configuration defining source files and the ESLint executable.
  * @param all Whether to inspect every configured source file instead of changed files.
  * @param selectedFiles Optional exact file set to scan incrementally.
  *
@@ -1848,7 +1848,7 @@ function parseEslintReports(result: ReturnType<typeof spawnSync>, files: string[
 /**
  * Reports unused private declarations, classifying only proven-safe removals as autofixable.
  *
- * @param cfg Quality configuration defining the repository and source roots.
+ * @param cfg hygiene configuration defining the repository and source roots.
  * @param reports Parsed ESLint messages used to identify unused private declarations.
  *
  * @return Findings with only unambiguous, side-effect-free function removals marked fixable.
@@ -1943,7 +1943,7 @@ function unusedDecFindings(cfg: QualityCfg, reports: EslintReport[]): DeadCodeFi
 /**
  * Runs one named repository hygiene command.
  *
- * @param cfg Quality configuration containing configured commands.
+ * @param cfg hygiene configuration containing configured commands.
  * @param name Command name to execute.
  *
  * @return Nothing; command failures are reflected in the process exit code.
@@ -1967,7 +1967,7 @@ function runCfgdCmd(cfg: HygieneCfg, name: string): void {
 /**
  * Runs configured recommendation commands after Knip and fails when a command fails.
  *
- * @param cfg Quality configuration containing recommendation commands.
+ * @param cfg hygiene configuration containing recommendation commands.
  *
  * @return Nothing; command failures set the process exit code.
  */
@@ -1989,7 +1989,7 @@ function runRecommendationCmds(cfg: HygieneCfg): void {
 /**
  * Runs the configured project typecheck command or the default TypeScript compiler invocation.
  *
- * @param cfg Quality configuration containing compiler and project settings.
+ * @param cfg hygiene configuration containing compiler and project settings.
  *
  * @return Nothing; typecheck failures are reflected in the process exit code.
  */
@@ -2028,7 +2028,7 @@ function runProjectTypecheck(cfg: HygieneCfg): void {
  * unresolved locals, globals, and symbols with multiple possible sources are
  * left for the compiler rather than guessed at.
  *
- * @param cfg Quality configuration defining the repository root and source scope.
+ * @param cfg hygiene configuration defining the repository root and source scope.
  * @param program TypeScript program whose exports and unresolved identifiers are inspected.
  * @param checker TypeScript type checker used to resolve exported symbols.
  *
@@ -2147,7 +2147,7 @@ function repairMissingImports(cfg: QualityCfg, program: ts.Program, checker: ts.
 /**
  * Runs Knip once and validates its complete machine-readable issue inventory.
  *
- * @param cfg Quality configuration defining the repository and Knip executable.
+ * @param cfg hygiene configuration defining the repository and Knip executable.
  *
  * @return Validated issue records reported by Knip.
  */
@@ -2232,7 +2232,7 @@ function readKnipIssues(cfg: HygieneCfg): KnipIssue[] {
 /**
  * Finds declared dependencies actually imported by a source tree owned by a nested package.
  *
- * @param cfg Quality configuration containing source-to-package ownership mappings.
+ * @param cfg hygiene configuration containing source-to-package ownership mappings.
  *
  * @return Sorted package names whose imports and manifest declarations both exist.
  */
@@ -2361,7 +2361,7 @@ function packageNameFromSpecifier(specifier: string): string | undefined {
 /**
  * Loads Knip settings for the shared source-classification overlay.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param knipCfg Existing Knip configuration file, when present.
  *
  * @return Mutable Knip settings used for cwd selection and content-artifact patterns.
@@ -2413,7 +2413,7 @@ function loadKnipCfg(cfg: QualityCfg, knipCfg: string | undefined): Record<strin
 /**
  * Adds configured executable usage to the temporary Knip settings.
  *
- * @param cfg Quality configuration that declares executable paths.
+ * @param cfg hygiene configuration that declares executable paths.
  * @param config Knip settings loaded for this run.
  *
  * @return Whether configured tool usage was added to the settings.
@@ -2438,7 +2438,7 @@ function addConfiguredToolsToKnipCfg(cfg: QualityCfg, config: Record<string, unk
 /**
  * Resolves a configured executable path from the repository or configuration package.
  *
- * @param cfg Quality configuration defining the repository and tool-config roots.
+ * @param cfg hygiene configuration defining the repository and tool-config roots.
  * @param configuredPath Executable path or command name from hygiene.json.
  *
  * @return Resolved executable path when it exists locally.
@@ -2454,7 +2454,7 @@ function configuredToolPath(cfg: QualityCfg, configuredPath: string): string | u
 /**
  * Finds the nearest package manifest that declares a configured executable dependency.
  *
- * @param cfg Quality configuration defining the repository boundary.
+ * @param cfg hygiene configuration defining the repository boundary.
  * @param executablePath Resolved executable path.
  * @param dependencyName Package name inferred from the executable name.
  *
@@ -2500,7 +2500,7 @@ function mergeKnipNames(existing: unknown, additions: Set<string>): string[] {
 /**
  * Selects the package root for Knip while preserving explicit repository workspaces.
  *
- * @param cfg Quality configuration defining the repository and optional config root.
+ * @param cfg hygiene configuration defining the repository and optional config root.
  * @param knipCfg Existing Knip configuration file, when present.
  * @param knipSettings Parsed Knip configuration used to detect root-relative workspaces.
  *
@@ -2585,7 +2585,7 @@ function knipLiteralPrefix(pattern: string): string {
 /**
  * Resolves a Knip-relative path to the repository-relative path used by Hygiene diagnostics.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param knipRoot Directory from which Knip ran.
  * @param path Path reported by Knip.
  *
@@ -2598,7 +2598,7 @@ function knipRepoPath(cfg: HygieneCfg, knipRoot: string, path: string): string {
 /**
  * Rejects malformed, missing, or out-of-repository paths in Knip's inventory.
  *
- * @param cfg Quality configuration defining the repository boundary.
+ * @param cfg hygiene configuration defining the repository boundary.
  * @param path Relative Knip path to validate.
  * @param label Description used in validation errors.
  *
@@ -2617,7 +2617,7 @@ function assertKnipPath(cfg: HygieneCfg, path: string, label: string): string {
 /**
  * Checks whether a name is a configured framework-discovered route export.
  *
- * @param cfg Quality configuration containing framework entry exports.
+ * @param cfg hygiene configuration containing framework entry exports.
  * @param file Repository-relative source filename reported by Knip.
  * @param name Exported identifier to check.
  *
@@ -2678,7 +2678,7 @@ function knipExportCanBeMadePrivate(file: string, name: string): boolean {
 /**
  * Removes only an unused export modifier that Knip identifies precisely.
  *
- * @param cfg Quality configuration defining source scope and Knip output.
+ * @param cfg hygiene configuration defining source scope and Knip output.
  * @param changedFiles Set updated with files whose export modifiers are removed.
  */
 function fixKnipExports(cfg: HygieneCfg, changedFiles: Set<string>): void {
@@ -2756,7 +2756,7 @@ const importedExportConsumerCache = new WeakMap<QualityCfg, { signature: string;
 /**
  * Builds a cache of exported names referenced by configured source consumers.
  *
- * @param cfg Quality configuration defining roots, aliases, and skipped paths.
+ * @param cfg hygiene configuration defining roots, aliases, and skipped paths.
  *
  * @return Export names grouped by their resolved absolute source file.
  */
@@ -2922,7 +2922,7 @@ function acceptTypeSafeEdits(
 /**
  * Runs every dead-code detector through one fix-and-verify boundary.
  *
- * @param cfg Quality configuration defining source scope, tools, and policy exceptions.
+ * @param cfg hygiene configuration defining source scope, tools, and policy exceptions.
  * @param fix Whether eligible changes should be written.
  * @param all Whether to inspect all configured source files.
  * @param verify Whether to rerun the detectors after applying fixes.
@@ -3165,7 +3165,7 @@ function runDeadCode(cfg: QualityCfg, fix: boolean, all: boolean, verify = true,
 /**
  * Dispatches the dead-code coordinator in fix or read-only mode.
  *
- * @param cfg Quality configuration defining source scope and tools.
+ * @param cfg hygiene configuration defining source scope and tools.
  * @param fix Whether eligible changes may be applied to source files.
  * @param all Whether to inspect all configured source files.
  *
@@ -3251,7 +3251,7 @@ function reportUnavailableGitHub(detail: string, blocking: boolean): void {
 /**
  * Run the optional, read-only GitHub analytics stage.
  *
- * @param cfg Quality configuration containing repositories and expected settings.
+ * @param cfg hygiene configuration containing repositories and expected settings.
  * @param repos Repository overrides supplied to `hygiene github`.
  * @param explicit Whether GitHub reporting was requested as the command itself.
  * @param warn Whether findings should be reported without setting a failing exit code.
@@ -3343,7 +3343,7 @@ function inferGitHubRepo(root: string): string | undefined {
 /**
  * Runs configured generic repository checks as part of the full hygiene command.
  *
- * @param cfg Quality configuration selecting enabled generic checks and their policies.
+ * @param cfg hygiene configuration selecting enabled generic checks and their policies.
  * @param analysis Optional shared analysis context for regex checks in the same run.
  *
  * @return Nothing; blocking generic findings are reflected in the process exit code.
@@ -3383,7 +3383,7 @@ function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 /**
  * Runs the configured Tailwind canonical-class check and records its CLI report stage.
  *
- * @param cfg Quality configuration containing the Tailwind stylesheet and source roots.
+ * @param cfg hygiene configuration containing the Tailwind stylesheet and source roots.
  * @param fix Whether to write Tailwind's canonical class suggestions.
  *
  * @return Promise resolving when the diagnostic or autofix completes.
@@ -3413,7 +3413,7 @@ function runTailwindCanonicalCheck(cfg: QualityCfg, fix: boolean): Promise<void>
 /**
  * Renames safe repository-local declarations and repairs matching references.
  *
- * @param cfg Quality configuration defining source scope and naming protections.
+ * @param cfg hygiene configuration defining source scope and naming protections.
  * @param all Whether to apply changes to every configured source file.
  *
  * @return Nothing; safe naming changes are written to source files.
@@ -3798,7 +3798,7 @@ function fixNames(cfg: HygieneCfg, all: boolean): void {
 /**
  * Runs the core static hygiene checks against one source scope.
  *
- * @param cfg Quality configuration defining checks, paths, and protections.
+ * @param cfg hygiene configuration defining checks, paths, and protections.
  * @param _strict Retained for call compatibility; all findings now fail hygiene.
  * @param all Whether to inspect every configured file instead of changed files.
  * @param analysis Optional analysis context for the selected source scope.
@@ -4450,7 +4450,7 @@ function acquireHygieneLock(root: string): () => void {
 /**
  * Captures new parser errors and restores only files damaged by an autofix.
  *
- * @param cfg Quality configuration whose source files need protection.
+ * @param cfg hygiene configuration whose source files need protection.
  *
  * @return A callback that checks and restores damaged files.
  */
@@ -4589,7 +4589,7 @@ function optVal(args: string[], flag: string): string | undefined {
 /**
  * Runs Prettier after applying the hygiene package's safe structural formatting pass.
  *
- * @param cfg Quality configuration defining formatter, scope, and print-width settings.
+ * @param cfg hygiene configuration defining formatter, scope, and print-width settings.
  * @param optsOrArgs Typed options or legacy CLI-style arguments.
  * @param args Additional CLI arguments when typed options are supplied.
  *
@@ -4741,7 +4741,7 @@ export function runHygieneFmt(
 /**
  * Runs a configured TypeScript typecheck over either supplied files or the configured project.
  *
- * @param cfg Quality configuration containing compiler, root, and extension settings.
+ * @param cfg hygiene configuration containing compiler, root, and extension settings.
  * @param args Optional source files to typecheck in a scoped invocation.
  *
  * @return Nothing; compiler failures are reflected in the process exit code.

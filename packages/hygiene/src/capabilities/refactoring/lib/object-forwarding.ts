@@ -122,7 +122,7 @@ function duplicateJsxForwarding(node: ts.JsxOpeningElement | ts.JsxSelfClosingEl
 /**
  * Finds repeated property forwarding in call-site object literals within one source file.
  *
- * @param cfg Quality configuration used to render diagnostic paths.
+ * @param cfg hygiene configuration used to render diagnostic paths.
  * @param file Absolute path to the source file being inspected.
  * @param analysis Optional shared parse context for avoiding repeated reads and AST construction.
  *
@@ -205,7 +205,7 @@ function findingsForFile(cfg: HygieneCfg, file: string, analysis: HygieneAnalysi
  * Narrowing projections, persistence payloads, and security boundaries are excluded because
  * changing their shape can alter behavior.
  *
- * @param cfg Quality configuration controlling the source scope.
+ * @param cfg hygiene configuration controlling the source scope.
  * @param analysis Optional shared parse context for the current hygiene run.
  *
  * @return Object-forwarding errors.
@@ -219,7 +219,7 @@ export function objectForwardingFindings(cfg: QualityCfg, analysis?: QualityAnal
  * Removes redundant explicit properties after a spread and promotes complete, type-safe JSX prop projections.
  * Partial projections and sources with unrelated properties are left unchanged.
  *
- * @param cfg Quality configuration defining the source scope.
+ * @param cfg hygiene configuration defining the source scope.
  * @param analysis Optional shared analysis context used when available.
  *
  * @return Counts of exact duplicate properties removed and conservative cases left untouched.

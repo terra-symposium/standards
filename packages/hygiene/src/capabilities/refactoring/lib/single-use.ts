@@ -151,7 +151,7 @@ const isImportNode = (n: ts.Node): boolean => {
 /**
  * Resolves reasoned single-use exceptions beside one declaration.
  *
- * @param cfg Quality configuration defining the in-scope source roots.
+ * @param cfg hygiene configuration defining the in-scope source roots.
  * @param srcs TypeScript source files from the current analysis program.
  * @param candidates Eligible declarations which may receive a directive.
  *
@@ -210,7 +210,7 @@ function singleUseIgnoreDirectives(
 /**
  * Reports an invalid, detached, duplicate, or stale single-use exception.
  *
- * @param cfg Quality configuration defining repository-relative paths.
+ * @param cfg hygiene configuration defining repository-relative paths.
  * @param directive Inline single-use marker to report.
  *
  * @return A blocking finding that requires the marker to be corrected or removed.
@@ -236,7 +236,7 @@ function singleUseDirectiveFinding(cfg: HygieneCfg, directive: SingleUseIgnoreDi
 /**
  * Creates the TypeScript program used to identify declarations and their consumers.
  *
- * @param cfg Quality configuration defining the source files to include.
+ * @param cfg hygiene configuration defining the source files to include.
  *
  * @return TypeScript program configured for repository JavaScript and TypeScript sources.
  */
@@ -260,7 +260,7 @@ function programFor(cfg: HygieneCfg): ts.Program {
 /**
  * Creates the shared TypeScript program used to validate a complete dead-code edit batch.
  *
- * @param cfg Quality configuration defining the source roots and compiler settings.
+ * @param cfg hygiene configuration defining the source roots and compiler settings.
  *
  * @return TypeScript program used to inspect and validate the configured source files.
  */
@@ -271,7 +271,7 @@ export function deadCodeTypeProgram(cfg: HygieneCfg): ts.Program {
 /**
  * Checks the single-use-specific scope without changing other hygiene checks.
  *
- * @param cfg Quality configuration containing source roots.
+ * @param cfg hygiene configuration containing source roots.
  * @param file Absolute source path being considered.
  *
  * @return `true` when the file is in scope for the single-use rule.
@@ -284,7 +284,7 @@ function inSingleUseScope(cfg: HygieneCfg, file: string): boolean {
 /**
  * Collects eligible declarations and all non-import references to their symbols.
  *
- * @param cfg Quality configuration defining which source roots are in scope.
+ * @param cfg hygiene configuration defining which source roots are in scope.
  * @param program TypeScript program containing the source files to inspect.
  * @param checker TypeScript type checker used to canonicalize aliases and references.
  *
@@ -439,7 +439,7 @@ function typeRefs(candidate: Candidate, refs: Map<ts.Symbol, Ref[]>): Ref[] {
 /**
  * Collects Astro frontmatter and markup consumers once for an analysis run.
  *
- * @param cfg Quality configuration defining the files to inspect.
+ * @param cfg hygiene configuration defining the files to inspect.
  * @param program TypeScript program used to map declarations and imports.
  *
  * @return Source-and-name keys for declarations referenced from Astro files.
@@ -518,7 +518,7 @@ function hasAstroConsumer(candidate: Candidate, consumers: Set<string>, checker:
 /**
  * Keeps explicitly configured module contracts out of single-consumer cleanup.
  *
- * @param cfg Quality configuration containing explicit framework export contracts.
+ * @param cfg hygiene configuration containing explicit framework export contracts.
  * @param candidate Candidate declaration to match against the configured contract.
  * @param checker TypeScript checker used to confirm the binding is exported.
  *
@@ -547,7 +547,7 @@ function isModuleExport(candidate: Candidate, checker: ts.TypeChecker): boolean 
 /**
  * Keeps declarations exported by a package entrypoint out of local single-use advice.
  *
- * @param cfg Quality configuration defining the repository package root.
+ * @param cfg hygiene configuration defining the repository package root.
  * @param candidate Candidate declaration to match against the package entry points.
  * @param checker TypeScript checker used to resolve module exports.
  * @param program Program used to inspect package entry modules.
@@ -1430,7 +1430,7 @@ function isExportSpecifierRef(ref: Ref): boolean {
 /**
  * Classifies single-use declarations using an existing TypeScript analysis.
  *
- * @param cfg Quality configuration defining the source scope.
+ * @param cfg hygiene configuration defining the source scope.
  * @param checker TypeScript checker belonging to the program.
  * @param candidates Declarations eligible for single-use classification.
  * @param refs Resolved references for each declaration symbol.
@@ -1560,7 +1560,7 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 /**
  * Reports declarations that have exactly one in-scope consumer.
  *
- * @param cfg Quality configuration defining the source scope.
+ * @param cfg hygiene configuration defining the source scope.
  *
  * @return Single-use recommendations with their locations and safety decisions.
  */
@@ -1849,7 +1849,7 @@ export function deadCodeEditsIntroduceTypeErrs(program: ts.Program, updates: Map
 /**
  * Repeats single-use inlining until nested edits have been applied in separate valid passes.
  *
- * @param cfg Quality configuration defining the source scope and files to rewrite.
+ * @param cfg hygiene configuration defining the source scope and files to rewrite.
  * @param changedFileNames Optional caller-owned set updated with files changed by this run.
  * @param onPass Optional callback invoked after each pass with its index and changed-file count.
  * @param finalFindings Optional array populated from the final pass's already-scanned declarations and references.
@@ -2195,7 +2195,7 @@ export function fixSingleUseDecs(cfg: HygieneCfg, changedFileNames?: Set<string>
 /**
  * Backwards-compatible name for callers that previously fixed only type declarations.
  *
- * @param cfg Quality configuration defining the source scope and files to rewrite.
+ * @param cfg hygiene configuration defining the source scope and files to rewrite.
  *
  * @return Number of files containing edits.
  */

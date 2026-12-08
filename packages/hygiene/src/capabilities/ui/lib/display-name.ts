@@ -198,7 +198,7 @@ function candidatesForFile(file: string, analysis?: HygieneAnalysis): Candidate[
 /**
  * Finds missing or conflicting displayName assignments in one file.
  *
- * @param cfg Quality configuration used to render diagnostic paths.
+ * @param cfg hygiene configuration used to render diagnostic paths.
  * @param file Absolute filename to inspect.
  * @param analysis Optional shared analysis context.
  *
@@ -228,7 +228,7 @@ function findingsForFile(cfg: HygieneCfg, file: string, analysis?: HygieneAnalys
  * assignments that it cannot confidently classify. Existing nonstandard displayName writes are reported
  * for review but are never overwritten by the fixer.
  *
- * @param cfg Quality configuration controlling the source scope.
+ * @param cfg hygiene configuration controlling the source scope.
  * @param analysis Optional shared analysis context for avoiding repeated reads and AST construction.
  *
  * @return Missing or conflicting displayName recommendations.
@@ -243,7 +243,7 @@ export function displayNameFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis)
  * An explicit assignment is never replaced. Declarations with trailing code or comments on the same line
  * are left for manual editing so comments and statement boundaries cannot be changed accidentally.
  *
- * @param cfg Quality configuration defining the source scope.
+ * @param cfg hygiene configuration defining the source scope.
  * @param analysis Optional shared analysis context used when available.
  *
  * @return Counts of assignments inserted and declarations skipped as conflicting or unsafe to edit.

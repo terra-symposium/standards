@@ -541,7 +541,7 @@ function decorativeIcons(el: ElRef): ElRef[] {
 /**
  * Collects findings and candidate source edits for one parsed source file.
  *
- * @param cfg Quality configuration used to report repository-relative locations.
+ * @param cfg hygiene configuration used to report repository-relative locations.
  * @param file Absolute source path being analyzed.
  * @param parsed Parsed JSX source tree for the file.
  *
@@ -655,7 +655,7 @@ function inspectFile(
 /**
  * Returns configured files that contain JSX syntax supported by this check.
  *
- * @param cfg Quality configuration defining source roots and extensions.
+ * @param cfg hygiene configuration defining source roots and extensions.
  * @param analysis Optional shared analysis context containing discovered source files.
  *
  * @return Configured source files whose extensions support JSX parsing.
@@ -688,7 +688,7 @@ PUBLIC API
  * Finds JSX native controls and elements with explicit interactive roles that have no known accessible name.
  * Dynamic child output, dynamic ARIA values, hidden controls, and components without explicit roles are skipped.
  *
- * @param cfg Quality configuration selecting source roots and extensions.
+ * @param cfg hygiene configuration selecting source roots and extensions.
  * @param analysis Optional shared parse context for the current hygiene run.
  *
  * @return Accessible-name findings with a flag for title-based fixes that can be applied safely.
@@ -704,7 +704,7 @@ export function accessibilityFindings(cfg: QualityCfg, analysis?: QualityAnalysi
  * Adds aria-label only when a non-empty literal title is the sole source-evident name for an icon-only control.
  * Existing visible text, labels, ARIA names, and uncertain component output are left unchanged.
  *
- * @param cfg Quality configuration selecting source roots and extensions.
+ * @param cfg hygiene configuration selecting source roots and extensions.
  *
  * @return Result containing the number of aria-label attributes added or repaired.
  */

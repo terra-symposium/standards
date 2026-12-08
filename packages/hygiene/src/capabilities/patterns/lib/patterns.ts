@@ -145,7 +145,7 @@ function collectionCallback(node: ts.Node): ts.CallExpression | undefined {
 /**
  * Reports repeated linear lookups nested in collection callbacks without changing source.
  *
- * @param cfg Quality configuration that selects source files and pattern options.
+ * @param cfg hygiene configuration that selects source files and pattern options.
  * @param analysis Optional shared source analysis to reuse while scanning.
  *
  * @return Repeated linear-lookup findings, with source locations and recommendations.
@@ -197,7 +197,7 @@ HELPERS
 /**
  * Reports repeated static class strings without assuming a framework.
  *
- * @param cfg Quality configuration defining the source roots and repeated-class policy.
+ * @param cfg hygiene configuration defining the source roots and repeated-class policy.
  * @param analysis Optional shared analysis context for reusing source text.
  *
  * @return Repeated static class strings that meet the configured minimum count.
@@ -372,7 +372,7 @@ function writePatternSrc(file: string, src: string): boolean {
  * Replaces repeated static class attributes with file-local constants in the CONFIG/CLASSES group.
  * Dynamic expressions, HTML files, and files without an existing CONFIG boundary are left unchanged.
  *
- * @param cfg Quality configuration defining the class threshold and source scope.
+ * @param cfg hygiene configuration defining the class threshold and source scope.
  * @param analysis Optional shared analysis context used for discovery.
  *
  * @return Counts of replacements made and candidates left unchanged for safety.
@@ -437,7 +437,7 @@ export function fixRepeatedClasses(cfg: HygieneCfg, analysis?: HygieneAnalysis):
 /**
  * Reports configured UI patterns that should use a shared primitive.
  *
- * @param cfg Quality configuration defining forbidden UI patterns and source scope.
+ * @param cfg hygiene configuration defining forbidden UI patterns and source scope.
  * @param analysis Optional shared analysis context for reusing discovered files and text.
  *
  * @return Matching file/pattern pairs that should use shared UI primitives.
@@ -501,7 +501,7 @@ function resTailwindNodeImport(consumerRequire: NodeRequire, root: string, style
 /**
  * Runs the Tailwind v4 canonical-class diagnostic used by the hygiene CLI.
  *
- * @param cfg Quality configuration containing the Tailwind stylesheet and source roots.
+ * @param cfg hygiene configuration containing the Tailwind stylesheet and source roots.
  * @param fix Whether canonical replacements should be written to source files.
  * @param output Optional callbacks and quiet-mode control for diagnostic reporting.
  *
@@ -827,7 +827,7 @@ function regexScriptKind(file: string): ts.ScriptKind {
 /**
  * Collects the supported literal and static-constructor candidates used by both reporting and fixing.
  *
- * @param cfg Quality configuration defining the regex source scope.
+ * @param cfg hygiene configuration defining the regex source scope.
  * @param analysis Optional shared analysis context for reusing source text and ASTs.
  *
  * @return Regex candidates with exact source keys and source locations.
@@ -902,7 +902,7 @@ function regexCandidates(cfg: HygieneCfg, analysis?: HygieneAnalysis): RegexCand
  * without reducing duplicated runtime behavior. Named regex bindings remain candidates so shared reusable
  * test patterns still receive the same deduplication analysis as production patterns.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param file Source file containing the regex expression.
  * @param node Regex literal or static `RegExp` construction to classify.
  *
@@ -977,7 +977,7 @@ function hasRegExpBinding(ast: ts.SourceFile): boolean {
 /**
  * Groups parsed regex candidates by their exact source representation.
  *
- * @param cfg Quality configuration defining source roots and extensions.
+ * @param cfg hygiene configuration defining source roots and extensions.
  * @param analysis Optional shared analysis context for reusing parsed sources.
  *
  * @return Candidate groups keyed by regex source and flags.
@@ -991,7 +991,7 @@ function regexGroups(cfg: HygieneCfg, analysis?: HygieneAnalysis): Map<string, R
 /**
  * Reports exact duplicate regular-expression sources across source files.
  *
- * @param cfg Quality configuration defining regex extensions and threshold.
+ * @param cfg hygiene configuration defining regex extensions and threshold.
  * @param analysis Optional shared analysis context for reusing source text and ASTs.
  *
  * @return Duplicate regular-expression sources and their source locations.
@@ -1011,7 +1011,7 @@ export function regexFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): { so
 /**
  * Determines whether a consumer file uses ECMAScript module syntax.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param file Consumer source filename whose nearest package metadata is inspected.
  *
  * @return Whether the file is an ESM consumer.
@@ -1104,7 +1104,7 @@ function regexRegistryEntry(src: string, s: ts.Statement): { key: string; name: 
 /**
  * Resolves a local or configured alias import to the shared regex module path.
  *
- * @param cfg Quality configuration containing the alias map and repository root.
+ * @param cfg hygiene configuration containing the alias map and repository root.
  * @param importer Absolute path of the file containing the import.
  * @param specifier Import specifier to resolve.
  * @param modulePath Absolute path of the shared regex module.
@@ -1126,7 +1126,7 @@ function resRegexModule(cfg: HygieneCfg, importer: string, specifier: string, mo
 /**
  * Finds keyed registry exports that source files reference, conservatively retaining dynamic uses.
  *
- * @param cfg Quality configuration defining the source scope and regex extensions.
+ * @param cfg hygiene configuration defining the source scope and regex extensions.
  * @param modulePath Absolute shared-registry path.
  * @param names Registry export names eligible for pruning.
  * @param analysis Optional parsed-source context to reuse.
@@ -1563,7 +1563,7 @@ function validRegexOutput(file: string, src: string): boolean {
  * Replaces duplicate regex candidates with file-local constants or a configured shared ESM registry.
  * Shared factories preserve a fresh RegExp instance at every original evaluation site.
  *
- * @param cfg Quality configuration defining the regex threshold, source scope, and optional registry.
+ * @param cfg hygiene configuration defining the regex threshold, source scope, and optional registry.
  * @param analysis Optional shared analysis context used for discovery.
  *
  * @return Counts of regex expressions replaced and candidates left unchanged for safety.
@@ -1615,7 +1615,7 @@ export function fixRegexDedup(cfg: HygieneCfg, analysis?: HygieneAnalysis): Patt
 /**
  * Rewrites eligible duplicate regexes to factories in the configured shared module.
  *
- * @param cfg Quality configuration containing the shared module and source scope.
+ * @param cfg hygiene configuration containing the shared module and source scope.
  * @param analysis Optional shared analysis context for reusing parsed sources.
  *
  * @return Counts of shared fixes applied and candidates left for review.

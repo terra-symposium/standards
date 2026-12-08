@@ -46,7 +46,7 @@ HELPERS
 /**
  * Runs portable secret and unsafe-boundary checks configured by a repository.
  *
- * @param cfg Quality configuration defining source scope and security policy exceptions.
+ * @param cfg hygiene configuration defining source scope and security policy exceptions.
  *
  * @return Configured security findings for visible source files and root-level environment files.
  */

@@ -41,7 +41,7 @@ HELPERS
  *
  * @param specifier Module specifier written by the importing source file.
  * @param importer Absolute path of the file containing the import.
- * @param cfg Quality configuration containing aliases and the repository root.
+ * @param cfg hygiene configuration containing aliases and the repository root.
  *
  * @return The resolved file path, or `null` when no supported target exists.
  */
@@ -124,7 +124,7 @@ function specifiers(fileName: string): string[] {
 /**
  * Checks configured local imports and installed bare modules, including assets and extensionless modules.
  *
- * @param cfg Quality configuration defining the source scope and alias rules.
+ * @param cfg hygiene configuration defining the source scope and alias rules.
  *
  * @return Internal import failures whose specifiers could not be resolved.
  */

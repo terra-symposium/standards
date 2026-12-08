@@ -230,7 +230,7 @@ const PNPM_DIR_FLAG = /^(\s*(?:\$\s*)?pnpm)\s+(?:-C|--prefix)(\s+)("[^"]+"|'[^']
 /**
  * Finds obsolete pnpm directory flags in configured Markdown shell fences.
  *
- * @param cfg Quality configuration containing documentation command roots.
+ * @param cfg hygiene configuration containing documentation command roots.
  *
  * @return Deprecated pnpm directory commands found in configured Markdown.
  */
@@ -272,7 +272,7 @@ export function docCmdFindings(cfg: HygieneCfg): { file: string; line: number; c
 /**
  * Replaces only known deprecated pnpm directory flags in configured Markdown shell fences.
  *
- * @param cfg Quality configuration containing documentation command roots.
+ * @param cfg hygiene configuration containing documentation command roots.
  *
  * @return Number of deprecated commands replaced.
  */
@@ -584,7 +584,7 @@ function docSupported(fileName: string): boolean {
 /**
  * Excludes generated and vendored sources from documentation policy checks.
  *
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  * @param file Absolute source path to classify.
  *
  * @return Whether the file is outside generated and vendor directories.
@@ -598,7 +598,7 @@ function docSrcIncluded(cfg: HygieneCfg, file: string): boolean {
 /**
  * Audits Doxygen blocks on C prototypes and definitions using Clang's declaration AST.
  *
- * @param cfg Quality configuration used to render repository-relative diagnostics.
+ * @param cfg hygiene configuration used to render repository-relative diagnostics.
  * @param file C or header source path passed to Clang for declaration parsing.
  * @param src Source text whose documentation declarations are audited.
  * @param docSignatures Signatures already documented by matching source/header blocks.
@@ -964,7 +964,7 @@ function tsdocTagEntries(lines: TSDocLine[]): { tag: string; subject: string; de
 /**
  * Checks the order and blank-line boundaries of parameter and return tags.
  *
- * @param cfg Quality configuration used to render repository-relative paths.
+ * @param cfg hygiene configuration used to render repository-relative paths.
  * @param file Source file containing the documentation block.
  * @param parsed Parsed source file used for diagnostic locations.
  * @param lines Normalized lines in one TSDoc block.
@@ -1039,7 +1039,7 @@ function docBlockFor(src: string, node: ts.Node): TSDocBlock | undefined {
  * Audits existing TSDoc prose without inventing replacement text. Generated file
  * path headers are source metadata and are intentionally excluded from this audit.
  *
- * @param cfg Quality configuration used to render repository-relative paths.
+ * @param cfg hygiene configuration used to render repository-relative paths.
  * @param file Absolute source path being inspected.
  * @param src Source text containing the documentation blocks.
  * @param parsed Parsed source file used for locations and comment scanning.
@@ -1159,7 +1159,7 @@ function descFindingsForFile(cfg: HygieneCfg, file: string, src: string, parsed:
  * @param name Display name for the missing documentation.
  * @param kind Documentation audit category.
  * @param reason Human-readable remediation reason.
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  *
  * @return Documentation error.
  */
@@ -1185,7 +1185,7 @@ function docCommentReport(file: string, parsed: ts.SourceFile, offset: number, n
  * @param name Display name for the node.
  * @param kind Documentation category for the finding.
  * @param reason Human-readable remediation reason.
- * @param cfg Quality configuration defining the repository root.
+ * @param cfg hygiene configuration defining the repository root.
  *
  * @return Structured documentation finding.
  */
@@ -1275,7 +1275,7 @@ function hasBannerBetween(src: string, sections: ReturnType<typeof sectionCommen
  * Checks authored section fences and the position of static imports without
  * treating section-like text inside strings or comments as source structure.
  *
- * @param cfg Quality configuration used for repository-relative locations.
+ * @param cfg hygiene configuration used for repository-relative locations.
  * @param file Absolute path of the source file.
  * @param src JavaScript, TypeScript, or Astro frontmatter source.
  * @param parsed Parsed source used to identify static import declarations.
@@ -1713,7 +1713,7 @@ function normSectionHeadings(file: string, src: string): string {
 /**
  * Evaluates documentation requirements for one source file.
  *
- * @param cfg Quality configuration used to render diagnostic paths.
+ * @param cfg hygiene configuration used to render diagnostic paths.
  * @param file Absolute source path to inspect.
  * @param requirements Enabled documentation policies.
  * @param analysis Optional shared program and source cache for the current run.
@@ -1787,7 +1787,7 @@ function docFindingsForFile(
 /**
  * Finds documentation-policy violations for the configured source scope.
  *
- * @param cfg Quality configuration containing required documentation policies.
+ * @param cfg hygiene configuration containing required documentation policies.
  * @param analysis Optional shared program and source cache for the current run.
  *
  * @return Documentation findings across the configured source scope.
@@ -1820,7 +1820,7 @@ export function docFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): DocFin
 /**
  * Normalizes existing TSDoc openings without inventing or changing their prose.
  *
- * @param cfg Quality configuration containing documentation requirements.
+ * @param cfg hygiene configuration containing documentation requirements.
  * @param file Absolute source path to inspect.
  *
  * @return Whether an existing TSDoc block was reformatted.
