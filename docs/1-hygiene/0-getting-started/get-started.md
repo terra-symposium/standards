@@ -13,7 +13,7 @@ The Hygiene package is the shared runner and distribution; its capabilities are 
 
 | Layer | Owns | Use it for |
 | --- | --- | --- |
-| Aggregate runner | Configuration loading, phase order, progress, and combined reports. | `pnpm exec hygiene quality --all --warn` in CI. |
+| Aggregate runner | Configuration loading, phase order, progress, and combined reports. | `pnpm exec hygiene hygiene --all --warn` in CI. |
 | Focused capability | One check family and its supported fixer. | `pnpm exec documentation --all --warn`, `pnpm exec security --all --warn`, or another command from the [capability map](/1-hygiene/1-packages/packages/). |
 | Consumer build and tests | Compilation, runtime behavior, and functional scenarios. | Separate build and test jobs after the Hygiene checks. |
 
@@ -43,7 +43,7 @@ For a first scan in a Git checkout that has not configured its own tools yet, ad
 
 ```json
 {
-	"$schema": "./node_modules/@terra-symposium/hygiene/quality.schema.json",
+	"$schema": "./node_modules/@terra-symposium/hygiene/hygiene.schema.json",
 	"sourceRoots": ["src"],
 	"extensions": [".js", ".jsx", ".ts", ".tsx"],
 	"enabledChecks": {
@@ -95,7 +95,7 @@ Use `hygieneCommands` only for static checks without a native Hygiene equivalent
 
 ```json
 {
-	"qualityCommands": [{ "name": "c-doc-params", "command": "make", "args": ["check-doc-params"] }],
+	"hygieneCommands": [{ "name": "c-doc-params", "command": "make", "args": ["check-doc-params"] }],
 	"enabledCommands": { "c-doc-params": true }
 }
 ```
