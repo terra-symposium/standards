@@ -55,30 +55,11 @@ type Presentation = {
 /**
  * Styling tokens translated to the format expected by the PowerPoint writer.
  */
-type TerraDocBrand = {
-	colors: {
-		ink: string;
-		line: string;
-		muted: string;
-		paper: string;
-		primaryStrong: string;
-		primarySoft: string;
-		secondary: string;
-	};
-	fonts: { body: string };
-};
+type TerraDocBrand = { colors: { ink: string; line: string; muted: string; paper: string; primaryStrong: string; primarySoft: string; secondary: string }; fonts: { body: string } };
 /**
  * Office-compatible hex colors used to keep slide layout code independent of brand tokens.
  */
-type ReportColors = {
-	accent: string;
-	ink: string;
-	line: string;
-	muted: string;
-	surface: string;
-	secondary: string;
-	selected: string;
-};
+type ReportColors = { accent: string; ink: string; line: string; muted: string; surface: string; secondary: string; selected: string };
 
 /**
  * Holds screenshot dimensions and review cues for one slide image.
@@ -88,13 +69,7 @@ type ImgReview = { cues: string[]; height: number; width: number };
 /**
  * Optional visible and metadata overrides for a slideshow artifact.
  */
-export type SlideshowOpts = {
-	title?: string;
-	author?: string;
-	company?: string;
-	subject?: string;
-	loadTestingEnabled?: boolean;
-};
+export type SlideshowOpts = { title?: string; author?: string; company?: string; subject?: string; loadTestingEnabled?: boolean };
 
 /**
  * A named screenshot collected by the shared Playwright visual-capture fixture.
@@ -167,19 +142,12 @@ export type ScreenshotSlideshowOpts = {
 /**
  * One repository's durable screenshot directory and optional exact Playwright run.
  */
-export type ScreenshotDirSrc = {
-	label: string;
-	directory: string;
-	runId?: string;
-};
+export type ScreenshotDirSrc = { label: string; directory: string; runId?: string };
 
 /**
  * One test result paired with a graded timing measurement for the report.
  */
-type LoadRow = {
-	result: VisualResult;
-	measurement: NonNullable<VisualResult['loadMeasurements']>[number];
-};
+type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['loadMeasurements']>[number] };
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -253,17 +221,7 @@ const reportColors = (brand: TerraDocBrand): ReportColors => ({
  * @param fontSize Heading size in points, defaulting to the report title size.
  */
 const addReportTitle = (slide: ReturnType<Presentation['addSlide']>, text: string, colors: ReportColors, fontSize = 24): void => {
-	slide.addText(text, {
-		color: colors.ink,
-		fontFace: 'Authentic Sans',
-		fontSize,
-		fit: 'shrink',
-		margin: 0,
-		x: 0.55,
-		y: 0.4,
-		w: 12.2,
-		h: 0.5,
-	});
+	slide.addText(text, { color: colors.ink, fontFace: 'Authentic Sans', fontSize, fit: 'shrink', margin: 0, x: 0.55, y: 0.4, w: 12.2, h: 0.5 });
 };
 /**
  * Derives visual-review prompts from screenshot dimensions and test diagnostics.
@@ -302,12 +260,7 @@ const fitImg = (width: number, height: number, x: number, y: number, maxWidth: n
 	const scale = Math.min(maxWidth / Math.max(width, 1), maxHeight / Math.max(height, 1));
 	const fittedWidth = width * scale;
 	const fittedHeight = height * scale;
-	return {
-		h: fittedHeight,
-		w: fittedWidth,
-		x: x + (maxWidth - fittedWidth) / 2,
-		y: y + (maxHeight - fittedHeight) / 2,
-	};
+	return { h: fittedHeight, w: fittedWidth, x: x + (maxWidth - fittedWidth) / 2, y: y + (maxHeight - fittedHeight) / 2 };
 };
 /**
  * Crops a tall screenshot into a slide-friendly preview while retaining the original in notes.
@@ -322,11 +275,7 @@ const previewImg = async (file: string, viewportSize: string): Promise<{ data: s
 	const width = metadata.width || 1;
 	const [viewportWidth, viewportHeight] = viewportSize.split('×').map(v => Number.parseInt(v, 10));
 	const height = Math.min(metadata.height || 1, Math.max(1, viewportWidth && viewportHeight ? Math.round((width * viewportHeight) / viewportWidth) : Math.round(width / 0.38)));
-	return {
-		data: `data:image/png;base64,${(await sharp(file).extract({ height, left: 0, top: 0, width }).png().toBuffer()).toString('base64')}`,
-		height,
-		width,
-	};
+	return { data: `data:image/png;base64,${(await sharp(file).extract({ height, left: 0, top: 0, width }).png().toBuffer()).toString('base64')}`, height, width };
 };
 /**
  * Sorts responsive results by their rendered viewport width.
@@ -396,13 +345,7 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 		w: 12.2,
 		h: 0.2,
 	});
-	slide.addShape(presentation.ShapeType.line, {
-		line: { color: colors.line, width: 0.8 },
-		x: 0.55,
-		y: 1.15,
-		w: 12.2,
-		h: 0,
-	});
+	slide.addShape(presentation.ShapeType.line, { line: { color: colors.line, width: 0.8 }, x: 0.55, y: 1.15, w: 12.2, h: 0 });
 	const notes: string[] = [];
 	const gap = 0.12;
 	const cols = Math.min(3, group.length);
@@ -412,15 +355,7 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 	for (const [idx, r] of group.entries()) {
 		const x = 0.38 + (idx % cols) * (width + gap);
 		const y = 1.22 + Math.floor(idx / cols) * (height + gap);
-		slide.addShape(presentation.ShapeType.roundRect, {
-			fill: { color: colors.surface },
-			line: { color: colors.line, width: 1 },
-			x,
-			y,
-			w: width,
-			h: height,
-			rectRadius: 0.04,
-		});
+		slide.addShape(presentation.ShapeType.roundRect, { fill: { color: colors.surface }, line: { color: colors.line, width: 1 }, x, y, w: width, h: height, rectRadius: 0.04 });
 		const loadGrade = resultLoadGrade(r);
 		slide.addText(`${r.viewport} · ${r.viewportSize} · ${r.status}${loadGrade ? ` · Load ${loadGrade}` : ''}`, {
 			color: colors.accent,
@@ -436,22 +371,10 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 			// hygiene-ignore single-use -- Finish screenshot review before loading the preview image.
 			const review = await reviewImg(r.screenshot, r);
 			const preview = await previewImg(r.screenshot, r.viewportSize);
-			slide.addImage({
-				data: preview.data,
-				...fitImg(preview.width, preview.height, x + 0.08, y + 0.38, width - 0.16, height - 0.46),
-			});
+			slide.addImage({ data: preview.data, ...fitImg(preview.width, preview.height, x + 0.08, y + 0.38, width - 0.16, height - 0.46) });
 			notes.push(`${r.viewport}: full-page screenshot images/${path.basename(r.screenshot)}\n${slideCopy(r, review)}`);
 		} else {
-			slide.addText('SCREENSHOT MISSING', {
-				align: 'center',
-				color: colors.secondary,
-				fontFace: 'Authentic Sans',
-				fontSize: 12,
-				x: x + 0.2,
-				y: y + height / 2 - 0.14,
-				w: width - 0.4,
-				h: 0.28,
-			});
+			slide.addText('SCREENSHOT MISSING', { align: 'center', color: colors.secondary, fontFace: 'Authentic Sans', fontSize: 12, x: x + 0.2, y: y + height / 2 - 0.14, w: width - 0.4, h: 0.28 });
 			notes.push(`${r.viewport}: no screenshot captured`);
 		}
 	}
@@ -506,9 +429,8 @@ export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | 
 				return [];
 			const group = capture.group;
 			const viewport = capture.viewport;
-			const screenshot = path.isAbsolute(capture.screenshot)
-				? capture.screenshot
-				: [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c)) || path.resolve(dir, capture.screenshot);
+			const screenshot = path.isAbsolute(capture.screenshot) ? capture.screenshot : [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c));
+			if (!screenshot || !fs.existsSync(screenshot)) return [];
 			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
 			const currTest =
 				currCaptureGroups?.size && captureRunId === markerRunId
@@ -565,18 +487,7 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
 		slowest.length
 			? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${m.durationMs.toFixed(1)} ms  ${r.file} · ${r.title} · ${m.name}`).join('\n')}`
 			: 'No load measurements were collected.',
-		{
-			color: colors.ink,
-			fontFace: 'Authentic Sans',
-			fontSize: 13,
-			fit: 'shrink',
-			margin: 0.08,
-			valign: 'mid',
-			x: 0.58,
-			y: 2.05,
-			w: 12.1,
-			h: 4.3,
-		},
+		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
 	);
 };
 // hygiene-ignore single-use -- Keep the documented addLoadDetailSlides declaration so its parameter and return contract remains attached.
@@ -634,11 +545,7 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 	const colors = reportColors(brand);
 	const presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (require('pptxgenjs') as new () => Presentation)();
 	presentation.layout = 'LAYOUT_WIDE';
-	presentation.theme = {
-		headFontFace: brand.fonts.body,
-		bodyFontFace: brand.fonts.body,
-		lang: 'en-AU',
-	};
+	presentation.theme = { headFontFace: brand.fonts.body, bodyFontFace: brand.fonts.body, lang: 'en-AU' };
 	presentation.author = opts.author || 'Test evidence reporter';
 	presentation.company = opts.company || 'Test evidence';
 	presentation.subject = opts.subject || 'Screenshot evidence and UI review prompts';
@@ -674,15 +581,7 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 		const slide = presentation.addSlide();
 		slide.background = { color: colors.surface };
 		addReportTitle(slide, 'Test evidence slideshow', colors);
-		slide.addText('No browser test results were collected in this run.', {
-			color: colors.ink,
-			fontFace: 'Authentic Sans',
-			fontSize: 16,
-			x: 0.55,
-			y: 1.05,
-			w: 12.2,
-			h: 0.5,
-		});
+		slide.addText('No browser test results were collected in this run.', { color: colors.ink, fontFace: 'Authentic Sans', fontSize: 16, x: 0.55, y: 1.05, w: 12.2, h: 0.5 });
 	}
 
 	// APPEND TIMING DETAILS AND WRITE THE DECK
@@ -705,11 +604,7 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 	const colors = reportColors(brand);
 	const presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (require('pptxgenjs') as new () => Presentation)();
 	presentation.layout = 'LAYOUT_WIDE';
-	presentation.theme = {
-		headFontFace: brand.fonts.body,
-		bodyFontFace: brand.fonts.body,
-		lang: 'en-AU',
-	};
+	presentation.theme = { headFontFace: brand.fonts.body, bodyFontFace: brand.fonts.body, lang: 'en-AU' };
 	presentation.author = opts.author || 'Test evidence reporter';
 	presentation.company = opts.company || 'Test evidence';
 	presentation.subject = opts.subject || 'Responsive Playwright screenshots';
@@ -759,43 +654,16 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 			h: 0.18,
 		});
 		for (const [index, capture] of ordered.entries()) {
-			const x = margin + (index % cols) * (cellWidth + gap);
-			const y = margin + 0.22 + Math.floor(index / cols) * (cellHeight + gap);
-			let unavailable: string | undefined;
-			if (!fs.existsSync(capture.screenshot)) unavailable = `Screenshot file is missing for ${capture.key} (${capture.viewport}).`;
-			else {
-				try {
-					const { data, info } = await sharp(capture.screenshot)
-						.rotate()
-						.resize({
-							width: 720,
-							height: 405,
-							fit: 'inside',
-							withoutEnlargement: true,
-						})
-						.jpeg({ quality: 62, mozjpeg: true })
-						.toBuffer({ resolveWithObject: true });
-					slide.addImage({
-						data: `data:image/jpeg;base64,${data.toString('base64')}`,
-						...fitImg(info.width, info.height, x, y, cellWidth, cellHeight),
-					});
-				} catch {
-					unavailable = `Screenshot could not be read for ${capture.key} (${capture.viewport}).`;
-				}
-			}
-			if (unavailable)
-				slide.addText(`CAPTURE UNAVAILABLE\n${capture.title}\n${unavailable}`, {
-					color: colors.secondary,
-					fontFace: 'Authentic Sans',
-					fontSize: 11,
-					fit: 'shrink',
-					margin: 0.12,
-					valign: 'mid',
-					x,
-					y,
-					w: cellWidth,
-					h: cellHeight,
-				});
+			if (!fs.existsSync(capture.screenshot)) throw new Error(`Screenshot is missing for ${capture.key} (${capture.viewport}): ${capture.screenshot}`);
+			const { data, info } = await sharp(capture.screenshot)
+				.rotate()
+				.resize({ width: 720, height: 405, fit: 'inside', withoutEnlargement: true })
+				.jpeg({ quality: 62, mozjpeg: true })
+				.toBuffer({ resolveWithObject: true });
+			slide.addImage({
+				data: `data:image/jpeg;base64,${data.toString('base64')}`,
+				...fitImg(info.width, info.height, margin + (index % cols) * (cellWidth + gap), margin + 0.22 + Math.floor(index / cols) * (cellHeight + gap), cellWidth, cellHeight),
+			});
 		}
 	}
 	await fs.promises.mkdir(path.dirname(file), { recursive: true });
@@ -883,12 +751,7 @@ export const writeScreenshotSlideshowFromDirs = async (file: string, srcs: reado
 		srcs.flatMap(({ label: l, directory: d, runId: r }) =>
 			readScreenshotCapturesFromDir(d, r)
 				.filter(c => !r || c.runId === r)
-				.map(c => ({
-					...c,
-					group: `${l}/${c.group}`,
-					key: `${l}/${c.key}`,
-					title: `${l} · ${c.title}`,
-				})),
+				.map(c => ({ ...c, group: `${l}/${c.group}`, key: `${l}/${c.key}`, title: `${l} · ${c.title}` })),
 		),
 		opts,
 	);

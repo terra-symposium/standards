@@ -90,7 +90,6 @@ REGEX
  *
  * @return Global matcher for characters outside the viewport-name alphabet.
  */
-// @terra-test-source reporting.viewports.regex
 const A_Z0_9_GI_REGEX = () => /[^a-z0-9-]/gi;
 
 /**
@@ -119,7 +118,6 @@ HELPERS
  *
  * @throws When the selection contains a name absent from the catalog.
  */
-// @terra-test-source reporting.viewports.resolve
 export const resVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: ViewportCatalog = VISUAL_VIEWPORTS): VisualViewport[] => {
 	const names = Object.keys(catalog);
 	const selection = raw?.trim().toLowerCase() || 'all';
@@ -130,23 +128,11 @@ export const resVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: View
 			: selection
 					.split(/[\s,]+/)
 					.filter(Boolean)
-					.map(
-						// @terra-test-source reporting.viewports.resolve.alias
-						n => (names.includes(n) ? n : { computer: 'xl', default: 'xl', desktop: 'xl', phone: phoneViewport, tablet: 'md', wide: '2xl' }[n] || n),
-					);
-	const unique = selected.filter(
-		// @terra-test-source reporting.viewports.resolve.unique
-		(n, i) => selected.indexOf(n) === i,
-	);
-	const invalid = unique.filter(
-		// @terra-test-source reporting.viewports.resolve.invalid
-		n => !names.includes(n),
-	);
+					.map(n => (names.includes(n) ? n : { computer: 'xl', default: 'xl', desktop: 'xl', phone: phoneViewport, tablet: 'md', wide: '2xl' }[n] || n));
+	const unique = selected.filter((n, i) => selected.indexOf(n) === i);
+	const invalid = unique.filter(n => !names.includes(n));
 	if (invalid.length) throw new Error(`Unknown PW_VIEWPORTS value(s): ${invalid.join(', ')}. Use default, all, or ${names.join(', ')}.`);
-	return unique.map(
-		// @terra-test-source reporting.viewports.resolve.project
-		n => ({ name: n, ...catalog[n] }),
-	);
+	return unique.map(n => ({ name: n, ...catalog[n] }));
 };
 
 /**
@@ -158,7 +144,6 @@ export const resVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: View
  *
  * @return The project name used for this viewport.
  */
-// @terra-test-source reporting.viewports.visual-project-name
 export const visualProjectName = (baseName: string, viewport: VisualViewport, selected: readonly VisualViewport[]): string =>
 	selected.length === 1 && viewport.name === 'xl' ? baseName : `${baseName}-${viewport.name}`;
 
@@ -170,16 +155,9 @@ export const visualProjectName = (baseName: string, viewport: VisualViewport, se
  *
  * @return The matching viewport name, or the default `xl` name.
  */
-// @terra-test-source reporting.viewports.project-name
 export const projectViewportName = (projectName: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
-	const names = Object.keys(catalog).sort(
-		// @terra-test-source reporting.viewports.project-name.sort
-		(a, b) => b.length - a.length,
-	);
-	const match = names.find(
-		// @terra-test-source reporting.viewports.project-name.match
-		n => projectName.endsWith(`-${n}`),
-	);
+	const names = Object.keys(catalog).sort((a, b) => b.length - a.length);
+	const match = names.find(n => projectName.endsWith(`-${n}`));
 	if (match) return match;
 	if (!('mobile' in catalog) && 'xs' in catalog && projectName.endsWith('-mobile')) return 'xs';
 	return names.includes(projectName) ? projectName : 'xl';
@@ -193,7 +171,6 @@ export const projectViewportName = (projectName: string, catalog: ViewportCatalo
  *
  * @return The base project name without its viewport suffix.
  */
-// @terra-test-source reporting.viewports.base-project-name
 export const baseVisualProjectName = (projectName: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
 	const viewport = projectViewportName(projectName, catalog);
 	if (viewport === 'xs' && projectName.endsWith('-mobile')) return projectName.slice(0, -'-mobile'.length);
@@ -208,7 +185,6 @@ export const baseVisualProjectName = (projectName: string, catalog: ViewportCata
  *
  * @return A width-by-height label using the multiplication sign.
  */
-// @terra-test-source reporting.viewports.size-label
 export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
 	const size = catalog[viewport] || catalog.xl || VISUAL_VIEWPORTS.xl;
 	return `${size.width}×${size.height}`;
@@ -227,30 +203,20 @@ export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = V
  *
  * @return Configuration with responsive projects, native screenshots, and reporting.
  */
-// @terra-test-source reporting.viewports.responsive-config
 export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOpts = {}): T => {
 	const viewports = resVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
-	const loadTesting = readLoadTestingCfg(opts.hygieneConfigFile, opts.loadTesting);
+	const loadTesting = readLoadTestingCfg(opts.qualityConfigFile, opts.loadTesting);
 	const sharedDistCandidates = [
 		path.resolve(process.cwd(), 'node_modules/@terra-symposium/reporting/dist'),
 		path.resolve(process.cwd(), 'dist'),
 		path.resolve(process.cwd(), 'packages/reporting/dist'),
 	];
-	const sharedDist =
-		sharedDistCandidates.find(
-			// @terra-test-source reporting.viewports.responsive-config.find-dist
-			c => fs.existsSync(c),
-		) || sharedDistCandidates[0];
+	const sharedDist = sharedDistCandidates.find(c => fs.existsSync(c)) || sharedDistCandidates[0];
 	// hygiene-ignore single-use -- Snapshot build externals before expanding project and reporter configuration.
 	const external = [...(cfg.build?.external || []), path.join(fs.existsSync(sharedDist) ? fs.realpathSync(sharedDist) : sharedDist, '**')];
 	const projects = (cfg.projects || []) as Array<{ dependencies?: readonly string[]; name?: string; testMatch?: unknown; grep?: unknown; use?: Record<string, unknown> }>;
 	// hygiene-ignore single-use -- Build the dependency set once before testing each project for setup status.
-	const dependencyProjects = new Set(
-		projects.flatMap(
-			// @terra-test-source reporting.viewports.responsive-config.dependencies
-			p => p.dependencies || [],
-		),
-	);
+	const dependencyProjects = new Set(projects.flatMap(p => p.dependencies || []));
 	const singleRun = new Set(opts.singleRunProjects || []);
 	/**
 	 * Identifies projects that should run once instead of expanding across viewports.
@@ -260,76 +226,57 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 	 *
 	 * @return `true` when the project is setup-only and should not expand across viewports.
 	 */
-	// @terra-test-source reporting.viewports.responsive-config.is-setup
 	const isSetup = (project: (typeof projects)[number], idx: number): boolean => {
 		const name = project.name || `project-${idx + 1}`;
 		return (
 			dependencyProjects.has(name) ||
 			/setup/i.test(name) ||
-			/\.setup\.[cm]?[jt]sx?/i.test(
-				(Array.isArray(project.testMatch) ? project.testMatch : [project.testMatch])
-					.map(
-						// @terra-test-source reporting.viewports.responsive-config.test-match
-						e => (e instanceof RegExp ? e.source : String(e || '')),
-					)
-					.join(' '),
-			)
+			/\.setup\.[cm]?[jt]sx?/i.test((Array.isArray(project.testMatch) ? project.testMatch : [project.testMatch]).map(e => (e instanceof RegExp ? e.source : String(e || ''))).join(' '))
 		);
 	};
 	// hygiene-ignore single-use -- Expand project variants before building reporter configuration from the original config.
-	const responsiveProjects = projects.flatMap(
-		// @terra-test-source reporting.viewports.responsive-config.projects
-		(p, i) => {
-			const baseName = p.name || `project-${i + 1}`;
-			if (isSetup(p, i) || singleRun.has(baseName)) return [p];
-			return viewports.map(
-				// @terra-test-source reporting.viewports.responsive-config.viewports
-				v => ({
-					...p,
-					name: visualProjectName(baseName, v, viewports),
-					...(opts.viewportPolicy === 'declared'
-						? {
-								grep: p.grep
-									? new RegExp(
-											`(?=[\\s\\S]*(?:${p.grep instanceof RegExp ? p.grep.source : p.grep}))(?=[\\s\\S]*@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$))`,
-											p.grep instanceof RegExp ? p.grep.flags : '',
-										)
-									: new RegExp(`(?:^|\\s)@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$)`),
-							}
-						: {}),
-					use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
-				}),
-			);
-		},
-	);
-	const outputDir = opts.outputDir || path.join(path.dirname(path.resolve(opts.outputRoot || 'tests/results')), '.staging', 'playwright-output');
+	const responsiveProjects = projects.flatMap((p, i) => {
+		const baseName = p.name || `project-${i + 1}`;
+		if (isSetup(p, i) || singleRun.has(baseName)) return [p];
+		return viewports.map(v => ({
+			...p,
+			name: visualProjectName(baseName, v, viewports),
+			...(opts.viewportPolicy === 'declared'
+				? {
+						grep: p.grep
+							? new RegExp(
+									`(?=[\\s\\S]*(?:${p.grep instanceof RegExp ? p.grep.source : p.grep}))(?=[\\s\\S]*@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$))`,
+									p.grep instanceof RegExp ? p.grep.flags : '',
+								)
+							: new RegExp(`(?:^|\\s)@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$)`),
+					}
+				: {}),
+			use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
+		}));
+	});
 	// hygiene-ignore single-use -- Capture reporting options before filtering configured reporters.
 	const reportingOpts = {
 		viewportCatalog: opts.viewportCatalog,
 		outputRoot: opts.outputRoot,
-		playwrightOutputDir: outputDir,
 		screenshotsDirectory: opts.screenshotsDirectory,
 		supplementalResultsFile: opts.supplementalResultsFile,
-		hygieneConfigFile: opts.hygieneConfigFile,
+		qualityConfigFile: opts.qualityConfigFile,
 		loadTesting,
 		screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
 	};
 	// hygiene-ignore single-use -- Assemble reporters before spreading the returned Playwright configuration.
 	const reporters = [
-		...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : []).filter(
-			// @terra-test-source reporting.viewports.responsive-config.reporters
-			r => {
-				const name = Array.isArray(r) ? r[0] : r;
-				return !(typeof name === 'string' && name.includes('@terra-symposium/reporting/playwright'));
-			},
-		),
+		...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : []).filter(r => {
+			const name = Array.isArray(r) ? r[0] : r;
+			return !(typeof name === 'string' && name.includes('@terra-symposium/reporting/playwright'));
+		}),
 		['@terra-symposium/reporting/playwright', reportingOpts],
 	];
 	return {
 		...cfg,
 		metadata: { ...(cfg.metadata || {}), terraLoadTestingEnabled: loadTesting.enabled },
 		build: { ...(cfg.build || {}), external },
-		outputDir,
+		outputDir: opts.outputDir || 'tests/results/playwright-output',
 		projects: responsiveProjects,
 		reporter: reporters,
 		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
