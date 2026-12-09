@@ -24,17 +24,6 @@ HELPERS
 //////////////////////////////////////////////////*/
 
 /**
- * Reads the bearer credential used to authenticate report requests.
- *
- * @param request Request carrying the authorization header.
- * @return The bearer token or an empty string when the header is absent or malformed.
- */
-// @terra-test-source hygiene.report-route.bearer
-function bearer(request: Request): string {
-	return /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
-}
-
-/**
  * Finds an active repository only when its stored report-token hash matches.
  *
  * @param repoName Owner/name identifier supplied by the report client.
@@ -42,19 +31,11 @@ function bearer(request: Request): string {
  *
  * @return The matching repository row, or `null` when no active authorized repository exists.
  */
-// @terra-test-source hygiene.report-route.authorized-repo
-async function authorizedRepo(repoName: string, token: string, database: typeof db) {
+async function authorizedRepo(repoName: string, token: string) {
 	const repo = (
-		await database()`SELECT id, owner, name, report_token_hash FROM repositories
+		await db()`SELECT id, owner, name, report_token_hash FROM repositories
 		WHERE active AND lower(owner || '/' || name) = lower(${repoName})`
-	)[0] as
-		| {
-				id: number;
-				owner: string;
-				name: string;
-				report_token_hash: string | null;
-		  }
-		| undefined;
+	)[0] as { id: number; owner: string; name: string; report_token_hash: string | null } | undefined;
 	return repo && matchesReportToken(token, repo.report_token_hash) ? repo : null;
 }
 
@@ -77,10 +58,10 @@ async function handle(req: Request): Promise<Response> {
 		const repoName = url.searchParams.get('repository') ?? '';
 		// hygiene-ignore single-use -- Snapshot the branch parameter before the authorization request and database query.
 		const branch = url.searchParams.get('branch') ?? '';
-		const repo = await authorizedRepo(repoName, token, database);
+		const repo = await authorizedRepo(repoName, token);
 		if (!repo) return new Response('Not found', { status: 404 });
 		const state = (
-			await database()`SELECT b.history_status, b.history_head, MAX(h.imported_at) FILTER (WHERE h.mode = 'snapshot') AS snapshot_at
+			await db()`SELECT b.history_status, b.history_head, MAX(h.imported_at) FILTER (WHERE h.mode = 'snapshot') AS snapshot_at
 			FROM branches b LEFT JOIN history_reports h ON h.repository_id = b.repository_id AND h.branch = b.name
 			WHERE b.repository_id = ${repo.id} AND b.name = ${branch} AND b.enabled
 			GROUP BY b.history_status, b.history_head`
@@ -105,10 +86,10 @@ async function handle(req: Request): Promise<Response> {
 	} catch (error) {
 		return Response.json({ error: error instanceof Error ? error.message : 'Invalid report' }, { status: 400 });
 	}
-	const repo = await authorizedRepo(report.repository, token, database);
+	const repo = await authorizedRepo(report.repository, token);
 	if (!repo) return new Response('Not found', { status: 404 });
 	try {
-		await ingest(Number(repo.id), report);
+		await ingestBuildReport(Number(repo.id), report);
 		return new Response(null, { status: 204 });
 	} catch (error) {
 		if (String(error).includes('branch is not enabled')) return new Response('Branch is not enabled', { status: 404 });
@@ -132,8 +113,4 @@ export default async function handler(req: Request): Promise<Response> {
 		console.error('Terra Hygiene report request failed', err instanceof Error ? err.name : 'UnknownError', code);
 		return Response.json({ error: 'Report request failed' }, { status: 500 });
 	}
-	};
-	return handler;
 }
-
-export default createHandler();
