@@ -65,7 +65,7 @@ export type SkippedLangCheck = { name: string; profileId: string; reason: string
 export type LangProfileResolution = { checks: (LangProfileCheck & { profileId: LangProfileId; files: string[] })[]; skipped: SkippedLangCheck[]; failed: SkippedLangCheck[] };
 
 /**
- * Support status and explanation for one quality capability in a language profile.
+ * Support status and explanation for one Hygiene capability in a language profile.
  */
 export type LangCapability = { status: 'supported' | 'not-applicable'; provider: string; reason?: string };
 

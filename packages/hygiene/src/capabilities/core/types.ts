@@ -10,7 +10,7 @@ TYPES
 /**
  * A supported identifier for an enabled quality check.
  */
-export type QualityCheckName = (typeof QUALITY_CHECK_NAMES)[number];
+export type HygieneCheckName = (typeof HYGIENE_CHECK_NAMES)[number];
 
 /**
  * Autofix switches accepted by the shared hygiene.json schema.
@@ -125,21 +125,21 @@ export type HygieneCfg = {
 /**
  * Source paths and extensions used to scope each independent hygiene capability.
  */
-export type QualityScope = Pick<QualityCfg, 'root' | 'sourceRoots' | 'includeRoots' | 'skippedDirectories' | 'skippedFiles' | 'extensions'>;
+export type HygieneScope = Pick<HygieneCfg, 'root' | 'sourceRoots' | 'includeRoots' | 'skippedDirectories' | 'skippedFiles' | 'extensions'>;
 
 /**
  * Runner switches that control strictness, external commands, and recommendation phases.
  */
-export type QualityOpts = { fix: boolean; all: boolean; strict: boolean; skipCommands?: boolean; skipRecommendations?: boolean };
+export type HygieneOpts = { fix: boolean; all: boolean; strict: boolean; skipCommands?: boolean; skipRecommendations?: boolean };
 
 /*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
 /**
- * Check switches accepted by the shared quality.json schema.
+ * Check switches accepted by the shared hygiene.json schema.
  */
-export const QUALITY_CHECK_NAMES = [
+export const HYGIENE_CHECK_NAMES = [
 	'document',
 	'format',
 	'import',

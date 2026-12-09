@@ -9,7 +9,7 @@ IMPORTS
 
 // API
 import assert from 'node:assert/strict';
-import defaultHygieneNodeReporter, { hygieneNodeReporter, hygieneNodeReporterOpts } from '../../dist/lib/node-reporter.js';
+import defaultHygieneNodeReporter, { hygieneNodeReporter, hygieneNodeReporterOpts } from '../../../dist/lib/node-reporter.js';
 import test from 'node:test';
 
 /*//////////////////////////////////////////////////

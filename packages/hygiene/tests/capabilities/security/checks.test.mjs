@@ -11,7 +11,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHygieneCfg, securityFindings } from '../../dist/index.js';
+import { createHygieneCfg, securityFindings } from '../../../dist/index.js';
 import { execFileSync } from 'node:child_process';
 import { fixtureFile, fixtureRoot } from '../../../support/fixtures.mjs';
 

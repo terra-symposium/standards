@@ -548,7 +548,7 @@ function decorativeIcons(el: ElRef): ElRef[] {
  * @return Accessibility findings and the source edits that can safely repair them.
  */
 function inspectFile(
-	cfg: QualityCfg,
+	cfg: HygieneCfg,
 	file: string,
 	parsed: ts.SourceFile,
 ): {

@@ -19,6 +19,7 @@ RUNNER
 //////////////////////////////////////////////////*/
 
 const suites = ['@terra-symposium/boundaries', '@terra-symposium/hygiene', '@terra-symposium/reporting', '@terra-symposium/testing', '@terra-symposium/hygiene-dashboard'];
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 let failed = false;
 console.error('\nTESTS\n  Unit / Contract · Standards workspace');
 hygieneProgress('Test suites', 0, suites.length);

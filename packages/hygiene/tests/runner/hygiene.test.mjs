@@ -32,7 +32,7 @@ TESTS
 //////////////////////////////////////////////////*/
 
 test('consolidated quality modules expose their behavior from the public package entrypoint', () => {
-	for (const check of [aliasFindings, createQualityAnalysis, docFindings, QualityPlaywrightReporter, qualityNodeReporter, regexFindings, runTailwindCanonical]) assert.equal(typeof check, 'function');
+	for (const check of [aliasFindings, createHygieneAnalysis, docFindings, HygienePlaywrightReporter, hygieneNodeReporter, regexFindings, runTailwindCanonical]) assert.equal(typeof check, 'function');
 });
 
 test('source skip settings normalize and appear in the published schema', () => {
@@ -767,7 +767,7 @@ test('naming preserves full request parameters and their call punctuation', () =
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, 'function result({ request }: { request: Request }) { return handle(request, true); }\nvoid result;\n');
-	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
+	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'function result({ request: req }: { request: Request }) { return handle(req, true); }\nvoid result;\n');
 });
 
@@ -775,10 +775,10 @@ test('naming retains descriptive map callback parameters and shortens numeric in
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	writeFileSync(file, 'const output = input.map((node, index) => ({ node, index }));\nvoid output;\n');
+	writeFileSync(file, 'const output = input.map((n, i) => ({ node: n, index: i }));\nvoid output;\n');
 	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	runHygieneCli(cfg, ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const output = input.map((node, i) => ({ node, index: i }));\nvoid output;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const output = input.map((n, i) => ({ node: n, index: i }));\nvoid output;\n');
 	assert.deepEqual(namingFindings(cfg), []);
 });
 
@@ -786,9 +786,9 @@ test('naming leaves unconfigured callback parameters descriptive', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callback-initials-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	writeFileSync(file, 'const output = content.map((line) => (line ? ` * ${line}` : " *"));\nvoid output;\n');
+	writeFileSync(file, 'const output = content.map((l) => (l ? ` * ${l}` : " *"));\nvoid output;\n');
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const output = content.map((line) => (line ? ` * ${line}` : " *"));\nvoid output;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const output = content.map((l) => (l ? ` * ${l}` : " *"));\nvoid output;\n');
 });
 
 test('naming shortens configured object render callback aliases and preserves unknown names', () => {
@@ -796,7 +796,7 @@ test('naming shortens configured object render callback aliases and preserves un
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, 'const spec = { render: (row) => row.signature, header: (member) => member.signature };\nvoid spec;\n');
-	runQualityCli(createQualityCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
+	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	assert.equal(readFileSync(file, 'utf8'), 'const spec = { render: (r) => r.signature, header: (member) => member.signature };\nvoid spec;\n');
 });
 
@@ -813,18 +813,18 @@ test('naming preserves descriptive callback parameters when a short alias would 
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	writeFileSync(file, 'const n = 1;\nconst v = 2;\nconst output = input.map((node) => node + n + v);\nvoid output;\n');
+	writeFileSync(file, 'const n = 1;\nconst v = 2;\nconst output = input.map((o) => o + n + v);\nvoid output;\n');
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const n = 1;\nconst v = 2;\nconst output = input.map((node) => node + n + v);\nvoid output;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const n = 1;\nconst v = 2;\nconst output = input.map((o) => o + n + v);\nvoid output;\n');
 });
 
 test('naming keeps descriptive callback names in independent map scopes', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	writeFileSync(file, 'const first = input.map((node) => node.id);\nconst second = input.flatMap((node) => node.children);\nvoid [first, second];\n');
+	writeFileSync(file, 'const first = input.map((n) => n.id);\nconst second = input.flatMap((n) => n.children);\nvoid [first, second];\n');
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const first = input.map((node) => node.id);\nconst second = input.flatMap((node) => node.children);\nvoid [first, second];\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const first = input.map((n) => n.id);\nconst second = input.flatMap((n) => n.children);\nvoid [first, second];\n');
 });
 
 test('naming keeps descriptive callback names when sibling scopes use short names', () => {
@@ -857,10 +857,10 @@ test('naming preserves valid object rest syntax with its descriptive binding', (
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-naming-object-rest-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	writeFileSync(file, 'const result = attachments.map(({ passed, ...item }) => item);\nvoid result;\n');
+	writeFileSync(file, 'const result = attachments.map(({ passed: p, ...i }) => i);\nvoid result;\n');
 	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
 	runHygieneCli(cfg, ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const result = attachments.map(({ passed, ...item }) => item);\nvoid result;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const result = attachments.map(({ passed: p, ...i }) => i);\nvoid result;\n');
 	assert.deepEqual(namingFindings(cfg), []);
 });
 
@@ -870,7 +870,7 @@ test('naming allocates distinct aliases across one destructured callback paramet
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, 'const output = pairs.map(([item, index]) => index(item));\nvoid output;\n');
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const output = pairs.map(([item, i]) => i(item));\nvoid output;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const output = pairs.map(([i, index]) => index(i));\nvoid output;\n');
 });
 
 test('naming avoids collisions between callback aliases and existing short parameters', () => {
@@ -879,16 +879,16 @@ test('naming avoids collisions between callback aliases and existing short param
 	const file = join(root, 'src', 'main.ts');
 	writeFileSync(file, 'const output = pairs.map((item, index) => item[index]);\nvoid output;\n');
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), 'const output = pairs.map((item, i) => item[i]);\nvoid output;\n');
+	assert.equal(readFileSync(file, 'utf8'), 'const output = pairs.map((i, index) => i[index]);\nvoid output;\n');
 });
 
 test('callback renames do not alter unrelated JSDoc parameters with the same name', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-callbacks-'));
 	mkdirSync(join(root, 'src'));
 	const file = join(root, 'src', 'main.ts');
-	writeFileSync(file, '/** @param name */\nfunction retain(name: string) { return name; }\nconst output = input.map((name) => name.id);\nvoid [retain, output];\n');
+	writeFileSync(file, '/** @param name */\nfunction retain(name: string) { return name; }\nconst output = input.map((n) => n.id);\nvoid [retain, output];\n');
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
-	assert.equal(readFileSync(file, 'utf8'), '/** @param name */\nfunction retain(name: string) { return name; }\nconst output = input.map((name) => name.id);\nvoid [retain, output];\n');
+	assert.equal(readFileSync(file, 'utf8'), '/** @param name */\nfunction retain(name: string) { return name; }\nconst output = input.map((n) => n.id);\nvoid [retain, output];\n');
 });
 
 test('naming leaves node unchanged outside configured map callbacks', () => {

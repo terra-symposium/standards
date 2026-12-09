@@ -11,9 +11,9 @@ IMPORTS
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readCoveragePlan, validCoveragePlan } from './coverage.mjs';
+import { readCoveragePlan, validateCoveragePlan } from './coverage.mjs';
 
-export { readCoveragePlan, validCoveragePlan };
+export { readCoveragePlan, validateCoveragePlan };
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -320,7 +320,7 @@ export function validateTestPlan(val, root) {
 	if (omitted.length) throw new Error(`Test files are not owned by any suite: ${omitted.join(', ')}`);
 }
 
-export const validateTestPlan = validTestPlan;
+export const validTestPlan = validateTestPlan;
 
 /**
  * Runs the requested suites serially and aggregates failures into one process result.

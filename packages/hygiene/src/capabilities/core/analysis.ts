@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { srcFiles } from './lib/files.js';
 
 // TYPES
-import type { QualityCfg } from './types.js';
+import type { HygieneCfg } from './types.js';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -36,7 +36,7 @@ HELPERS
  * @return Source paths, source texts, parsed files, and the TypeScript program and checker for this run.
  */
 // @terra-test-source standards.hygiene.core.analysis.create
-export function createQualityAnalysis(cfg: QualityCfg): { files: string[]; texts: Map<string, string>; sources: Map<string, ts.SourceFile>; program: ts.Program; checker: ts.TypeChecker } {
+export function createHygieneAnalysis(cfg: HygieneCfg): { files: string[]; texts: Map<string, string>; sources: Map<string, ts.SourceFile>; program: ts.Program; checker: ts.TypeChecker } {
 	const files = srcFiles(cfg);
 	const program = ts.createProgram({
 		rootNames: files.filter(

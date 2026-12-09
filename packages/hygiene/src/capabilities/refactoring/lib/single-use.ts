@@ -14,7 +14,7 @@ import { hasGenSrcHeader, hygieneProgress, srcFiles } from '@terra-symposium/hyg
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneCfg } from '@terra-symposium/hygiene/core';
 const WHITESPACE_REGEX = /\s+/u;
 
 /*//////////////////////////////////////////////////
@@ -1575,11 +1575,11 @@ export function singleUseFindings(cfg: HygieneCfg): SingleUseFinding[] {
 /**
  * Finds authored CSS classes that have exactly one static class-attribute use.
  *
- * @param cfg Quality configuration defining source roots and skipped directories.
+ * @param cfg Hygiene configuration defining source roots and skipped directories.
  *
  * @return Review findings for CSS classes with one source use.
  */
-function singleUseCssClassFindings(cfg: QualityCfg): SingleUseFinding[] {
+function singleUseCssClassFindings(cfg: HygieneCfg): SingleUseFinding[] {
 	const isIncluded = (file: string): boolean =>
 		!(cfg.singleUse?.skippedDirectories ?? []).some(dir => {
 			const skipped = resolve(cfg.root, dir.replaceAll('\\', '/'));
@@ -1636,11 +1636,11 @@ function singleUseCssClassFindings(cfg: QualityCfg): SingleUseFinding[] {
 /**
  * Finds local UI component modules that have exactly one importing consumer.
  *
- * @param cfg Quality configuration defining the source roots.
+ * @param cfg Hygiene configuration defining the source roots.
  *
  * @return Review findings for one-consumer component modules.
  */
-function singleUseComponentFindings(cfg: QualityCfg): SingleUseFinding[] {
+function singleUseComponentFindings(cfg: HygieneCfg): SingleUseFinding[] {
 	const exts = ['.astro', '.jsx', '.tsx'];
 	const files = srcFiles({ ...cfg, extensions: exts });
 	const componentFiles = new Set(files.filter(file => file.split(sep).includes('_components') && ASTRO_JSX_TSX_U_REGEX.test(file)));

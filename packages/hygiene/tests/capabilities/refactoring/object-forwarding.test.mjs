@@ -11,8 +11,8 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHygieneAnalysis, createHygieneCfg, fixObjectForwarding, objectForwardingFindings } from '../../dist/index.js';
-import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
+import { createHygieneAnalysis, createHygieneCfg, fixObjectForwarding, objectForwardingFindings } from '../../../dist/index.js';
+import { fixtureFile, fixtureRoot, fixtureText } from '../../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
 TESTS

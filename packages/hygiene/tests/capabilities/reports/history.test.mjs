@@ -9,11 +9,11 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHistReport, isHistSrcPath } from '../../dist/lib/index.js';
+import { createHistReport, isHistSrcPath } from '../../../dist/lib/index.js';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { runHygieneFromCfg } from '../../dist/lib/runner.js';
+import { runHygieneFromCfg } from '../../../dist/lib/runner.js';
 import { tmpdir } from 'node:os';
 
 /*//////////////////////////////////////////////////

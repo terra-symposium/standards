@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // COMPONENTS
-import { HygienePlaywrightReporter } from '../../dist/lib/index.js';
+import { HygienePlaywrightReporter } from '../../../dist/lib/index.js';
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -56,7 +56,7 @@ test('Playwright reporter counts retries once and writes terminal results in dis
 	const skipped = testCase('skipped case', { expectedStatus: 'skipped', outcome: 'skipped' });
 	// hygiene-ignore single-use -- Keep the full test-case inventory named before replaying reporter events.
 	const tests = [flaky, expectedFail, unexpectedFail, skipped];
-	const reporter = new QualityPlaywrightReporter({ write: chunk => output.push(chunk), writeProgress: chunk => progress.push(chunk) });
+	const reporter = new HygienePlaywrightReporter({ write: chunk => output.push(chunk), writeProgress: chunk => progress.push(chunk) });
 	reporter.onBegin({}, { allTests: () => tests });
 	reporter.onTestBegin(flaky);
 	const firstAttempt = testResult('failed', 0);

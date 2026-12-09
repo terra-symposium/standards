@@ -14,8 +14,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { accessibilityFindings, createHygieneCfg, displayNameFindings, fixAccessibleNames, fixDisplayNames, hygieneCheckEnabled, runHygieneCli } from '../dist/index.js';
-import { fixtureFile, fixtureRoot, fixtureText } from '../support/fixtures.mjs';
+import { accessibilityFindings, createHygieneCfg, displayNameFindings, fixAccessibleNames, fixDisplayNames, hygieneCheckEnabled, runHygieneCli } from '../../../dist/index.js';
+import { fixtureFile, fixtureRoot, fixtureText } from '../../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
 HELPERS

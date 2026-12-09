@@ -135,6 +135,23 @@ function assertionTestIds(file, source) {
 		return '';
 	};
 	const nonCaseMembers = new Set(['describe', 'fails', 'fixme', 'only', 'skip', 'skipIf', 'step', 'todo']);
+	const invokedCallbackIndexes = new Map();
+	// Fixture helpers count only when their body actually invokes the callback argument.
+	const findInvokedCallbacks = node => {
+		if (ts.isFunctionDeclaration(node) && node.name && node.body) {
+			const indexes = new Set();
+			const callbackNames = new Map(node.parameters.map((parameter, index) => [parameter.name && ts.isIdentifier(parameter.name) ? parameter.name.text : '', index]));
+			const inspect = child => {
+				if (child !== node.body && (ts.isFunctionExpression(child) || ts.isArrowFunction(child) || ts.isFunctionDeclaration(child))) return;
+				if (ts.isCallExpression(child) && ts.isIdentifier(child.expression) && callbackNames.has(child.expression.text)) indexes.add(callbackNames.get(child.expression.text));
+				ts.forEachChild(child, inspect);
+			};
+			inspect(node.body);
+			if (indexes.size) invokedCallbackIndexes.set(node.name.text, indexes);
+		}
+		ts.forEachChild(node, findInvokedCallbacks);
+	};
+	findInvokedCallbacks(syntax);
 	// @terra-test-source testing.coverage.assertion-test-ids.non-case
 	const isNonCaseCall = expression => {
 		let current = expression;
@@ -163,6 +180,16 @@ function assertionTestIds(file, source) {
 				) {
 					found = true;
 					return;
+				}
+				const callbackIndexes = invokedCallbackIndexes.get(rootName(expression));
+				if (callbackIndexes) {
+					for (const index of callbackIndexes) {
+						const argument = child.arguments[index];
+						if (argument && (ts.isArrowFunction(argument) || ts.isFunctionExpression(argument)) && hasAssertion(argument, argument)) {
+							found = true;
+							return;
+						}
+					}
 				}
 			}
 			ts.forEachChild(child, visit);

@@ -13,7 +13,7 @@ import test from 'node:test';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validCoveragePlan } from '../src/index.mjs';
+import { validateCoveragePlan } from '../src/index.mjs';
 
 // @terra-test-id testing.coverage.expect-assertion
 test('coverage accepts a direct expect matcher in a linked test callback', () => {
@@ -24,7 +24,7 @@ test('coverage accepts a direct expect matcher in a linked test callback', () =>
 		writeFileSync(join(root, 'src/account.ts'), '// @terra-test-source account.create\nexport function createAccount() { return { id: 1 }; }\n');
 		writeFileSync(join(root, 'tests/account.test.ts'), "// @terra-test-id account.create.expected\ntest('creates an account', () => expect(createAccount()).toEqual({ id: 1 }));\n");
 		assert.doesNotThrow(() =>
-			validCoveragePlan(
+			validateCoveragePlan(
 				{
 					version: 1,
 					sources: ['src/**/*.ts'],
@@ -98,10 +98,10 @@ test('counts a synchronously invoked callback', () => {
 });
 `,
 		);
-		assert.doesNotThrow(() => validCoveragePlan(planFor('tests/account.test.ts'), root));
+		assert.doesNotThrow(() => validateCoveragePlan(planFor('tests/account.test.ts'), root));
 		assert.throws(
 			() =>
-				validCoveragePlan(
+				validateCoveragePlan(
 					{
 						...planFor('tests/account.test.ts'),
 						items: [
@@ -121,7 +121,7 @@ test('counts a synchronously invoked callback', () => {
 			/must mark a test\(\) or it\(\) case with an assertion/u,
 		);
 		assert.doesNotThrow(() =>
-			validCoveragePlan(
+			validateCoveragePlan(
 				{
 					...planFor('tests/account.test.ts'),
 					items: [
@@ -165,8 +165,8 @@ test('coverage rejects test references that escape tests by traversal or symlink
 			],
 		});
 
-		assert.throws(() => validCoveragePlan(planFor('tests/../src/outside.test.mjs'), root), /must reference a file under tests/u);
-		assert.throws(() => validCoveragePlan(planFor('tests/linked.test.mjs'), root), /must resolve to a file under tests/u);
+		assert.throws(() => validateCoveragePlan(planFor('tests/../src/outside.test.mjs'), root), /must reference a file under tests/u);
+		assert.throws(() => validateCoveragePlan(planFor('tests/linked.test.mjs'), root), /must resolve to a file under tests/u);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -188,7 +188,7 @@ test('coverage normalizes Windows separators in source scopes and behavior paths
 		);
 
 		assert.doesNotThrow(() =>
-			validCoveragePlan(
+			validateCoveragePlan(
 				{
 					version: 1,
 					sources: ['src\\**\\*.ts'],

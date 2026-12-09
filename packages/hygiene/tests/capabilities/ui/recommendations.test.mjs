@@ -10,8 +10,8 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHygieneCfg, runHygieneCli, uiComponentRecommendations } from '../../dist/index.js';
-import { fixtureFile, fixtureRoot } from '../../support/fixtures.mjs';
+import { createHygieneCfg, runHygieneCli, uiComponentRecommendations } from '../../../dist/index.js';
+import { fixtureFile, fixtureRoot } from '../../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
 TESTS
