@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/history.ts
+ * Parses test and hygiene reports into dashboard history records.
  */
 
 /*//////////////////////////////////////////////////
@@ -7,20 +8,24 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { parseJUnit, parseQualityReport } from './metrics.js';
+import { parseJUnit, parseHygieneReport } from './metrics.js';
 
 // TYPES
-import type { QualityCounts, TestCounts } from './metrics.js';
+import type { HygieneCounts, TestCounts } from './metrics.js';
 
 /*//////////////////////////////////////////////////
-REGEX
+TYPES
 //////////////////////////////////////////////////*/
 
-const S_S_REGEX = /^[^/\s]+\/[^/\s]+$/;
-/** Per-commit history data retained for a repository branch. */
-type HistoryCommit = { sha: string; authorDate: string; additions: number; deletions: number; sourceLines: number };
-/** Validated snapshot or delta containing the commits through a branch head. */
-export type HistoryReport = {
+/**
+ * Per-commit history data retained for a repository branch.
+ */
+type HistCommit = { sha: string; authorDate: string; additions: number; deletions: number; sourceLines: number };
+
+/**
+ * Validated snapshot or delta containing the commits through a branch head.
+ */
+export type HistReport = {
 	schemaVersion: 1;
 	mode: 'snapshot' | 'delta';
 	repository: string;
@@ -28,9 +33,12 @@ export type HistoryReport = {
 	headSha: string;
 	baseSha: string | null;
 	generatedAt: string;
-	commits: HistoryCommit[];
+	commits: HistCommit[];
 };
-/** Normalized build report containing summary counts and optional validated history. */
+
+/**
+ * Normalized build report containing summary counts and optional validated history.
+ */
 export type BuildReport = {
 	schemaVersion: 1;
 	repository: string;
@@ -40,8 +48,14 @@ export type BuildReport = {
 	conclusion: 'success' | 'failure';
 	tests: TestCounts | null;
 	quality: QualityCounts | null;
-	history: HistoryReport | null;
+	history: HistReport | null;
 };
+
+/*//////////////////////////////////////////////////
+REGEX
+//////////////////////////////////////////////////*/
+
+const S_S_REGEX = /^[^/\s]+\/[^/\s]+$/;
 const COMMIT_SHA = /^[a-f\d]{40}$/i;
 const BRANCH_NAME = /^[A-Za-z0-9._/-]{1,100}$/;
 
@@ -53,10 +67,12 @@ HELPERS
  * Reject malformed, unsupported, or repository-mismatched local Git reports.
  *
  * @param input Untrusted JSON value received from a history import or report.
+ *
  * @returns A normalized report with validated repository, branch, commit, and timestamp fields.
+ *
  * @throws {Error} If the schema, metadata, or any commit entry is invalid or inconsistent.
  */
-export function parseHistoryReport(input: unknown): HistoryReport {
+export function parseHistReport(input: unknown): HistReport {
 	if (!input || typeof input !== 'object') throw new Error('Invalid history report');
 	const report = input as Record<string, unknown>;
 	if (report.schemaVersion !== 1) throw new Error('Unsupported history report schema');
@@ -70,9 +86,9 @@ export function parseHistoryReport(input: unknown): HistoryReport {
 	if (typeof report.generatedAt !== 'string' || !Number.isFinite(Date.parse(report.generatedAt))) throw new Error('Invalid history report timestamp');
 	if (!Array.isArray(report.commits)) throw new Error('Invalid history report commits');
 	const seen = new Set<string>();
-	const commits = report.commits.map((value): HistoryCommit => {
-		if (!value || typeof value !== 'object') throw new Error('Invalid history report commit');
-		const commit = value as Record<string, unknown>;
+	const commits = report.commits.map((v): HistCommit => {
+		if (!v || typeof v !== 'object') throw new Error('Invalid history report commit');
+		const commit = v as Record<string, unknown>;
 		if (typeof commit.sha !== 'string' || !COMMIT_SHA.test(commit.sha) || seen.has(commit.sha)) throw new Error('Invalid or duplicate history commit SHA');
 		if (typeof commit.authorDate !== 'string' || !Number.isFinite(Date.parse(commit.authorDate))) throw new Error('Invalid history commit date');
 		for (const key of ['additions', 'deletions', 'sourceLines'] as const) {
@@ -97,12 +113,15 @@ export function parseHistoryReport(input: unknown): HistoryReport {
 }
 
 /**
- * Validate a build upload and discard raw test and quality report contents.
+ * Validate a build upload and discard raw test and hygiene report contents.
  *
  * @param input Untrusted JSON value received from a build report upload.
- * @returns A normalized report containing parsed test and quality counts and optional history.
- * @throws {Error} If report metadata or nested test, quality, or history data is invalid.
+ *
+ * @returns A normalized report containing parsed test and hygiene counts and optional history.
+ *
+ * @throws {Error} If report metadata or nested test, hygiene, or history data is invalid.
  */
+// @terra-test-source hygiene.history.parse-build-report
 export function parseBuildReport(input: unknown): BuildReport {
 	if (!input || typeof input !== 'object') throw new Error('Invalid build report');
 	const report = input as Record<string, unknown>;
@@ -115,8 +134,8 @@ export function parseBuildReport(input: unknown): BuildReport {
 	const junitXml = report.junitXml == null ? null : report.junitXml;
 	if (junitXml !== null && (typeof junitXml !== 'string' || Buffer.byteLength(junitXml, 'utf8') > 5_000_000)) throw new Error('Invalid JUnit report');
 	const normCounts = { tests: junitXml === null ? null : parseJUnit(junitXml), quality: report.quality == null ? null : parseQualityReport(report.quality) };
-	const history = report.history == null ? null : parseHistoryReport(report.history);
-	if (history && (history.repository.toLowerCase() !== report.repository.toLowerCase() || history.branch !== report.branch || history.headSha !== report.headSha))
+	const hist = report.history == null ? null : parseHistReport(report.history);
+	if (hist && (hist.repository.toLowerCase() !== report.repository.toLowerCase() || hist.branch !== report.branch || hist.headSha !== report.headSha))
 		throw new Error('Build history report does not match repository, branch, or head');
 	return {
 		schemaVersion: 1,
@@ -127,7 +146,7 @@ export function parseBuildReport(input: unknown): BuildReport {
 		conclusion: report.conclusion,
 		tests: normCounts.tests,
 		quality: normCounts.quality,
-		history,
+		history: hist,
 	};
 }
 
@@ -137,8 +156,9 @@ export function parseBuildReport(input: unknown): BuildReport {
  * @param report Validated history report to check.
  * @param repo Canonical owner/name of the repository that received the report.
  * @param enabledBranches Branch names currently enabled for history collection.
+ *
  * @returns Whether the report belongs to that repository and targets an enabled branch.
  */
-export function reportTargetsTrackedBranch(report: HistoryReport, repo: string, enabledBranches: readonly string[]): boolean {
+export function reportTgtsTrackedBranch(report: HistReport, repo: string, enabledBranches: readonly string[]): boolean {
 	return report.repository.toLowerCase() === repo.toLowerCase() && enabledBranches.includes(report.branch);
 }

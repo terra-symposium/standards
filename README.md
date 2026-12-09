@@ -1,233 +1,171 @@
-# Terra Symposium Standards
+# Standards
 
-A pnpm workspace and npm publisher for Terra's shared quality, error-boundary, testing, and reporting packages, with a documentation site for using them.
+## Overview
 
-## What it does
+Standards gives project teams shared tools and guidance for reliable development.
 
-Not applicable.
+- **Features:**
+  - Check and safely fix repository source with Hygiene.
+  - Add React and Astro error boundaries.
+  - Collect browser test evidence and reporting artifacts.
+  - Run ordered test plans with file ownership checks.
 
-## Prerequisites
+This repository publishes four packages and keeps one private Braces fork for internal tooling:
 
-Not applicable.
+| Package                                           | Purpose                                  | Status    |
+| ------------------------------------------------- | ---------------------------------------- | --------- |
+| [Hygiene](packages/hygiene/README.md)             | Repository checks and focused APIs.      | Published |
+| [Boundaries](packages/error-boundaries/README.md) | React error boundaries.                  | Published |
+| [Reporting](packages/reporting/README.md)         | Playwright evidence and artifacts.       | Published |
+| [Testing](packages/testing/README.md)             | Test-plan orchestration.                 | Published |
+| [Braces](packages/braces/README.md)               | Internal fork used by workspace tooling. | Private   |
 
-## Get started
+## Configuration
 
-Not applicable.
+### Environment
 
-## Usage
-
-### Packages
-
-| Package                                                                                                                    | Purpose                                                                                               | Runtime requirements                                                         |
-| -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [`@terra-symposium/standards-quality`](https://www.npmjs.com/package/@terra-symposium/standards-quality)                   | Configurable JavaScript and TypeScript quality checks, safe maintenance, and the `terra-quality` CLI. | Node.js `>=18.18`                                                            |
-| [`@terra-symposium/standards-error-boundaries`](https://www.npmjs.com/package/@terra-symposium/standards-error-boundaries) | React error boundaries plus status-copy and route-error helpers.                                      | React and React DOM `>=18`                                                   |
-| [`@terra-symposium/standards-reporting`](https://www.npmjs.com/package/@terra-symposium/standards-reporting)               | Responsive Playwright evidence, diagnostics, spreadsheets, slideshows, and load timings.              | Node.js `>=18.18`; `@playwright/test >=1.52.0 <2` for Playwright integration |
-| [`@terra-symposium/standards-testing`](packages/testing/)                                                                  | Standards-owned shared CI checks plus serial execution of repository-specific test suites.            | Node.js `>=20`                                                               |
-
-All four packages are configured for public npm publication. Consumers install them from npm without a Terra registry token. The CI release workflow uses the repository's `NPM_TOKEN` secret to publish versions.
-
-#### Documentation
-
-Read the [Standards documentation](https://standards-docs.netlify.app/) for setup guides, configuration references, package APIs, and contribution instructions. The site source lives in [`docs/`](docs/).
-
-#### Installation
-
-Install only the package your application uses:
+Use Node.js 22.23.4 and pnpm 10.30.3 for workspace development. Individual package runtime requirements are documented in their READMEs.
 
 ```sh
-# Terra Quality
-pnpm add -D @terra-symposium/standards-quality
-
-# React boundary helpers
-pnpm add @terra-symposium/standards-error-boundaries
-
-# Playwright reporting
-pnpm add -D @terra-symposium/standards-reporting @playwright/test
-
-# Shared CI checks and the local test-plan runner
-pnpm add -D @terra-symposium/standards-testing
-```
-
-For Terra Quality, add a `quality.json` in the repository root and start with:
-
-```json
-{
-	"$schema": "./node_modules/@terra-symposium/standards-quality/quality.schema.json",
-	"sourceRoots": ["src"],
-	"extensions": [".js", ".jsx", ".ts", ".tsx"],
-	"enabledChecks": {
-		"format": false,
-		"lint": false,
-		"knip": false,
-		"dead-code": false
-	}
-}
-```
-
-Then run `pnpm exec terra-quality`. See the [quality setup guide](https://standards-docs.netlify.app/quality/0-getting-started/setup/) for the full workflow.
-
-### Project boundaries
-
-These packages provide reusable primitives. Each consuming repository remains responsible for its application-specific source paths, framework integration, fallback UI, credentials, services, deployment policy, and domain tests.
-
-### Skills
-
-#### `@terra-symposium/standards-quality`
-
-[`hygiene`](docs/agents/packages/quality/skills/hygiene/SKILL.md) (`environment-hardening`) — Audit
-repository health, improve source clarity and documentation, and compact files without changing
-behavior.
-
-[`package-update`](docs/agents/packages/quality/skills/package-update/SKILL.md) — Update released
-Terra packages across Desktop consumers, verify them, and restart affected local servers already
-running on the device.
-
-[`compact-files`](docs/agents/packages/quality/skills/compact-files/SKILL.md) (`compact-files`) —
-Find and remove redundant repository folders and files, consolidate generated output, and preserve
-authored or required content.
-
-[`repo-file-audit`](docs/agents/packages/quality/skills/repo-file-audit/SKILL.md) — Aggressively
-prune dead files, enforce canonical source ownership, and collapse redundant configuration.
-
-[`git/atomic-commits`](docs/agents/packages/quality/skills/git/commit/SKILL.md) (`atomic-commits`) —
-Split a requested working copy into dependency-ordered, reviewable Git commits with conventional
-imperative titles and factual bodies. Use only when the user explicitly invokes $atomic-commits or
-attaches this skill and asks to create commits; otherwise plan or report commit groups without
-committing.
-
-[`git/dependabot-remediation`](docs/agents/packages/quality/skills/git/packages/SKILL.md)
-(`dependabot-remediation`) — Read a repository's Dependabot security alerts, trace them to affected
-dependencies, and implement and verify appropriate fixes. Use when asked to review or fix Dependabot
-alerts; does not publish, push, or dismiss alerts unless separately requested.
-
-[`git/deploying`](docs/agents/packages/quality/skills/git/deploy/SKILL.md) (`terra-deploy`) — Deploy
-Terra changes safely while conserving scarce Netlify deploy capacity and verifying the actual remote
-runtime.
-
-[`git/issue-completion`](docs/agents/packages/quality/skills/git/issues/complete/SKILL.md)
-(`issue-completion`) — Complete clear GitHub issues in isolated, tested pull requests.
-
-[`git/issues`](docs/agents/packages/quality/skills/git/issues/audit/SKILL.md) (`issues`) — Audit
-open GitHub issues against code, history, and pull requests.
-
-[`git/jules`](docs/agents/packages/quality/skills/git/branches/jules/SKILL.md) (`jules`) — Bundle
-Jules-created pull requests into a small set of coherent PRs, carry review feedback forward, commit
-the verified changes, and retire superseded branches.
-
-[`git/npm`](docs/agents/packages/quality/skills/git/npm/SKILL.md) (`npm`) — Handle npm package
-reads, installs, publishing, and access with one persistent read/write credential instead of
-repeated per-operation sign-in prompts.
-
-[`git/package-scripts`](docs/agents/packages/quality/skills/git/package-scripts/SKILL.md)
-(`package-scripts`) — Standardize package scripts across Terra repositories, require meaningful
-builds, and keep server launchers in their owning packages.
-
-[`git/pr-review`](docs/agents/packages/quality/skills/git/branches/review/SKILL.md) (`pr-review`) —
-Review and disposition requested Git branches and pull requests, fix actionable defects, and verify
-integration and cleanup. Report evidence, validation gaps, and retained work.
-
-[`git/pruning`](docs/agents/packages/quality/skills/git/branches/prune/SKILL.md) (`pruning`) —
-Review and retire requested Git branches and worktrees after confirming their changes are
-integrated, preserved, superseded, or explicitly abandoned.
-
-[`git/prune-device`](docs/agents/packages/quality/skills/git/branches/prune-device/SKILL.md)
-(`prune-device`) — Audit Codex storage and consolidate custom skills across repositories when the
-user asks for device cleanup or skill deduplication.
-
-[`git/semver-retcon`](docs/agents/packages/quality/skills/git/history/SKILL.md) (`semver-retcon`) —
-Rewrite a repository history into a linear, semantically grouped record while preserving production
-behaviour, commit authorship, and release traceability.
-
-[`standards`](docs/agents/packages/quality/skills/standards/SKILL.md) (`standards`) — Apply shared
-Terra coding and review conventions.
-
-#### `@terra-symposium/standards-reporting`
-
-[`test/cloud`](docs/agents/packages/reporting/skills/test/cloud/SKILL.md) (`cloud-playwright`) — Run
-Playwright suites in Terra Cloud tasks.
-
-[`test`](docs/agents/packages/reporting/skills/test/SKILL.md) (`test`) — Coordinate Terra's
-test-writing, test-ordering, test-repair, and visual-report workflows with exhaustive coverage and
-efficient execution.
-
-[`test/fixing`](docs/agents/packages/reporting/skills/test/fixing/SKILL.md) (`test-fixing`) —
-Diagnose and repair Terra test failures at the canonical source, fixture, test, or Cloud setup
-boundary until the requested inventory is genuinely green.
-
-[`test/ordering`](docs/agents/packages/reporting/skills/test/ordering/SKILL.md) (`ordering`) — Plan
-and run Terra test suites in dependency order with efficient workers, explicit contexts, and
-complete coverage accounting.
-
-[`test/represent`](docs/agents/packages/reporting/skills/test/represent/SKILL.md) (`test-represent`)
-— Run Terra evaluations and produce auditable Excel and PowerPoint test evidence with complete
-viewport and diagnostic review.
-
-[`test/writing`](docs/agents/packages/reporting/skills/test/writing/SKILL.md) (`test-writing`) —
-Design and maintain exhaustive Terra tests, fixtures, contracts, and browser coverage without
-duplicating or weakening behavior.
-
-[`review/daily`](docs/agents/packages/reporting/skills/review/daily/SKILL.md) (`daily-review`) — Run
-the four-repository quality and maintenance review, fix actionable issues safely, and deliver
-verified changes through reviewed pull requests.
-
-[`review/weekly`](docs/agents/packages/reporting/skills/review/weekly/SKILL.md)
-(`terra-weekly-review`) — Review the last seven days of Terra Git activity against stated meeting
-goals and intern plans, then create a verified presentation grouped by contributor, with code
-evidence and UI screenshots when available.
-
-[`review/standup`](docs/agents/packages/reporting/skills/review/standup/SKILL.md) (`standup`) —
-Compare contributor activity with stated goals.
-
-Keep each repository's complete agent tree under `docs/agents/`. The Docs site includes this tree as its Agents section and treats each `SKILL.md` as the index page for its folder.
-
-## Configuration and security
-
-Not applicable.
-
-## Development and structure
-
-### Development
-
-Use Node.js `22.19.0` and pnpm `10.30.3` to match CI. From the repository root:
-
-```sh
+corepack enable
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm run test
-pnpm run quality -- --all
 ```
 
-Work on or preview the documentation site with:
+`dist/` contains generated output.
+
+### Usage
+
+### Installation
+
+Install only the packages a consuming project needs:
+
+```sh
+pnpm add -D @terra-symposium/hygiene
+pnpm add @terra-symposium/boundaries
+pnpm add -D @terra-symposium/reporting @playwright/test
+pnpm add -D @terra-symposium/testing
+```
+
+Hygiene runs on changed and untracked files by default. Use `--all` for the configured full scope and `--warn` for a read-only run:
+
+```sh
+pnpm exec hygiene
+pnpm exec hygiene hygiene --all
+pnpm exec hygiene hygiene --all --warn
+```
+
+Consumers own their `hygiene.json`, native tool settings, application policy, credentials, and test services. Keep secrets in the consuming environment. See the [Hygiene setup guide](docs/1-hygiene/0-getting-started/get-started.md) and the [package migration guide](docs/1-hygiene/2-additional-skills/package/references/migration.md).
+
+### Checks
+
+| Command                | Checks                                                     |
+| ---------------------- | ---------------------------------------------------------- |
+| `pnpm run hygiene`     | Changed and untracked files                                |
+| `pnpm run hygiene:all` | Full configured Hygiene scope                              |
+| `pnpm run test`        | Project test plan                                          |
+| `pnpm run build`       | Workspace packages                                         |
+| `pnpm run docs:build`  | Documentation site                                         |
+| `pnpm run verify`      | Hygiene, tests, build, and documentation build in sequence |
+
+Hygiene can apply supported safe fixes; inspect its diff before committing. `pnpm run verify` uses Hygiene's default fix behavior. See the [Hygiene workflow guide](docs/1-hygiene/0-getting-started/get-started.md) for scopes and skip controls. Consumers should also run their application builds and functional checks.
+
+For documentation changes, edit the source under `docs/`, build the site, and preview the affected route before review.
+
+## Development
+
+### Local servers
+
+Start the Standards Docs site and open it in your browser:
 
 ```sh
 pnpm run docs
-pnpm run docs:build
-pnpm exec docs preview
 ```
 
-`pnpm docs:dev` starts the standards documentation site. `pnpm test` builds the workspace packages and runs the shared test manifest.
+For a built-site preview, run `pnpm run docs:build` first, then start the preview and open it:
 
-## Validation
+```sh
+pnpm exec docs preview --port 2050 --open
+```
 
-Not applicable.
+### Documentation
 
-## Deployment and operations
+Keep source-controlled documentation aligned with implementation and record consequential architectural decisions as concise shared project memory. Include the context, rationale, trade-offs, and expected consequences; link the record from affected code or guidance. Canonical agent skill instructions live in Docs, while generated copies in `.agents/skills/` are maintained from this repository.
 
-Not applicable.
+### Publishing
 
-## Data, privacy, and limitations
+### Agent skills
 
-Not applicable.
+<!-- SKILLS CATALOG START -->
 
-## References
+### Catalog
 
-Not applicable.
+This inventory is generated from repository Docs pages marked `skill: true`.
 
-## Contributing
+| Skill | Use it for |
+| --- | --- |
+| [docs / css-compact](https://github.com/terra-symposium/docs/blob/development/docs/1-developer/5-agent-tooling/0-css-compact/SKILL.md) | Compact CSS and DOM styling hooks with utilities, pruning, and audited renames. |
+| [docs / docs-tree-hygiene](https://github.com/terra-symposium/docs/blob/development/docs/1-developer/5-agent-tooling/2-tree-hygiene/SKILL.md) | Audit and standardise Docs navigation and attachment names before renaming. |
+| [docs / readme-standardisation](https://github.com/terra-symposium/docs/blob/development/docs/1-developer/5-agent-tooling/3-readme/SKILL.md) | Write reader-focused repository, package, and folder READMEs. |
+| [salesphere / salesphere-standup](https://github.com/salesphere-vh/salesphere/blob/development/docs/agents/skills/standup/SKILL.md) | Review the previous seven calendar days of Salesphere Git activity across every local and remote branch, then create a verified standup deck and an atomic feature register. |
+| [scraping / canvas](https://github.com/terra-symposium/scraping/blob/development/docs/agents/skills/canvas/SKILL.md) | Collect authorized Canvas course materials and transcripts with source provenance. |
+| [scraping / syllabus](https://github.com/terra-symposium/scraping/blob/development/docs/agents/skills/syllabus/SKILL.md) | Collect and verify public curriculum source records for local scraping projects. |
+| [standards / ci](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/ci/SKILL.md) | Triage failing CI runs and repair the owning check or workflow. |
+| [standards / compact](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/compact/SKILL.md) | Compact source structure, shared UI classes, and generated files safely. |
+| [standards / deploy](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/deploy/SKILL.md) | Deploy Terra changes and verify remote behavior. |
+| [standards / git](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/git/SKILL.md) | Review and manage Git commits, issues, pull requests, branches, and worktrees. |
+| [standards / hygiene](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/hygiene/SKILL.md) | Review repository health, security, UI, source, browser, and workflow with Hygiene. |
+| [standards / port](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/port/SKILL.md) | Assign and safely acquire Terra development ports. |
+| [standards / pruning](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/pruning/SKILL.md) | Prune repository files, output, refs, worktrees, Codex storage, and duplicate skills. |
+| [standards / repo](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repo/SKILL.md) | Structure a traditional Terra Symposium Astro repository and place routes, actions, features, and shared UI clearly. |
+| [standards / repos](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repos/SKILL.md) | Coordinate a requested workflow across multiple repositories. |
+| [standards / review](https://github.com/Terra-Symposium/standards/blob/development/docs/4-reporting/skills/review/SKILL.md) | Review Terra repository health or weekly contributor progress. |
+| [standards / security](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/security/SKILL.md) | Review source security policy and remediate dependency alerts. |
+| [standards / test](https://github.com/Terra-Symposium/standards/blob/development/docs/3-testing/0-getting-started/test/SKILL.md) | Create, order, run, repair, and report Terra tests. |
+| [styling / presentation-template](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/2-documents/presentation/_SKILL.md) | Create and revise editable PowerPoint templates and a narrative demo deck. |
+| [styling / ui](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/1-colouring/ui/SKILL.md) | Review Terra UI clarity, accessibility, and responsiveness. |
+| [uni / uni-canvas-scraping](https://github.com/kaimacann/uni/blob/development/docs/agents/skills/uni-canvas-scraping/SKILL.md) | Reconcile authorized Canvas captures with existing Uni course notes. |
+| [website / generation-syllabus-alignment](https://github.com/terra-symposium/website/blob/development/docs/agents/skills/generation-syllabus-alignment/SKILL.md) | Run and test Syllabus Analysis, which splits an uploaded syllabus into units and recommends arcs for each one. Use when testing the /dashboard/syllabus page, changing segmentation or matching, or adding a new curriculum authority. |
+| [website / sanity](https://github.com/terra-symposium/website/blob/development/docs/agents/skills/sanity/SKILL.md) | Maintain Website Sanity schemas, query accessors, and field-use audits. |
 
-Not applicable.
+23 discoverable skills across 7 repositories.
 
-## Credits and license
+<!-- SKILLS CATALOG END -->
 
-Not applicable.
+Build the local marketplace and add it to Codex:
+
+```sh
+pnpm run skills:package
+codex plugin marketplace add /absolute/path/to/standards
+codex plugin add terra-skills@terra-skills-local
+```
+
+The marketplace uses the generated skill bundle in `dist/`. Rebuild it after changing a skill. To make the plugin available to others, publish it to a workspace or a reachable marketplace.
+
+### Packages
+
+Published package changes use Changesets and the development-branch release workflow. For a public behavior or metadata change, update implementation, declarations, README, tests, and package metadata together. Build and test the package, run the workspace build and test plan, then create and review a Markdown file under `.changeset/`. Choose patch for a compatible fix, minor for a compatible public addition, and major for a breaking change. Documentation-only changes that do not change the published contract do not need a Changeset.
+
+Review the package as a consumer: confirm its exports resolve to shipped declarations, required files are included, each CLI runs without monorepo-only imports, and consumers install the required runtime and peer dependencies. A workspace build alone does not prove that a tarball is self-contained.
+
+### Integration
+
+Fetch current remote state, rebase the pull-request branch onto its target, run relevant validation and history checks, then push a rewritten branch with `--force-with-lease` when required. Merge into `development` with Rebase and merge; use Squash and merge only for one indivisible change. Promote `development` to `main` through a separate reviewed pull request; do not merge `main` back into `development`.
+
+Open pull requests against `development` and review the results of [`hygiene.yml`](https://github.com/Terra-Symposium/standards/blob/development/.github/workflows/hygiene.yml) before merging. Keep unrelated changes out of the pull request. Before discarding changes or rewriting history, inspect the working tree and preserve wanted work.
+
+## Repo
+
+### Structure
+
+- `packages/`: published tools and private Braces fork.
+- `apps/hygiene/`: Hygiene reporting dashboard.
+- `config/`: workspace scripts and tool configuration.
+- `scripts/`: repository checks and skill-catalog generation.
+- `docs/`: project documentation.
+- `tests/`: shared test plan and integration coverage.
+
+## License
+
+Maintained by Terra Symposium. See the repository [LICENSE](https://github.com/Terra-Symposium/standards/blob/development/LICENSE) for license terms.

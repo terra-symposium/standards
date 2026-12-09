@@ -1,0 +1,109 @@
+---
+title: Languages
+description: Resolve optional C, Java, and Python profiles and run native tools.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/languages</code> runs configured native checks for C, Java, and Python files.
+
+**Provides**
+
+- Runs optional profiles only when matching source exists.
+- Checks availability and supported versions for required tools.
+- Runs enabled language checks and supported native fixes.
+
+**Does not**
+
+- JavaScript and TypeScript checks belong to other Hygiene capabilities.
+- It does not install toolchains, compile the application, or run functional tests.
+
+:::example[Before and after: Enable a language profile]
+
+Change type: Configuration.
+
+**Before**
+
+```ts
+{
+  "sourceRoots": ["src"]
+}
+```
+
+**After**
+
+```ts
+{
+  "sourceRoots": ["src"],
+  "languageProfiles": ["python"]
+}
+```
+
+:::
+
+## Installation
+
+```sh
+pnpm add -D @terra-symposium/hygiene
+```
+
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+| Native tools   | Pin and install profile tools in the consuming repository or CI image.                                 |
+
+## Configuration
+
+| Setting     | Purpose                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| Profiles    | <code>languageProfiles</code> accepts <code>c</code>, <code>java</code>, and <code>python</code>. |
+| Scope       | Profiles use shared roots, extensions, and exclusions.                                            |
+| Executables | <code>tools</code> selects supported native tool locations.                                       |
+
+```json
+{
+	"languageProfiles": ["python"],
+	"sourceRoots": ["src"]
+}
+```
+
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec language-checks              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec language-checks --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/languages | <code>runLanguageChecks</code>, <code>resolveLanguageProfiles</code>, <code>inspectLanguageProfileTool</code>, profile IDs, definitions, and capability maps. |
+| @terra-symposium/hygiene/languages/cli | CLI export; installed command: <code>language-checks</code>. |
+
+```ts
+import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { runLanguageChecks } from '@terra-symposium/hygiene/languages';
+
+runLanguageChecks(loadHygieneConfig(), { fix: false });
+```
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| C | <code>languageProfiles</code> includes <code>c</code>. | Formatting, declaration docs, and static-analysis findings. | Only fixes supported by configured native tools. | Runs without supported fixes. |
+| Java | <code>languageProfiles</code> includes <code>java</code>. | Formatting, style, PMD, and SpotBugs findings. | Only fixes supported by configured native tools. | Runs without supported fixes. |
+| Python | <code>languageProfiles</code> includes <code>python</code>. | Lint, type, security, dead-code, and docs findings. | Only fixes supported by configured native tools. | Runs without supported fixes. |
+
+=== [Agent workflow: Hygiene skill]
+
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
+
+===

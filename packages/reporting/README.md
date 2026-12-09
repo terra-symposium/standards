@@ -1,93 +1,72 @@
 # Reporting
 
-Reusable Playwright evidence reporting: normalizes test results, viewport data, and load grades, then writes spreadsheet and slideshow artifacts.
+## Overview
 
-## What it does
+Reporting helps teams collect useful evidence from browser tests.
 
-Not applicable.
+Reporting normalizes Playwright results and writes review artifacts. The consuming repository owns its scenarios, authentication, browser setup, uploads, and retention policy.
 
-## Prerequisites
+- **Features:**
+  - Normalize Playwright results into reviewable reports.
+  - Capture responsive screenshots and browser evidence.
+  - Generate spreadsheet and slideshow artifacts from test results.
+- **Limitations:** Consumers provide scenarios, authentication, and retention.
 
-Not applicable.
+## Configuration
 
-## Get started
+### Installation
 
-### Install
+Node.js `>=18.18` and `@playwright/test >=1.52.0 <2` for Playwright integration.
 
 ```sh
-pnpm add -D @terra-symposium/standards-reporting @playwright/test
+pnpm add -D @terra-symposium/reporting @playwright/test
 ```
 
-From `standards/main/`, run `pnpm install`, then `pnpm --filter @terra-symposium/standards-reporting test` to validate the reporting package.
+### Usage
 
-## Usage
-
-### Configure responsive projects
+Add the responsive project helper to an existing Playwright config:
 
 ```ts
 import { defineConfig } from '@playwright/test';
-import { withResponsivePlaywright } from '@terra-symposium/standards-reporting/viewports';
+import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
 
-## Structure
-
-`src/` exports reporting helpers; `test/` covers the API; `.agents/skills/` contains maintainer guidance. The package depends on Playwright and Office artifact libraries.
-
-A timestamped directory under `tests/results/visual` contains the workbook, slideshow, and copied screenshots. Each Playwright result screenshot and keyed visual capture is also stored with metadata under `tests/results/visual/screenshots`. Repeated test/viewport captures replace their previous file, and each new slideshow is rebuilt from the whole folder, so interrupted and subset runs retain earlier evidence. The run marker records the current test and viewport inventory across processes in the same logical run; captures outside that inventory, from older runs, or from legacy folders are visibly labeled `HISTORICAL CAPTURE` and never counted as current coverage. The Playwright output directory defaults to `tests/results/playwright-output`.
-
-### More capabilities
-- Import `diagnosticsTest` from `/playwright` to attach browser console, page, and request failures.
-
-Import `loadTest` to measure named operations and capture page-navigation timings. It reads
-`loadTesting` from `quality.json` by default.
-
-Import `visualTest` to call `visuals.capture(key)` anywhere inside a Playwright test. Matching keys
-are grouped across responsive projects. The reporter writes `report.pptx` as screenshot-backed
-responsive slides by default; set `screenshotOnlySlideshow: false` to use the diagnostic review
-slideshow instead.
-
-Import `writeScreenshotSlideshowFromDirectory` from `/slideshow` to rebuild a screenshot deck from
-persisted evidence without running Playwright. It reads one capture directory or a nested folder of
-repository capture directories, prefixes nested sources in the slide titles, and selects the newest
-capture when a scenario/viewport was repeated. Omit run IDs to include partial and historical
-captures, pass `currentRunId` for one run, or pass one or more `currentRunIdsBySource` values to
-select runs per nested repository folder.
-
-Use `/spreadsheet` and `/slideshow` to write artifacts from normalized results without using the
-Playwright reporter.
-
-- Use `/core`, `/viewports`, and `/load-testing` for shared types and helpers.
-
-The repository remains responsible for test scenarios, authentication, browser setup, CI uploads, and retention. See the [reporting guide](https://standards-docs.netlify.app/reporting/0-getting-started/overview/) for complete options and output details.
-
-## Configuration and security
-
-Not applicable.
-
-## Development and structure
-
-Not applicable.
-
-## Validation
-
-Not applicable.
-
-## Deployment and operations
-
-Not applicable.
-
-## Data, privacy, and limitations
-
-Not applicable.
-
-## References
-
-Not applicable.
-
-## Contributing
-
-Not applicable.
-
-## Credits and license
-
-Not applicable.
+export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chromium' }] }));
 ```
+
+The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`, and `/core`. See the [reporting guide](../../docs/4-reporting/0-getting-started/overview.mdx) for options and examples.
+
+`loadTest` reads `loadTesting` from `hygiene.json` by default. Configure Playwright authentication and storage in the consuming repository. Review screenshots and diagnostics before sharing them because they may contain application data.
+
+## Development
+
+### Structure
+
+- `src/`: public reporting, viewport, load-test, and artifact helpers.
+- `tests/`: unit and integration coverage for exported helpers.
+- `docs/`: project documentation.
+
+### Checks
+
+| Command                | Checks                        |
+| ---------------------- | ----------------------------- |
+| `pnpm run hygiene:all` | Full configured Hygiene scope |
+| `pnpm run test`        | Unit or project tests         |
+| `pnpm run build`       | Build output                  |
+
+Hygiene can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
+
+### Contributing
+
+`src/` owns the public helpers; `tests/` covers their behavior. Visual artifacts are written under `tests/results/visual`; Playwright output defaults to `tests/results/playwright-output`.
+
+Update the relevant guide and focused tests with changes to artifact formats or public helpers. Add a Changeset for a published behavior change.
+
+Open changes through the repository pull-request workflow; see the [root README](../../README.md).
+
+### Documentation
+
+Keep public package guidance aligned with current exports and behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences. Publish package changes through the Standards Changesets workflow.
+
+## License
+
+Maintained by Terra Symposium. See the repository [LICENSE](../../LICENSE).

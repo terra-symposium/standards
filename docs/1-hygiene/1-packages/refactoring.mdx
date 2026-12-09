@@ -1,0 +1,110 @@
+---
+title: Refactoring
+description: Analyze object forwarding, single-use declarations, and private dead code.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/refactoring</code> reports narrow source transformations and reachability findings.
+
+**Provides**
+
+- Finds object literals that repeat at least three properties from one source.
+- Finds eligible single-use declarations and private unused functions.
+- Type-checks candidate declaration edits before writing.
+
+**Does not**
+
+- It does not infer equivalent persistence, authorization, redaction, schema, or API contracts.
+- It never removes private unused functions automatically.
+
+:::example[Before and after: Remove properties already supplied by a spread]
+
+Change type: Automatic fix for exact redundant properties.
+
+**Before**
+
+```ts
+const result = {
+	...input,
+	userId: input.userId,
+	email: input.email,
+	role: input.role,
+};
+```
+
+**After**
+
+```ts
+const result = {
+	...input,
+};
+```
+
+:::
+
+## Installation
+
+```sh
+pnpm add -D @terra-symposium/hygiene
+```
+
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+
+## Configuration
+
+| Setting    | Purpose                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Checks     | <code>enabledChecks.forward</code> for forwarding; <code>enabledChecks.dead-code</code> for single-use and private-function analysis. |
+| Fix policy | <code>autofix.forward</code> and <code>autofix.dead-code</code>.                                                                      |
+| Scope      | Uses shared roots, exclusions, and extensions.                                                                                        |
+
+```json
+{
+	"enabledChecks": { "forward": true, "dead-code": true },
+	"autofix": { "forward": true, "dead-code": true }
+}
+```
+
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec refactoring                  | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec refactoring --all --warn     | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/refactoring | <code>objectForwardingFindings</code>, <code>fixObjectForwarding</code>, <code>singleUseFindings</code>, <code>fixSingleUseDeclarations</code>, and TypeScript dead-code utilities. |
+| @terra-symposium/hygiene/refactoring/cli | CLI export; installed command: <code>refactoring</code>. |
+
+```ts
+import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { objectForwardingFindings } from '@terra-symposium/hygiene/refactoring';
+
+const findings = objectForwardingFindings(loadHygieneConfig());
+```
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Object forwarding | <code>enabledChecks.forward</code>; <code>autofix.forward</code>. | Exact duplicate properties after a spread, plus complete type-safe JSX prop projections from one source. | Removes duplicate props and replaces complete JSX projections with a spread when the source has no unrelated properties. | Reports without writes. |
+| Single-use declarations | <code>enabledChecks.dead-code</code>; <code>autofix.dead-code</code>. | Eligible declarations with one in-scope consumer. | May inline syntax-checked declarations and clean generated grouping comments. | Reports without writes. |
+| Private unused functions | <code>enabledChecks.dead-code</code>. | Private functions not found reachable by static analysis. | No automatic removal. | Reports without writes. |
+
+=== [Agent workflow: Hygiene skill]
+
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
+
+===

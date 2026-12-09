@@ -1,5 +1,6 @@
 /**
  * packages/testing/src/index.mjs
+ * Discovers and runs configured repository test plans.
  */
 
 /*//////////////////////////////////////////////////
@@ -10,12 +11,18 @@ IMPORTS
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { readCoveragePlan, validCoveragePlan } from './coverage.mjs';
+
+// hygiene-ignore single-use -- Preserve the published validator name while exposing its concise Hygiene name.
+export const validateCoveragePlan = validCoveragePlan;
+export { readCoveragePlan, validCoveragePlan };
 
 /*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
 const emptyTestPlan = { version: 1, suites: [] };
+// @terra-test-source testing.runner.is-inside
 /**
  * Checks whether one resolved path is the repository root or one of its descendants.
  *
@@ -33,25 +40,32 @@ const isInside = (root, path) => {
 HELPERS
 //////////////////////////////////////////////////*/
 
+// hygiene-ignore single-use -- Keep the documented listTestFiles declaration so its parameter and return contract remains attached.
 /**
- * Recursively lists source files under test directories and test-named files.
+ * Recursively lists source files under tests directories and test-named files.
  *
  * @param root Directory to search for workspace tests.
  *
  * @return Repository-relative, slash-normalized test file paths.
  */
+// @terra-test-source testing.runner.list-test-files
+// @terra-test-source testing.runner.list-test-files
 function listTestFiles(root) {
 	const files = [];
-	const visit = (dir) => {
+	// @terra-test-source testing.runner.list-test-files.visit
+	// @terra-test-source testing.runner.list-test-files.visit
+	const visit = dir => {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			if (entry.name === 'node_modules' || entry.name === '.git') continue;
+			if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.venv' || entry.name === 'dist') continue;
 			const path = resolve(dir, entry.name);
-			if (entry.isDirectory()) visit(path);
-			else if (
-				entry.isFile() &&
-				((/(^|\/)(test|tests)\//u.test(relative(root, path).replaceAll('\\', '/')) && /\.[cm]?[jt]sx?$/u.test(entry.name)) || /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(entry.name))
-			)
-				files.push(relative(root, path).replaceAll('\\', '/'));
+			const child = relative(root, path).replaceAll('\\', '/');
+			if (entry.isDirectory()) {
+				if (entry.name === 'test' && !/(^|\/)skills\/test$/u.test(child) && !existsSync(resolve(path, 'SKILL.md')))
+					throw new Error(`Legacy test directory ${child}; move it to tests/ and update its generator.`);
+				visit(path);
+			} else if (entry.isFile() && /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(entry.name)) {
+				files.push(child);
+			}
 		}
 	};
 	visit(root);
@@ -65,8 +79,10 @@ function listTestFiles(root) {
  *
  * @return A regular expression that matches the complete normalized path.
  */
+// @terra-test-source testing.runner.glob-regex
+// @terra-test-source testing.runner.glob-regex
 function globRegex(pattern) {
-	let source = '^';
+	let src = '^';
 	for (let i = 0; i < pattern.length; i++) {
 		const char = pattern[i];
 		if (char === '*') {
@@ -74,13 +90,13 @@ function globRegex(pattern) {
 				i++;
 				if (pattern[i + 1] === '/') {
 					i++;
-					source += '(?:.*/)?';
-				} else source += '.*';
-			} else source += '[^/]*';
-		} else if (char === '?') source += '[^/]';
-		else source += char.replace(/[|\\{}()[\]^$+?.]/gu, '\\$&');
+					src += '(?:.*/)?';
+				} else src += '.*';
+			} else src += '[^/]*';
+		} else if (char === '?') src += '[^/]';
+		else src += char.replace(/[|\\{}()[\]^$+?.]/gu, '\\$&');
 	}
-	return new RegExp(`${source}$`, 'u');
+	return new RegExp(`${src}$`, 'u');
 }
 
 /**
@@ -90,7 +106,7 @@ function globRegex(pattern) {
  *
  * @return {'passed'|'failed'|'skipped'} Whether the shared check passed or could run.
  */
-function runLinearHistory(root) {
+function runLinearHist(root) {
 	const eventPath = process.env.GITHUB_EVENT_PATH;
 	const eventName = process.env.GITHUB_EVENT_NAME;
 	if (!eventPath || !existsSync(eventPath)) {
@@ -107,9 +123,9 @@ function runLinearHistory(root) {
 	let base;
 	let head;
 	if (eventName === 'pull_request') {
-		const targetBranch = event.pull_request?.base?.ref;
-		if (!['development', 'main'].includes(targetBranch)) {
-			console.log(`[SKIP] shared:linear-history (PR targets ${targetBranch ?? 'an unknown branch'})`);
+		const tgtBranch = event.pull_request?.base?.ref;
+		if (!['development', 'main'].includes(tgtBranch)) {
+			console.log(`[SKIP] shared:linear-history (PR targets ${tgtBranch ?? 'an unknown branch'})`);
 			return 'skipped';
 		}
 		base = event.pull_request?.base?.sha;
@@ -129,7 +145,13 @@ function runLinearHistory(root) {
 		console.error('[FAIL] shared:linear-history (event is missing its base or head commit)');
 		return 'failed';
 	}
-	const git = (args, options = {}) => spawnSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options });
+	const git = (args, opts = {}) =>
+		spawnSync('git', args, {
+			cwd: root,
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'pipe'],
+			...opts,
+		});
 	for (const sha of [base, head]) {
 		if (git(['cat-file', '-e', `${sha}^{commit}`]).status === 0) continue;
 		git(['fetch', '--no-tags', '--depth=1', 'origin', sha]);
@@ -164,6 +186,8 @@ function runLinearHistory(root) {
  *
  * @return {{version: 1, suites: Array<{name: string, command: string, args: string[], cwd?: string, owns?: string[]}>}}
  */
+// @terra-test-source testing.runner.read-test-plan
+// @terra-test-source testing.runner.read-test-plan
 export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
 	const absoluteRoot = resolve(root);
 	if (!manifestPath) return emptyTestPlan;
@@ -175,30 +199,45 @@ export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
 	return plan;
 }
 
+// hygiene-ignore single-use -- Keep the documented defaultManifestPath declaration so its parameter and return contract remains attached.
 /**
  * Prefer the centralized config location while retaining compatibility with existing consumers.
+ *
  * @param {string} root Repository root.
+ *
  * @return {string} Repository-relative manifest path.
  */
+// @terra-test-source testing.runner.default-manifest-path
+// @terra-test-source testing.runner.default-manifest-path
 function defaultManifestPath(root) {
 	const absoluteRoot = resolve(root);
+	if (existsSync(resolve(absoluteRoot, 'config/tests.json'))) return 'config/tests.json';
 	if (existsSync(resolve(absoluteRoot, 'config/terra-tests.json'))) return 'config/terra-tests.json';
+	if (existsSync(resolve(absoluteRoot, 'tests/tests.json'))) return 'tests/tests.json';
 	if (existsSync(resolve(absoluteRoot, 'tests/terra-tests.json'))) return 'tests/terra-tests.json';
-	return '.terra-tests.json';
+	if (existsSync(resolve(absoluteRoot, '.tests.json'))) return '.tests.json';
+	if (existsSync(resolve(absoluteRoot, '.terra-tests.json'))) return '.terra-tests.json';
+	return '.tests.json';
 }
 
 /**
  * Validates suite names, command vectors, and test ownership before any process starts.
  *
- * @param {unknown} value Untrusted parsed plan.
+ * @param {unknown} val Untrusted parsed plan.
  * @param {string} root Repository root.
  *
  * @return {asserts value is {version: 1, suites: Array<{name: string, command: string, args: string[], cwd?: string, owns?: string[]}>}}
  */
-export function validateTestPlan(value, root) {
-	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Test plan must be a JSON object.');
-	const plan = /** @type {Record<string, unknown>} */ (value);
+// @terra-test-source testing.runner.validate-test-plan
+// @terra-test-source testing.runner.validate-test-plan
+export function validateTestPlan(val, root) {
+	if (!val || typeof val !== 'object' || Array.isArray(val)) throw new Error('Test plan must be a JSON object.');
+	const plan = /** @type {Record<string, unknown>} */ (val);
 	if (plan.version !== 1 || !Array.isArray(plan.suites)) throw new Error('Test plan must have version 1 and a suites array.');
+	if (plan.coverage !== undefined) {
+		if (typeof plan.coverage !== 'string' || !plan.coverage.trim()) throw new Error('Test plan coverage must be a repository-relative manifest path.');
+		readCoveragePlan(root, plan.coverage);
+	}
 	const names = new Set();
 	const cmds = new Set();
 	const owners = new Map();
@@ -211,59 +250,111 @@ export function validateTestPlan(value, root) {
 		if (names.has(suite.name)) throw new Error(`Duplicate test suite name: ${suite.name}`);
 		names.add(suite.name);
 		if (typeof suite.command !== 'string' || suite.command.trim() === '') throw new Error(`Test suite ${suite.name} must name a command.`);
-		if (suite.args !== undefined && (!Array.isArray(suite.args) || suite.args.some((arg) => typeof arg !== 'string'))) throw new Error(`Test suite ${suite.name} args must be strings.`);
-		const args = /** @type {string[]} */ (suite.args ?? []);
-		const cwd = typeof suite.cwd === 'string' ? suite.cwd : '.';
-		const absoluteCwd = resolve(root, cwd);
+		if (
+			suite.args !== undefined &&
+			(!Array.isArray(suite.args) ||
+				suite.args.some(
+					// @terra-test-source testing.runner.validate-test-plan.args
+					// @terra-test-source testing.runner.validate-test-plan.args
+					a => typeof a !== 'string',
+				))
+		)
+			throw new Error(`Test suite ${suite.name} args must be strings.`);
+		const absoluteCwd = resolve(root, typeof suite.cwd === 'string' ? suite.cwd : '.');
 		if (!isInside(resolve(root), absoluteCwd)) throw new Error(`Test suite ${suite.name} working directory must be inside the repository.`);
-		const cmdKey = JSON.stringify([suite.command, args, relative(resolve(root), absoluteCwd)]);
+		const cmdKey = JSON.stringify([suite.command, /** @type {string[]} */ (suite.args ?? []), relative(resolve(root), absoluteCwd)]);
 		if (cmds.has(cmdKey)) throw new Error(`Duplicate test command in suite ${suite.name}; each command must run once.`);
 		cmds.add(cmdKey);
-		if (!Array.isArray(suite.owns) || suite.owns.some((owner) => typeof owner !== 'string' || owner.trim() === ''))
-			throw new Error(`Test suite ${suite.name} owns must be a list of non-empty repository-relative file globs.`);
-		for (const owner of /** @type {string[]} */ (suite.owns ?? [])) {
+		const exactFiles = suite.files !== undefined;
+		if (exactFiles && suite.owns !== undefined) throw new Error(`Test suite ${suite.name} must use either files or owns, not both.`);
+		if (
+			suite.modules !== undefined &&
+			(!Array.isArray(suite.modules) ||
+				suite.modules.some(
+					// @terra-test-source testing.runner.validate-test-plan.modules
+					// @terra-test-source testing.runner.validate-test-plan.modules
+					o => typeof o !== 'string' || o.trim() === '',
+				))
+		)
+			throw new Error(`Test suite ${suite.name} modules must be repository-relative file paths.`);
+		const primaryOwners = exactFiles ? suite.files : suite.owns;
+		if (
+			!Array.isArray(primaryOwners) ||
+			primaryOwners.some(
+				// @terra-test-source testing.runner.validate-test-plan.primary-owners
+				// @terra-test-source testing.runner.validate-test-plan.primary-owners
+				o => typeof o !== 'string' || o.trim() === '',
+			)
+		)
+			throw new Error(`Test suite ${suite.name} must declare non-empty repository-relative files or owns globs.`);
+		const suiteOwners = [...primaryOwners, ...(suite.modules ?? [])];
+		if (
+			suiteOwners.some(
+				// @terra-test-source testing.runner.validate-test-plan.owns
+				// @terra-test-source testing.runner.validate-test-plan.owns
+				o => typeof o !== 'string' || o.trim() === '',
+			)
+		)
+			throw new Error(`Test suite ${suite.name} must declare non-empty repository-relative files or owns globs.`);
+		for (const owner of new Set(/** @type {string[]} */ (suiteOwners))) {
 			const norm = owner.replaceAll('\\', '/').replace(/\/+$/u, '');
 			if (!norm || isAbsolute(norm) || norm === '..' || norm.startsWith('../') || norm.split('/').includes('..')) throw new Error(`Test suite ${suite.name} has an invalid owner: ${owner}`);
+			if ((exactFiles || suite.modules?.includes(owner)) && !existsSync(resolve(root, norm))) throw new Error(`Test suite ${suite.name} lists a missing test or support file: ${norm}`);
 			if (owners.has(norm)) throw new Error(`Test ownership overlaps: ${norm} is claimed by ${owners.get(norm)} and ${suite.name}.`);
 			owners.set(norm, suite.name);
-			for (const file of testFiles.filter((path) => globRegex(norm).test(path))) {
-				const previous = ownedFiles.get(file);
-				if (previous) throw new Error(`Test file ownership overlaps: ${file} is claimed by ${previous} and ${suite.name}.`);
+			for (const file of testFiles.filter(
+				// @terra-test-source testing.runner.validate-test-plan.glob
+				// @terra-test-source testing.runner.validate-test-plan.glob
+				p => globRegex(norm).test(p),
+			)) {
+				const prev = ownedFiles.get(file);
+				if (prev && prev !== suite.name) throw new Error(`Test file ownership overlaps: ${file} is claimed by ${prev} and ${suite.name}.`);
 				ownedFiles.set(file, suite.name);
 			}
 		}
 	}
-	const omitted = testFiles.filter((file) => !ownedFiles.has(file));
+	const omitted = testFiles.filter(
+		// @terra-test-source testing.runner.validate-test-plan.unowned
+		// @terra-test-source testing.runner.validate-test-plan.unowned
+		f => !ownedFiles.has(f),
+	);
 	if (omitted.length) throw new Error(`Test files are not owned by any suite: ${omitted.join(', ')}`);
 }
+
+export const validTestPlan = validateTestPlan;
 
 /**
  * Runs the requested suites serially and aggregates failures into one process result.
  *
  * @param {string} root - Absolute repository root.
  * @param {string} [manifest] - Repository-relative test manifest path.
- * @param {string[]} [requested] - Optional suite names to run from the manifest.
+ * @param {string[]} [req] - Optional suite names to run from the manifest.
  * @param {boolean} [sharedOnly] - Run only shared checks without custom suites.
  *
  * @return {{passed: number, failed: number, selected: string[]}}
  */
-export function runTestPlan({ root, manifest, suites: requested = [], sharedOnly = false }) {
+export function runTestPlan({ root, manifest, suites: req = [], sharedOnly = false }) {
 	const absoluteRoot = resolve(root);
 	const allSuites = /** @type {Array<{name: string, command: string, args?: string[], cwd?: string}>} */ ((sharedOnly ? emptyTestPlan : readTestPlan(absoluteRoot, manifest)).suites);
-	const selected = sharedOnly ? [] : requested.length ? allSuites.filter((suite) => requested.includes(suite.name)) : allSuites;
-	const known = new Set(allSuites.map((suite) => suite.name));
-	const unknown = requested.filter((name) => !known.has(name));
+	const selected = sharedOnly ? [] : req.length ? allSuites.filter(s => req.includes(s.name)) : allSuites;
+	const known = new Set(allSuites.map(s => s.name));
+	const unknown = req.filter(n => !known.has(n));
 	if (unknown.length) throw new Error(`Unknown test suite${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}`);
 	let passed = 0;
 	let failed = 0;
 	let skipped = 0;
-	const sharedStatus = runLinearHistory(absoluteRoot);
+	const sharedStatus = runLinearHist(absoluteRoot);
 	if (sharedStatus === 'passed') passed++;
 	else if (sharedStatus === 'failed') failed++;
 	else skipped++;
 	for (const suite of selected) {
 		console.log(`\n[TEST] ${suite.name}`);
-		const result = spawnSync(suite.command, suite.args ?? [], { cwd: resolve(absoluteRoot, suite.cwd ?? '.'), stdio: 'inherit', shell: process.platform === 'win32', env: process.env });
+		const result = spawnSync(suite.command, suite.args ?? [], {
+			cwd: resolve(absoluteRoot, suite.cwd ?? '.'),
+			stdio: 'inherit',
+			shell: process.platform === 'win32',
+			env: process.env,
+		});
 		if (result.error || result.status !== 0) {
 			failed += 1;
 			console.error(`[FAIL] ${suite.name}${result.error ? `: ${result.error.message}` : ` (exit ${result.status ?? 1})`}`);
@@ -273,5 +364,9 @@ export function runTestPlan({ root, manifest, suites: requested = [], sharedOnly
 		}
 	}
 	console.log(`\nTest checks: ${passed} passed, ${failed} failed, ${skipped} skipped`);
-	return { passed, failed, selected: ['shared:linear-history', ...selected.map(({ name }) => name)] };
+	return {
+		passed,
+		failed,
+		selected: ['shared:linear-history', ...selected.map(({ name: n }) => n)],
+	};
 }

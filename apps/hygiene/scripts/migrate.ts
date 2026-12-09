@@ -1,32 +1,100 @@
-/**
- * apps/hygiene/scripts/migrate.ts
- */
-
-/*//////////////////////////////////////////////////
-IMPORTS
-//////////////////////////////////////////////////*/
-
-// API
+/** Applies the Hygiene dashboard schema migrations in filename order. */
 import { neon } from '@neondatabase/serverless';
 import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/*//////////////////////////////////////////////////
-CONFIG
-//////////////////////////////////////////////////*/
-
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.NETLIFY_DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? process.env.NETLIFY_DATABASE_URL;
-const migrationRun = { sql: neon(url), directory: new URL('../migrations/', import.meta.url) };
-const migrations = readdirSync(migrationRun.directory)
-	.filter((file) => file.endsWith('.sql'))
-	.sort();
-if (!url) throw new Error('A direct database URL is required to run schema migrations');
-let statementCount = 0;
-for (const migration of migrations) {
-	const statements = readFileSync(new URL(migration, migrationRun.directory), 'utf8')
-		.split(';')
-		.map((part) => part.trim())
-		.filter(Boolean);
-	for (const statement of statements) await migrationRun.sql.query(statement);
-	statementCount += statements.length;
+export function orderSqlMigrations(files: string[]): string[] {
+	return files.filter(f => /^\d+.*\.sql$/.test(f)).sort();
 }
-console.info(`Applied ${statementCount} schema statements from ${migrations.length} migrations.`);
+
+export function splitMigrationStatements(contents: string): string[] {
+	const statements: string[] = [];
+	let start = 0;
+	let cursor = 0;
+	let quote: string | undefined;
+	let inString = false;
+	while (cursor < contents.length) {
+		if (quote) {
+			if (contents.startsWith(quote, cursor)) {
+				cursor += quote.length;
+				quote = undefined;
+			} else cursor++;
+			continue;
+		}
+	const char = contents[cursor];
+	if (char === "'") {
+		if (inString && contents[cursor + 1] === "'") cursor += 2;
+		else {
+			inString = !inString;
+			cursor++;
+		}
+		continue;
+	}
+	if (!inString && char === '$') {
+		const tag = contents.slice(cursor).match(/^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/u)?.[0];
+		if (tag) {
+			quote = tag;
+			cursor += tag.length;
+			continue;
+		}
+	}
+	if (!inString && char === ';') {
+		const statement = contents.slice(start, cursor).trim();
+		if (statement) statements.push(statement);
+		start = cursor + 1;
+	}
+	cursor++;
+	}
+	const finalStatement = contents.slice(start).trim();
+	if (finalStatement) statements.push(finalStatement);
+	return statements;
+}
+
+export async function applySqlMigrations(
+	files: string[],
+	dir: URL,
+	readFile: (file: URL, encoding: BufferEncoding) => string = (file, encoding) => readFileSync(file, encoding),
+	query: (statement: string) => Promise<unknown> = async () => undefined,
+): Promise<number> {
+	let count = 0;
+	for (const file of files) {
+		for (const statement of splitMigrationStatements(readFile(new URL(file, dir), 'utf8'))) {
+			await query(statement);
+			count++;
+		}
+	}
+	return count;
+}
+
+export async function main(
+	opts: {
+		env?: NodeJS.ProcessEnv;
+		directory?: URL;
+		listFiles?: (dir: URL) => string[];
+		readFile?: (file: URL, encoding: BufferEncoding) => string;
+		connect?: (url: string) => { query(statement: string): Promise<unknown> };
+		log?: (message: string) => void;
+	} = {},
+): Promise<number> {
+	const env = opts.env ?? process.env;
+	const url = env.DATABASE_URL_UNPOOLED ?? env.NETLIFY_DATABASE_URL_UNPOOLED ?? env.DATABASE_URL ?? env.NETLIFY_DATABASE_URL;
+	if (!url) throw new Error('A direct database URL is required');
+	const dir = opts.directory ?? new URL('../migrations/', import.meta.url);
+	const files = orderSqlMigrations((opts.listFiles ?? (dir => readdirSync(dir)))(dir));
+	const connection = (
+		opts.connect ??
+		(connectionUrl => {
+			const sql = neon(connectionUrl);
+			return { query: async (statement: string) => sql.query(statement) };
+		})
+	)(url);
+	const count = await applySqlMigrations(files, dir, opts.readFile, connection.query.bind(connection));
+	(opts.log ?? console.info)(`Applied ${count} schema statements from ${files.length} migrations.`);
+	return count;
+}
+
+if ((process.argv[1] ? pathToFileURL(process.argv[1]).href : '') === import.meta.url || fileURLToPath(import.meta.url) === process.argv[1])
+	void main().catch((err: unknown) => {
+		console.error(err instanceof Error ? err.message : 'Migration failed.');
+		process.exitCode = 1;
+	});

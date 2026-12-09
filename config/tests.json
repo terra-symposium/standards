@@ -1,0 +1,12 @@
+{
+	"version": 1,
+	"coverage": "config/test-coverage.json",
+	"suites": [
+		{
+			"name": "standards-workspace",
+			"command": "node",
+			"args": ["packages/hygiene/dist/app/workspace-test-runner.js"],
+			"owns": ["packages/*/tests/**/*", "apps/hygiene/tests/**/*"]
+		}
+	]
+}

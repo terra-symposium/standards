@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/compile.js
+ * Compiles a parsed brace-expression tree into regular-expression source.
  */
 
 'use strict';
@@ -9,14 +10,16 @@ const { isInvalidBrace, reduce } = require('./utils');
  * Compiles a parsed brace-expression tree into a regular-expression fragment.
  *
  * @param ast Root node produced by the braces parser.
- * @param options Compilation options controlling invalid-brace escaping and ranges.
+ * @param opts Compilation options controlling invalid-brace escaping and ranges.
  *
  * @return Regular-expression source for the parsed brace expression.
  */
-const compile = (ast, options = {}) => {
+// @terra-test-source braces.compile
+const compile = (ast, opts = {}) => {
+	// @terra-test-source braces.compile.walk
 	const walk = (node, parent = {}) => {
-		const invalid = isInvalidBrace(parent) === true || (node.invalid === true && options.escapeInvalid === true);
-		const prefix = options.escapeInvalid === true ? '\\' : '';
+		const invalid = isInvalidBrace(parent) === true || (node.invalid === true && opts.escapeInvalid === true);
+		const prefix = opts.escapeInvalid === true ? '\\' : '';
 		let output = '';
 		if (node.isOpen === true) return prefix + node.value;
 		if (node.isClose === true) {
@@ -29,7 +32,12 @@ const compile = (ast, options = {}) => {
 		if (node.value) return node.value;
 		if (node.nodes && node.ranges > 0) {
 			const args = reduce(node.nodes);
-			const range = fill(...args, { ...options, wrap: false, toRegex: true, strictZeros: true });
+			const range = fill(...args, {
+				...opts,
+				wrap: false,
+				toRegex: true,
+				strictZeros: true,
+			});
 			if (range.length !== 0) {
 				return args.length > 1 && range.length > 1 ? `(${range})` : range;
 			}

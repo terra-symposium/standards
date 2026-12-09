@@ -1,0 +1,6 @@
+/**
+ * packages/hygiene/src/lib/error-boundaries-astro.ts
+ * Re-exports the Astro integration through the Hygiene package dependency.
+ */
+
+export { terraErrBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';

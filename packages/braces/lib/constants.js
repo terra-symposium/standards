@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/constants.js
+ * Defines parser limits and character constants for brace expressions.
  */
 
 'use strict';

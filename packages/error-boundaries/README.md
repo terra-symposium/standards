@@ -1,96 +1,79 @@
-# Error Boundaries
+# Boundaries
 
-Shared error-page copy and adapters for React, Next.js route boundaries, and Astro status responses.
+## Overview
 
-## What it does
+Boundaries helps applications recover gracefully when a screen fails to render.
 
-Not applicable.
+The package exports a React render boundary, an Astro island hydration fallback, status-page copy, and a Next.js route-error digest helper. Applications own their fallback UI, telemetry, routing, and retry policy.
 
-## Prerequisites
+- **Features:**
+  - Catch React render errors and show application-provided fallback UI.
+  - Show a fallback when an Astro island fails during hydration.
+  - Provide HTTP status copy and a Next.js route-error digest helper.
+- **Limitations:** Applications own telemetry and server-side error handling.
 
-Not applicable.
+## Configuration
 
-## Get started
+### Installation
 
-### Install
+React and React DOM `>=18` are peer dependencies when using the React boundary.
 
 ```sh
-pnpm add @terra-symposium/standards-error-boundaries
+pnpm add @terra-symposium/boundaries
 ```
 
-From `standards/main/`, run `pnpm install`, then `pnpm --filter @terra-symposium/standards-error-boundaries build`. Validate adapter changes with `pnpm --filter @terra-symposium/standards-error-boundaries test`.
+### Usage
 
-## Usage
+Import the entry point for your framework:
 
-### Catch React render failures
-
-````tsx
-import { ErrorBoundary } from '@terra-symposium/standards-error-boundaries/react';
-
-## Structure
-
-- See [src](src/), [package.json](package.json), and `test/`.
-
-## References
-
-### Catch Astro island hydration failures
-Wrap hydrated islands in the shared Astro boundary to show a static fallback if a client module fails before React can render:
+```tsx
+import { ErrBoundary } from '@terra-symposium/boundaries/react';
+```
 
 ```astro
 ---
-import AstroErrorBoundary from '@terra-symposium/standards-error-boundaries/astro-boundary';
+import AstroErrorBoundary from '@terra-symposium/boundaries/astro-boundary';
 ---
 
-<AstroErrorBoundary title="Workspace unavailable" description="Reload to try the workspace again.">
+<AstroErrorBoundary title='Workspace unavailable' description='Reload to try again.'>
 	<Workspace client:load />
 </AstroErrorBoundary>
-````
+```
 
-The Astro wrapper listens for Astro's cancelable `astro:hydration-error` event and reveals its fallback without depending on the failed island's JavaScript. It complements the React `ErrorBoundary`; it cannot render a fallback if the server fails before sending HTML.
+`/astro` supplies status copy for 400, 401, 403, 404, 500, 502, and 503 responses. `/next` supplies `errorDigest(error)` and route-error types. `/astro-integration` supplies the Astro integration. The package root re-exports the public APIs.
 
-### Other entry points
+Choose fallback text and telemetry in the consuming application. Keep private error details out of user-visible fallback content.
 
-`@terra-symposium/standards-error-boundaries/astro` exports status-copy helpers for 400, 401, 403,
-404, 500, 502, and 503 responses.
+## Development
 
-`@terra-symposium/standards-error-boundaries/astro-boundary` exports the reusable static Astro
-island guard.
+### Structure
 
-`@terra-symposium/standards-error-boundaries/next` exports types and `errorDigest(error)` for
-framework-provided route-error digests.
+- `src/components/`: React and Astro error boundaries.
+- `src/lib/`: framework helpers and status-page copy.
+- `tests/`: public API and framework behavior coverage.
 
-- The package root re-exports all entry-point APIs.
+### Checks
 
-See the [package guide](https://standards-docs.netlify.app/error-boundaries/1-react/react-boundaries/) for prop behavior and usage details.
+| Command                | Checks                        |
+| ---------------------- | ----------------------------- |
+| `pnpm run hygiene:all` | Full configured Hygiene scope |
+| `pnpm run test`        | Unit or project tests         |
+| `pnpm run build`       | Build output                  |
 
-## Configuration and security
+Hygiene can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 
-Not applicable.
+### Contributing
 
-## Development and structure
+`src/components/` contains the React and Astro boundaries; `src/lib/` contains framework helpers. From the Standards repository root, install workspace dependencies before changing the package.
 
-Not applicable.
+Update the public API guide and tests when changing a framework adapter. Add a Changeset for a published behavior change.
 
-## Validation
+Open changes through the repository pull-request workflow; see the [root README](../../README.md).
 
-Not applicable.
+### Documentation
 
-## Deployment and operations
+Keep public package guidance aligned with current exports and behavior. Record consequential architectural decisions as concise, source-controlled shared project memory with context, rationale, trade-offs, and consequences. Publish package changes through the Standards Changesets workflow.
 
-Not applicable.
+## License
 
-## Data, privacy, and limitations
-
-Not applicable.
-
-## References
-
-Not applicable.
-
-## Contributing
-
-Not applicable.
-
-## Credits and license
-
-Not applicable.
+Maintained by Terra Symposium. See the repository [LICENSE](../../LICENSE).

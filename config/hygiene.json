@@ -1,0 +1,115 @@
+{
+	"$schema": "../packages/hygiene/hygiene.schema.json",
+	"sourceRoots": ["."],
+	"languageProfiles": ["c", "java", "python"],
+	"extensions": [
+		".astro",
+		".c",
+		".cjs",
+		".cpp",
+		".cts",
+		".css",
+		".h",
+		".html",
+		".java",
+		".js",
+		".jsx",
+		".json",
+		".jsonc",
+		".md",
+		".mdx",
+		".mjs",
+		".mts",
+		".py",
+		".pyi",
+		".rs",
+		".sh",
+		".sql",
+		".toml",
+		".ts",
+		".tsx",
+		".yaml",
+		".yml"
+	],
+	"tools": {
+		"eslint": "config/node_modules/.bin/eslint",
+		"knip": "config/node_modules/.bin/knip",
+		"prettier": "config/node_modules/.bin/prettier",
+		"clang": "clang",
+		"uv": "uv"
+	},
+	"oneLineImports": true,
+	"renameExports": true,
+	"typecheckCommand": {
+		"command": "node",
+		"args": ["config/scripts/typecheck.mjs"]
+	},
+	"prettierPrintWidth": 200,
+	"github": {
+		"repositories": ["salesphere-vh/salesphere", "Terra-Symposium/terra-symposium-website", "Terra-Symposium/standards", "kaimacann/portfolio"],
+		"requiredFeatures": ["dependencyGraph", "dependabotAlerts", "malwareAlerts", "securityUpdates", "versionUpdates", "groupedUpdates"]
+	},
+	"autofix": {
+		"document": true
+	},
+	"documentation": {
+		"cmdRoots": ["docs"],
+		"required": {
+			"types": true,
+			"functions": true,
+			"exportedFunctions": true,
+			"importSection": true,
+			"fileHeader": true,
+			"multilineTsdoc": true
+		}
+	},
+	"performancePatterns": {
+		"extensions": [".js", ".jsx", ".ts", ".tsx"]
+	},
+	"security": {
+		"clientRoots": ["apps/hygiene/src/components"],
+		"runtimeRoots": [
+			".agents/skills/all-repos/scripts",
+			".agents/skills/hygiene/scripts",
+			"apps/hygiene/netlify/functions",
+			"apps/hygiene/scripts",
+			"apps/hygiene/src/lib/server",
+			"config",
+			"docs/1-hygiene/2-additional-skills/hygiene/scripts",
+			"docs/1-hygiene/2-additional-skills/repos/scripts",
+			"docs/4-reporting/skills/review/scripts",
+			"docs/developer/all-repos/scripts",
+			"packages",
+			"scripts"
+		]
+	},
+	"enabledChecks": {
+		"error-boundaries": true,
+		"document": true,
+		"format": true,
+		"import": true,
+		"name": true,
+		"forward": true,
+		"accessibility": true,
+		"display-name": true,
+		"performance-patterns": true,
+		"documented-cmds": true,
+		"lint": true,
+		"knip": true,
+		"dead-code": true,
+		"type": true,
+		"recommend": true,
+		"command": true,
+		"diff": true,
+		"alias": true,
+		"security": true,
+		"repeated-classes": true,
+		"tailwind-canonical": true,
+		"regex-dedup": true,
+		"ui-patterns": true,
+		"ui-recommendations": true,
+		"github": false
+	},
+	"skippedDirectories": [],
+	"protectedPathParts": ["src/components/ui"]
+}

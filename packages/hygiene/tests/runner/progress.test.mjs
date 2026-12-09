@@ -1,0 +1,78 @@
+/**
+ * packages/hygiene/tests/runner/progress.test.mjs
+ * Verifies that hygiene progress always renders a bar on one updated line.
+ */
+
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { hygieneProgress, setHygieneProgressSuppressed } from '../../dist/lib/index.js';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
+test('progress updates always include a bar and rewrite one line even without a TTY', () => {
+	const writes = [];
+	const capture = chunk => writes.push(chunk);
+	const stderr = process.stderr;
+	// hygiene-ignore single-use -- Record whether the TTY flag existed before the test so cleanup restores its original presence.
+	const hadTTY = Object.hasOwn(stderr, 'isTTY');
+	// hygiene-ignore single-use -- Snapshot the original TTY flag before the test changes it.
+	const origTTY = stderr.isTTY;
+	// hygiene-ignore single-use -- Record whether the CI variable existed before the test so cleanup restores its original presence.
+	const hadCI = Object.hasOwn(process.env, 'CI');
+	// hygiene-ignore single-use -- Snapshot the original CI environment value before the test changes it.
+	const origCI = process.env.CI;
+	try {
+		stderr.isTTY = false;
+		process.env.CI = 'true';
+		hygieneProgress('CI scan', 0, 4, capture);
+		hygieneProgress('CI scan', 2, 4, capture);
+		hygieneProgress('CI scan', 4, 4, capture);
+		hygieneProgress('Empty scan', 0, 0, capture);
+		stderr.isTTY = true;
+		delete process.env.CI;
+		hygieneProgress('TTY scan', 1, 2, capture);
+	} finally {
+		if (hadTTY) stderr.isTTY = origTTY;
+		else delete stderr.isTTY;
+		if (hadCI) process.env.CI = origCI;
+		else delete process.env.CI;
+	}
+	const updates = writes.filter(w => w.startsWith('\r'));
+	assert.equal(updates.length, 5);
+	assert.ok(
+		updates.every(w => /\[[█░]{24}\] \d+\/\d+$/.test(w.slice(1).trimEnd())),
+		writes.join(''),
+	);
+	assert.equal((writes.join('').match(/\n/g) ?? []).length, 2);
+	assert.ok(updates[0]?.includes('[░░░░░░░░░░░░░░░░░░░░░░░░] 0/4'));
+	assert.ok(updates[1]?.includes('[████████████░░░░░░░░░░░░] 2/4'));
+	assert.ok(updates[2]?.includes('[████████████████████████] 4/4'));
+	assert.ok(updates[3]?.includes('[████████████████████████] 0/0'));
+	assert.ok(updates[4]?.includes('[████████████░░░░░░░░░░░░] 1/2'));
+	const streaming = [];
+	hygieneProgress('Cases', 1, 1, write => streaming.push(write), { finalize: false });
+	hygieneProgress('Cases', 2, 2, write => streaming.push(write), { finalize: false });
+	hygieneProgress('Cases', 2, 2, write => streaming.push(write), { finalize: true });
+	assert.deepEqual(
+		streaming.map(w => w.endsWith('\n')),
+		[false, false, true],
+	);
+});
+
+test('quiet output suppresses progress writes', () => {
+	const writes = [];
+	setHygieneProgressSuppressed(true);
+	try {
+		hygieneProgress('Quiet scan', 1, 2, chunk => writes.push(chunk));
+	} finally {
+		setHygieneProgressSuppressed(false);
+	}
+	assert.deepEqual(writes, []);
+});

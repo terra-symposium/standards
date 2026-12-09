@@ -23,6 +23,15 @@ import { VISUAL_STATUSES } from './core.js';
 import type { ReportRun, VisualResult } from './core.js';
 
 /*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * A report workbook and its repository label for an aggregate evidence workbook.
+ */
+export type SpreadsheetSrc = { label: string; file: string };
+
+/*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
@@ -48,6 +57,7 @@ const LOAD_STYLES: Record<string, { fill: string; font: string }> = {
  *
  * @return Nothing; the worksheet is mutated in place.
  */
+// @terra-test-source reporting.spreadsheet.helper-51-1
 const styleHeader = (sheet: ExcelJS.Worksheet): void => {
 	sheet.views = [{ showGridLines: false, state: 'frozen', ySplit: 1 }];
 	sheet.columns = [{ width: 18 }, { width: 24 }, { width: 42 }, { width: 12 }, { width: 14 }, { width: 12 }, { width: 12 }, { width: 8 }, { width: 28 }, { width: 14 }, { width: 14 }, { width: 18 }];
@@ -62,6 +72,7 @@ const styleHeader = (sheet: ExcelJS.Worksheet): void => {
  * @param cell Cell that will display the timing grade.
  * @param grade Grade key used to select the timing color treatment.
  */
+// @terra-test-source reporting.spreadsheet.helper-65-1
 const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
 	const style = LOAD_STYLES[grade] || LOAD_STYLES.fail;
 	cell.value = grade;
@@ -76,7 +87,12 @@ const styleLoadGrade = (cell: ExcelJS.Cell, grade: string): void => {
  *
  * @return Cell values from the first column through the row's last populated cell.
  */
-const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.from({ length: row.cellCount }, (_, i) => row.getCell(i + 1).value);
+// @terra-test-source reporting.spreadsheet.helper-79-1
+const valsForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] =>
+	Array.from(
+		{ length: row.cellCount }, // @terra-test-source reporting.spreadsheet.helper-79-2
+		(_, i) => row.getCell(i + 1).value,
+	);
 /**
  * Chooses the worst timing grade recorded for one test result.
  *
@@ -84,6 +100,7 @@ const valuesForRow = (row: ExcelJS.Row): (ExcelJS.CellValue | null)[] => Array.f
  *
  * @return `fail`, `warning`, `pass`, or an empty string when the result has no timing samples.
  */
+// @terra-test-source reporting.spreadsheet.helper-87-1
 const resultLoadGrade = (val: VisualResult): string => {
 	const counts = loadGradeCounts(val.loadMeasurements || []);
 	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
@@ -97,8 +114,14 @@ const resultLoadGrade = (val: VisualResult): string => {
  *
  * @return A promise that resolves after the workbook has been written.
  */
+// @terra-test-source reporting.spreadsheet.writer
 export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<void> => {
-	const loadEnabled = run.loadTestingEnabled ?? run.results.some((r) => !!r.loadMeasurements?.length);
+	const loadEnabled =
+		run.loadTestingEnabled ??
+		run.results.some(
+			// @terra-test-source reporting.spreadsheet.helper-102-1
+			r => !!r.loadMeasurements?.length,
+		);
 	const book = new ExcelJS.Workbook();
 	book.creator = 'Test evidence reporter';
 	book.lastModifiedBy = 'Test evidence reporter';
@@ -111,27 +134,61 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 		for (const file of orderedFiles(run)) {
 			const vals = resultsForFile(run, file);
 			const counts = statusCounts(vals);
-			const loadCounts = loadGradeCounts(vals.flatMap((r) => r.loadMeasurements || []));
+			const loadCounts = loadGradeCounts(
+				vals.flatMap(
+					// @terra-test-source reporting.spreadsheet.helper-123-1
+					r => r.loadMeasurements || [],
+				),
+			);
 			sheet.addRow([
 				file,
-				...VISUAL_STATUSES.map((s) => counts[s]),
-				VISUAL_STATUSES.reduce((t, s) => t + counts[s], 0),
+				...VISUAL_STATUSES.map(
+					// @terra-test-source reporting.spreadsheet.helper-126-1
+					s => counts[s],
+				),
+				VISUAL_STATUSES.reduce(
+					// @terra-test-source reporting.spreadsheet.helper-127-1
+					(t, s) => t + counts[s],
+					0,
+				),
 				...(loadEnabled ? [loadCounts.pass, loadCounts.warning, loadCounts.fail] : []),
 			]);
 		}
 		styleHeader(sheet);
-		sheet.columns = [{ width: 32 }, ...Array.from({ length: loadEnabled ? 9 : 6 }, () => ({ width: 14 }))];
+		sheet.columns = [
+			{ width: 32 },
+			...Array.from(
+				{ length: loadEnabled ? 9 : 6 }, // @terra-test-source reporting.spreadsheet.helper-132-1
+				() => ({ width: 14 }),
+			),
+		];
+	}
+	if (run.workspaceState !== undefined) {
+		const state = book.addWorksheet('_workspace_state');
+		state.state = 'veryHidden';
+		state.getCell('A1').value = JSON.stringify(run.workspaceState);
 	}
 	for (const fileName of orderedFiles(run)) {
 		const base =
 			[...fileName]
-				.map((c) => ('\\/:*?[]'.includes(c) ? '_' : c))
+				.map(
+					// @terra-test-source reporting.spreadsheet.helper-137-1
+					c => ('\\/:*?[]'.includes(c) ? '_' : c),
+				)
 				.join('')
 				.replace(/^'+|'+$/g, '')
 				.slice(0, 31) || 'Results';
 		let sheetName = base;
 		let suffix = 2;
-		while (new Set([...book.worksheets.map((s) => s.name.toLowerCase()), ...['summary', 'projects', 'run diagnostics']]).has(sheetName.toLowerCase())) {
+		while (
+			new Set([
+				...book.worksheets.map(
+					// @terra-test-source reporting.spreadsheet.helper-143-1
+					s => s.name.toLowerCase(),
+				),
+				...['summary', 'projects', 'run diagnostics'],
+			]).has(sheetName.toLowerCase())
+		) {
 			const label = ` (${suffix})`;
 			suffix += 1;
 			sheetName = `${base.slice(0, 31 - label.length)}${label}`;
@@ -245,10 +302,34 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 		const sheet = book.addWorksheet('Projects');
 		sheet.addRow(['Project', 'Configured files', 'Passed', 'Failed', 'Timed out', 'Skipped', 'Interrupted', 'Total']);
 		for (const project of run.projects) {
-			const counts = statusCounts(run.results.filter((r) => r.project === project.name));
-			sheet.addRow([project.name, project.configuredFiles.join(', '), ...VISUAL_STATUSES.map((s) => counts[s]), VISUAL_STATUSES.reduce((t, s) => t + counts[s], 0)]);
+			const counts = statusCounts(
+				run.results.filter(
+					// @terra-test-source reporting.spreadsheet.helper-275-1
+					r => r.project === project.name,
+				),
+			);
+			sheet.addRow([
+				project.name,
+				project.configuredFiles.join(', '),
+				...VISUAL_STATUSES.map(
+					// @terra-test-source reporting.spreadsheet.helper-276-1
+					s => counts[s],
+				),
+				VISUAL_STATUSES.reduce(
+					// @terra-test-source reporting.spreadsheet.helper-276-2
+					(t, s) => t + counts[s],
+					0,
+				),
+			]);
 		}
-		sheet.columns = [{ width: 30 }, { width: 48 }, ...Array.from({ length: 6 }, () => ({ width: 14 }))];
+		sheet.columns = [
+			{ width: 30 },
+			{ width: 48 },
+			...Array.from(
+				{ length: 6 }, // @terra-test-source reporting.spreadsheet.helper-278-1
+				() => ({ width: 14 }),
+			),
+		];
 		styleHeader(sheet);
 		for (const row of sheet.getRows(2, sheet.rowCount) || []) row.alignment = { vertical: 'top', wrapText: true };
 	}
@@ -265,54 +346,62 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 	await book.xlsx.writeFile(file);
 	await neutralizeApplicationMetadata(file);
 };
-/** A report workbook and its repository label for an aggregate evidence workbook. */
-export type SpreadsheetSource = { label: string; file: string };
 
 // AGGREGATE WORKBOOK
 /**
  * Copies tabular content, cell styling, merges, and embedded images into one named worksheet.
  *
- * @param source Worksheet whose cells, formatting, merges, and images are copied.
- * @param target Empty destination worksheet receiving the copied content.
- * @param sourceBook Workbook that owns image references in the source worksheet.
- * @param targetBook Workbook that receives cloned image references.
+ * @param src Worksheet whose cells, formatting, merges, and images are copied.
+ * @param tgt Empty destination worksheet receiving the copied content.
+ * @param srcBook Workbook that owns image references in the source worksheet.
+ * @param tgtBook Workbook that receives cloned image references.
  */
-const copyWorksheet = (source: ExcelJS.Worksheet, target: ExcelJS.Worksheet, sourceBook: ExcelJS.Workbook, targetBook: ExcelJS.Workbook): void => {
-	target.properties = structuredClone(source.properties);
-	target.views = structuredClone(source.views);
-	target.pageSetup = structuredClone(source.pageSetup);
-	target.headerFooter = structuredClone(source.headerFooter);
-	target.state = source.state;
-	target.columns = source.columns.map((c) => ({ width: c.width, hidden: c.hidden, outlineLevel: c.outlineLevel, style: structuredClone(c.style), header: structuredClone(c.header), key: c.key }));
-	source.eachRow({ includeEmpty: true }, (r, v) => {
-		const targetRow = target.getRow(v);
-		targetRow.height = r.height;
-		targetRow.hidden = r.hidden;
-		targetRow.outlineLevel = r.outlineLevel;
-		r.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-			const targetCell = targetRow.getCell(colNumber);
-			targetCell.value = structuredClone(cell.value);
-			targetCell.style = structuredClone(cell.style);
-			if (cell.note) targetCell.note = structuredClone(cell.note);
-			if (cell.dataValidation) targetCell.dataValidation = structuredClone(cell.dataValidation);
-		});
-	});
-	for (const range of source.model.merges || []) target.mergeCells(range);
-	for (const { imageId: imgId, range } of source.getImages()) {
-		const img = sourceBook.getImage(Number(imgId));
-		target.addImage(targetBook.addImage(img), structuredClone(range));
+// @terra-test-source reporting.spreadsheet.helper-309-1
+const copyWorksheet = (src: ExcelJS.Worksheet, tgt: ExcelJS.Worksheet, srcBook: ExcelJS.Workbook, tgtBook: ExcelJS.Workbook): void => {
+	tgt.properties = structuredClone(src.properties);
+	tgt.views = structuredClone(src.views);
+	tgt.pageSetup = structuredClone(src.pageSetup);
+	tgt.headerFooter = structuredClone(src.headerFooter);
+	tgt.state = src.state;
+	tgt.columns = src.columns.map(
+		// @terra-test-source reporting.spreadsheet.helper-315-1
+		c => ({ width: c.width, hidden: c.hidden, outlineLevel: c.outlineLevel, style: structuredClone(c.style), header: structuredClone(c.header), key: c.key }),
+	);
+	src.eachRow(
+		{ includeEmpty: true }, // @terra-test-source reporting.spreadsheet.helper-316-1
+		(r, v) => {
+			const tgtRow = tgt.getRow(v);
+			tgtRow.height = r.height;
+			tgtRow.hidden = r.hidden;
+			tgtRow.outlineLevel = r.outlineLevel;
+			r.eachCell(
+				{ includeEmpty: true }, // @terra-test-source reporting.spreadsheet.helper-321-1
+				(cell, colNumber) => {
+					const tgtCell = tgtRow.getCell(colNumber);
+					tgtCell.value = structuredClone(cell.value);
+					tgtCell.style = structuredClone(cell.style);
+					if (cell.note) tgtCell.note = structuredClone(cell.note);
+					if (cell.dataValidation) tgtCell.dataValidation = structuredClone(cell.dataValidation);
+				},
+			);
+		},
+	);
+	for (const range of src.model.merges || []) tgt.mergeCells(range);
+	for (const { imageId: imgId, range } of src.getImages()) {
+		tgt.addImage(tgtBook.addImage(srcBook.getImage(Number(imgId))), structuredClone(range));
 	}
 };
 /**
  * Combines per-repository Reporting workbooks into an all-tests workbook.
  *
  * @param file Output path for the aggregate workbook.
- * @param sources Repository labels and source report.xlsx paths.
+ * @param srcs Repository labels and source report.xlsx paths.
  *
  * @return A promise that resolves after summaries, detailed rows, and screenshot images are copied.
  */
-export const mergeSpreadsheets = async (file: string, sources: readonly SpreadsheetSource[]): Promise<void> => {
-	if (!sources.length) throw new Error('At least one Reporting workbook is required to create an aggregate spreadsheet.');
+// @terra-test-source reporting.spreadsheet.aggregate
+export const mergeSpreadsheets = async (file: string, srcs: readonly SpreadsheetSrc[]): Promise<void> => {
+	if (!srcs.length) throw new Error('At least one Reporting workbook is required to create an aggregate spreadsheet.');
 	const aggregate = new ExcelJS.Workbook();
 	aggregate.creator = 'Test evidence reporter';
 	aggregate.lastModifiedBy = 'Test evidence reporter';
@@ -322,30 +411,40 @@ export const mergeSpreadsheets = async (file: string, sources: readonly Spreadsh
 	const summary = aggregate.addWorksheet('All tests');
 	let summaryHeader: ExcelJS.CellValue[] | undefined;
 	const usedSheetNames = new Set(['all tests']);
-	for (const { label, file: sourceFile } of sources) {
-		const sourceBook = new ExcelJS.Workbook();
-		await sourceBook.xlsx.readFile(sourceFile);
-		const sourceSummary = sourceBook.getWorksheet('Summary');
-		if (!sourceSummary) throw new Error(`Reporting workbook has no Summary worksheet: ${sourceFile}`);
-		const header = valuesForRow(sourceSummary.getRow(1)) as ExcelJS.CellValue[];
+	for (const { label, file: srcFile } of srcs) {
+		const srcBook = new ExcelJS.Workbook();
+		await srcBook.xlsx.readFile(srcFile);
+		const srcSummary = srcBook.getWorksheet('Summary');
+		if (!srcSummary) throw new Error(`Reporting workbook has no Summary worksheet: ${srcFile}`);
+		const header = valsForRow(srcSummary.getRow(1)) as ExcelJS.CellValue[];
 		if (!summaryHeader) {
 			summaryHeader = ['Repository', ...header];
 			summary.addRow(summaryHeader);
-		} else if (header.length !== summaryHeader.length - 1 || header.some((v, i) => v !== summaryHeader?.[i + 1])) {
-			throw new Error(`Reporting workbook Summary columns do not match the aggregate contract: ${sourceFile}`);
+		} else if (
+			header.length !== summaryHeader.length - 1 ||
+			header.some(
+				// @terra-test-source reporting.spreadsheet.helper-363-1
+				(v, i) => v !== summaryHeader?.[i + 1],
+			)
+		) {
+			throw new Error(`Reporting workbook Summary columns do not match the aggregate contract: ${srcFile}`);
 		}
-		for (let rowNumber = 2; rowNumber <= sourceSummary.rowCount; rowNumber++) {
-			const row = sourceSummary.getRow(rowNumber);
+		for (let rowNum = 2; rowNum <= srcSummary.rowCount; rowNum++) {
+			const row = srcSummary.getRow(rowNum);
 			if (!row.hasValues) continue;
-			const aggregateRow = summary.addRow([label, ...valuesForRow(row)]);
-			row.eachCell({ includeEmpty: true }, (s, c) => {
-				aggregateRow.getCell(c + 1).style = structuredClone(s.style);
-			});
+			// hygiene-ignore single-use -- Keep this new row so each copied cell style targets the same aggregate row.
+			const aggregateRow = summary.addRow([label, ...valsForRow(row)]);
+			row.eachCell(
+				{ includeEmpty: true }, // @terra-test-source reporting.spreadsheet.helper-371-1
+				(s, c) => {
+					aggregateRow.getCell(c + 1).style = structuredClone(s.style);
+				},
+			);
 		}
-		for (const sourceSheet of sourceBook.worksheets) {
-			if (sourceSheet.name === 'Summary') continue;
+		for (const srcSheet of srcBook.worksheets) {
+			if (srcSheet.name === 'Summary') continue;
 			const base =
-				`${label} ${sourceSheet.name}`
+				`${label} ${srcSheet.name}`
 					.replace(/[\\/*?:[\]]/gu, '_')
 					.replace(/^'+|'+$/gu, '')
 					.slice(0, 31) || 'Results';
@@ -356,11 +455,17 @@ export const mergeSpreadsheets = async (file: string, sources: readonly Spreadsh
 				sheetName = `${base.slice(0, 31 - postfix.length)}${postfix}`;
 			}
 			usedSheetNames.add(sheetName.toLowerCase());
-			copyWorksheet(sourceSheet, aggregate.addWorksheet(sheetName), sourceBook, aggregate);
+			copyWorksheet(srcSheet, aggregate.addWorksheet(sheetName), srcBook, aggregate);
 		}
 	}
 	if (!summaryHeader) throw new Error('No summary rows were available in the Reporting workbooks.');
-	summary.columns = [{ width: 18 }, ...summaryHeader.slice(1).map(() => ({ width: 18 }))];
+	summary.columns = [
+		{ width: 18 },
+		...summaryHeader.slice(1).map(
+			// @terra-test-source reporting.spreadsheet.helper-393-1
+			() => ({ width: 18 }),
+		),
+	];
 	summary.views = [{ showGridLines: false, state: 'frozen', ySplit: 1 }];
 	summary.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
 	summary.getRow(1).fill = { fgColor: { argb: 'FF1F4E78' }, pattern: 'solid', type: 'pattern' };

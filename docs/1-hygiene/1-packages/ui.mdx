@@ -1,0 +1,127 @@
+---
+title: UI
+description: Check accessibility, names, boundaries, and UI recommendations.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/ui</code> analyzes UI source for selected accessibility, component identity, boundary, and recommendation rules.
+
+**Provides**
+
+- Checks source-evident accessible names on supported JSX controls.
+- Checks named forwardRef components for display names.
+- Checks React roots and Astro integration for supported error-boundary setup.
+- Can report configured shared-component recommendations.
+
+**Does not**
+
+- Static findings do not prove accessibility or runtime recovery.
+- It does not invent labels, keyboard behavior, fallback copy, or component implementations.
+
+## Shared controls
+
+Use components from <code>@terra-symposium/styling/ui</code> for native controls with a shared equivalent. The default rules flag buttons, inputs, textareas, fieldsets, legends, labels, selects, and action-styled links; checkbox, radio, range, and button inputs use their dedicated shared controls. Keep browser behavior such as an input type, ref, and change event when wrapping it in Input.
+
+Choose the matching shared primitive and its variant instead of rebuilding control colors, focus rings, disabled states, and sizing with utility classes. Keep classes for placement and layout when needed. The standalone recommendation command reports errors and exits nonzero for matches; aggregate Hygiene blocks configured matches too.
+
+After migrating controls, search the entire selected source scope for <code>className</code> props on shared components, including existing call sites. Compare each with its variant, size, and named props; remove styling the shared component already provides, and retain layout or intentional one-off classes. The recommendation scan does not identify redundant classes on migrated components.
+
+The built-in mappings use <code>Button</code>, <code>Input</code>, <code>Textarea</code>, <code>Checkbox</code>, <code>RadioGroupItem</code>, <code>Slider</code>, <code>Fieldset</code>, <code>Legend</code>, <code>Label</code>, <code>FormSelect</code>, and <code>ButtonLink</code> from the public Styling UI entry point. Configure repository-specific exceptions or mappings through <code>uiRecommendations.rules</code>. Use <code>when: "styled"</code> only when a repository intentionally wants to limit a rule to controls with static styling.
+
+:::example[Before and after: Give an icon button an accessible name]
+
+Change type: Automatic fix when supported.
+
+**Before**
+
+```tsx
+<button title='Save'>
+	<SaveIcon />
+</button>
+```
+
+**After**
+
+```tsx
+<button title='Save' aria-label='Save'>
+	<SaveIcon />
+</button>
+```
+
+:::
+
+## Installation
+
+```sh
+pnpm add -D @terra-symposium/hygiene
+```
+
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+| Peer package   | <code>@terra-symposium/boundaries</code> is required for static boundary analysis.                     |
+
+## Configuration
+
+| Setting                 | Purpose                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Accessibility and names | <code>enabledChecks.accessibility</code>, <code>enabledChecks.display-name</code>, and their autofix fields.             |
+| Boundaries              | <code>enabledChecks.error-boundaries</code> is mandatory; <code>autofix.errorBoundaries</code> controls supported edits. |
+| Recommendations         | <code>uiRecommendations.rules</code>, extensions, ignored files/directories; enable <code>ui-recommendations</code>.     |
+| Forbidden UI strings    | Owned by [Patterns](/1-hygiene/1-packages/patterns/).                                                                    |
+
+```json
+{
+	"enabledChecks": {
+		"accessibility": true,
+		"display-name": true,
+		"ui-recommendations": true
+	},
+	"autofix": { "accessibility": true, "displayName": true }
+}
+```
+
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context              | Command                                           | Scope and effect                                                                                                    |
+| -------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec ui-hygiene                              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec ui-hygiene --all --warn                 | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn            | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| CI, recommendations  | pnpm exec hygiene ui-recommendations --all --warn | Read-only configured component recommendations.                                                                     |
+
+### API and exports
+
+| Entry point                     | Representative exports                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| @terra-symposium/hygiene/ui     | <code>accessibilityFindings</code>, <code>displayNameFindings</code>, <code>errorBoundaryFindings</code>, and <code>uiComponentRecommendations</code>. |
+| @terra-symposium/hygiene/ui/cli | CLI export; installed command: <code>ui-hygiene</code>.                                                                                                |
+| Peer                            | <code>@terra-symposium/boundaries</code> supplies runtime implementations.                                                                             |
+
+```ts
+import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { accessibilityFindings } from '@terra-symposium/hygiene/ui';
+
+const findings = accessibilityFindings(loadHygieneConfig());
+```
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Accessibility | <code>enabledChecks.accessibility</code>; <code>autofix.accessibility</code>. | Missing source-evident names on supported controls. | May copy a literal title to aria-label or hide a redundant unnamed SVG. | Reports without writes. |
+| Display names | <code>enabledChecks.display-name</code>; <code>autofix.displayName</code>. | Direct named forwardRef components missing displayName. | Adds a name only when insertion is unambiguous. | Reports without writes. |
+| Error boundaries | Mandatory boundary check; <code>autofix.errorBoundaries</code>. | React roots or Astro integration missing supported setup. | Adds supported wrappers/config only. | Reports without writes. |
+| Recommendations | <code>enabledChecks.ui-recommendations</code> and rules. | Source matching configured shared components. | No source rewrite. | Read-only. |
+
+=== [Agent workflow: Hygiene skill]
+
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
+
+===

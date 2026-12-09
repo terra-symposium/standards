@@ -1,0 +1,108 @@
+---
+title: Naming
+description: Find identifier drift and compatibility aliases with safe rename helpers.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/naming</code> reports naming drift and compatibility aliases that can safely be removed.
+
+The exported <code>REPLACEMENTS</code> table in <code>packages/hygiene/src/capabilities/naming/lib/naming.ts</code> is the only source of abbreviation choices. Docs and agent guidance must refer to that table instead of keeping a second list.
+
+**Provides**
+
+- Finds established concise-name drift within identifier tokens.
+- Uses TypeScript-aware rename operations for references.
+- Protects configured identifiers, paths, and filenames.
+
+**Does not**
+
+- It does not replace substrings inside unrelated words.
+- It does not rename public exports unless explicitly enabled.
+
+:::example[Before and after: Rename a concise identifier]
+
+Change type: Automatic rename when safe.
+
+**Before**
+
+```ts
+const repositoryName = getRepositoryName();
+return repositoryName;
+```
+
+**After**
+
+```ts
+const repoName = getRepositoryName();
+return repoName;
+```
+
+:::
+
+## Installation
+
+```sh
+pnpm add -D @terra-symposium/hygiene
+```
+
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+
+## Configuration
+
+| Setting         | Purpose                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| Checks          | <code>enabledChecks.name</code> and <code>enabledChecks.alias</code>.                                    |
+| Fixes           | <code>autofix.name</code> and <code>autofix.alias</code>.                                                |
+| Protected names | <code>protectedIdentifiers</code>, <code>protectedPathParts</code>, and <code>protectedFilenames</code>. |
+| Public API      | <code>renameExports</code> defaults off.                                                                 |
+
+```json
+{
+	"enabledChecks": { "name": true, "alias": true },
+	"autofix": { "name": true, "alias": true },
+	"renameExports": false
+}
+```
+
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec naming                       | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec naming --all --warn          | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point                         | Representative exports                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| @terra-symposium/hygiene/naming     | <code>namingFindings</code>, <code>aliasFindings</code>, <code>fixNaming</code>, <code>renameId</code>, and rename helpers. |
+| @terra-symposium/hygiene/naming/cli | CLI export; installed command: <code>naming</code>.                                                                         |
+
+```ts
+import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { namingFindings } from '@terra-symposium/hygiene/naming';
+
+const findings = namingFindings(loadHygieneConfig());
+```
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Concise names | <code>enabledChecks.name</code>; <code>autofix.name</code>. | Established complete-token replacements, such as repository to repo, command to cmd, and response to res. | Renames references when unambiguous and unprotected. | Reports without writes. |
+| Compatibility aliases | <code>enabledChecks.alias</code>; <code>autofix.alias</code>. | An alias whose original name can be used directly. | Updates references only when collision and API checks allow. | Reports without writes. |
+
+=== [Agent workflow: Hygiene skill]
+
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
+
+===

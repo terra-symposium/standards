@@ -1,0 +1,99 @@
+---
+title: Core
+description: Shared configuration, source scope, analysis context, and types.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/core</code> supplies the common contracts used by focused Hygiene capabilities.
+
+**Provides**
+
+- Loads and normalizes <code>hygiene.json</code>.
+- Resolves configured source scope and the default changed-file scope.
+- Creates shared TypeScript analysis context and exports common types and progress helpers.
+
+**Does not**
+
+- It owns no standalone check, fixer, or CLI.
+- It does not coordinate the full run; that belongs to Hygiene.
+
+:::example[Before and after: Load the shared source scope]
+
+Change type: API usage.
+
+**Before**
+
+```ts
+const cfg = JSON.parse(readFileSync('hygiene.json', 'utf8'));
+```
+
+**After**
+
+```ts
+const cfg = loadHygieneConfig();
+const files = workingSrcFiles(cfg);
+```
+
+:::
+
+## Installation
+
+```sh
+pnpm add -D @terra-symposium/hygiene
+```
+
+| Requirement | Value                   |
+| ----------- | ----------------------- |
+| Runtime     | Node.js >=18.18         |
+| CLI         | None; Core is API-only. |
+
+## Configuration
+
+| Setting          | Purpose                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source scope     | <code>sourceRoots</code>, <code>includeRoots</code>, <code>extensions</code>, <code>skippedDirectories</code>, and <code>skippedFiles</code>. |
+| Config discovery | Loads root <code>hygiene.json</code>; falls back to <code>config/hygiene.json</code>.                                                         |
+
+```json
+{
+	"sourceRoots": ["src"],
+	"extensions": [".ts", ".tsx"]
+}
+```
+
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context        | Command                                | Scope and effect                                                                                                    |
+| -------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Focused checks | —                                      | Core has no CLI.                                                                                                    |
+| Aggregate CI   | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/core | <code>loadHygieneConfig</code>, <code>hygieneScope</code>, <code>createHygieneAnalysis</code>, <code>srcFiles</code>, <code>workingSrcFiles</code>, and shared types. |
+
+```ts
+import { loadHygieneConfig, workingSrcFiles } from '@terra-symposium/hygiene/core';
+
+const cfg = loadHygieneConfig();
+const files = workingSrcFiles(cfg);
+```
+
+## Checks and fixes
+
+| Check             | Configuration | Finding                | Fix mode | Read-only mode      |
+| ----------------- | ------------- | ---------------------- | -------- | ------------------- |
+| Standalone checks | None          | Shared utilities only. | None.    | No-op; no Core CLI. |
+
+=== [Agent workflow: Hygiene skill]
+
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
+
+===

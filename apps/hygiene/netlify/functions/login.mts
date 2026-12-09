@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/netlify/functions/login.mts
+ * Starts GitHub OAuth sign-in with a protected callback cookie.
  */
 
 /*//////////////////////////////////////////////////
@@ -7,7 +8,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { cookieSecurityAttribute } from '../../src/lib/server/auth.js';
+import { cookieSecurityAttr } from '../../src/lib/server/auth.js';
 import { randomBytes } from 'node:crypto';
 
 /*//////////////////////////////////////////////////
@@ -19,6 +20,7 @@ HELPERS
  *
  * @returns A redirect to GitHub's authorization page, or an error if required app configuration is missing.
  */
+// @terra-test-source hygiene.login.handler
 export default async function handler(): Promise<Response> {
 	const state = randomBytes(24).toString('base64url');
 	const origin = process.env.APP_ORIGIN;
@@ -30,6 +32,6 @@ export default async function handler(): Promise<Response> {
 	url.searchParams.set('state', state);
 	return new Response(null, {
 		status: 302,
-		headers: { Location: url.toString(), 'Set-Cookie': `terra_hygiene_state=${state}; Path=/api/callback; HttpOnly${cookieSecurityAttribute(origin)}; SameSite=Lax; Max-Age=600` },
+		headers: { Location: url.toString(), 'Set-Cookie': `terra_hygiene_state=${state}; Path=/api/callback; HttpOnly${cookieSecurityAttr(origin)}; SameSite=Lax; Max-Age=600` },
 	});
 }

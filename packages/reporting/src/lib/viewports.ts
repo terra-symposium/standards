@@ -10,11 +10,76 @@ IMPORTS
 // API
 import fs from 'node:fs';
 import path from 'node:path';
-import { readLoadTestingConfig } from './load-testing.js';
+import { readLoadTestingCfg } from './load-testing.js';
 
 // TYPES
-import type { LoadTestingConfig } from './core.js';
+import type { LoadTestingCfg } from './core.js';
 import type { PlaywrightTestConfig } from '@playwright/test';
+
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * A named viewport catalog supplied by an application or test suite.
+ */
+export type ViewportCatalog = Readonly<Record<string, { height: number; width: number }>>;
+
+/**
+ * Names available in the default viewport catalog.
+ */
+export type VisualViewportName = keyof typeof VISUAL_VIEWPORTS;
+
+/**
+ * A resolved viewport with the name retained for project and artifact labels.
+ */
+export type VisualViewport = { name: string; height: number; width: number };
+
+/**
+ * Options for the shared responsive Playwright configuration helper.
+ */
+export type ResponsivePlaywrightOpts = {
+	/**
+	 * Run scenarios only in projects named by native @viewport:<name> tags.
+	 */
+	viewportPolicy?: 'all' | 'declared';
+	/**
+	 * Viewports available to this suite; defaults to the shared catalog.
+	 */
+	viewportCatalog?: ViewportCatalog;
+	/**
+	 * Project names that represent manual, single-run browser captures.
+	 */
+	singleRunProjects?: readonly string[];
+	/**
+	 * Disposable Playwright output directory, separate from timestamped reports.
+	 */
+	outputDir?: string;
+	/**
+	 * Parent directory for timestamped reports and their shared images folder.
+	 */
+	outputRoot?: string;
+	/**
+	 * Persistent directory used to accumulate screenshot and metadata pairs across runs.
+	 */
+	screenshotsDirectory?: string;
+	/**
+	 * Optional structured results file to add to the workbook exactly once.
+	 */
+	supplementalResultsFile?: string;
+	/**
+	 * Optional path to the repository's quality.json; defaults to the current directory.
+	 */
+	qualityConfigFile?: string;
+	/**
+	 * Explicit timing settings that override matching quality.json values.
+	 */
+	loadTesting?: LoadTestingCfg;
+	/**
+	 * Write the shared PowerPoint from keyed screenshots only, with no text slides.
+	 */
+	screenshotOnlySlideshow?: boolean;
+};
 
 /*//////////////////////////////////////////////////
 REGEX
@@ -25,30 +90,20 @@ REGEX
  *
  * @return Global matcher for characters outside the viewport-name alphabet.
  */
+// @terra-test-source reporting.viewports.regex
 const A_Z0_9_GI_REGEX = () => /[^a-z0-9-]/gi;
 
-/** The default responsive viewport catalog used by the shared reporter. */
+/**
+ * The default responsive viewport catalog used by the shared reporter.
+ */
 export const VISUAL_VIEWPORTS = {
-	mobile: { height: 844, width: 390 },
+	xs: { height: 844, width: 390 },
 	sm: { height: 800, width: 640 },
 	md: { height: 900, width: 768 },
 	lg: { height: 768, width: 1024 },
 	xl: { height: 720, width: 1280 },
 	'2xl': { height: 864, width: 1536 },
 } as const;
-
-/*//////////////////////////////////////////////////
-TYPES
-//////////////////////////////////////////////////*/
-
-/** A named viewport catalog supplied by an application or test suite. */
-export type ViewportCatalog = Readonly<Record<string, { height: number; width: number }>>;
-
-/** Names available in the default viewport catalog. */
-export type VisualViewportName = keyof typeof VISUAL_VIEWPORTS;
-
-/** A resolved viewport with the name retained for project and artifact labels. */
-export type VisualViewport = { name: string; height: number; width: number };
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -64,20 +119,34 @@ HELPERS
  *
  * @throws When the selection contains a name absent from the catalog.
  */
-export const resolveVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: ViewportCatalog = VISUAL_VIEWPORTS): VisualViewport[] => {
+// @terra-test-source reporting.viewports.resolve
+export const resVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: ViewportCatalog = VISUAL_VIEWPORTS): VisualViewport[] => {
 	const names = Object.keys(catalog);
 	const selection = raw?.trim().toLowerCase() || 'all';
+	const phoneViewport = names.includes('xs') ? 'xs' : names.includes('mobile') ? 'mobile' : 'xs';
 	const selected =
 		selection === 'all'
 			? names
 			: selection
 					.split(/[\s,]+/)
 					.filter(Boolean)
-					.map((n) => (names.includes(n) ? n : { computer: 'xl', default: 'xl', desktop: 'xl', phone: 'mobile', tablet: 'md', wide: '2xl' }[n] || n));
-	const unique = selected.filter((n, i) => selected.indexOf(n) === i);
-	const invalid = unique.filter((n) => !names.includes(n));
+					.map(
+						// @terra-test-source reporting.viewports.resolve.alias
+						n => (names.includes(n) ? n : { computer: 'xl', default: 'xl', desktop: 'xl', phone: phoneViewport, tablet: 'md', wide: '2xl' }[n] || n),
+					);
+	const unique = selected.filter(
+		// @terra-test-source reporting.viewports.resolve.unique
+		(n, i) => selected.indexOf(n) === i,
+	);
+	const invalid = unique.filter(
+		// @terra-test-source reporting.viewports.resolve.invalid
+		n => !names.includes(n),
+	);
 	if (invalid.length) throw new Error(`Unknown PW_VIEWPORTS value(s): ${invalid.join(', ')}. Use default, all, or ${names.join(', ')}.`);
-	return unique.map((n) => ({ name: n, ...catalog[n] }));
+	return unique.map(
+		// @terra-test-source reporting.viewports.resolve.project
+		n => ({ name: n, ...catalog[n] }),
+	);
 };
 
 /**
@@ -89,6 +158,7 @@ export const resolveVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: 
  *
  * @return The project name used for this viewport.
  */
+// @terra-test-source reporting.viewports.visual-project-name
 export const visualProjectName = (baseName: string, viewport: VisualViewport, selected: readonly VisualViewport[]): string =>
 	selected.length === 1 && viewport.name === 'xl' ? baseName : `${baseName}-${viewport.name}`;
 
@@ -100,10 +170,18 @@ export const visualProjectName = (baseName: string, viewport: VisualViewport, se
  *
  * @return The matching viewport name, or the default `xl` name.
  */
+// @terra-test-source reporting.viewports.project-name
 export const projectViewportName = (projectName: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
-	const names = Object.keys(catalog).sort((a, b) => b.length - a.length);
-	const match = names.find((n) => projectName.endsWith(`-${n}`));
+	const names = Object.keys(catalog).sort(
+		// @terra-test-source reporting.viewports.project-name.sort
+		(a, b) => b.length - a.length,
+	);
+	const match = names.find(
+		// @terra-test-source reporting.viewports.project-name.match
+		n => projectName.endsWith(`-${n}`),
+	);
 	if (match) return match;
+	if (!('mobile' in catalog) && 'xs' in catalog && projectName.endsWith('-mobile')) return 'xs';
 	return names.includes(projectName) ? projectName : 'xl';
 };
 
@@ -115,8 +193,10 @@ export const projectViewportName = (projectName: string, catalog: ViewportCatalo
  *
  * @return The base project name without its viewport suffix.
  */
+// @terra-test-source reporting.viewports.base-project-name
 export const baseVisualProjectName = (projectName: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
 	const viewport = projectViewportName(projectName, catalog);
+	if (viewport === 'xs' && projectName.endsWith('-mobile')) return projectName.slice(0, -'-mobile'.length);
 	return projectName.endsWith(`-${viewport}`) ? projectName.slice(0, -(viewport.length + 1)) : projectName;
 };
 
@@ -128,33 +208,10 @@ export const baseVisualProjectName = (projectName: string, catalog: ViewportCata
  *
  * @return A width-by-height label using the multiplication sign.
  */
+// @terra-test-source reporting.viewports.size-label
 export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = VISUAL_VIEWPORTS): string => {
 	const size = catalog[viewport] || catalog.xl || VISUAL_VIEWPORTS.xl;
 	return `${size.width}×${size.height}`;
-};
-
-/** Options for the shared responsive Playwright configuration helper. */
-export type ResponsivePlaywrightOptions = {
-	/** Run scenarios only in projects named by native @viewport:<name> tags. */
-	viewportPolicy?: 'all' | 'declared';
-	/** Viewports available to this suite; defaults to the shared catalog. */
-	viewportCatalog?: ViewportCatalog;
-	/** Project names that represent manual, single-run browser captures. */
-	singleRunProjects?: readonly string[];
-	/** Disposable Playwright output directory, separate from timestamped reports. */
-	outputDir?: string;
-	/** Parent directory for timestamped reports and their shared images folder. */
-	outputRoot?: string;
-	/** Persistent directory used to accumulate screenshot and metadata pairs across runs. */
-	screenshotsDirectory?: string;
-	/** Optional structured results file to add to the workbook exactly once. */
-	supplementalResultsFile?: string;
-	/** Optional path to the repository's quality.json; defaults to the current directory. */
-	qualityConfigFile?: string;
-	/** Explicit timing settings that override matching quality.json values. */
-	loadTesting?: LoadTestingConfig;
-	/** Write the shared PowerPoint from keyed screenshots only, with no text slides. */
-	screenshotOnlySlideshow?: boolean;
 };
 
 /**
@@ -170,19 +227,30 @@ export type ResponsivePlaywrightOptions = {
  *
  * @return Configuration with responsive projects, native screenshots, and reporting.
  */
-export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOptions = {}): T => {
-	const viewports = resolveVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
-	const loadTesting = readLoadTestingConfig(opts.qualityConfigFile, opts.loadTesting);
+// @terra-test-source reporting.viewports.responsive-config
+export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOpts = {}): T => {
+	const viewports = resVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
+	const loadTesting = readLoadTestingCfg(opts.hygieneConfigFile, opts.loadTesting);
 	const sharedDistCandidates = [
-		path.resolve(process.cwd(), 'node_modules/@terra-symposium/standards-reporting/dist'),
+		path.resolve(process.cwd(), 'node_modules/@terra-symposium/reporting/dist'),
 		path.resolve(process.cwd(), 'dist'),
 		path.resolve(process.cwd(), 'packages/reporting/dist'),
 	];
-	const sharedDist = sharedDistCandidates.find((c) => fs.existsSync(c)) || sharedDistCandidates[0];
-	const resolvedSharedDist = fs.existsSync(sharedDist) ? fs.realpathSync(sharedDist) : sharedDist;
-	const external = [...(cfg.build?.external || []), path.join(resolvedSharedDist, '**')];
+	const sharedDist =
+		sharedDistCandidates.find(
+			// @terra-test-source reporting.viewports.responsive-config.find-dist
+			c => fs.existsSync(c),
+		) || sharedDistCandidates[0];
+	// hygiene-ignore single-use -- Snapshot build externals before expanding project and reporter configuration.
+	const external = [...(cfg.build?.external || []), path.join(fs.existsSync(sharedDist) ? fs.realpathSync(sharedDist) : sharedDist, '**')];
 	const projects = (cfg.projects || []) as Array<{ dependencies?: readonly string[]; name?: string; testMatch?: unknown; grep?: unknown; use?: Record<string, unknown> }>;
-	const dependencyProjects = new Set(projects.flatMap((p) => p.dependencies || []));
+	// hygiene-ignore single-use -- Build the dependency set once before testing each project for setup status.
+	const dependencyProjects = new Set(
+		projects.flatMap(
+			// @terra-test-source reporting.viewports.responsive-config.dependencies
+			p => p.dependencies || [],
+		),
+	);
 	const singleRun = new Set(opts.singleRunProjects || []);
 	/**
 	 * Identifies projects that should run once instead of expanding across viewports.
@@ -192,52 +260,76 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 	 *
 	 * @return `true` when the project is setup-only and should not expand across viewports.
 	 */
+	// @terra-test-source reporting.viewports.responsive-config.is-setup
 	const isSetup = (project: (typeof projects)[number], idx: number): boolean => {
 		const name = project.name || `project-${idx + 1}`;
-		const matchText = (Array.isArray(project.testMatch) ? project.testMatch : [project.testMatch]).map((e) => (e instanceof RegExp ? e.source : String(e || ''))).join(' ');
-		return dependencyProjects.has(name) || /setup/i.test(name) || /\.setup\.[cm]?[jt]sx?/i.test(matchText);
+		return (
+			dependencyProjects.has(name) ||
+			/setup/i.test(name) ||
+			/\.setup\.[cm]?[jt]sx?/i.test(
+				(Array.isArray(project.testMatch) ? project.testMatch : [project.testMatch])
+					.map(
+						// @terra-test-source reporting.viewports.responsive-config.test-match
+						e => (e instanceof RegExp ? e.source : String(e || '')),
+					)
+					.join(' '),
+			)
+		);
 	};
-	const responsiveProjects = projects.flatMap((p, i) => {
-		const baseName = p.name || `project-${i + 1}`;
-		if (isSetup(p, i) || singleRun.has(baseName)) return [p];
-		return viewports.map((v) => ({
-			...p,
-			name: visualProjectName(baseName, v, viewports),
-			...(opts.viewportPolicy === 'declared'
-				? {
-						grep: p.grep
-							? new RegExp(
-									`(?=[\\s\\S]*(?:${p.grep instanceof RegExp ? p.grep.source : p.grep}))(?=[\\s\\S]*@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$))`,
-									p.grep instanceof RegExp ? p.grep.flags : '',
-								)
-							: new RegExp(`(?:^|\\s)@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$)`),
-					}
-				: {}),
-			use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
-		}));
-	});
-	const cfgdReporters = cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : [];
+	// hygiene-ignore single-use -- Expand project variants before building reporter configuration from the original config.
+	const responsiveProjects = projects.flatMap(
+		// @terra-test-source reporting.viewports.responsive-config.projects
+		(p, i) => {
+			const baseName = p.name || `project-${i + 1}`;
+			if (isSetup(p, i) || singleRun.has(baseName)) return [p];
+			return viewports.map(
+				// @terra-test-source reporting.viewports.responsive-config.viewports
+				v => ({
+					...p,
+					name: visualProjectName(baseName, v, viewports),
+					...(opts.viewportPolicy === 'declared'
+						? {
+								grep: p.grep
+									? new RegExp(
+											`(?=[\\s\\S]*(?:${p.grep instanceof RegExp ? p.grep.source : p.grep}))(?=[\\s\\S]*@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$))`,
+											p.grep instanceof RegExp ? p.grep.flags : '',
+										)
+									: new RegExp(`(?:^|\\s)@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$)`),
+							}
+						: {}),
+					use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
+				}),
+			);
+		},
+	);
+	const outputDir = opts.outputDir || path.join(path.dirname(path.resolve(opts.outputRoot || 'tests/results')), '.staging', 'playwright-output');
+	// hygiene-ignore single-use -- Capture reporting options before filtering configured reporters.
 	const reportingOpts = {
 		viewportCatalog: opts.viewportCatalog,
 		outputRoot: opts.outputRoot,
+		playwrightOutputDir: outputDir,
 		screenshotsDirectory: opts.screenshotsDirectory,
 		supplementalResultsFile: opts.supplementalResultsFile,
-		qualityConfigFile: opts.qualityConfigFile,
+		hygieneConfigFile: opts.hygieneConfigFile,
 		loadTesting,
 		screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
 	};
+	// hygiene-ignore single-use -- Assemble reporters before spreading the returned Playwright configuration.
 	const reporters = [
-		...cfgdReporters.filter((r) => {
-			const name = Array.isArray(r) ? r[0] : r;
-			return !(typeof name === 'string' && name.includes('@terra-symposium/standards-reporting/playwright'));
-		}),
-		['@terra-symposium/standards-reporting/playwright', reportingOpts],
+		...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : []).filter(
+			// @terra-test-source reporting.viewports.responsive-config.reporters
+			r => {
+				const name = Array.isArray(r) ? r[0] : r;
+				return !(typeof name === 'string' && name.includes('@terra-symposium/reporting/playwright'));
+			},
+		),
+		['@terra-symposium/reporting/playwright', reportingOpts],
 	];
 	return {
 		...cfg,
 		metadata: { ...(cfg.metadata || {}), terraLoadTestingEnabled: loadTesting.enabled },
 		build: { ...(cfg.build || {}), external },
-		outputDir: opts.outputDir || 'tests/results/playwright-output',
+		outputDir,
 		projects: responsiveProjects,
 		reporter: reporters,
 		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },

@@ -1,5 +1,6 @@
 /**
  * packages/braces/lib/parse.js
+ * Parses brace-expression text into the tree used by expansion and compilation.
  */
 
 'use strict';
@@ -37,6 +38,7 @@ const {
  * @return The root syntax-tree node and its parsed children.
  */
 
+// @terra-test-source braces.parse
 const parse = (input, options = {}) => {
 	if (typeof input !== 'string') throw new TypeError('Expected a string');
 	const opts = options || {};
@@ -52,11 +54,13 @@ const parse = (input, options = {}) => {
 	let index = 0;
 	let depth = 0;
 	let nesting = 0;
-	let value;
+	let val;
 
 	// HELPERS
+	// @terra-test-source braces.parse.advance
 	const advance = () => input[index++];
-	const push = (node) => {
+	// @terra-test-source braces.parse.push
+	const push = node => {
 		if (node.type === 'text' && prev.type === 'dot') prev.type = 'text';
 		if (prev && prev.type === 'text' && node.type === 'text') {
 			prev.value += node.value;
@@ -71,36 +75,39 @@ const parse = (input, options = {}) => {
 	push({ type: 'bos' });
 	while (index < length) {
 		block = stack[stack.length - 1];
-		value = advance();
+		val = advance();
 
 		// INVALID CHARACTERS
-		if (value === CHAR_ZERO_WIDTH_NOBREAK_SPACE || value === CHAR_NO_BREAK_SPACE) continue;
+		if (val === CHAR_ZERO_WIDTH_NOBREAK_SPACE || val === CHAR_NO_BREAK_SPACE) continue;
 
 		// ESCAPED CHARACTERS
-		if (value === CHAR_BACKSLASH) {
-			push({ type: 'text', value: (options.keepEscaping ? value : '') + advance() });
+		if (val === CHAR_BACKSLASH) {
+			push({
+				type: 'text',
+				value: (options.keepEscaping ? val : '') + advance(),
+			});
 			continue;
 		}
 
 		// RIGHT SQUARE BRACKET (LITERAL)
 
-		if (value === CHAR_RIGHT_SQUARE_BRACKET) {
-			push({ type: 'text', value: '\\' + value });
+		if (val === CHAR_RIGHT_SQUARE_BRACKET) {
+			push({ type: 'text', value: '\\' + val });
 			continue;
 		}
 
 		// LEFT SQUARE BRACKET
-		if (value === CHAR_LEFT_SQUARE_BRACKET) {
+		if (val === CHAR_LEFT_SQUARE_BRACKET) {
 			brackets++;
 			let next;
 			while (index < length && (next = advance())) {
-				value += next;
+				val += next;
 				if (next === CHAR_LEFT_SQUARE_BRACKET) {
 					brackets++;
 					continue;
 				}
 				if (next === CHAR_BACKSLASH) {
-					value += advance();
+					val += advance();
 					continue;
 				}
 				if (next === CHAR_RIGHT_SQUARE_BRACKET) {
@@ -110,77 +117,86 @@ const parse = (input, options = {}) => {
 					}
 				}
 			}
-			push({ type: 'text', value });
+			push({ type: 'text', value: val });
 			continue;
 		}
 
 		// PARENTHESES
-		if (value === CHAR_LEFT_PARENTHESES) {
+		if (val === CHAR_LEFT_PARENTHESES) {
 			if (nesting + 1 > maxDepth) {
 				throw new SyntaxError(`Input depth (${nesting + 1}), exceeds max depth (${maxDepth})`);
 			}
 			nesting++;
 			block = push({ type: 'paren', nodes: [] });
 			stack.push(block);
-			push({ type: 'text', value });
+			push({ type: 'text', value: val });
 			continue;
 		}
-		if (value === CHAR_RIGHT_PARENTHESES) {
+		if (val === CHAR_RIGHT_PARENTHESES) {
 			if (block.type !== 'paren') {
-				push({ type: 'text', value });
+				push({ type: 'text', value: val });
 				continue;
 			}
 			block = stack.pop();
-			push({ type: 'text', value });
+			push({ type: 'text', value: val });
 			nesting--;
 			block = stack[stack.length - 1];
 			continue;
 		}
 
 		// QUOTED TEXT
-		if (value === CHAR_DOUBLE_QUOTE || value === CHAR_SINGLE_QUOTE || value === CHAR_BACKTICK) {
-			const open = value;
+		if (val === CHAR_DOUBLE_QUOTE || val === CHAR_SINGLE_QUOTE || val === CHAR_BACKTICK) {
+			const open = val;
 			let next;
 			if (options.keepQuotes !== true) {
-				value = '';
+				val = '';
 			}
 			while (index < length && (next = advance())) {
 				if (next === CHAR_BACKSLASH) {
-					value += next + advance();
+					val += next + advance();
 					continue;
 				}
 				if (next === open) {
-					if (options.keepQuotes === true) value += next;
+					if (options.keepQuotes === true) val += next;
 					break;
 				}
-				value += next;
+				val += next;
 			}
-			push({ type: 'text', value });
+			push({ type: 'text', value: val });
 			continue;
 		}
 
 		// LEFT CURLY BRACE
-		if (value === CHAR_LEFT_CURLY_BRACE) {
+		if (val === CHAR_LEFT_CURLY_BRACE) {
 			if (nesting + 1 > maxDepth) {
 				throw new SyntaxError(`Input depth (${nesting + 1}), exceeds max depth (${maxDepth})`);
 			}
 			nesting++;
 			depth++;
-			block = push({ type: 'brace', open: true, close: false, dollar: (prev.value && prev.value.slice(-1) === '$') || block.dollar === true, depth, commas: 0, ranges: 0, nodes: [] });
+			block = push({
+				type: 'brace',
+				open: true,
+				close: false,
+				dollar: (prev.value && prev.value.slice(-1) === '$') || block.dollar === true,
+				depth,
+				commas: 0,
+				ranges: 0,
+				nodes: [],
+			});
 			stack.push(block);
-			push({ type: 'open', value });
+			push({ type: 'open', value: val });
 			continue;
 		}
 
 		// RIGHT CURLY BRACE
-		if (value === CHAR_RIGHT_CURLY_BRACE) {
+		if (val === CHAR_RIGHT_CURLY_BRACE) {
 			if (block.type !== 'brace') {
-				push({ type: 'text', value });
+				push({ type: 'text', value: val });
 				continue;
 			}
 			block = stack.pop();
 			block.close = true;
-			push({ type: 'close', value });
+			push({ type: 'close', value: val });
 			nesting--;
 			depth--;
 			block = stack[stack.length - 1];
@@ -188,27 +204,26 @@ const parse = (input, options = {}) => {
 		}
 
 		// COMMA
-		if (value === CHAR_COMMA && depth > 0) {
+		if (val === CHAR_COMMA && depth > 0) {
 			if (block.ranges > 0) {
 				block.ranges = 0;
-				const open = block.nodes.shift();
-				block.nodes = [open, { type: 'text', value: stringify(block) }];
+				block.nodes = [block.nodes.shift(), { type: 'text', value: stringify(block) }];
 			}
-			push({ type: 'comma', value });
+			push({ type: 'comma', value: val });
 			block.commas++;
 			continue;
 		}
 
 		// RANGE DOT
-		if (value === CHAR_DOT && depth > 0 && block.commas === 0) {
+		if (val === CHAR_DOT && depth > 0 && block.commas === 0) {
 			const siblings = block.nodes;
 			if (depth === 0 || siblings.length === 0) {
-				push({ type: 'text', value });
+				push({ type: 'text', value: val });
 				continue;
 			}
 			if (prev.type === 'dot') {
 				block.range = [];
-				prev.value += value;
+				prev.value += val;
 				prev.type = 'range';
 				if (block.nodes.length !== 3 && block.nodes.length !== 5) {
 					block.invalid = true;
@@ -223,37 +238,39 @@ const parse = (input, options = {}) => {
 			if (prev.type === 'range') {
 				siblings.pop();
 				const before = siblings[siblings.length - 1];
-				before.value += prev.value + value;
+				before.value += prev.value + val;
 				prev = before;
 				block.ranges--;
 				continue;
 			}
-			push({ type: 'dot', value });
+			push({ type: 'dot', value: val });
 			continue;
 		}
 
 		// TEXT
-		push({ type: 'text', value });
+		push({ type: 'text', value: val });
 	}
 
 	// Mark imbalanced braces and brackets as invalid
 	do {
 		block = stack.pop();
 		if (block.type !== 'root') {
-			block.nodes.forEach((n) => {
-				if (!n.nodes) {
-					if (n.type === 'open') n.isOpen = true;
-					if (n.type === 'close') n.isClose = true;
-					if (!n.nodes) n.type = 'text';
-					n.invalid = true;
-				}
-			});
+			block.nodes.forEach(
+				// @terra-test-source braces.parse.invalid-node
+				n => {
+					if (!n.nodes) {
+						if (n.type === 'open') n.isOpen = true;
+						if (n.type === 'close') n.isClose = true;
+						if (!n.nodes) n.type = 'text';
+						n.invalid = true;
+					}
+				},
+			);
 
 			// get the location of the block on parent.nodes (block's siblings)
 			const parent = stack[stack.length - 1];
-			const index = parent.nodes.indexOf(block);
 			// replace the (invalid) block with it's nodes
-			parent.nodes.splice(index, 1, ...block.nodes);
+			parent.nodes.splice(parent.nodes.indexOf(block), 1, ...block.nodes);
 		}
 	} while (stack.length > 0);
 	push({ type: 'eos' });

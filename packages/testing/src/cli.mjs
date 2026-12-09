@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+/**
+ * packages/testing/src/cli.mjs
+ * Runs repository test plans from the command line.
+ */
 
 /*//////////////////////////////////////////////////
 IMPORTS
@@ -6,48 +10,60 @@ IMPORTS
 
 // API
 import { resolve } from 'node:path';
-import { runTestPlan } from './index.mjs';
+import { readTestPlan, runTestPlan } from './index.mjs';
 
 /*//////////////////////////////////////////////////
 HELPERS
 //////////////////////////////////////////////////*/
 
+// hygiene-ignore single-use -- Keep the documented parseArgs declaration so its parameter and return contract remains attached.
+// @terra-test-source testing.cli.parse-args
 /**
  * Parses the workspace test-runner command-line options.
  *
  * @param args Arguments following the CLI executable name.
  *
- * @return The selected root, manifest, suites, and shared-suite mode.
+ * @return The selected command, root, manifest, suites, and shared-suite mode.
  */
+// @terra-test-source testing.cli.parse-args
 function parseArgs(args) {
 	const [cmd, ...rest] = args;
-	if (cmd !== 'run') throw new Error('Usage: terra-test run [--root <path>] [--manifest <path>] [--suites <name,name>] [--shared-only]');
-	const options = { root: process.cwd(), manifest: undefined, suites: [], sharedOnly: false };
+	if (!['run', 'validate'].includes(cmd)) throw new Error('Usage: test-runner <run|validate> [--root <path>] [--manifest <path>] [--suites <name,name>] [--shared-only]');
+	const opts = { root: process.cwd(), manifest: undefined, suites: [], sharedOnly: false };
 	for (let index = 0; index < rest.length; index++) {
 		const flag = rest[index];
-		const value = rest[index + 1];
-		if (flag === '--root' && value) {
-			options.root = resolve(value);
+		const val = rest[index + 1];
+		if (flag === '--root' && val) {
+			opts.root = resolve(val);
 			index++;
-		} else if (flag === '--manifest' && value) {
-			options.manifest = value;
+		} else if (flag === '--manifest' && val) {
+			opts.manifest = val;
 			index++;
-		} else if (flag === '--suites' && value) {
-			options.suites = value
+		} else if (flag === '--suites' && val) {
+			opts.suites = val
 				.split(',')
-				.map((name) => name.trim())
+				.map(
+					// @terra-test-source testing.cli.suite-filter-trim
+					// @terra-test-source testing.cli.suite-filter-trim
+					n => n.trim(),
+				)
 				.filter(Boolean);
 			index++;
 		} else if (flag === '--shared-only') {
-			options.sharedOnly = true;
+			opts.sharedOnly = true;
 		} else {
 			throw new Error(`Unknown or incomplete argument: ${flag}`);
 		}
 	}
-	return options;
+	if (cmd === 'validate' && (opts.suites.length || opts.sharedOnly)) throw new Error('The validate command does not accept --suites or --shared-only.');
+	return { ...opts, command: cmd };
 }
 try {
-	if (runTestPlan(parseArgs(process.argv.slice(2))).failed) process.exitCode = 1;
+	const opts = parseArgs(process.argv.slice(2));
+	if (opts.command === 'validate') {
+		const plan = readTestPlan(opts.root, opts.manifest);
+		console.log(`Valid test manifest: ${plan.suites.length} suite${plan.suites.length === 1 ? '' : 's'}.`);
+	} else if (runTestPlan(opts).failed) process.exitCode = 1;
 } catch (err) {
 	console.error(err instanceof Error ? err.message : String(err));
 	process.exitCode = 1;

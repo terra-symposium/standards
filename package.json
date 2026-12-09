@@ -5,11 +5,24 @@
 	"scripts": {
 		"build": "pnpm --dir config run build",
 		"test": "pnpm --dir config run test",
-		"quality": "pnpm --dir config run quality",
-		"quality:fix": "pnpm --dir config run quality:fix",
-		"quality:check": "pnpm --dir config run quality:check",
+		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene --all",
+		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene",
+		"health:github": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" github",
 		"docs": "pnpm --dir config run docs",
 		"docs:build": "pnpm --dir config run docs:build",
-		"prepare": "pnpm --dir config run prepare"
+		"skills:catalog": "uv run --locked python scripts/skills_catalog.py --repo standards",
+		"skills:check": "terra-skills check",
+		"skills:catalog:check": "uv run --locked python scripts/skills_catalog.py --check --repo standards",
+		"skills:package": "terra-skills prepare && uv run --locked python scripts/build-skills-plugin.py",
+		"prepare": "pnpm --dir config run prepare",
+		"verify": "pnpm run hygiene:all && pnpm run test && pnpm run build && pnpm run docs:build",
+		"release": "pnpm --dir config exec changeset publish",
+		"skills:prepare": "terra-skills prepare"
+	},
+	"devDependencies": {
+		"@changesets/cli": "^3.1.0",
+		"@terra-symposium/skills": "latest",
+		"prettier": "^3.10.1",
+		"prettier-plugin-astro": "^1.1.2"
 	}
 }

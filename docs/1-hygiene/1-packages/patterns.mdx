@@ -1,0 +1,114 @@
+---
+title: Patterns
+description: Analyze performance, repeated classes, regular expressions, and Tailwind classes.
+---
+
+## Purpose
+
+<code>@terra-symposium/hygiene/patterns</code> reports configured source patterns using syntax and repository context.
+
+**Provides**
+
+- Finds nested collection searches that may merit precomputation.
+- Finds repeated class strings and regular expressions.
+- Checks Tailwind classes against the installed design system and configured UI string policy.
+
+**Does not**
+
+- Performance suggestions are not benchmark results.
+- It does not rewrite loops or make cross-file design decisions automatically.
+
+:::example[Before and after: Deduplicate a regular expression]
+
+Change type: Automatic fix when safe.
+
+**Before**
+
+```tsx
+const firstName = /^[a-z]+$/;
+const secondName = /^[a-z]+$/;
+```
+
+**After**
+
+```tsx
+const NAME_PATTERN = /^[a-z]+$/;
+
+const firstName = NAME_PATTERN;
+const secondName = NAME_PATTERN;
+```
+
+Repeated class strings can be reported by this check, but shared-component styling belongs in the component's `variant`, `size`, or defaults. Do not extract a private class map to bypass that API.
+
+:::
+
+## Installation
+
+```sh
+pnpm add -D @terra-symposium/hygiene
+```
+
+| Requirement    | Value                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| Runtime        | Node.js >=18.18                                                                                        |
+| External tools | Install enabled native tools in the consuming repository or CI image; Hygiene does not provision them. |
+| Tailwind       | Install a compatible Tailwind package and configure its stylesheet for canonical-class checks.         |
+
+## Configuration
+
+| Setting             | Purpose                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Repeated classes    | <code>repeatedClasses.minimumCount</code> and <code>extensions</code>.                                                              |
+| Regular expressions | <code>regexDedup.minimumCount</code>, <code>extensions</code>, <code>skippedDirectories</code>, optional <code>sharedModule</code>. |
+| Tailwind            | <code>tailwindCanonical.stylesheet</code> and optional <code>sourceRoots</code>.                                                    |
+| Other patterns      | <code>performancePatterns</code> and <code>uiPatterns.forbidden</code>.                                                             |
+
+```json
+{
+	"repeatedClasses": { "minimumCount": 2, "extensions": [".tsx"] },
+	"regexDedup": { "minimumCount": 2 },
+	"tailwindCanonical": { "stylesheet": "src/styles/global.css" }
+}
+```
+
+See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-started/) for source scope, defaults, and the complete schema.
+
+## Usage
+
+### Commands
+
+| Context              | Command                                | Scope and effect                                                                                                    |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec patterns                     | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec patterns --all --warn        | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+
+### API and exports
+
+| Entry point | Representative exports |
+| --- | --- |
+| @terra-symposium/hygiene/patterns | <code>performancePatternFindings</code>, <code>repeatedClassFindings</code>, <code>fixRepeatedClasses</code>, <code>regexFindings</code>, <code>runTailwindCanonical</code>, and <code>uiPatternFindings</code>. |
+| @terra-symposium/hygiene/patterns/cli | CLI export; installed command: <code>patterns</code>. |
+
+```ts
+import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { repeatedClassFindings } from '@terra-symposium/hygiene/patterns';
+
+const findings = repeatedClassFindings(loadHygieneConfig());
+```
+
+## Checks and fixes
+
+| Check | Configuration | Finding | Fix mode | Read-only mode |
+| --- | --- | --- | --- | --- |
+| Performance patterns | <code>enabledChecks.performance-patterns</code>. | Nested collection lookups that may benefit from precomputed maps or sets. | No loop rewrite. | Advisory and read-only. |
+| Repeated classes | <code>enabledChecks.repeated-classes</code>; <code>autofix.repeatedClasses</code>. | Repeated static class strings above threshold. | Extracts a file-local constant when safe. | Reports without writes. |
+| Regex deduplication | <code>enabledChecks.regex-dedup</code>; <code>autofix.regexDedup</code>. | Repeated regular expressions. | Extracts safe file-local or configured shared-module expressions. | Reports without writes. |
+| Tailwind canonical | <code>enabledChecks.tailwind-canonical</code>; <code>autofix.tailwindCanonical</code>. | Classes checked by installed design system. | Applies exact replacements when available. | Reports without writes. |
+| UI patterns | <code>enabledChecks.ui-patterns</code>; <code>uiPatterns.forbidden</code>. | Advisory findings with a shared Terra Styling recommendation. | No fixer. | Read-only; non-blocking. |
+
+=== [Agent workflow: Hygiene skill]
+
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
+
+===

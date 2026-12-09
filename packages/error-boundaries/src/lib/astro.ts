@@ -4,14 +4,24 @@
  */
 
 /*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * Supported HTTP statuses with shared user-facing error-page copy.
+ */
+export type ErrStatus = 400 | 401 | 403 | 404 | 500 | 502 | 503;
+
+/**
+ * Heading and description shown for one supported error status.
+ */
+export type ErrStatusCopy = { title: string; description: string };
+
+/*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
-/** Supported HTTP statuses with shared user-facing error-page copy. */
-export type ErrorStatus = 400 | 401 | 403 | 404 | 500 | 502 | 503;
-/** Heading and description shown for one supported error status. */
-export type ErrorStatusCopy = { title: string; description: string };
-export const ERROR_STATUS_COPY: Readonly<Record<ErrorStatus, ErrorStatusCopy>> = Object.freeze({
+export const ERR_STATUS_COPY: Readonly<Record<ErrStatus, ErrStatusCopy>> = Object.freeze({
 	400: { title: 'Bad Request', description: 'The server could not understand the request due to invalid syntax.' },
 	401: { title: 'Unauthorized', description: 'You need to authenticate to access this resource.' },
 	403: { title: 'Forbidden', description: 'You do not have permission to access this resource.' },
@@ -32,6 +42,7 @@ FUNCTIONS
  *
  * @return Shared copy for a supported status, or generic copy for an unknown value.
  */
-export function errorStatusCopy(status: number): ErrorStatusCopy {
-	return ERROR_STATUS_COPY[status as ErrorStatus] ?? { title: 'Unknown Error', description: 'Something went wrong.' };
+// @terra-test-source boundaries.astro.err-status-copy
+export function errStatusCopy(status: number): ErrStatusCopy {
+	return ERR_STATUS_COPY[status as ErrStatus] ?? { title: 'Unknown Error', description: 'Something went wrong.' };
 }

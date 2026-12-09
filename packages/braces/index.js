@@ -1,5 +1,6 @@
 /**
  * packages/braces/index.js
+ * Expands brace patterns into alternatives or regular-expression fragments.
  */
 
 'use strict';
@@ -18,18 +19,19 @@ const parse = require('./lib/parse');
  * ```
  *
  * @param input - Brace pattern or array of patterns to process.
- * @param options - Options controlling expansion, compilation, and duplicate removal.
+ * @param opts - Options controlling expansion, compilation, and duplicate removal.
  *
  * @returns An array of expanded patterns or compiled pattern strings.
  *
  * @api public
  */
 
-const braces = (input, options = {}) => {
+// @terra-test-source braces.api.main
+const braces = (input, opts = {}) => {
 	let output = [];
 	if (Array.isArray(input)) {
 		for (const pattern of input) {
-			const result = braces.create(pattern, options);
+			const result = braces.create(pattern, opts);
 			if (Array.isArray(result)) {
 				output.push(...result);
 			} else {
@@ -37,9 +39,9 @@ const braces = (input, options = {}) => {
 			}
 		}
 	} else {
-		output = [].concat(braces.create(input, options));
+		output = [].concat(braces.create(input, opts));
 	}
-	if (options && options.expand === true && options.nodupes === true) output = [...new Set(output)];
+	if (opts && opts.expand === true && opts.nodupes === true) output = [...new Set(output)];
 	return output;
 };
 
@@ -57,7 +59,8 @@ const braces = (input, options = {}) => {
  * @api public
  */
 
-braces.parse = (input, options = {}) => parse(input, options);
+braces.parse = // @terra-test-source braces.api.parse
+	(input, opts = {}) => parse(input, opts);
 
 /*
  * Creates a braces string from an AST, or an AST node.
@@ -73,10 +76,11 @@ braces.parse = (input, options = {}) => parse(input, options);
  * @api public
  */
 
-braces.stringify = (input, options = {}) => {
-	if (typeof input === 'string') return stringify(braces.parse(input, options), options);
-	return stringify(input, options);
-};
+braces.stringify = // @terra-test-source braces.api.stringify
+	(input, opts = {}) => {
+		if (typeof input === 'string') return stringify(braces.parse(input, opts), opts);
+		return stringify(input, opts);
+	};
 
 /*
  * Compiles a brace pattern into a regex-compatible, optimized string.
@@ -93,10 +97,11 @@ braces.stringify = (input, options = {}) => {
  * @api public
  */
 
-braces.compile = (input, options = {}) => {
-	if (typeof input === 'string') input = braces.parse(input, options);
-	return compile(input, options);
-};
+braces.compile = // @terra-test-source braces.api.compile
+	(input, opts = {}) => {
+		if (typeof input === 'string') input = braces.parse(input, opts);
+		return compile(input, opts);
+	};
 
 /*
  * Expands a brace pattern into an array. This method is called by the
@@ -115,17 +120,18 @@ braces.compile = (input, options = {}) => {
  * @api public
  */
 
-braces.expand = (input, options = {}) => {
-	if (typeof input === 'string') input = braces.parse(input, options);
-	let result = expand(input, options);
+braces.expand = // @terra-test-source braces.api.expand
+	(input, opts = {}) => {
+		if (typeof input === 'string') input = braces.parse(input, opts);
+		let result = expand(input, opts);
 
-	// filter out empty strings if specified
-	if (options.noempty === true) result = result.filter(Boolean);
+		// filter out empty strings if specified
+		if (opts.noempty === true) result = result.filter(Boolean);
 
-	// filter out duplicates if specified
-	if (options.nodupes === true) result = [...new Set(result)];
-	return result;
-};
+		// filter out duplicates if specified
+		if (opts.nodupes === true) result = [...new Set(result)];
+		return result;
+	};
 
 /*
  * Processes a brace pattern and returns either an expanded array
@@ -143,10 +149,11 @@ braces.expand = (input, options = {}) => {
  * @api public
  */
 
-braces.create = (input, options = {}) => {
-	if (input === '' || input.length < 3) return [input];
-	return options.expand !== true ? braces.compile(input, options) : braces.expand(input, options);
-};
+braces.create = // @terra-test-source braces.api.create
+	(input, opts = {}) => {
+		if (input === '' || input.length < 3) return [input];
+		return opts.expand !== true ? braces.compile(input, opts) : braces.expand(input, opts);
+	};
 
 /*
  * Expose "braces"

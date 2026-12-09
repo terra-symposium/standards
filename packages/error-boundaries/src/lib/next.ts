@@ -4,13 +4,18 @@
  */
 
 /*//////////////////////////////////////////////////
-CONFIG
+TYPES
 //////////////////////////////////////////////////*/
 
-/** Next.js route error with the optional framework-provided diagnostic digest. */
-export type NextRouteError = Error & { digest?: string };
-/** Props used by a Next.js route error component that can retry rendering. */
-export type NextRouteErrorProps = { error: NextRouteError; reset: () => void };
+/**
+ * Next.js route error with the optional framework-provided diagnostic digest.
+ */
+export type NextRouteErr = Error & { digest?: string };
+
+/**
+ * Props used by a Next.js route error component that can retry rendering.
+ */
+export type NextRouteErrProps = { error: NextRouteErr; reset: () => void };
 
 /*//////////////////////////////////////////////////
 FUNCTIONS
@@ -23,6 +28,7 @@ FUNCTIONS
  *
  * @return The framework digest, when present, without exposing the error message.
  */
-export function errorDigest(err: NextRouteError): string | undefined {
+// @terra-test-source boundaries.next.err-digest
+export function errDigest(err: NextRouteErr): string | undefined {
 	return err.digest;
 }
