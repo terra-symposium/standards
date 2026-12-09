@@ -4148,7 +4148,7 @@ function runFullHygiene(cfg: HygieneCfg, args: string[], opts: HygieneOpts): voi
 						f.reason === 'add a COMPONENTS section after imports and before the first component' ||
 						f.reason === 'add a CLI section after imports and before the CLI entrypoint' ||
 						f.reason === 'add a TESTS section after imports and before the first test' ||
-						f.reason === 'group all top-level type declarations under one TYPES section after imports' ||
+						f.reason === 'group top-level type declarations under populated TYPES or domain sections after imports' ||
 						f.reason === 'remove the empty section heading or add its source content' ||
 						f.reason === 'remove the IMPORTS heading from a file without static imports' ||
 						f.reason === 'add a TYPES section after imports and before Astro prop types' ||

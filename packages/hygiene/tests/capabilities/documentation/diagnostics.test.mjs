@@ -529,7 +529,7 @@ test('docSrcFile collects scattered top-level types under one TYPES section', ()
 		docFindings(cfg)
 			.filter(({ name: n }) => n === 'TYPES')
 			.map(({ reason: r }) => r),
-		['group all top-level type declarations under one TYPES section after imports'],
+		['group top-level type declarations under populated TYPES or domain sections after imports'],
 	);
 	assert.equal(docSrcFile(cfg, file), true);
 	const updated = fixtureText(root, 'src/main.ts');
@@ -540,6 +540,27 @@ test('docSrcFile collects scattered top-level types under one TYPES section', ()
 		[],
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'type grouping is idempotent');
+});
+
+test('docSrcFile preserves top-level types grouped under populated domain sections', () => {
+	const root = fixtureRoot('hygiene-types-domain-sections-');
+	const file = fixtureFile(
+		root,
+		'src/main.ts',
+		"/**\n * src/main.ts\n * Type fixture header.\n */\n\n/*//////////////////////////////////////////////////\nIMPORTS\n//////////////////////////////////////////////////*/\n\nimport { value } from './value';\n\n/*//////////////////////////////////////////////////\nACTIONS\n//////////////////////////////////////////////////*/\n\n/** Action shape. */\nexport type Action = { id: string };\n\n/*//////////////////////////////////////////////////\nDOCUMENTS\n//////////////////////////////////////////////////*/\n\n/** Document shape. */\nexport type Document = { title: string };\n",
+	);
+	const cfg = createHygieneCfg({
+		root,
+		sourceRoots: ['src'],
+		extensions: ['.ts'],
+		documentation: { required: { functions: false, importSection: true } },
+	});
+	assert.deepEqual(
+		docFindings(cfg).filter(({ kind }) => kind === 'section'),
+		[],
+	);
+	assert.equal(docSrcFile(cfg, file), false, 'domain sections are preserved without autofix');
+	assert.match(fixtureText(root, 'src/main.ts'), /ACTIONS[\s\S]*type Action[\s\S]*DOCUMENTS[\s\S]*type Document/u);
 });
 
 test('file headers require a description below their repository-relative path', () => {

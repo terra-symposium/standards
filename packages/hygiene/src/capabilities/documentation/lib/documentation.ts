@@ -1272,6 +1272,39 @@ function hasBannerBetween(src: string, sections: ReturnType<typeof sectionCommen
 }
 
 /**
+ * Checks whether top-level types are covered by populated domain sections.
+ *
+ * @param src Source containing section banners.
+ * @param sections Parsed standalone comment sections.
+ * @param types Top-level type declarations in source order.
+ * @param importEnd End of the last import or IMPORTS banner.
+ * @param parsed Parsed TypeScript source.
+ *
+ * @return Whether each type belongs to a populated domain section after imports.
+ */
+function hasTypeDomainSections(
+	src: string,
+	sections: ReturnType<typeof sectionCommentRanges>,
+	types: (ts.TypeAliasDeclaration | ts.InterfaceDeclaration)[],
+	importEnd: number,
+	parsed: ts.SourceFile,
+): boolean {
+	const banners = sections.flatMap(section => {
+		if (section.kind !== 'banner') return [];
+		const label = CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(src.slice(section.start, section.end))?.[1]?.trim();
+		return label && !['IMPORTS', 'TYPES', 'COMPONENTS'].includes(label) ? [{ ...section, label }] : [];
+	});
+	const applicable = banners.filter(section => section.start > importEnd && section.start < types.at(-1)!.getEnd());
+	if (!applicable.length || applicable[0]!.start >= types[0]!.getStart(parsed)) return false;
+	return (
+		applicable.every((section, index) => {
+			const end = applicable[index + 1]?.start ?? types.at(-1)!.getEnd();
+			return types.some(type => type.getStart(parsed) > section.end && type.getStart(parsed) < end);
+		}) && types.every(type => applicable.some(section => section.start < type.getStart(parsed)))
+	);
+}
+
+/**
  * Checks authored section fences and the position of static imports without
  * treating section-like text inside strings or comments as source structure.
  *
@@ -1360,14 +1393,13 @@ function sectionFindings(cfg: HygieneCfg, file: string, src: string, parsed: ts.
 		const types = parsed.statements.filter(s => ts.isTypeAliasDeclaration(s) || ts.isInterfaceDeclaration(s));
 		if (types.length) {
 			const firstType = types[0]!;
-			const lastType = types.at(-1)!;
 			const typeIndexes = types.map(type => parsed.statements.indexOf(type));
-			if (
-				!(typeIndexes.at(-1)! - typeIndexes[0]! + 1 === typeIndexes.length) ||
-				!hasBannerBetween(src, sectionCommentRanges(src), 'TYPES', firstType.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1)
-			)
-				report(firstType.getStart(parsed), 'TYPES', 'group all top-level type declarations under one TYPES section after imports');
-			if (lastType.getEnd() < firstType.getStart(parsed)) report(lastType.getStart(parsed), 'TYPES', 'group all top-level type declarations under one TYPES section after imports');
+			const importEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
+			const contiguous = typeIndexes.at(-1)! - typeIndexes[0]! + 1 === typeIndexes.length;
+			const sectionsInOrder = sectionCommentRanges(src);
+			const domains = hasTypeDomainSections(src, sectionsInOrder, types, importEnd, parsed);
+			const legacyTypes = hasBannerBetween(src, sectionsInOrder, 'TYPES', firstType.getStart(parsed), importEnd);
+			if (!contiguous || (!legacyTypes && !domains)) report(firstType.getStart(parsed), 'TYPES', 'group top-level type declarations under populated TYPES or domain sections after imports');
 		}
 	}
 	if (extname(file) === '.astro') {
@@ -1561,11 +1593,9 @@ function ensureTopLevelTypes(file: string, src: string): string {
 	});
 	const firstType = types[0]!;
 	const newline = src.includes('\r\n') ? '\r\n' : '\n';
-	if (
-		parsed.statements.indexOf(types.at(-1)!) - parsed.statements.indexOf(firstType) + 1 === types.length &&
-		hasBannerBetween(src, sections, 'TYPES', firstType.getStart(parsed), imports.at(-1)?.getEnd() ?? importSection?.end ?? -1)
-	)
-		return src;
+	const importEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
+	const contiguous = parsed.statements.indexOf(types.at(-1)!) - parsed.statements.indexOf(firstType) + 1 === types.length;
+	if (contiguous && (hasBannerBetween(src, sections, 'TYPES', firstType.getStart(parsed), importEnd) || hasTypeDomainSections(src, sections, types, importEnd, parsed))) return src;
 
 	const sectionStarts = new Set(sections.filter(s => s.kind === 'banner').map(s => s.start));
 	const chunks = types.map(type => {
