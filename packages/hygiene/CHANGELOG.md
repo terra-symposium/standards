@@ -1,5 +1,12 @@
 # @terra-symposium/hygiene
 
+## 3.0.3
+
+### Patch Changes
+
+- Keep tag-free, single-paragraph TSDoc descriptions inline when multiline TSDoc is enabled, while preserving multiline layout for tagged or structured comments.
+- Preserve populated domain sections when organizing top-level TypeScript declarations.
+
 ## 3.0.2
 
 ### Patch Changes

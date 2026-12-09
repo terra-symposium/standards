@@ -1,6 +1,6 @@
 {
 	"name": "@terra-symposium/hygiene",
-	"version": "3.0.2",
+	"version": "3.0.3",
 	"description": "Configurable repository hygiene checks and maintenance tooling for software repositories",
 	"homepage": "https://standards-docs.netlify.app/",
 	"type": "module",
