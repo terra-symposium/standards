@@ -79,29 +79,29 @@ When union branches repeat fields, extract the common contracts even if they are
 ```ts
 // Before
 type InputField = MappedFormFieldBase & {
-	type: 'input';
-	name?: string;
-	disabled?: boolean;
-	control?: never;
-	defaultValue?: string;
-	value?: string;
-	onValueChange?: (value: string) => void;
-	placeholder?: string;
-	minLength?: number;
-	maxLength?: number;
+  type: "input";
+  name?: string;
+  disabled?: boolean;
+  control?: never;
+  defaultValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  minLength?: number;
+  maxLength?: number;
 };
 type TextareaField = MappedFormFieldBase & {
-	type: 'textarea';
-	name?: string;
-	disabled?: boolean;
-	control?: never;
-	defaultValue?: string;
-	value?: string;
-	onValueChange?: (value: string) => void;
-	placeholder?: string;
-	minLength?: number;
-	maxLength?: number;
-	rows?: number;
+  type: "textarea";
+  name?: string;
+  disabled?: boolean;
+  control?: never;
+  defaultValue?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  minLength?: number;
+  maxLength?: number;
+  rows?: number;
 };
 ```
 
@@ -109,24 +109,30 @@ type TextareaField = MappedFormFieldBase & {
 // After
 /** Shared optional identity and control-state fields. */
 export type MappedFormFieldControlProps = Partial<{
-	name: string;
-	disabled: boolean;
-	control: never;
+  name: string;
+  disabled: boolean;
+  control: never;
 }>;
 /** Shared optional current and initial values with their change handler. */
 export type MappedFormFieldValueProps<Value> = Partial<{
-	defaultValue: Value;
-	value: Value;
-	onValueChange: (value: Value) => void;
+  defaultValue: Value;
+  value: Value;
+  onValueChange: (value: Value) => void;
 }>;
 /** Shared optional placeholder and text-length limits. */
 export type MappedFormFieldTextProps = Partial<{
-	placeholder: string;
-	minLength: number;
-	maxLength: number;
+  placeholder: string;
+  minLength: number;
+  maxLength: number;
 }>;
-type InputField = MappedFormFieldBase & MappedFormFieldControlProps & MappedFormFieldValueProps<string> & MappedFormFieldTextProps & { type: 'input' };
-type TextareaField = MappedFormFieldBase & MappedFormFieldControlProps & MappedFormFieldValueProps<string> & MappedFormFieldTextProps & { type: 'textarea'; rows?: number };
+type InputField = MappedFormFieldBase &
+  MappedFormFieldControlProps &
+  MappedFormFieldValueProps<string> &
+  MappedFormFieldTextProps & { type: "input" };
+type TextareaField = MappedFormFieldBase &
+  MappedFormFieldControlProps &
+  MappedFormFieldValueProps<string> &
+  MappedFormFieldTextProps & { type: "textarea"; rows?: number };
 ```
 
 These helpers remove duplication within the registry; they do not need consumers elsewhere. Generic value helpers preserve the distinct value types of text and numeric controls. Keep repeated shapes separate only when the apparent match hides a real difference in meaning or constraints.
