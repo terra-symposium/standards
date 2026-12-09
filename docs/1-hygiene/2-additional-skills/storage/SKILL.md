@@ -4,7 +4,7 @@ description: Audit local disk usage and reclaim space from caches and generated 
 metadata:
   related-files:
     - AGENTS.md
-    - docs/1-hygiene/2-additional-skills/pruning/_SKILL.md
+    - docs/1-hygiene/2-additional-skills/pruning/SKILL.md
     - package.json
     - scripts/skills_catalog.py
 skill: true
@@ -29,16 +29,17 @@ Use this skill when a user asks to free disk space, optimize local storage, or r
 6. **Handle Playwright browser installs by revision.** Read the cache's `.links` entries and the linked projects' installed `playwright-core` versions before removing browser directories. Map each installed revision to its consumers, including projects outside the initially scanned root, and check that no browser process is using it. Keep linked revisions by default. If the user explicitly asks to remove older revisions, remove only the individually identified revisions within that scope and report which linked projects may need a browser download before their next run. If a linked project or revision cannot be identified, keep it and table it for review.
 7. **Separate safe cleanup from decisions.** Continue with clearly disposable items while preserving uncertain items. Include a table in the result for candidates that need the user's choice:
 
-   | Candidate and measured size | Why it may be removable | Risk or cost | Recommended disposition |
-   | --- | --- | --- | --- |
-   | Old browser install | Reinstallable tool files | Matching project may need a browser download before use | Keep linked versions by default; remove only confirmed stale revisions within the user's scope |
-   | SDK or runtime install | Reinstallable tool files | A project or app may depend on it; reinstall can be slow or require network access | Identify consumers and running processes before proposing removal |
-   | Dependency tree | Recreated from a lockfile | Work stops until reinstall; install can take time or need network access | Remove only after identifying inactive projects or with explicit user direction |
-   | Backup, Git bundle, or Codex worktree snapshot | May duplicate a verified recovery source | Could be the only copy of code or branch history | Keep until verified elsewhere or explicitly abandoned |
-   | Cloud-synced or game data | May have a remote or reinstallable copy | May be offline-only, unsynced, costly, or user-authored | Preserve until sync and ownership are confirmed |
-   | Active session or application profile | Some contents are cache-like | May interrupt work or contain local-only state | Preserve while active; use the owning app's supported controls |
+   | Candidate and measured size                    | Why it may be removable                  | Risk or cost                                                                       | Recommended disposition                                                                        |
+   | ---------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+   | Old browser install                            | Reinstallable tool files                 | Matching project may need a browser download before use                            | Keep linked versions by default; remove only confirmed stale revisions within the user's scope |
+   | SDK or runtime install                         | Reinstallable tool files                 | A project or app may depend on it; reinstall can be slow or require network access | Identify consumers and running processes before proposing removal                              |
+   | Dependency tree                                | Recreated from a lockfile                | Work stops until reinstall; install can take time or need network access           | Remove only after identifying inactive projects or with explicit user direction                |
+   | Backup, Git bundle, or Codex worktree snapshot | May duplicate a verified recovery source | Could be the only copy of code or branch history                                   | Keep until verified elsewhere or explicitly abandoned                                          |
+   | Cloud-synced or game data                      | May have a remote or reinstallable copy  | May be offline-only, unsynced, costly, or user-authored                            | Preserve until sync and ownership are confirmed                                                |
+   | Active session or application profile          | Some contents are cache-like             | May interrupt work or contain local-only state                                     | Preserve while active; use the owning app's supported controls                                 |
 
    Use current measurements rather than old inventory estimates. State the specific evidence that makes an item uncertain. A user's approval to remove one category does not authorize removing another. Do not delete tabled user or recovery data without the user's choice.
+
 8. **Verify.** Re-run `df -h` and targeted size checks. Report the before/after available space, what was actually removed, items retained, and anything that must be downloaded or rebuilt. Do not claim that directory-size totals equal reclaimed filesystem space.
 
 ## Verification

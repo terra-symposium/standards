@@ -118,18 +118,21 @@ This inventory is generated from repository Docs pages marked `skill: true`.
 | [standards / hygiene](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/hygiene/SKILL.md) | Review repository health, security, UI, source, browser, and workflow with Hygiene. |
 | [standards / port](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/port/SKILL.md) | Assign and safely acquire Terra development ports. |
 | [standards / pruning](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/pruning/SKILL.md) | Prune repository files, output, refs, worktrees, Codex storage, and duplicate skills. |
-| [standards / repo](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repo/SKILL.md) | Structure a traditional Terra Symposium Astro repository and place routes, actions, features, and shared UI clearly. |
+| [standards / repo](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repo/SKILL.md) | Structure Terra Astro repos; place routes, actions, features, and shared UI. |
 | [standards / repos](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/repos/SKILL.md) | Coordinate a requested workflow across multiple repositories. |
 | [standards / review](https://github.com/Terra-Symposium/standards/blob/development/docs/4-reporting/skills/review/SKILL.md) | Review Terra repository health or weekly contributor progress. |
+| [standards / sanitymigration](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/sanitymigration/SKILL.md) | Plan and run safe Sanity schema and content migrations with delayed cleanup. |
 | [standards / security](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/security/SKILL.md) | Review source security policy and remediate dependency alerts. |
+| [standards / storage](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/storage/SKILL.md) | Audit local disk usage and reclaim space from caches and generated files while preserving user data. |
 | [standards / test](https://github.com/Terra-Symposium/standards/blob/development/docs/3-testing/0-getting-started/test/SKILL.md) | Create, order, run, repair, and report Terra tests. |
+| [standards / typecentralization](https://github.com/Terra-Symposium/standards/blob/development/docs/1-hygiene/2-additional-skills/typecentralization/SKILL.md) | Group, merge, name, and document shared TypeScript contracts after Hygiene centralization. |
 | [styling / presentation-template](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/2-documents/presentation/_SKILL.md) | Create and revise editable PowerPoint templates and a narrative demo deck. |
 | [styling / ui](https://github.com/Terra-Symposium/styling/blob/development/docs/styling/1-colouring/ui/SKILL.md) | Review Terra UI clarity, accessibility, and responsiveness. |
 | [uni / uni-canvas-scraping](https://github.com/kaimacann/uni/blob/development/docs/agents/skills/uni-canvas-scraping/SKILL.md) | Reconcile authorized Canvas captures with existing Uni course notes. |
 | [website / generation-syllabus-alignment](https://github.com/terra-symposium/website/blob/development/docs/agents/skills/generation-syllabus-alignment/SKILL.md) | Run and test Syllabus Analysis, which splits an uploaded syllabus into units and recommends arcs for each one. Use when testing the /dashboard/syllabus page, changing segmentation or matching, or adding a new curriculum authority. |
 | [website / sanity](https://github.com/terra-symposium/website/blob/development/docs/agents/skills/sanity/SKILL.md) | Maintain Website Sanity schemas, query accessors, and field-use audits. |
 
-23 discoverable skills across 7 repositories.
+26 discoverable skills across 7 repositories.
 
 <!-- SKILLS CATALOG END -->
 

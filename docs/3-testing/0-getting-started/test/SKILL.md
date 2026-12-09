@@ -28,10 +28,10 @@ For a cross-repository change, assign one owner per repository. Inspect source, 
 
 When the user explicitly requests Cloud browser execution, also read [Cloud Playwright](references/cloud-playwright.md) and follow its access, usage, environment, and network gates. For ordinary local work, the three policy leaves contain the complete workflow.
 
-- [Writing](references/writing.md) — scenarios, fixtures, selectors, and assertion quality.
+- [Test structure and responsive evidence](references/test-structure-and-responsive-evidence.md) — scenarios, fixtures, selectors, and visible-state assertions.
 - [Ordering](references/ordering.md) — commands, dependencies, workers, and rerun scope.
 - [Fixing](references/fixing.md) — diagnosis and repair at the owning boundary.
-- [Evidence](references/evidence.md) — workbook, PowerPoint, screenshots, and merge checks.
+- [Playwright evidence](/4-reporting/0-getting-started/playwright-evidence/) — screenshots, test reports, and review evidence.
 - [Cloud Playwright](references/cloud-playwright.md) — verified Cloud browser execution.
 
 ## Test hierarchy

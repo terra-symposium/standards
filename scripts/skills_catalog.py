@@ -86,7 +86,10 @@ def skill_details(path: Path, repo: Path) -> tuple[str, str, list[str]]:
         )
         if heading_name != name:
             raise ValueError(f"Skill heading must match its name in {path}: {name}")
-        if path.parent.parent.name == "2-additional-skills":
+        if (
+            path.parent.parent.name == "2-additional-skills"
+            and path.name == "_SKILL.md"
+        ):
             index = next(
                 (
                     path.parent / f"index{suffix}"
