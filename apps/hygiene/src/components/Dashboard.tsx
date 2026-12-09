@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 
 // COMPONENTS
 import React from 'react';
-import { Button, Input, MappedFormFields } from '@terra-symposium/styling/ui';
+import { Button, CodeBlock, CodeBlockContent, Input, MappedFormFields } from '@terra-symposium/styling/ui';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -381,9 +381,9 @@ export default function Dashboard() {
 										For <code>Terra-Symposium/terra-symposium-website</code>, this command runs its JUnit suite and Terra Hygiene report from a clean snapshot of the selected branch, then saves only
 										normalized counts in Neon. It does not deploy or use GitHub Actions.
 									</p>
-									<pre className='overflow-x-auto rounded-md border border-[#36564a] bg-[#0d1b18] p-3 text-[12px] text-[#d8f0df]'>
-										<code className='text-[#d8f0df]'>{`pnpm --dir apps/hygiene run reports:import -- --repository ${detail ? `${detail.repository.owner}/${detail.repository.name}` : 'OWNER/REPOSITORY'} --checkout /path/to/checkout --branch ${branch}`}</code>
-									</pre>
+									<CodeBlock>
+										<CodeBlockContent>{`pnpm --dir apps/hygiene run reports:import -- --repository ${detail ? `${detail.repository.owner}/${detail.repository.name}` : 'OWNER/REPOSITORY'} --checkout /path/to/checkout --branch ${branch}`}</CodeBlockContent>
+									</CodeBlock>
 									<p className='history-note'>
 										The current local importer is configured for the Terra Symposium website test suite. Reports are labeled Local analysis in the dashboard. Other repositories need their JUnit test
 										command added to the importer before importing their test metrics.
