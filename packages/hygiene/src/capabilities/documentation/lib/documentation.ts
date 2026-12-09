@@ -1842,39 +1842,6 @@ function hasTypeDomainSections(
 }
 
 /**
- * Checks whether top-level types are covered by populated domain sections.
- *
- * @param src Source containing section banners.
- * @param sections Parsed standalone comment sections.
- * @param types Top-level type declarations in source order.
- * @param importEnd End of the last import or IMPORTS banner.
- * @param parsed Parsed TypeScript source.
- *
- * @return Whether each type belongs to a populated domain section after imports.
- */
-function hasTypeDomainSections(
-	src: string,
-	sections: ReturnType<typeof sectionCommentRanges>,
-	types: (ts.TypeAliasDeclaration | ts.InterfaceDeclaration)[],
-	importEnd: number,
-	parsed: ts.SourceFile,
-): boolean {
-	const banners = sections.flatMap(section => {
-		if (section.kind !== 'banner') return [];
-		const label = CLASS_3_T_R_N_T_A_Z_A_Z0_9_T_R_N_3_U_REGEX.exec(src.slice(section.start, section.end))?.[1]?.trim();
-		return label && !['IMPORTS', 'TYPES', 'COMPONENTS'].includes(label) ? [{ ...section, label }] : [];
-	});
-	const applicable = banners.filter(section => section.start > importEnd && section.start < types.at(-1)!.getEnd());
-	if (!applicable.length || applicable[0]!.start >= types[0]!.getStart(parsed)) return false;
-	return (
-		applicable.every((section, index) => {
-			const end = applicable[index + 1]?.start ?? types.at(-1)!.getEnd();
-			return types.some(type => type.getStart(parsed) > section.end && type.getStart(parsed) < end);
-		}) && types.every(type => applicable.some(section => section.start < type.getStart(parsed)))
-	);
-}
-
-/**
  * Checks authored section fences and the position of static imports without
  * treating section-like text inside strings or comments as source structure.
  *
