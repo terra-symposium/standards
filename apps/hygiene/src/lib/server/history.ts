@@ -1,6 +1,6 @@
 /**
  * apps/hygiene/src/lib/server/history.ts
- * Parses test and hygiene reports into dashboard history records.
+ * Parses test and quality reports into dashboard history records.
  */
 
 /*//////////////////////////////////////////////////
@@ -8,10 +8,10 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { parseJUnit, parseHygieneReport } from './metrics.js';
+import { parseJUnit, parseQualityReport } from './metrics.js';
 
 // TYPES
-import type { HygieneCounts, TestCounts } from './metrics.js';
+import type { QualityCounts, TestCounts } from './metrics.js';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -113,15 +113,14 @@ export function parseHistReport(input: unknown): HistReport {
 }
 
 /**
- * Validate a build upload and discard raw test and hygiene report contents.
+ * Validate a build upload and discard raw test and quality report contents.
  *
  * @param input Untrusted JSON value received from a build report upload.
  *
- * @returns A normalized report containing parsed test and hygiene counts and optional history.
+ * @returns A normalized report containing parsed test and quality counts and optional history.
  *
- * @throws {Error} If report metadata or nested test, hygiene, or history data is invalid.
+ * @throws {Error} If report metadata or nested test, quality, or history data is invalid.
  */
-// @terra-test-source hygiene.history.parse-build-report
 export function parseBuildReport(input: unknown): BuildReport {
 	if (!input || typeof input !== 'object') throw new Error('Invalid build report');
 	const report = input as Record<string, unknown>;
