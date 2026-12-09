@@ -1,6 +1,6 @@
 {
   "name": "@terra-symposium/cloud-runtime",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Pinned Infisical CLI installation and runtime helpers for Terra Cloud environments",
   "license": "Apache-2.0",
   "type": "module",
