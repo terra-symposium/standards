@@ -1,0 +1,3 @@
+interface:
+  display_name: 'Type Centralization'
+  short_description: 'Group and document shared TypeScript contracts'
