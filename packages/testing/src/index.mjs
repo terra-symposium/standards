@@ -11,9 +11,11 @@ IMPORTS
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readCoveragePlan, validateCoveragePlan } from './coverage.mjs';
+import { readCoveragePlan, validCoveragePlan } from './coverage.mjs';
 
-export { readCoveragePlan, validateCoveragePlan };
+// hygiene-ignore single-use -- Preserve the published validator name while exposing its concise Hygiene name.
+export const validateCoveragePlan = validCoveragePlan;
+export { readCoveragePlan, validCoveragePlan };
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -97,7 +99,6 @@ function globRegex(pattern) {
 	return new RegExp(`${src}$`, 'u');
 }
 
-// hygiene-ignore single-use -- Keep the documented runLinearHistory declaration so its parameter and return contract remains attached.
 /**
  * Checks the current GitHub event range against the shared linear-history policy.
  *

@@ -22,7 +22,9 @@ export type TestSuite = {
  */
 export type TestPlan = { version: 1; suites: TestSuite[]; coverage?: string };
 export type CoverageTestRef = { id: string; file: string };
-/** A source behavior link or a reasoned exclusion from runtime coverage. */
+/**
+ * A source behavior link or a reasoned exclusion from runtime coverage.
+ */
 export type CoverageItem =
 	| { id: string; source: string; kind: 'behavior'; tests: CoverageTestRef[] }
 	| {
@@ -73,9 +75,12 @@ export function readTestPlan(root: string, manifestPath?: string): TestPlan;
  */
 export function validateTestPlan(value: unknown, root: string): asserts value is TestPlan;
 export const validTestPlan: typeof validateTestPlan;
-/** Reads and validates source function accounting and assertion-bearing test links. */
+/**
+ * Reads and validates source function accounting and assertion-bearing test links.
+ */
 export function readCoveragePlan(root: string, manifestPath?: string): CoveragePlan;
-export function validateCoveragePlan(value: unknown, root: string): asserts value is CoveragePlan;
+export function validCoveragePlan(value: unknown, root: string): asserts value is CoveragePlan;
+export const validateCoveragePlan: typeof validCoveragePlan;
 /**
  * Runs shared policy checks and the selected repository suites serially.
  *
