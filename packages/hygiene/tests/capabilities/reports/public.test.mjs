@@ -20,8 +20,8 @@ TESTS
 test('public API exports the capability contract', () => {
 	assert.ok('buildGitHubReport' in api, 'exports buildGitHubReport');
 	assert.ok('createHistReport' in api, 'exports createHistReport');
-	assert.ok('qualityNodeReporter' in api, 'exports qualityNodeReporter');
-	assert.ok('QualityPlaywrightReporter' in api, 'exports QualityPlaywrightReporter');
+	assert.ok('hygieneNodeReporter' in api, 'exports hygieneNodeReporter');
+	assert.ok('HygienePlaywrightReporter' in api, 'exports HygienePlaywrightReporter');
 });
 
 test('standalone CLI exposes help', () => {

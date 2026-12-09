@@ -12,8 +12,8 @@ IMPORTS
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
-import { createHygieneCfg, fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '../../dist/index.js';
-import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
+import { createHygieneCfg, fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '../../../dist/index.js';
+import { fixtureFile, fixtureRoot, fixtureText } from '../../../support/fixtures.mjs';
 import { pathToFileURL } from 'node:url';
 import { dirname, relative, resolve } from 'node:path';
 

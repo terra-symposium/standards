@@ -16,7 +16,7 @@ import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 
 import { spawnSync } from 'node:child_process';
 
 // TYPES
-import type { QualityAnalysis, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneAnalysis, HygieneCfg } from '@terra-symposium/hygiene/core';
 const S_A_Z_A_Z0_9_S_U_REGEX = /^\/\/\s+([A-Z][A-Z0-9 &/_-]*)\s*$/u;
 
 const TESTS_TESTS_U_REGEX = /(?:^|\/)(?:__tests__|tests?)(?:\/|$)/u;
@@ -58,7 +58,7 @@ TYPES
 /**
  * Documentation requirements that select which declarations need source comments.
  */
-export type DocRequirements = NonNullable<NonNullable<QualityCfg['documentation']>['required']>;
+export type DocRequirements = NonNullable<NonNullable<HygieneCfg['documentation']>['required']>;
 
 /**
  * A repeated named import reported within one source file.
@@ -1732,7 +1732,7 @@ function docFindingsForFile(
 		fileHeader?: boolean;
 		multilineTsdoc?: boolean;
 	},
-	analysis?: QualityAnalysis,
+	analysis?: HygieneAnalysis,
 ): DocFinding[] {
 	if (!docSupported(file) && extname(file) !== '.astro') return [];
 	const src = analysis?.texts.get(file) ?? readFileSync(file, 'utf8');
@@ -1825,7 +1825,7 @@ export function docFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): DocFin
  *
  * @return Whether an existing TSDoc block was reformatted.
  */
-export function docSrcFile(cfg: QualityCfg, file: string): boolean {
+export function docSrcFile(cfg: HygieneCfg, file: string): boolean {
 	if (extname(file) === '.astro') {
 		const src = readFileSync(file, 'utf8');
 		if (!duplicateImportSrc(file, src)) return false;

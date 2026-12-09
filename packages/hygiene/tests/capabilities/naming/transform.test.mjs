@@ -14,11 +14,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
 // prettier-ignore
-import { aliasFindings, callbackAlias, createQualityAnalysis, createQualityCfg, decScope, fixNaming, hasReplacement, idTokens, isApprovedId, isCallbackDec, isProtectedFilename, isProtectedPath, isRenamableDec, namingFindings, renameDec, renameId } from '../../dist/index.js';
-import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
+import { aliasFindings, callbackAlias, createHygieneAnalysis, createHygieneCfg, decScope, fixNaming, hasReplacement, idTokens, isApprovedId, isCallbackDec, isProtectedFilename, isProtectedPath, isRenamableDec, namingFindings, renameDec, renameId } from '../../../dist/index.js';
+import { fixtureFile, fixtureRoot, fixtureText } from '../../../support/fixtures.mjs';
 
 // DATA
-import { CALLBACK_METHODS, PROTECTED_IDS, REPLACEMENTS } from '../../dist/index.js';
+import { CALLBACK_METHODS, PROTECTED_IDS, REPLACEMENTS } from '../../../dist/index.js';
 
 /*//////////////////////////////////////////////////
 TESTS
@@ -381,6 +381,8 @@ void [mapped, nested, collided];
 			['index', 'i'],
 			['rows', 'rs'],
 			['row', 'r'],
+			['member', 'e'],
+			['metadata', 't'],
 		],
 	);
 	const params = [];
@@ -422,7 +424,7 @@ const spec = {
 void spec;
 `,
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.tsx'],
@@ -456,7 +458,7 @@ const nested = values.map((event, e) => event + e);
 void [mapped, nested];
 `,
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -671,7 +673,7 @@ test('function-type callback parameters use their signature scope for replacemen
 	const root = fixtureRoot('hygiene-function-type-parameter-scope-');
 	fixtureFile(root, 'src/main.ts', 'const val = 0;\ntype Change = (value: number) => number;\nvoid [val];\n');
 	// hygiene-ignore single-use -- Keep config named across the analysis and rename assertions.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -693,10 +695,10 @@ test('exported repository declarations use replacements and update local referen
 	});
 	assert.deepEqual(
 		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
-		[['value', 'val']],
+		[['evaluateFilterToken', 'evalFilterToken'], ['value', 'val']],
 	);
 	assert.equal(fixNaming(cfg), 1);
-	assert.equal(fixtureText(root, 'src/main.ts'), "export function evaluateFilterToken(val: string): string { return val; }\nconst result = evaluateFilterToken('ok');\nvoid result;\n");
+	assert.equal(fixtureText(root, 'src/main.ts'), "export function evalFilterToken(val: string): string { return val; }\nconst result = evalFilterToken('ok');\nvoid result;\n");
 });
 
 test('safe naming fixes preserve serialized discriminator values and object keys', () => {

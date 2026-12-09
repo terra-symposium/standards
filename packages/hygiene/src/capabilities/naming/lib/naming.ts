@@ -125,6 +125,7 @@ export const REPLACEMENTS = replacementMap([
 	['operator', 'op'],
 	['value', 'val'],
 ]);
+const REPLACEMENT_TARGETS = new Set(Object.values(REPLACEMENTS));
 const CALLBACK_REPLACEMENTS = replacementMap([
 	['event', 'e'],
 	['row', 'r'],
@@ -276,10 +277,11 @@ export function idTokens(name: string): string[] {
  */
 export function callbackAlias(name: string, reserved: string[] = [], _collection = false): string {
 	if (!name || name.startsWith('_')) return name;
+	if (REPLACEMENT_TARGETS.has(name.toLowerCase())) return name;
 	const preferred = replacementFor(name.toLowerCase(), { callback: true });
 	if (preferred && !reserved.includes(preferred)) return preferred;
 	if (_collection) {
-		const alias = identifierTokens(name)
+		const alias = idTokens(name)
 			.join('')
 			.toLowerCase()
 			.split('')
@@ -695,7 +697,7 @@ export function decScope(n: ts.Identifier): ts.Node {
  *
  * @return Concise-name findings for declarations that can be renamed safely.
  */
-export function namingFindings(cfg: QualityCfg, analysis?: QualityAnalysis): NamingFinding[] {
+export function namingFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): NamingFinding[] {
 	const protectedNames = new Set([...PROTECTED_IDS, ...(cfg.protectedIdentifiers ?? [])]);
 	const findings: NamingFinding[] = [];
 	const files = (analysis?.files ?? srcFiles(cfg)).filter(f => C_M_JS_JSX_TS_TSX_U_REGEX.test(f));

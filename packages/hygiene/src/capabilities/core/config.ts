@@ -50,6 +50,7 @@ export function loadHygieneCfg(file?: string): HygieneCfg {
 	};
 }
 
+
 /**
  * Resolves the shared scope fields accepted by every capability API.
  *

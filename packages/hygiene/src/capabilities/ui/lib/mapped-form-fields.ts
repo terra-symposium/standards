@@ -13,7 +13,7 @@ import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync } from 'node:fs';
 
 // TYPES
-import type { QualityCfg } from '@terra-symposium/hygiene/core';
+import type { HygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -132,11 +132,11 @@ FINDINGS
  * Terra imports and local Surface* wrappers are recognized. The scan only combines direct siblings,
  * avoiding controls in separate table cells, conditional branches, or nested field groups.
  *
- * @param cfg Repository quality configuration and source scope.
+ * @param cfg Repository Hygiene configuration and source scope.
  *
  * @return Sorted consolidation opportunities with source positions.
  */
-export function mappedFormFieldsFindings(cfg: QualityCfg): MappedFormFieldsFinding[] {
+export function mappedFormFieldsFindings(cfg: HygieneCfg): MappedFormFieldsFinding[] {
 	const findings: MappedFormFieldsFinding[] = [];
 	const scoped = {
 		...cfg,

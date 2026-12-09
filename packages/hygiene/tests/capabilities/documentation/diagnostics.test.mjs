@@ -15,8 +15,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
 // prettier-ignore
-import { createHygieneAnalysis, createHygieneCfg, docSrcFile, docFindings, docCmdFindings, duplicateImportFindings, fixDocCmds, fixDuplicateImports, maintainSrcFile, removeNonCodeComments } from '../../dist/index.js';
-import { fixtureFile, fixtureRoot, fixtureText } from '../../support/fixtures.mjs';
+import { createHygieneAnalysis, createHygieneCfg, docSrcFile, docFindings, docCmdFindings, duplicateImportFindings, fixDocCmds, fixDuplicateImports, maintainSrcFile, removeNonCodeComments } from '../../../dist/index.js';
+import { fixtureFile, fixtureRoot, fixtureText } from '../../../support/fixtures.mjs';
 
 /*//////////////////////////////////////////////////
 TESTS
@@ -30,7 +30,7 @@ test('documentation reports missing path headers and inline TSDoc openings witho
 	fixtureFile(root, 'src/type.mjs', '/**\n * src/type.mjs\n * Type fixture metadata.\n */\nexport const value = /** @type {number} */ (1);\n');
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.mjs'],
@@ -74,7 +74,7 @@ test('documentation requires descriptions, parameter tags, and return tags in se
 	);
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts'],
@@ -100,7 +100,7 @@ test('nested Hygiene roots accept only their own or containing Git repository pa
 	fixtureFile(root, 'projects/app/src/wrong.mjs', '/**\n * app/src/wrong.mjs\n */\nexport const value = 1;\n');
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root: `${root}/projects/app`,
 				sourceRoots: ['src'],
 				extensions: ['.mjs'],
@@ -120,7 +120,7 @@ test('documentation can require an IMPORTS heading before import declarations', 
 	fixtureFile(root, 'src/no-imports.tsx', 'export const noImports = true;\n');
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.tsx'],
@@ -150,7 +150,7 @@ test('documentation places every import in one populated section and ignores ban
 	fixtureFile(root, 'src/front-missing.astro', "---\nimport thing from 'thing';\n\n/*/////\nCONFIG\n/////*/\n\nconst value = thing;\n---\n<div>{value}</div>\n");
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts', '.astro'],
@@ -195,7 +195,7 @@ test('documentation treats import groups separately and counts code after TSDoc 
 	);
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts'],
@@ -213,7 +213,7 @@ test('documentation inserts a source COMPONENTS banner before the first JSX comp
 		'src/card.tsx',
 		"/*/////\nIMPORTS\n/////*/\n\n// COMPONENTS\nimport { Card } from 'ui';\n\n/*/////\nFAILURE SURFACE\n/////*/\n\n/** Renders a card. */\nexport function CardView() { return <Card />; }\n",
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.tsx'],
@@ -238,7 +238,7 @@ test('documentation inserts a source COMPONENTS banner before the first JSX comp
 test('documentation promotes an existing COMPONENTS group to a source banner', () => {
 	const root = fixtureRoot('hygiene-component-group-');
 	fixtureFile(root, 'src/card.tsx', "/*/////\nIMPORTS\n/////*/\n\nimport { Card } from 'ui';\n\n// COMPONENTS\n/** Renders a card. */\nexport function CardView() { return <Card />; }\n");
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.tsx'],
@@ -256,7 +256,7 @@ test('documentation promotes an existing COMPONENTS group to a source banner', (
 test('documentation inserts a CLI banner before runCapabilityCli', () => {
 	const root = fixtureRoot('hygiene-cli-source-section-');
 	const file = fixtureFile(root, 'src/cli.ts', "/*/////\nIMPORTS\n/////*/\n\nimport { runCapabilityCli } from 'core';\nrunCapabilityCli('check', () => []);\n");
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -280,7 +280,7 @@ test('documentation inserts a CLI banner before runCapabilityCli', () => {
 test('documentation requires and inserts a TESTS section after imports', () => {
 	const root = fixtureRoot('hygiene-test-section-');
 	const file = fixtureFile(root, 'tests/sample.test.ts', "import test from 'node:test';\ntest('sample', () => {});\n");
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['tests'],
 		extensions: ['.ts'],
@@ -299,7 +299,7 @@ test('documentation requires and inserts a TESTS section after imports', () => {
 test('documentation inserts IMPORTS before TESTS while preserving the file header', () => {
 	const root = fixtureRoot('hygiene-imports-and-tests-sections-');
 	const file = fixtureFile(root, 'tests/sample.test.ts', "/**\n * tests/sample.test.ts\n * Checks a small public contract.\n */\nimport test from 'node:test';\ntest('sample', () => {});\n");
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['tests'],
 		extensions: ['.ts'],
@@ -323,7 +323,7 @@ test('test section detection follows runner aliases and ignores unrelated import
 	fixtureFile(root, 'tests/commonjs.test.ts', "const { test: setup } = require('node:test');\nsetup('sample', () => {});\n");
 	fixtureFile(root, 'tests/commonjs-namespace.test.ts', "const nodeTest = require('node:test');\nnodeTest.describe('sample', () => {});\n");
 	fixtureFile(root, 'tests/unrelated.test.ts', "import { test } from 'unrelated-module';\ntest('sample', () => {});\n");
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['tests'],
 		extensions: ['.ts'],
@@ -360,7 +360,7 @@ test('documentation merges repeated section headings while preserving their sour
 		'src/main.ts',
 		"/*/////\nIMPORTS\n/////*/\n\nimport value from 'value';\n\n/*/////\nCONFIG\n/////*/\n\nconst first = value;\n\n/*/////\nCONFIG\n/////*/\n\nconst second = value;\nvoid first;\nvoid second;\n",
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -394,7 +394,7 @@ test('function phase groups may repeat and survive section cleanup', () => {
 		'src/components.tsx',
 		"/*//////////////////////////////////////////////////\nCOMPONENTS\n//////////////////////////////////////////////////*/\n\nfunction First() {\n\t// STATES\n\tconst [open, setOpen] = useState(false);\n\n\t// CONFIG\n\tconst title = 'First';\n\n\t// INIT\n\tuseEffect(() => setOpen(true), []);\n\n\t// PROCESSING\n\tconst toggle = () => setOpen(!open);\n\n\t// RENDER\n\treturn <button onClick={toggle}>{title}</button>;\n}\n\nfunction Second() {\n\t// STATES\n\tconst [open, setOpen] = useState(false);\n\n\t// CONFIG\n\tconst title = 'Second';\n\n\t// INIT\n\tuseEffect(() => setOpen(true), []);\n\n\t// PROCESSING\n\tconst toggle = () => setOpen(!open);\n\n\t// RENDER\n\treturn <button onClick={toggle}>{title}</button>;\n}\n",
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.tsx'],
@@ -415,7 +415,7 @@ test('section cleanup recognizes comments after generic TypeScript arrows', () =
 		'src/generic.ts',
 		"const identity = <T>(value: T): T => value;\n/*/////\nCONFIG\n/////*/\nconst first = identity(1);\n/*/////\nCONFIG\n/////*/\nconst second = identity('two');\nvoid first;\nvoid second;\n",
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -438,7 +438,7 @@ test('docSrcFile removes empty section banners without removing the following co
 		'src/main.tsx',
 		"/*/////\nIMPORTS\n/////*/\n\nimport React from 'react';\n\n/*/////\nFAILURE SURFACE\n/////*/\n\n/*/////\nCOMPONENTS\n/////*/\n\nexport function Panel() { return <div>{React.version}</div>; }\n",
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.tsx'],
@@ -470,7 +470,7 @@ test('Astro frontmatter groups prop types and values under TYPES and CONFIG', ()
 		'src/surface.astro',
 		"---\n/*/////\nIMPORTS\n/////*/\n\nimport Layout from './Layout.astro';\n\ninterface Props { title: string }\n\n/*/////\nHELPERS\n/////*/\nconst cleanTitle = (value: string) => value.trim();\n\nconst { title = 'Planner' } = Astro.props;\nconst normalizedTitle = cleanTitle(title);\n---\n<Layout title={normalizedTitle} />\n",
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.astro'],
@@ -497,7 +497,7 @@ test('Astro frontmatter groups prop types and values under TYPES and CONFIG', ()
 test('Astro frontmatter inserts IMPORTS before TYPES and CONFIG', () => {
 	const root = fixtureRoot('hygiene-astro-missing-imports-section-');
 	const file = fixtureFile(root, 'src/surface.astro', "---\nimport Layout from './Layout.astro';\ninterface Props { title: string }\nconst { title } = Astro.props;\n---\n<Layout title={title} />\n");
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.astro'],
@@ -519,7 +519,7 @@ test('docSrcFile collects scattered top-level types under one TYPES section', ()
 		'src/main.ts',
 		"/**\n * src/main.ts\n * Type fixture header.\n */\n\n/*//////////////////////////////////////////////////\nIMPORTS\n//////////////////////////////////////////////////*/\n\nimport { value } from './value';\n\n/** First shape. */\ninterface First { id: string }\n\nconst enabled = Boolean(value);\n\n/*//////////////////////////////////////////////////\nTYPES\n//////////////////////////////////////////////////*/\n\n/** Second shape. */\ntype Second = { name: string };\n\nexport { enabled };\n",
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -548,7 +548,7 @@ test('file headers require a description below their repository-relative path', 
 	fixtureFile(root, 'src/valid.ts', '/**\n * src/valid.ts\n * Holds the shared value.\n */\nexport const value = 1;\n');
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts'],
@@ -564,7 +564,7 @@ test('file headers require a description below their repository-relative path', 
 test('single-line comment groups have whitespace before but not after the group', () => {
 	const root = fixtureRoot('hygiene-comment-section-spacing-');
 	const file = fixtureFile(root, 'src/main.ts', 'const ready = true;\n// HANDLERS\nconst handle = () => ready;\nvoid handle;\n');
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -585,7 +585,7 @@ test('banner sections have whitespace before and after the full banner', () => {
 	const root = fixtureRoot('hygiene-banner-section-spacing-');
 	// hygiene-ignore single-use -- Keep the fixture path named so each formatting assertion targets the same file.
 	const file = fixtureFile(root, 'src/main.ts', 'const ready = true;\n/*/////\nCONFIG\n/////*/\nconst value = ready;\nvoid value;\n');
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -637,7 +637,7 @@ static void clear_buffer(void) { const char *text = "fake_call()"; (void)text; }
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src/c'],
 		extensions: [],
@@ -655,7 +655,7 @@ test('C documentation treats matching header prototypes and source definitions a
 	const root = fixtureRoot('hygiene-c-documentation-dedup-');
 	fixtureFile(root, 'src/c/module/api.h', 'int transform(int value);\n');
 	fixtureFile(root, 'src/c/module/impl.c', 'int transform(int value) { return value; }\n');
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src/c'],
 		extensions: [],
@@ -694,7 +694,7 @@ int empty_result(void);
 	);
 	fixtureFile(root, 'src/c/login/session.c', `/** Starts a login session.\n * @author kai\n */\nvoid login_session(void);\n`);
 	const findings = docFindings(
-		createQualityCfg({
+		createHygieneCfg({
 			root,
 			sourceRoots: ['src/c'],
 			extensions: [],
@@ -735,7 +735,7 @@ void invoke(void (*callback)(int), int value) { if (value) callback(value); }
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src/c'],
 		extensions: [],
@@ -753,7 +753,7 @@ test('documentation policy excludes generated and vendor source trees', () => {
 	fixtureFile(root, 'src/generated/generated.ts', 'function generatedHelper() { return true; }\n');
 	fixtureFile(root, 'src/vendor/vendor.ts', 'function vendorHelper() { return true; }\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -781,7 +781,7 @@ test('documented commands diagnose and fix only deprecated pnpm directory flags 
 			'```',
 		].join('\n'),
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -817,14 +817,14 @@ test('documented command check is disabled without explicit roots and preserves 
 	const root = fixtureRoot('hygiene-document-command-disabled-');
 	fixtureFile(root, 'docs/commands.md', '```bash\r\npnpm -C packages/app test\r\n```\r\n');
 	// hygiene-ignore single-use -- Keep the disabled-check configuration distinct from the enabled configuration asserted later.
-	const disabled = createQualityCfg({
+	const disabled = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
 	});
 	assert.deepEqual(docCmdFindings(disabled), []);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -838,7 +838,7 @@ test('documented command autofix preserves mixed line endings', () => {
 	const root = fixtureRoot('hygiene-document-command-mixed-lines-');
 	fixtureFile(root, 'docs/commands.md', '```sh\r\npnpm -C packages/app test\r\npnpm --prefix packages/docs build\n```\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -873,7 +873,7 @@ void [privateHelper, publicHelper, arrowHelper, expressionHelper, documented];
 	);
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts'],
@@ -917,7 +917,7 @@ const namedArrow = (flag: boolean) => flag;
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -949,7 +949,7 @@ export function processValue(value: number): number {
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -969,7 +969,7 @@ test('documentation policy skips the explicit generated regex-dedup registry mar
 	fixtureFile(root, 'src/spoof.mjs', 'export function before() { return 1; }\n// Generated by @terra-symposium/hygiene regex-dedup. Do not edit.\n');
 	fixtureFile(root, 'src/handwritten.mjs', 'export function handwritten() { return 1; }\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.mjs'],
@@ -1002,7 +1002,7 @@ const fakeRepository: CourseRepository = {
 void fakeRepository;
 `,
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1030,7 +1030,7 @@ void [privateHelper, publicHelper];
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1060,7 +1060,7 @@ export function useDashboardConfigurationDialog(initialConfigure: string | undef
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1084,7 +1084,7 @@ test('documentation errors identify detached TSDoc without rewriting it', () => 
 	// hygiene-ignore single-use -- Keep this source fixture path named so the test can identify the exact file under inspection.
 	const file = fixtureFile(root, 'src/main.ts', orig);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1124,7 +1124,7 @@ test('documentation recognizes standalone JSDoc typedef declarations and audits 
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.mjs'],
@@ -1150,7 +1150,7 @@ export function normalizeTitle(title: string): string { return title.trim(); }
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1174,7 +1174,7 @@ test('documentation description audit accepts TSDoc attached to a type member', 
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1195,7 +1195,7 @@ export function renderLabel({ label }: { label: string }) { return label; }
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1228,7 +1228,7 @@ export function renderLabel({ label, ...props }: { label: string; id?: string })
 `,
 	);
 	// hygiene-ignore single-use -- Keep the fixture configuration named for the assertion below.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1244,7 +1244,7 @@ test('documentation ignores comment markers in glob strings', () => {
 	fixtureFile(root, 'src/main.ts', "export const config = { ignored: ['/tmp/render/**'] };\nconst template = `/** Generated text ${value} */`;\n");
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts'],
@@ -1277,7 +1277,7 @@ type Dialogue = { block: /**
 	);
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts'],
@@ -1293,7 +1293,7 @@ test('documentation accepts inline JSDoc type annotations on parameters', () => 
 	fixtureFile(root, 'src/main.js', `export function read(/** @type {string} */ value) { return value; }\n`);
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.js'],
@@ -1353,7 +1353,7 @@ export function check(value: string): string { return value; }
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1385,7 +1385,7 @@ export const keepDeepPath = (curr: string, n: string): string => n;
 	);
 	assert.deepEqual(
 		docFindings(
-			createQualityCfg({
+			createHygieneCfg({
 				root,
 				sourceRoots: ['src'],
 				extensions: ['.ts'],
@@ -1415,7 +1415,7 @@ export function resolveWorkspace(options: { project: string }): string { return 
 `,
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1445,7 +1445,7 @@ test('documentation description audit continues after nested template expression
 		].join('\n'),
 	);
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.mjs'],
@@ -1466,7 +1466,7 @@ test('documentation audits recognize a BOM and shebang before a generated file h
 	const root = fixtureRoot('hygiene-documentation-header-');
 	fixtureFile(root, 'src/script.ts', '\uFEFF#!/usr/bin/env node\n/**\n * src/script.ts\n * Runs the fixture as a script.\n */\nconst value = true;\nvoid value;\n');
 	// hygiene-ignore single-use -- Keep this test configuration named so its fixture scope is established before the check under test runs.
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1490,7 +1490,7 @@ const inline = () => true;
 void [existing, missing, publicMissing, inline];
 `,
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
@@ -1522,7 +1522,7 @@ test('docSrcFile formats existing TSDoc openings without changing prose or inlin
 		'src/main.ts',
 		'/** Keeps this description. */\r\nexport const documented = true;\r\n/** @type {number} */\r\nconst inline = 1;\r\nconst cast = /** @type {number} */ (1);\r\n/** Existing details.\r\n * The second line remains.\r\n */\r\nexport const value = inline + cast;\r\n',
 	);
-	const cfg = createQualityCfg({
+	const cfg = createHygieneCfg({
 		root,
 		sourceRoots: ['src'],
 		extensions: ['.ts'],

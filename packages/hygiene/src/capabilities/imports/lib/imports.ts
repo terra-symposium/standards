@@ -128,7 +128,7 @@ function specifiers(fileName: string): string[] {
  *
  * @return Internal import failures whose specifiers could not be resolved.
  */
-export function checkImports(cfg: QualityCfg): ImportFail[] {
+export function checkImports(cfg: HygieneCfg): ImportFail[] {
 	const fails: ImportFail[] = [];
 	const opts: ts.CompilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
 	if (cfg.tsconfig) {

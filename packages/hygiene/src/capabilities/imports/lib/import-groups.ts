@@ -185,7 +185,7 @@ export function importGroupFindings(cfg: HygieneCfg): ImportGroupFinding[] {
 		if (!section || src.slice(section.start, section.end) === section.expected) return [];
 		return [
 			{
-				file: displayPath(cfg, f),
+				file: displayPath(cfg, file),
 				line: section.line,
 				reason: section.safe ? 'group imports by binding name and CSS module path under API, COMPONENTS, DATA, STYLES, and TYPES' : 'import group needs manual review because it contains comments',
 			},

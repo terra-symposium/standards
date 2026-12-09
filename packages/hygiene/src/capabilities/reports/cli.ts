@@ -12,7 +12,7 @@ IMPORTS
 // API
 import { buildGitHubReport } from './lib/github-report.js';
 import { createHistReport, writeHistReport } from './lib/history-report.js';
-import { loadQualityCfg } from '@terra-symposium/hygiene/core';
+import { loadHygieneCfg } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 CONFIG

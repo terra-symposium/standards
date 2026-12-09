@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { hasGenSrcHeader, srcFiles } from '@terra-symposium/hygiene/core';
 
 // TYPES
-import type { CapabilityOpts, QualityCfg } from '@terra-symposium/hygiene/core';
+import type { CapabilityOpts, HygieneCfg } from '@terra-symposium/hygiene/core';
 const TEST_SPEC_CM_JT_SX_U_REGEX = /\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/u;
 
 /*//////////////////////////////////////////////////

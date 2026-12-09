@@ -28,7 +28,7 @@ import {
 	renameId,
 } from '@terra-symposium/hygiene/naming';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { buildGitHubReport, fmtGitHubReport, hasGitHubAuth, qualityNodeReporterOpts, writeHistReport } from '@terra-symposium/hygiene/reports';
+import { buildGitHubReport, fmtGitHubReport, hasGitHubAuth, hygieneNodeReporterOpts, writeHistReport } from '@terra-symposium/hygiene/reports';
 import { checkImports, duplicateImportFindings, fixDuplicateImports, fixImportGroups, importGroupFindings } from '@terra-symposium/hygiene/imports';
 import { collapseInlineIfs, collapseTypesAndObjects } from '@terra-symposium/hygiene/formatting';
 import { normSectionCommentSpacing } from './comment-spacing.js';
@@ -57,8 +57,8 @@ import { PROTECTED_IDS } from '@terra-symposium/hygiene/naming';
 // TYPES
 import type { Dirent } from 'node:fs';
 import type { GitHubReport } from '@terra-symposium/hygiene/reports';
-import type { LangProfileTool, LangQualityPhase, ResolvedLangCheck, SkippedLangCheck } from '@terra-symposium/hygiene/languages';
-import type { QualityAnalysis, QualityAutofixName, QualityCfg, QualityCheckName, QualityOpts } from '@terra-symposium/hygiene/core';
+import type { LangProfileTool, LangHygienePhase, ResolvedLangCheck, SkippedLangCheck } from '@terra-symposium/hygiene/languages';
+import type { HygieneAnalysis, HygieneAutofixName, HygieneCfg, HygieneCheckName, HygieneOpts } from '@terra-symposium/hygiene/core';
 
 /*//////////////////////////////////////////////////
 TYPES
@@ -67,7 +67,7 @@ TYPES
 /**
  * Stable, artifact-safe summary of a single CLI invocation.
  */
-export type QualityJsonReport = {
+export type HygieneJsonReport = {
 	schemaVersion: 1;
 	generatedAt: string;
 	command: string;
@@ -90,19 +90,19 @@ export type QualityJsonReport = {
 };
 
 /**
- * Normalized shape for one configured quality command.
+ * Normalized shape for one configured Hygiene command.
  */
-type QualityInvocation = NonNullable<QualityCfg['qualityCommands']>[number] & {
-	phase?: LangQualityPhase;
+type HygieneInvocation = NonNullable<HygieneCfg['hygieneCommands']>[number] & {
+	phase?: LangHygienePhase;
 	profileId?: string;
 	profileTool?: LangProfileTool;
-	qualityChecks?: QualityCheckName[];
+	hygieneChecks?: HygieneCheckName[];
 };
 
 /**
- * Fixed phase assigned to a selected quality command.
+ * Fixed phase assigned to a selected Hygiene command.
  */
-type QualityPhase = LangQualityPhase;
+type HygienePhase = LangHygienePhase;
 
 /**
  * Workspace package metadata used only to identify a selected package script.
@@ -317,7 +317,7 @@ const ESLINT_API_FALLBACK = 78;
 const FOCUSED_ESLINT_FALLBACK = 'HYGIENE_FOCUSED_ESLINT_UNAVAILABLE';
 const ESLINT_GLOB_SPECIALS = new Set(['*', '?', '[', ']', '{', '}', '(', ')', '!', '\\']);
 
-let reportStages: Map<string, QualityJsonReport['checks'][number]> | undefined;
+let reportStages: Map<string, HygieneJsonReport['checks'][number]> | undefined;
 let reportStageName: string | undefined;
 let reportGitHubData: GitHubReport | undefined;
 let outputPhase: string | undefined;
@@ -327,7 +327,7 @@ let hygieneSpinner: { worker: Worker; state: Int32Array } | undefined;
 
 const C_M_JS_TS_X_REGEX = /\.(?:c|m)?(?:js|ts)x?$/;
 const C_M_JS_TS_X_CLASS_2 = /\.(?:(?:c|m)?(?:js|ts)x?)$/;
-export type { QualityAutofixName, QualityCfg, QualityCheckName, QualityAnalysis, QualityOpts } from '@terra-symposium/hygiene/core';
+export type { HygieneAutofixName, HygieneCfg, HygieneCheckName, HygieneAnalysis, HygieneOpts } from '@terra-symposium/hygiene/core';
 const WORKSPACE_MANIFESTS = new Map<string, WorkspaceManifest[]>();
 // hygiene-ignore single-use -- Compile the ANSI escape matcher once for repeated process output cleanup.
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`, 'g');
@@ -373,7 +373,7 @@ export function hygieneAutofixEnabled(cfg: HygieneCfg, check: HygieneAutofixName
  * @return `true` when command checks and this command are enabled.
  */
 export function hygieneCmdEnabled(cfg: HygieneCfg, name: string): boolean {
-	return qualityCheckEnabled(cfg, 'command') && cfg.enabledCommands?.[name] !== false;
+	return hygieneCheckEnabled(cfg, 'command') && cfg.enabledCommands?.[name] !== false;
 }
 
 /**
@@ -397,9 +397,9 @@ export function hygieneRecommendationEnabled(cfg: HygieneCfg, name: string): boo
  */
 // hygiene-ignore single-use -- Keep config selection in one documented function for the CLI contract.
 function loadHygieneCfg(file?: string): HygieneCfg {
-	const defaultCfg = resolve(process.cwd(), 'quality.json');
-	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/quality.json')));
-	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<QualityCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
+	const defaultCfg = resolve(process.cwd(), 'hygiene.json');
+	const path = resolve(file ?? (existsSync(defaultCfg) ? defaultCfg : resolve(process.cwd(), 'config/hygiene.json')));
+	const raw = JSON.parse(readFileSync(path, 'utf8')) as Omit<HygieneCfg, 'root' | 'configRoot'> & { root?: string; configRoot?: string };
 	const cfgDir = dirname(path);
 	const implicitCfgRoot = basename(cfgDir) === 'config' ? dirname(cfgDir) : cfgDir;
 	const root = raw.root ? resolve(implicitCfgRoot, raw.root) : implicitCfgRoot;
@@ -574,10 +574,10 @@ function printSkippedCheckStatus(name: string): void {
 function printGitHubWarning(): void {
 	const guidance = 'GitHub findings are advisory. Fix actionable issues where possible; unavailable or unresolved findings do not block committing or pushing.';
 	if (outputPhase && outputPhase !== 'PREPARING SAFE FIXES') {
-		stopQualitySpinner();
-		console.error(`  ⚠ ${qualityLabel('github')} (warning)`);
-		recordQualityDetail(guidance);
-		printQualityDetails();
+		stopHygieneSpinner();
+		console.error(`  ⚠ ${hygieneLabel('github')} (warning)`);
+		recordHygieneDetail(guidance);
+		printHygieneDetails();
 	} else if (!outputPhase) console.warn(`  ⚠ ${guidance}`);
 }
 
@@ -612,7 +612,7 @@ function startHygieneSpinner(label: string): void {
  * @return Nothing; the check status can be written on a clean line.
  */
 function stopHygieneSpinner(): void {
-	const spinner = qualitySpinner;
+	const spinner = hygieneSpinner;
 	if (!spinner) return;
 	hygieneSpinner = undefined;
 	Atomics.store(spinner.state, 0, 1);
@@ -642,9 +642,9 @@ function recordHygieneDetail(detail: string): void {
  * @return Nothing; buffered details are written to standard error.
  */
 function printHygieneDetails(): void {
-	for (const detail of qualityDetails) console.error(detail);
-	qualityDetails = [];
-	qualityCheckName = undefined;
+	for (const detail of hygieneDetails) console.error(detail);
+	hygieneDetails = [];
+	hygieneCheckName = undefined;
 }
 
 /**
@@ -653,7 +653,7 @@ function printHygieneDetails(): void {
  * @param name Check identifier used by the hygiene runner.
  * @param err Error thrown by the check.
  */
-function recordQualityFail(name: string, err: unknown): void {
+function recordHygieneFail(name: string, err: unknown): void {
 	const detail = err instanceof Error ? err.message : String(err);
 	const stage = reportStages?.get(name);
 	if (stage) stage.status = 'failed';
@@ -680,7 +680,7 @@ function continueAfterFail(name: string, action: () => void): boolean {
 		action();
 		return true;
 	} catch (err) {
-		recordQualityFail(name, err);
+		recordHygieneFail(name, err);
 		printCheckStatus(name, 1);
 		return false;
 	}
@@ -805,7 +805,7 @@ function matchesWorkspaceFilter(root: string, selector: string, manifest: Worksp
  * @return Lowercase command and script text; free-form argument values are excluded.
  */
 function invocationText(cfg: HygieneCfg, check: HygieneInvocation): string {
-	return `${check.name} ${check.command} ${scriptNameForInvocation(check)} ${(function scriptsForInvocation(cfg: QualityCfg, check: QualityInvocation): string[] {
+	return `${check.name} ${check.command} ${scriptNameForInvocation(check)} ${(function scriptsForInvocation(cfg: HygieneCfg, check: HygieneInvocation): string[] {
 		const scriptName = scriptNameForInvocation(check);
 		if (!scriptName) return [];
 		const selectors = (function workspaceFilters(check: HygieneInvocation): string[] {
@@ -1112,7 +1112,7 @@ function runHygienePhase(cfg: HygieneCfg, phase: HygienePhase, profileChecks: Re
 				if (runTestSuite(cfg, check).status) fails += 1;
 			} catch (error) {
 				fails += 1;
-				recordQualityFail(`command:${check.name}`, error);
+				recordHygieneFail(`command:${check.name}`, error);
 				printCheckStatus(check.name, 1);
 			}
 		}
@@ -1134,7 +1134,7 @@ function runHygienePhase(cfg: HygieneCfg, phase: HygienePhase, profileChecks: Re
 				}),
 			);
 		} catch (error) {
-			recordQualityFail(`command:${check.name}`, error);
+			recordHygieneFail(`command:${check.name}`, error);
 		}
 		if (status) {
 			fails += 1;
@@ -1242,7 +1242,7 @@ function isGitDiffCheck(check: HygieneInvocation): boolean {
  * @return Whether a selected exact Git diff check is present.
  */
 function hasCfgdGitDiffCheck(cfg: HygieneCfg): boolean {
-	return (cfg.qualityCommands ?? []).some(c => qualityCmdEnabled(cfg, c.name) && isGitDiffCheck(c));
+	return (cfg.hygieneCommands ?? []).some(c => hygieneCmdEnabled(cfg, c.name) && isGitDiffCheck(c));
 }
 
 /**
@@ -1964,15 +1964,15 @@ function unusedDecFindings(cfg: HygieneCfg, reports: EslintReport[]): DeadCodeFi
  * @return Nothing; command failures are reflected in the process exit code.
  */
 function runCfgdCmd(cfg: HygieneCfg, name: string): void {
-	if (!qualityCmdEnabled(cfg, name)) return;
-	const check = cfg.qualityCommands?.find(c => c.name === name);
-	if (!check) throw new Error(`Unknown quality domain: ${name}`);
-	qualityHeader(`command:${name}`, '');
+	if (!hygieneCmdEnabled(cfg, name)) return;
+	const check = cfg.hygieneCommands?.find(c => c.name === name);
+	if (!check) throw new Error(`Unknown hygiene domain: ${name}`);
+	hygieneHeader(`command:${name}`, '');
 	let status = 1;
 	try {
 		status = run(cfg, check.command, check.args ?? []);
 	} catch (err) {
-		recordQualityFail(`command:${name}`, err);
+		recordHygieneFail(`command:${name}`, err);
 	}
 	if (status) process.exitCode = 1;
 	printCheckStatus(`command:${name}`, status ? 1 : 0);
@@ -1994,7 +1994,7 @@ function runRecommendationCmds(cfg: HygieneCfg): void {
 		try {
 			status = run(cfg, check.command, check.args ?? []);
 		} catch (err) {
-			recordQualityFail(`recommendation:${check.name}`, err);
+			recordHygieneFail(`recommendation:${check.name}`, err);
 		}
 		if (status) process.exitCode = 1;
 		printCheckStatus(`recommendation:${check.name}`, status ? 1 : 0);
@@ -2009,7 +2009,7 @@ function runRecommendationCmds(cfg: HygieneCfg): void {
  * @return Nothing; typecheck failures are reflected in the process exit code.
  */
 function runProjectTypecheck(cfg: HygieneCfg): void {
-	qualityHeader('typecheck', 'Checking the configured project type boundary');
+	hygieneHeader('typecheck', 'Checking the configured project type boundary');
 	if (!cfg.typecheckCommand) {
 		const status = run(cfg, toolPath(cfg, cfg.tools?.tsc, 'tsc'), ['--noEmit', '-p', projectTsconfig(cfg)]);
 		if (status) process.exitCode = status;
@@ -3241,7 +3241,7 @@ function runFindingCheck<T>(name: string, detail: string, check: () => T[], fmt:
 		printCheckStatus(name, findings.length);
 		return findings;
 	} catch (err) {
-		recordQualityFail(name, err);
+		recordHygieneFail(name, err);
 		printCheckStatus(name, 1);
 		return [];
 	}
@@ -3255,7 +3255,7 @@ function runFindingCheck<T>(name: string, detail: string, check: () => T[], fmt:
  */
 function reportUnavailableGitHub(detail: string, blocking: boolean): void {
 	updateGitHubStage(blocking ? 'failed' : 'skipped', 0);
-	if (outputPhase) recordQualityDetail(detail);
+	if (outputPhase) recordHygieneDetail(detail);
 	else console.warn(`  GitHub: ${detail}`);
 	if (blocking) {
 		process.exitCode = 1;
@@ -3365,15 +3365,15 @@ function inferGitHubRepo(root: string): string | undefined {
  */
 function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 	const checks: [string, () => readonly GenericFinding[]][] = [];
-	if (qualityCheckEnabled(cfg, 'accessibility')) checks.push(['accessibility', () => accessibilityFindings(cfg, analysis)]);
-	if (qualityCheckEnabled(cfg, 'display-name')) checks.push(['display-name', () => displayNameFindings(cfg, analysis)]);
-	if (cfg.performancePatterns && qualityCheckEnabled(cfg, 'performance-patterns')) checks.push(['performance-patterns', () => performancePatternFindings(cfg, analysis)]);
-	if (cfg.documentation?.cmdRoots?.length && qualityCheckEnabled(cfg, 'documented-cmds')) checks.push(['documented-cmds', () => docCmdFindings(cfg)]);
-	if (cfg.security && qualityCheckEnabled(cfg, 'security')) checks.push(['security', () => securityFindings(cfg)]);
-	if (cfg.repeatedClasses && qualityCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
-	if (cfg.regexDedup && qualityCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
-	if (cfg.uiPatterns && qualityCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
-	if (qualityCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
+	if (hygieneCheckEnabled(cfg, 'accessibility')) checks.push(['accessibility', () => accessibilityFindings(cfg, analysis)]);
+	if (hygieneCheckEnabled(cfg, 'display-name')) checks.push(['display-name', () => displayNameFindings(cfg, analysis)]);
+	if (cfg.performancePatterns && hygieneCheckEnabled(cfg, 'performance-patterns')) checks.push(['performance-patterns', () => performancePatternFindings(cfg, analysis)]);
+	if (cfg.documentation?.cmdRoots?.length && hygieneCheckEnabled(cfg, 'documented-cmds')) checks.push(['documented-cmds', () => docCmdFindings(cfg)]);
+	if (cfg.security && hygieneCheckEnabled(cfg, 'security')) checks.push(['security', () => securityFindings(cfg)]);
+	if (cfg.repeatedClasses && hygieneCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
+	if (cfg.regexDedup && hygieneCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
+	if (cfg.uiPatterns && hygieneCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
+	if (hygieneCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
 	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
 	for (const [name, check] of checks) {
 		hygieneHeader(name, `Checking ${name.replace(G_REGEX(), ' ')}`);
@@ -3389,7 +3389,7 @@ function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 			printCheckStatus(name, advisory ? 0 : findings.length);
 			if (findings.length && !advisory) process.exitCode = 1;
 		} catch (err) {
-			recordQualityFail(name, err);
+			recordHygieneFail(name, err);
 			printCheckStatus(name, 1);
 		}
 	}
@@ -3821,7 +3821,7 @@ function fixNames(cfg: HygieneCfg, all: boolean): void {
  * @return Findings grouped by import, naming, alias, forwarding, and documentation checks.
  */
 export function runHygiene(
-	cfg: QualityCfg,
+	cfg: HygieneCfg,
 	_strict = false,
 	all = true,
 	analysis?: HygieneAnalysis,
@@ -3852,7 +3852,7 @@ export function runHygiene(
 			printFindings(result.imports, f => `Unresolved import: ${f.importer} -> ${f.specifier}`);
 			findings += result.imports.length;
 		} catch (error) {
-			recordQualityFail('imports', error);
+			recordHygieneFail('imports', error);
 			findings += 1;
 		}
 		try {
@@ -3860,7 +3860,7 @@ export function runHygiene(
 			printFindings(duplicateImports, f => `Duplicate named import: ${f.file}:${f.line} repeats an import from ${f.module}`);
 			findings += duplicateImports.length;
 		} catch (error) {
-			recordQualityFail('imports', error);
+			recordHygieneFail('imports', error);
 			findings += 1;
 		}
 		try {
@@ -3868,7 +3868,7 @@ export function runHygiene(
 			printFindings(importGroups, f => `Import groups: ${f.file}:${f.line}: ${f.reason}`);
 			findings += importGroups.length;
 		} catch (error) {
-			recordQualityFail('imports', error);
+			recordHygieneFail('imports', error);
 			findings += 1;
 		}
 		printCheckStatus('imports', findings);
@@ -4139,7 +4139,7 @@ function runFullHygiene(cfg: HygieneCfg, args: string[], opts: HygieneOpts): voi
 	if (opts.fix && hygieneCheckEnabled(cfg, 'alias')) sFix('aliases', () => void aliasFindings(scoped, true));
 	if (hygieneCheckEnabled(cfg, 'document'))
 		sFix('documentation', () => {
-			if (opts.fix && qualityAutofixEnabled(cfg, 'document', opts.fix)) {
+			if (opts.fix && hygieneAutofixEnabled(cfg, 'document', opts.fix)) {
 				for (const finding of docFindings(scopedCfg(cfg, opts.all)).filter(
 					f =>
 						f.name === '<TSDoc opening>' ||
@@ -4173,10 +4173,10 @@ function runFullHygiene(cfg: HygieneCfg, args: string[], opts: HygieneOpts): voi
 		printHygieneDetails();
 	}
 	outputPhase = undefined;
-	beginQualityPhase('Format');
-	if (qualityCheckEnabled(cfg, 'format')) continueAfterFail('format', () => runQualityFmt(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
+	beginHygienePhase('Format');
+	if (hygieneCheckEnabled(cfg, 'format')) continueAfterFail('format', () => runHygieneFmt(cfg, { ...opts, fix: fix('format') }, opts.all ? [] : filesFor(cfg, false)));
 	if (!opts.skipCommands) continueAfterFail('format', () => void runConfiguredCmds('Format'));
-	beginQualityPhase('Static quality');
+	beginHygienePhase('Static hygiene');
 	/**
 	 * Runs the remaining dead-code, lint, analysis, and documentation checks.
 	 *
@@ -4185,62 +4185,62 @@ function runFullHygiene(cfg: HygieneCfg, args: string[], opts: HygieneOpts): voi
 		if (hygieneCheckEnabled(cfg, 'dead-code')) {
 			let deadCodeChangedFiles: string[] = [];
 			continueAfterFail('dead-code', () => {
-				deadCodeChangedFiles = runDeadCodeCmd(cfg, qualityAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
+				deadCodeChangedFiles = runDeadCodeCmd(cfg, hygieneAutofixEnabled(cfg, 'dead-code', opts.fix), opts.all);
 			});
 			if (deadCodeChangedFiles.length && hygieneCheckEnabled(cfg, 'format')) {
 				// hygiene-ignore single-use -- Snapshot the earlier format failure before rerunning format after dead-code fixes.
 				const fmtFailedBeforeDeadCode = reportStages?.get('format')?.status === 'failed';
-				continueAfterFail('format', () => runQualityFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
+				continueAfterFail('format', () => runHygieneFmt(cfg, { ...opts, fix: true }, deadCodeChangedFiles));
 				if (fmtFailedBeforeDeadCode) {
 					const fmtStage = reportStages?.get('format');
 					if (fmtStage) fmtStage.status = 'failed';
 				}
 			}
 		}
-		if (qualityCheckEnabled(cfg, 'lint')) continueAfterFail('lint', () => runLint(cfg, { ...opts, fix: false }, true, true));
-		qualityHeader('source-analysis', '');
-		let analysis: QualityAnalysis | undefined;
+		if (hygieneCheckEnabled(cfg, 'lint')) continueAfterFail('lint', () => runLint(cfg, { ...opts, fix: false }, true, true));
+		hygieneHeader('source-analysis', '');
+		let analysis: HygieneAnalysis | undefined;
 		try {
 			analysis = createHygieneAnalysis(scoped);
 			printCheckStatus('source-analysis', 0);
 		} catch (err) {
-			recordQualityFail('source-analysis', err);
+			recordHygieneFail('source-analysis', err);
 			printCheckStatus('source-analysis', 1);
 		}
 		continueAfterFail('static checks', () => runGenericChecks(scoped, analysis));
-		continueAfterFail('static checks', () => void runQuality(cfg, opts.strict, opts.all, analysis));
-		if (!opts.skipCommands) continueAfterFail('static quality', () => void runConfiguredCmds('Static quality'));
+		continueAfterFail('static checks', () => void runHygiene(cfg, opts.strict, opts.all, analysis));
+		if (!opts.skipCommands) continueAfterFail('static hygiene', () => void runConfiguredCmds('Static hygiene'));
 		if (!opts.skipRecommendations) continueAfterFail('recommendations', () => runRecommendationCmds(cfg));
-		beginQualityPhase('Tests');
+		beginHygienePhase('Tests');
 		if (!opts.skipCommands) continueAfterFail('tests', () => void runConfiguredCmds('Tests'));
-		beginQualityPhase('Framework / type checks');
-		if (qualityCheckEnabled(cfg, 'type') && (cfg.tools?.tsc || cfg.typecheckCommand))
+		beginHygienePhase('Framework / type checks');
+		if (hygieneCheckEnabled(cfg, 'type') && (cfg.tools?.tsc || cfg.typecheckCommand))
 			continueAfterFail('typecheck', () => {
 				runTypecheck(cfg);
 				if (cfg.typecheckExtensions?.length && !cfg.typecheckRoots?.length && !cfg.typecheckCommand) runProjectTypecheck(cfg);
 			});
 		if (!opts.skipCommands) continueAfterFail('framework checks', () => void runConfiguredCmds('Framework / type checks'));
-		beginQualityPhase('Build');
+		beginHygienePhase('Build');
 		if (!opts.skipCommands) continueAfterFail('build', () => void runConfiguredCmds('Build'));
-		beginQualityPhase('Repository health');
+		beginHygienePhase('Repository health');
 		if (!opts.skipCommands) continueAfterFail('repository health', () => void runConfiguredCmds('Repository health'));
-		if (qualityCheckEnabled(cfg, 'diff') && !hasCfgdGitDiffCheck(cfg))
+		if (hygieneCheckEnabled(cfg, 'diff') && !hasCfgdGitDiffCheck(cfg))
 			continueAfterFail('diff', () =>
-				(function runDiffCheck(cfg: QualityCfg): void {
-					qualityHeader('diff', 'Checking Git whitespace and patch errors');
+				(function runDiffCheck(cfg: HygieneCfg): void {
+					hygieneHeader('diff', 'Checking Git whitespace and patch errors');
 					const status = run(cfg, 'git', ['-c', 'core.pager=cat', 'diff', '--check']);
 					if (status) process.exitCode = status;
 					printCheckStatus('diff', status ? 1 : 0);
 				})(cfg),
 			);
-		if (qualityCheckEnabled(cfg, 'github') && cfg.github?.repositories?.length) continueAfterFail('github', () => runGitHubCheck(cfg, [], false, args.includes('--warn')));
-		console.error(`\n${process.exitCode ? '✗' : '✓'} Quality complete`);
+		if (hygieneCheckEnabled(cfg, 'github') && cfg.github?.repositories?.length) continueAfterFail('github', () => runGitHubCheck(cfg, [], false, args.includes('--warn')));
+		console.error(`\n${process.exitCode ? '✗' : '✓'} Hygiene complete`);
 		outputPhase = undefined;
 	};
 	if (cfg.tailwindCanonical && hygieneCheckEnabled(cfg, 'tailwind-canonical'))
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical'))
 			.catch((e: unknown) => {
-				recordQualityFail('tailwind-canonical', e);
+				recordHygieneFail('tailwind-canonical', e);
 				printCheckStatus('tailwind-canonical', 1);
 			})
 			.then(continueStaticAndLater);
@@ -4264,7 +4264,7 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 	if (args.includes('--help') || args.includes('-h')) {
 		console.info('Usage: hygiene <command> [options]');
 		console.info(
-			'Commands include quality, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, mapped-form-fields, and domain.',
+			'Commands include hygiene, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, mapped-form-fields, and domain.',
 		);
 		console.info(
 			'Options: --all, --warn, --fix, --safe-fix, --strict, --skip-commands, --skip-recommendations, --report-json <path>, --repository owner/name; history also accepts --branch <name> and --base-sha <sha>.',
@@ -4308,6 +4308,8 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 			(function optVals(args: string[], flag: string): string[] {
 				return args.flatMap((a, i) => (a === flag && args[i + 1] ? [args[i + 1]!] : []));
 			})(args, '--repository'),
+			true,
+			args.includes('--warn'),
 		);
 		return;
 	}
@@ -4355,7 +4357,7 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 		}
 		if (cmd === 'security' || cmd === 'ui-patterns' || cmd === 'mapped-form-fields') {
 			const findings = cmd === 'security' ? securityFindings(cfg) : cmd === 'ui-patterns' ? uiPatternFindings(cfg) : mappedFormFieldsFindings(cfg);
-			qualityHeader(cmd, `Checking ${cmd.replace(G_REGEX(), ' ')}`);
+			hygieneHeader(cmd, `Checking ${cmd.replace(G_REGEX(), ' ')}`);
 			printFindings(
 				findings as readonly GenericFinding[],
 				f =>
@@ -4609,8 +4611,8 @@ function optVal(args: string[], flag: string): string | undefined {
  * @return Nothing; formatter failures are reflected in the process exit code.
  */
 export function runHygieneFmt(
-	cfg: QualityCfg,
-	optsOrArgs: QualityOpts | string[] = {
+	cfg: HygieneCfg,
+	optsOrArgs: HygieneOpts | string[] = {
 		fix: true,
 		all: false,
 		strict: false,

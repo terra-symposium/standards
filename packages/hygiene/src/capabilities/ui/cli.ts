@@ -26,7 +26,7 @@ import { capabilityAutofixEnabled, capabilityCheckEnabled, runCapabilityCli } fr
 CLI
 //////////////////////////////////////////////////*/
 
-runCapabilityCli('ui-quality', (c, o) => {
+runCapabilityCli('ui-hygiene', (c, o) => {
 	if (capabilityCheckEnabled(c, 'accessibility') && capabilityAutofixEnabled(c, 'accessibility', o.fix)) fixAccessibleNames(c);
 	if (capabilityCheckEnabled(c, 'display-name') && capabilityAutofixEnabled(c, 'displayName', o.fix)) fixDisplayNames(c);
 	if (capabilityCheckEnabled(c, 'error-boundaries') && capabilityAutofixEnabled(c, 'errorBoundaries', o.fix)) fixErrBoundaries(c);

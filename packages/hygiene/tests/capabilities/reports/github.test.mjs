@@ -9,7 +9,7 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildGitHubReport, runHygieneCli } from '../../dist/index.js';
+import { buildGitHubReport, runHygieneCli } from '../../../dist/index.js';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -213,7 +213,7 @@ test('missing GitHub repositories fail strict checks and remain visible in advis
 	try {
 		for (const warn of [false, true]) {
 			process.exitCode = 0;
-			runQualityCli(cfg, ['github', ...(warn ? ['--warn'] : []), '--report-json', 'github.json']);
+			runHygieneCli(cfg, ['github', ...(warn ? ['--warn'] : []), '--report-json', 'github.json']);
 			const report = JSON.parse(readFileSync(join(root, 'github.json'), 'utf8'));
 			assert.equal(process.exitCode, warn ? 0 : 1);
 			assert.equal(report.checks.find(c => c.name === 'github').status, warn ? 'skipped' : 'failed');
