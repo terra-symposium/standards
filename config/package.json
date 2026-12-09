@@ -19,7 +19,7 @@
 		"test": "cd .. && node packages/testing/src/cli.mjs run --manifest config/tests.json",
 		"hygiene": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene",
 		"hygiene:all": "node \"$(git rev-parse --show-toplevel)/scripts/hygiene-runner.mjs\" hygiene --all",
-		"docs": "cd .. && mkdir -p dist/cache/astro-types && docs dev --port 2050 --strictPort --open",
+		"docs": "cd .. && pnpm update --latest --recursive '@terra-symposium/*' && mkdir -p dist/cache/astro-types && docs dev --port 2050 --strictPort --open",
 		"docs:build": "cd .. && mkdir -p dist/cache/astro-types && docs build --out dist/docs",
 		"prepare": "cd .. && husky config/husky",
 		"changeset": "changeset",
