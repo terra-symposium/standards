@@ -1,6 +1,6 @@
 ---
 name: typecentralization
-description: Group, merge, name, and document shared TypeScript contracts after Hygiene centralization.
+description: Group and document shared TypeScript contracts after Hygiene centralization.
 metadata:
   related-files:
     - packages/hygiene/src/capabilities/documentation/lib/documentation.ts

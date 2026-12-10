@@ -66,12 +66,12 @@ Consumers own their `hygiene.json`, native tool settings, application policy, cr
 | `pnpm run hygiene:all` | Full configured Hygiene scope                              |
 | `pnpm run test`        | Project test plan                                          |
 | `pnpm run build`       | Workspace packages                                         |
-| `pnpm run docs:build`  | Documentation site                                         |
+| `pnpm run docs:build` | Documentation site                                         |
 | `pnpm run verify`      | Hygiene, tests, build, and documentation build in sequence |
 
 Hygiene can apply supported safe fixes; inspect its diff before committing. `pnpm run verify` uses Hygiene's default fix behavior. See the [Hygiene workflow guide](docs/1-hygiene/0-getting-started/get-started.md) for scopes and skip controls. Consumers should also run their application builds and functional checks.
 
-For documentation changes, edit the source under `docs/`, build the site, and preview the affected route before review.
+For documentation changes, edit the source under `docs/`, run `pnpm run docs:build`, and inspect the affected route in the built output.
 
 ## Development
 
@@ -83,11 +83,7 @@ Start the Standards Docs site and open it in your browser:
 pnpm run docs
 ```
 
-For a built-site preview, run `pnpm run docs:build` first, then start the preview and open it:
-
-```sh
-pnpm exec docs preview --port 2050 --open
-```
+Run `pnpm run docs:build` to generate the static site in `dist/docs`.
 
 ### Documentation
 
