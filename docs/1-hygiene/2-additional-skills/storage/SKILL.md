@@ -1,6 +1,6 @@
 ---
 name: storage
-description: Audit local disk usage and reclaim space from caches and generated files while preserving user data.
+description: Audit disk usage and safely reclaim local caches and generated files.
 metadata:
   related-files:
     - AGENTS.md
