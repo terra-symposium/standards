@@ -1,21 +1,21 @@
 ---
-title: Astro and Next.js route helpers
-description: Use the Astro status-copy or Next.js error-digest helper in the framework that.
+title: Route errors
+description: Use the package's Astro status copy and Next.js digest helpers.
 ---
 
-The package includes small helpers for framework error routes. These helpers provide copy or an identifier; they do not register a route, set a response status, retry work, or send telemetry.
+The route helpers provide display data for framework-owned error routes. They do not register routes, set HTTP status, retry failed work, or send telemetry.
 
-|||[Astro status page]
+## Astro status pages
 
-## Status copy
+### Supported status copy
 
-Import `errorStatusCopy` from the `/astro` entry point:
+Import `ErrStatus`, `ErrStatusCopy`, `ERR_STATUS_COPY`, and `errStatusCopy` from `/astro`:
 
 ```astro
 ---
-import { errorStatusCopy } from '@terra-symposium/boundaries/astro';
+import { errStatusCopy } from '@terra-symposium/boundaries/astro';
 
-const { title, description } = errorStatusCopy(Astro.response.status);
+const { title, description } = errStatusCopy(Astro.response.status);
 ---
 
 <main>
@@ -24,26 +24,34 @@ const { title, description } = errorStatusCopy(Astro.response.status);
 </main>
 ```
 
-Built-in copy covers 400, 401, 403, 404, 500, 502, and 503 statuses. Unknown values receive generic “Unknown Error” copy. The component or endpoint still has to choose and set the actual status and render any retry/navigation actions.
+Built-in copy covers 400, 401, 403, 404, 500, 502, and 503. Unknown values receive generic error copy. The host still chooses the response status and any navigation or retry action.
 
-The same entry point exports `ErrorStatus`, `ErrorStatusCopy`, and `ERROR_STATUS_COPY` for typed or custom presentation.
+### Set the response status
 
-|||
+A status page must run in a route or error handler that can set the framework response. Rendering status text alone does not change the HTTP response. Keep host routing, caching, and access policy in that route.
 
-|||[Next.js route error]
+## Next.js route errors
 
-## Error digest
+### Read the error digest
+
+`NextRouteErr` and `NextRouteErrProps` describe route error props; `errDigest(error)` reads the framework-provided digest when present:
 
 ```tsx
-import { errorDigest } from '@terra-symposium/boundaries/next';
-import type { NextRouteErrorProps } from '@terra-symposium/boundaries/next';
+import { errDigest } from "@terra-symposium/boundaries/next";
+import type { NextRouteErrProps } from "@terra-symposium/boundaries/next";
 
-export default function ErrorPage({ error }: NextRouteErrorProps) {
-	const digest = errorDigest(error);
-	return <p role='alert'>Reference: {digest ?? 'unavailable'}</p>;
+export default function ErrorPage({ error }: NextRouteErrProps) {
+  const digest = errDigest(error);
+  return <p role="alert">Reference: {digest ?? "unavailable"}</p>;
 }
 ```
 
-`errorDigest(error)` returns the framework-provided `digest` when present. Displaying the digest can help support correlate a report without exposing the raw message. The host application owns route reset semantics, telemetry, and the actual error page.
+Display a digest as a support reference without exposing the raw message. The framework's route file owns error UI and reset behavior.
 
-|||
+### Own reset and recovery
+
+Use the framework's documented route conventions for retrying or navigating away. The helper does not clear framework state, recover a failed server operation, or report an event. See [Boundary model](/2-boundaries/0-concepts/boundary-model/) for failures these client helpers cannot catch.
+
+## Exports and limits
+
+The package root exports the Astro status helpers and Next.js helpers as well as the React API. `/astro` and `/next` are explicit subpaths for framework-specific imports. See [Package API](/2-boundaries/4-packages/package-api/) for the full package export map.

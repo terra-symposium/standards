@@ -1,51 +1,61 @@
 ---
-title: Boundary model and failure scope
-description: Compare React render recovery with Astro hydration recovery and server-owned.
+title: Boundary model
+description: Choose the recovery layer that matches where a failure occurs.
 ---
 
-A boundary replaces one failed region with recovery UI. It does not make the failed operation succeed, repair data, or retry external work. This comparison shows which layer owns each failure.
+## Failure layers
 
-| Failure point | React boundary | Astro boundary | Owner when not caught |
-| --- | --- | --- | --- |
-| Descendant client render, constructor, or lifecycle failure | Catches and renders a React fallback. | React boundary can catch after hydration begins. | Application fallback and callback. |
-| Framework island fails before hydration completes | Not active until React renders. | The wrapper or page integration can reveal server-rendered fallback HTML. | Astro page integration or page-level error handling. |
-| Server render fails before HTML is sent | Does not catch. | Browser-side wrapper cannot run. | Server/framework error response. |
-| Event handler, timer, or unrelated async callback fails | Usually does not catch. | Does not catch. | Local error handling or global application handler. |
+| Failure point                                           | React boundary                                | Astro boundary                                        | Owner when neither catches                      |
+| ------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
+| Descendant render, constructor, or lifecycle failure    | Captures the failure and renders fallback UI. | React can catch after island hydration starts.        | Application callback and fallback.              |
+| Island fails before hydration completes                 | Not active until React starts.                | Wrapper or page integration can reveal fallback HTML. | Astro page handling.                            |
+| Server render fails before HTML is sent                 | Cannot catch it.                              | Browser code cannot run.                              | Server or framework response.                   |
+| Event handler, timer, or unrelated async callback fails | Usually cannot catch it.                      | Cannot catch it.                                      | Local handling or a global application handler. |
 
-## Client rendering and hydration
+===[React rendering]
 
-React boundaries switch to fallback output when a descendant render path fails. Astro produces initial HTML and starts framework hydration only where a client directive is configured. If an island fails before React starts, an Astro event listener must own the fallback.
+React catches supported descendant render failures inside a mounted boundary. Put the boundary around the smallest region that can recover independently. See [React boundaries](/2-boundaries/0-concepts/react-boundaries/) for fallback and reset behavior.
 
-<Nodes
-	direction='TB'
-	nodes={[
-		{ id: 'request', type: 'origin', data: { title: 'Astro sends HTML' } },
-		{ id: 'hydration', type: 'process', data: { title: 'Hydrate client island' } },
-		{ id: 'react', type: 'process', data: { title: 'React descendant render' } },
-		{ id: 'fallback', type: 'terminal', data: { title: 'React fallback' } },
-		{ id: 'astro', type: 'terminal', data: { title: 'Astro hydration fallback' } },
-	]}
-	edges={[
-		{ id: 'request-hydration', source: 'request', target: 'hydration' },
-		{ id: 'hydration-react', source: 'hydration', target: 'react' },
-		{ id: 'react-failure', source: 'react', target: 'fallback' },
-		{ id: 'hydration-failure', source: 'hydration', target: 'astro' },
-	]}
-	height={300}
-/>
+===
 
-## Choose the recovery boundary
+===[Astro hydration]
 
-|||[React-rendered region]
+Astro renders page HTML before its client islands start. A hydration failure can happen before a React error boundary is active, so the page needs an Astro wrapper or integration. See [Hydration](/2-boundaries/0-concepts/hydration/).
 
-Wrap a panel, route region, or repeated item when that region can fail independently. Keep unrelated controls outside the boundary and make the fallback action match a real recovery path.
+===
 
-|||
+===[Server and async failures]
 
-|||[Astro island startup]
+A browser boundary cannot catch a server render failure that prevents HTML from reaching the browser. React boundaries also do not replace error handling for ordinary event handlers, timers, or unrelated promises. Handle those at the server or operation that owns them.
 
-Use the package’s Astro wrapper around an island or install the page-level integration when one fallback should cover multiple islands. It cannot repair a server failure that prevented HTML from reaching the browser.
+===
 
-|||
+## Recovery boundaries
 
-For installation, see [React boundary integration](/2-boundaries/0-concepts/react-boundaries/) and [Astro hydration recovery](/2-boundaries/0-concepts/hydration/). The [route helper reference](/2-boundaries/0-concepts/route-errors/) covers HTTP status responses.
+### Isolate
+
+Wrap a report panel, route region, or repeated item when it can fail separately. Keep navigation and healthy sibling panels outside the boundary.
+
+### Recover
+
+Use `AstroErrorBoundary` for one island or `terraErrBoundaryIntegration` for a page-wide fallback. Choose one owner for a given hydration event.
+
+### Hand off
+
+Use framework route handling for server failures and route-level reset behavior. The package's status and digest helpers supply display data; they do not register routes. See [Route errors](/2-boundaries/0-concepts/route-errors/).
+
+This sequence shows where each client boundary becomes active:
+
+{/* prettier-ignore */}
+<Nodes direction="TB" nodes={[
+  { id: "html", type: "origin", data: { title: "Astro sends HTML" } },
+  { id: "island", type: "process", data: { title: "Hydrate client island" } },
+  { id: "react", type: "process", data: { title: "Render React descendants" } },
+  { id: "astro-fallback", type: "process", data: { title: "Astro hydration fallback" } },
+  { id: "react-fallback", type: "terminal", data: { title: "React fallback" } }
+]} edges={[
+  { id: "html-island", source: "html", target: "island" },
+  { id: "island-react", source: "island", target: "react" },
+  { id: "island-failure", source: "island", target: "astro-fallback", label: "before React starts" },
+  { id: "render-failure", source: "react", target: "react-fallback", label: "during render" }
+]} height={330} />

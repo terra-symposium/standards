@@ -1,0 +1,79 @@
+---
+title: Playwright evidence
+description: Configure responsive projects and capture diagnostic evidence.
+---
+
+`@terra-symposium/reporting` extends existing Playwright tests. The consuming repository owns scenarios, authentication, server setup, and data policy.
+
+## Configure projects
+
+### Viewport catalog
+
+Wrap the existing Playwright config with `withResponsivePlaywright`. Regular projects expand across the default catalog; setup and dependency projects run once.
+
+| Name | Size |
+| --- | --- |
+| `xs` | 390 × 844 |
+| `sm` | 640 × 800 |
+| `md` | 768 × 900 |
+| `lg` | 1024 × 768 |
+| `xl` | 1280 × 720 |
+| `2xl` | 1536 × 864 |
+
+Aliases include `phone`, `tablet`, `desktop` or `default`, and `wide`. `PW_VIEWPORTS` selects one or more catalog names or aliases.
+
+### Selection
+
+Use one selection mode for the suite:
+
+|||[All selected viewports]
+
+By default, each regular project runs at every viewport selected by `PW_VIEWPORTS` (all catalog sizes when unset). For example:
+
+```sh
+PW_VIEWPORTS=xs,lg pnpm exec playwright test
+```
+
+|||
+
+|||[Scenario-declared viewports]
+
+Set `viewportPolicy: 'declared'` to run only scenarios tagged with a selected viewport. Add `@viewport:<name>` to the test title and explain the choice with `viewport-reason`. Selection happens during collection, not through runtime skips.
+
+|||
+
+### Setup projects
+
+Projects used as dependencies, named as setup projects, or matching setup test files run once. Use `singleRunProjects` for other named projects that should not expand.
+
+## Capture evidence
+
+### Diagnostics
+
+`diagnosticsTest` attaches console warnings and errors, uncaught page errors, and failed requests. Review URLs and messages for sensitive values before sharing artifacts.
+
+### Named screenshots
+
+`visualTest` adds keyed captures for multiple routes or states. Keep keys stable across viewports and unique within a test result. The default is a viewport JPEG; pass screenshot options when the capture needs different framing.
+
+```ts
+import { visualTest as test, expect } from '@terra-symposium/reporting/playwright';
+
+test('account overview', async ({ page, visuals }) => {
+	await page.goto('/account');
+	await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+	await visuals.capture('account-overview', { title: 'Account overview' });
+});
+```
+
+## Save and resume
+
+### Partial runs
+
+Each finalized run writes a timestamped folder under `tests/results/visual/`, including `report.xlsx`, `report.pptx`, and copied images. Persistent keyed captures live in the configured `screenshotsDirectory`; matching test and viewport captures replace earlier images.
+
+### Parallel processes
+
+Share `TERRA_SCREENSHOT_RUN_ID` across viewport processes. Set `TERRA_SCREENSHOT_RUN_FINALIZE=0` for intermediate processes and `1` for the final process that builds the combined deck. Reuse the run ID after interruption to resume matching captures.
+
+See the [Reporting API](/4-reporting/0-test-evidence/reporting-api/) for options and [Artifacts](/4-reporting/0-test-evidence/artifacts/) for data handling.

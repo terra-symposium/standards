@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Testing workflow'
+  short_description: 'Plan, write, run, and review tests'
+  default_prompt: 'Use the appropriate test child skill: writing for coverage and fixtures, ordering for efficient execution, fixing for source-of-truth repairs until green, and represent for reviewed Excel and PowerPoint evidence.'

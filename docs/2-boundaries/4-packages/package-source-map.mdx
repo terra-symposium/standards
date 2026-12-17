@@ -1,0 +1,47 @@
+---
+title: Package source map
+description: Find every tracked non-test file in the boundaries package by guide.
+---
+
+This map covers every tracked, non-test file in `packages/error-boundaries`. Tests are excluded. Each listed path has one primary guide; shared behaviors are cross-linked from that guide. Generated output and installed dependencies are not tracked package source and are outside this inventory.
+
+## Map scope and ownership
+
+The package API is the primary guide for public entry declarations, package metadata, build configuration, and release notes. The concept guides own framework behavior and implementation details.
+
+## React boundary
+
+Primary guide: [React boundaries](/2-boundaries/0-concepts/react-boundaries/).
+
+- `packages/error-boundaries/src/components/react.tsx`
+
+## Astro hydration
+
+Primary guide: [Hydration](/2-boundaries/0-concepts/hydration/).
+
+- `packages/error-boundaries/src/components/AstroErrorBoundary.astro`
+- `packages/error-boundaries/src/lib/astro-integration.ts`
+
+## Route helpers
+
+Primary guide: [Route errors](/2-boundaries/0-concepts/route-errors/).
+
+- `packages/error-boundaries/src/lib/astro.ts`
+- `packages/error-boundaries/src/lib/next.ts`
+
+## Reporting
+
+Primary guide: [Error reporting](/2-boundaries/0-concepts/error-reporting/).
+
+- `packages/error-boundaries/src/lib/report.ts`
+
+## Package metadata and build
+
+Primary guide: [Package API](/2-boundaries/4-packages/package-api/).
+
+- `packages/error-boundaries/CHANGELOG.md`
+- `packages/error-boundaries/README.md`
+- `packages/error-boundaries/config/tsconfig.json`
+- `packages/error-boundaries/package.json`
+- `packages/error-boundaries/src/index.ts`
+- `packages/error-boundaries/src/lib/index.ts`

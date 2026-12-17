@@ -1,11 +1,15 @@
 ---
-title: Contain Astro island failures
-description: Add a static island fallback or page-level recovery for Astro hydration errors.
+title: Astro hydration
+description: Show a server-rendered fallback when an Astro island fails to hydrate.
 ---
 
-Use an Astro hydration boundary for failures that occur before a framework island finishes hydrating. It complements a React `ErrBoundary`: the Astro fallback can appear even when the island's client code did not start.
+Astro hydration recovery covers a failure that occurs before an island's React boundary can start. Use a wrapper for one island or the integration for page-wide coverage. Neither handles a server failure that prevents HTML from being sent.
 
-## Wrap one island
+## Choose the recovery scope
+
+Choose one recovery scope for each hydration error. The tabs compare island-level and page-wide handling.
+
+|||[Island]
 
 ```astro
 ---
@@ -18,23 +22,58 @@ import Workspace from '../components/Workspace.tsx';
 </AstroErrorBoundary>
 ```
 
-The wrapper provides server-rendered HTML and listens for Astro's cancelable `astro:hydration-error` event. When the failing island is inside it, the component is hidden and the adjacent `role="alert"` fallback is revealed. Its reload link returns to the current URL. Choose a title and description that explain the user-facing impact; do not put error details into the visible fallback.
+The wrapper renders the page content on the server and includes a hidden accessible fallback. On a matching `astro:hydration-error`, it hides the failed island and reveals the fallback with a reload link.
 
-===[Page-level integration]
+The screenshot shows that fallback beside the page content that remains usable.
 
-To provide one fallback for any failed island on a page, add the integration in `astro.config.mjs`:
+![Astro hydration fallback shown below an unavailable workspace island while the surrounding page content remains visible.](./hydration/_ui/_astro-hydration-fallback.png)
+
+|||
+
+|||[Page-wide]
+
+Add the integration when one fallback should cover any failed island on a page:
 
 ```js
-import { defineConfig } from 'astro/config';
-import { terraErrBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
+import { defineConfig } from "astro/config";
+import { terraErrBoundaryIntegration } from "@terra-symposium/boundaries/astro-integration";
 
-export default defineConfig({ integrations: [terraErrBoundaryIntegration()] });
+export default defineConfig({
+  integrations: [
+    terraErrBoundaryIntegration({
+      endpoint: "/api/error-report",
+      site: "website",
+    }),
+  ],
+});
 ```
 
-The integration installs a listener before hydration. It ignores already-handled events and disconnected targets, prevents Astro's default handling for the captured event, and inserts an accessible reload fallback next to the failed island.
+It installs a listener before hydration. The first handler that prevents the event owns recovery; avoid overlapping the integration and wrapper for the same failure.
 
-Use either the wrapper or page-level integration according to the desired recovery scope. Avoid installing both around the same failure without testing the event order; the first handler that prevents the event owns that recovery. A server-rendering failure before HTML is sent remains the server/framework's responsibility.
+|||
 
-===
+## Configure reporting
 
-The Terra Website's browser suite covers both the shared React fallback and Astro hydration-error reporting in `tests/astro/error-analysis/render-capture.spec.ts`. Use that existing fixture rather than adding a second demo page. For Astro response statuses, see [route error helpers](/2-boundaries/0-concepts/route-errors/).
+The integration accepts an optional reporting object with `endpoint`, `site`, and `delivery`. It validates the required endpoint and site, then installs that configuration before hydration. With no reporting object and no separately installed `window.__terraBoundaryReporting`, the boundary still renders its fallback without sending a report.
+
+### Endpoint and site
+
+```js
+terraErrBoundaryIntegration({ endpoint: "/api/error-report", site: "website" });
+```
+
+Keep endpoint policy, consent, and access controls in the host. The package sends a bounded message and stack when reporting is configured; the receiving collector decides what to retain. See [Error reporting](/2-boundaries/0-concepts/error-reporting/#configure-delivery) for setup and [Payload and collector](/2-boundaries/0-concepts/error-reporting/#payload-and-collector) for the receiver boundary.
+
+### Event handling
+
+The integration ignores already-prevented events and disconnected targets. For a connected island, it prevents the default event, inserts an accessible fallback, and attempts delivery without blocking that UI. The wrapper handles only a failed island inside its own element; the integration handles any connected failed island on the page.
+
+## Limits
+
+### Failures before HTML
+
+The client listener cannot run if server rendering failed before the browser received the page. Use the framework's server and route error handling for that case.
+
+### Already-handled events
+
+A wrapper and integration can both observe a bubbling event. The first handler that prevents the event owns recovery. Choose a single scope where possible and verify event order when combining them.

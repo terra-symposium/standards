@@ -1,0 +1,93 @@
+---
+title: Test files
+description: Name cases for observable contracts and keep support beside its owner.
+---
+
+## Organize files
+
+Mirror the source or route domain, then add only the feature nesting that helps distinguish ownership. Keep file names short in their folder context.
+
+```text
+tests/dashboard/stimulus/
+├── map.test.ts        # deterministic map transformations
+├── browser.spec.ts    # visible staff workflow
+├── harness.ts         # local fixture helpers for this feature
+└── playwright.config.ts # only when this feature needs a distinct runner context
+```
+
+Prefer `tests/dashboard/classes/harness.ts` over `classes-syllabus.harness.ts`; the parent already supplies the domain context. Prefer `map.test.ts` over `stimulus-map-helpers.test.ts` when the folder owns the stimulus map. Keep suffixes required by the runner (`.test`, `.spec`, `.case.test`) and make files distinct by behavior, not by adjectives such as `regression`, `integration`, or `helpers`.
+
+| Owner                | Keep together                                                         |
+| -------------------- | --------------------------------------------------------------------- |
+| `access`             | Authentication and security cases sharing account boundaries         |
+| `public/articles`    | Reader journeys; reusable schemas stay with their package owner       |
+| `dashboard/stimulus` | Staff stimulus behavior and feature-only helpers                       |
+| `sanity`             | Studio administration and diagnostics with a shared product boundary |
+| Domain helpers       | Keep local; centralize only for multiple real consumers                |
+| Folder shape         | Avoid single-file, empty, duplicate, and test-style folders            |
+
+## Write a focused case
+
+Keep one clear setup, action, and assertion flow. Table-drive equivalent inputs; separate actors, states, failure boundaries, and cleanup contracts. Avoid splitting only to reduce line count.
+
+```ts
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { getCountryLabel } from '../../../astro/src/lib/stimulus/map.js';
+
+describe('dashboard.stimulus.map.country-label', () => {
+	it('uses the room name and a stable fallback', () => {
+		assert.equal(getCountryLabel(0, [{ country: 'Northland' }]), 'Northland');
+		assert.equal(getCountryLabel(0, []), 'Verde Terra');
+		assert.equal(getCountryLabel(8, []), 'Verde Terra');
+	});
+});
+```
+
+Keep inputs, edge cases, and expected results visible. Avoid wrappers that obscure what an assertion means.
+
+![Actual Website unit-test input for stimulus map labels](../assets/test-input.svg)
+
+## Imports
+
+### Import boundaries
+
+Keep the repository's import order: platform/API, package or source, helpers, then types. Follow its formatter and lint rules.
+
+|||[Package contract]
+
+Import through the canonical public entrypoint to prove what package consumers can use.
+
+|||
+
+|||[Private behavior]
+
+Import the source module when the owning domain's private implementation is the contract.
+
+|||
+
+### Shared helpers
+
+- Never import a sibling test's private helper to reach production behavior. Move genuinely shared support to tests/harness/ and make the consumer relationship explicit.
+- Use relative imports that resolve from Node, TypeScript, and the actual runner. An editor-only alias is not proof of resolution.
+- Avoid side-effect imports that silently register test cases. If an aggregator is required, declare its entry and imported modules in the manifest and verify collection.
+- Keep import-time fixture setup before tests only when registration requires it. Put runtime-only helper declarations after tests under the repository's documented HELPERS marker when that convention is in use.
+
+## Names and upkeep
+
+### Titles and assertions
+
+Name a test for an observable contract: `dashboard.stimulus.map.country-label uses a room name and stable fallback`. Include the domain prefix when output is aggregated across files. Titles should distinguish state and actor where relevant; avoid vague names such as `works`, `renders`, `handles input`, or names that merely repeat a function identifier.
+
+Assert the meaningful output and a relevant negative boundary. For mutations, verify the target record, returned state, and absence of unrelated changes. For denied access, assert no data disclosure and no mutation. For cleanup, verify removal. For rendering, query accessible roles/names and assert what the user sees or can do. Do not assert internal class names, fixed DOM positions, or incidental copy unless it is the contract.
+
+### Comments and format
+
+- Let test titles and assertions explain ordinary steps; do not narrate obvious code with comments.
+- Comment only the reason, constraint, or cleanup behavior that the code cannot show itself.
+- Keep setup local, remove unused variables and commented-out assertions, and format with the repo's formatter.
+- Separate independent scenarios with blank lines; do not insert blank lines inside a single short arrange/action/assert sequence.
+- Avoid broad `beforeAll` state that makes one domain depend on another test's order. Make fixtures unique and clean them in `finally`.
+- Promote helpers only after at least two consumers share the same contract; keep one-use transformations inline when that makes the behavior clearer.
+
+For browser behavior, see [Browser tests](/3-testing/1-design/browser-tests/). For manifests and output, see [Suite runs](/3-testing/2-execute/suites/) and [Results](/3-testing/2-execute/results/).

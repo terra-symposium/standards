@@ -1,108 +1,97 @@
 ---
-title: Boundaries
-description: React, Astro, and Next runtime error-boundary components and helpers.
+title: Package API
+description: Install the boundaries package and choose the correct framework entry.
 ---
 
-## Purpose
+`@terra-symposium/boundaries` provides a React render boundary, Astro hydration recovery, status-page copy, a Next.js digest helper, and optional client reporting. Hosts own routes, consent, fallback content, persistence, and access policy.
 
-<code>@terra-symposium/boundaries</code> provides small runtime error-boundary components and framework helpers.
+## What the package provides
 
-**Provides**
+### React rendering
 
-- A React class boundary that captures supported descendant render failures.
-- Static Astro error status copy, an integration, and an Astro boundary component for hydration failures.
-- Next.js route-error types and digest helpers.
+`ErrBoundary` contains supported descendant render failures and renders a fallback. Its callback and optional built-in sender are described in [React boundaries](/2-boundaries/0-concepts/react-boundaries/) and [Error reporting](/2-boundaries/0-concepts/error-reporting/).
 
-**Does not**
+### Astro hydration and status helpers
 
-- Choose application fallback copy, retry policy, telemetry destination, or retention.
-- Catch ordinary event-handler exceptions, most asynchronous callback failures, server-rendering failures, or failures before React starts.
-- Create framework routes or make network requests for reporting.
+The Astro component and integration recover from island hydration failures. `/astro` supplies status-code copy for framework-owned pages. Neither replaces server route handling; see [Hydration](/2-boundaries/0-concepts/hydration/) and [Route errors](/2-boundaries/0-concepts/route-errors/).
 
-:::example[Before and after: contain a failing React section]
+### Next.js route helpers
 
-Change type: API usage.
+`errDigest` reads a framework diagnostic identifier. It does not register an error route or implement the framework's reset behavior.
 
-**Before**
+### Configured reporting
 
-```tsx
-<Report />
-```
+When given an endpoint and site, the React and Astro boundaries send a bounded message and stack. Delivery is optional and does not block fallback rendering. The Website collector filters these fields before persistence; other hosts must define their own receiver policy.
 
-**After**
+## Install and configure
 
-```tsx
-import { ErrBoundary } from '@terra-symposium/boundaries/react';
-
-<ErrBoundary fallback={err => <p role='alert'>{err.message}</p>}>
-	<Report />
-</ErrBoundary>;
-```
-
-:::
-
-## Installation
+### Framework requirements
 
 ```sh
 pnpm add @terra-symposium/boundaries
 ```
 
-| Requirement     | Value                                                                               |
-| --------------- | ----------------------------------------------------------------------------------- |
-| React peers     | React and React DOM 18 or newer for the React entry point.                          |
-| Framework peers | Install Astro or Next.js in the consuming application for their respective helpers. |
-| CLI             | None. The package exposes runtime components and functions.                         |
+React and React DOM `>=18` are peers for the React entry point. Install Astro or Next.js only when using those framework-specific entries. The package has no CLI.
 
-## Configuration
+### Reporting setup
 
-| Setting | Purpose |
-| --- | --- |
-| React boundary props | <code>fallback</code>, <code>name</code>, <code>resetKey</code>, and <code>onError</code> configure fallback rendering, stable error identity, reset behavior, and callback reporting. |
-| Astro integration | <code>terraErrBoundaryIntegration()</code> configures the integration in the consumer's Astro config. |
-| Astro component | Import the exported component directly in a <code>.astro</code> file. |
-| Next helper | The Next entry point contains data helpers; it does not register a route. |
+Configure `window.__terraBoundaryReporting` before reporting events or pass endpoint and site to `terraErrBoundaryIntegration`. Delivery is skipped when configuration is absent. See [Error reporting](/2-boundaries/0-concepts/error-reporting/) for fields, limits, and privacy responsibilities.
 
-No package-wide configuration file is required.
+## Public exports
 
-## Usage
+The package root exports React, Astro status, and Next.js helper APIs. The integrations and report helper are available only from their subpaths:
 
-### Commands
+| Entry point                   | Public exports                                                                                                                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@terra-symposium/boundaries` | `ErrBoundary`, `ErrBoundaryProps`, `ErrBoundaryState`, `ErrReporter`, `withErrBoundary`, `ErrStatus`, `ErrStatusCopy`, `ERR_STATUS_COPY`, `errStatusCopy`, `NextRouteErr`, `NextRouteErrProps`, `errDigest` |
+| `/react`                      | `ErrBoundary`, `ErrBoundaryProps`, `ErrBoundaryState`, `ErrReporter`, `withErrBoundary`                                                                                                                     |
+| `/astro`                      | `ErrStatus`, `ErrStatusCopy`, `ERR_STATUS_COPY`, `errStatusCopy`                                                                                                                                            |
+| `/report`                     | `BoundaryReport`, `BoundaryReportingCfg`, `reportBoundaryErr`                                                                                                                                               |
+| `/astro-integration`          | `terraErrBoundaryIntegration`                                                                                                                                                                               |
+| `/astro-boundary`             | `AstroErrorBoundary.astro` component                                                                                                                                                                        |
+| `/next`                       | `NextRouteErr`, `NextRouteErrProps`, `errDigest`                                                                                                                                                            |
 
-| Context | Command | Scope and effect |
-| --- | --- | --- |
-| Local validation | Run the consuming application's configured tests and build, for example <code>pnpm test</code> and <code>pnpm build</code>. | The package has no CLI; the application supplies test scripts and framework setup. |
-| CI validation | Run the consumer's test and build jobs. | Exercise a descendant failure and verify fallback rendering and unaffected sibling UI. |
+### Package root
 
-### API and exports
+Import shared APIs from the package root when that entry suits the framework:
 
-| Entry point                              | Representative exports                                                                                                                          |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| <code>@terra-symposium/boundaries</code> | Package root re-exports the library APIs.                                                                                                       |
-| <code>/react</code>                      | <code>ErrBoundary</code>, <code>ErrBoundaryProps</code>, <code>ErrBoundaryState</code>, <code>ErrReporter</code>, <code>withErrBoundary</code>. |
-| <code>/astro</code>                      | <code>ErrorStatus</code>, <code>ErrorStatusCopy</code>, <code>ERROR_STATUS_COPY</code>, <code>errorStatusCopy</code>.                           |
-| <code>/astro-integration</code>          | <code>terraErrBoundaryIntegration()</code>.                                                                                                     |
-| <code>/report</code>                     | <code>reportBoundaryError()</code>.                                                                                                             |
-| <code>/astro-boundary</code>             | <code>AstroErrorBoundary.astro</code>, for Astro component usage.                                                                               |
-| <code>/next</code>                       | <code>NextRouteError</code>, <code>NextRouteErrorProps</code>, <code>errorDigest</code>.                                                        |
-
-```tsx
-import { ErrBoundary } from '@terra-symposium/boundaries/react';
-
-<ErrBoundary name='Report' onError={(err, details) => console.error(err, details)} fallback={() => <p role='alert'>This report is unavailable.</p>}>
-	<Report />
-</ErrBoundary>;
+```ts
+import {
+  ErrBoundary,
+  errStatusCopy,
+  errDigest,
+} from "@terra-symposium/boundaries";
 ```
 
-## Checks and fixes
+The Astro component, integration, and reporting types/function are not re-exported from the root.
 
-| Check | Configuration | Finding | Fix mode | Read-only mode |
-| --- | --- | --- | --- | --- |
-| React descendant failures | Boundary placement and props are consumer-owned. | Supported descendant render failure switches to fallback and invokes <code>onError</code> when supplied. | No automatic source edits. | Runtime behavior; verify with consumer tests. |
-| Astro hydration errors | Consumer Astro integration and boundary usage. | The exported Astro boundary handles its supported hydration failure path. | No automatic source edits. | Runtime behavior; verify in a browser. |
-| Route helpers | Consumer framework route setup. | Helpers format status/digest data but do not create route files. | No automatic source edits. | Pure helper behavior. |
+### React
 
-=== [Test workflow: `test/SKILL.md`]
+Use `/react` to import the React boundary and HOC explicitly:
 
-Use the [canonical `test/SKILL.md`](/3-testing/0-getting-started/test/) to validate fallback rendering, sibling recovery, and framework integration in the consuming application.
+```tsx
+import {
+  ErrBoundary,
+  withErrBoundary,
+} from "@terra-symposium/boundaries/react";
+```
 
-===
+### Astro
+
+Use `/astro` for status helpers, `/astro-integration` for page-wide hydration recovery, and `/astro-boundary` for the Astro wrapper component.
+
+### Reporting
+
+Import `BoundaryReport`, `BoundaryReportingCfg`, or `reportBoundaryErr` from `/report`. This subpath is not included in the package root exports.
+
+### Astro integration and wrapper
+
+`terraErrBoundaryIntegration({ endpoint, site, delivery? })` belongs in the host's Astro config. `AstroErrorBoundary` is a `.astro` component imported directly into an Astro page or layout.
+
+### Next.js
+
+Import `NextRouteErr`, `NextRouteErrProps`, and `errDigest` from `/next`, or from the package root. The helper does not create the framework route.
+
+## Build and compatibility
+
+The published entry points are declared in `packages/error-boundaries/package.json` and target generated `dist` files. Source modules and their owners are listed in the [Package source map](/2-boundaries/4-packages/package-source-map/). React and React DOM are peer dependencies; consumers supply framework configuration and deployment behavior.

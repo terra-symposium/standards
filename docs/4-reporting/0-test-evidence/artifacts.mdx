@@ -1,0 +1,58 @@
+---
+title: Artifacts
+description: Generate, inspect, and share test evidence responsibly.
+---
+
+The package writes local evidence. The consuming repository decides what is captured, who can access it, where it is uploaded, and how long it remains available.
+
+## Choose output
+
+| Artifact | Contents | Use |
+| --- | --- | --- |
+| `report.xlsx` | Summary, per-file results, project metadata, diagnostics, optional load timings | Filter or compare outcomes |
+| `report.pptx` | Screenshot-backed slides grouped by test | Review visible states |
+| Run `images/` | Copies of attachments used by the report | Inspect or rebuild a run |
+| Supplemental JSON | `complete`, `results`, and `runDiagnostics` fields | Add another runner's results |
+
+![Illustrative workbook layout with executed test rows](../../3-testing/assets/workbook-output.png)
+
+This image is an example layout, not evidence of a current run.
+
+## Generate and resume
+
+The Playwright reporter writes a timestamped folder under `tests/results/visual/`. Set `outputRoot` to change its parent. Direct callers can use `writeSpreadsheet()` and `writeSlideshow()` with a normalized `ReportRun`.
+
+Persistent screenshots can include earlier, interrupted, or partial runs. Repeated test and viewport captures replace their matching image. Choose which captures the deck should include:
+
+===[Limit the deck to one run]
+
+Pass that run's ID to include only its captures.
+
+===
+
+===[Rebuild the accumulated folder]
+
+Omit the run ID to include all valid captures in the persistent folder.
+
+===
+
+## Review before sharing
+
+### Sensitive data
+
+:::caution[Review before broad access]
+
+The package does not redact screenshots or diagnostics before upload.
+
+:::
+
+- Use synthetic accounts and data when possible.
+- Inspect screenshots for names, emails, tokens, URLs, and hidden panels.
+- Review console, page, and request diagnostics before broad CI access.
+- Keep credentials and authentication state in the approved secret manager.
+
+### Upload and retention
+
+The package does not upload, encrypt, redact, or remove prior output. Configure artifact access and expiry in CI, or clean up through repository-owned tooling. Keep only evidence needed to explain and follow up on the run.
+
+See [Playwright evidence](/4-reporting/0-test-evidence/playwright-evidence/) for capture setup and [Load testing](/4-reporting/0-test-evidence/load-testing/) for timing data.

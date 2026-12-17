@@ -14,14 +14,14 @@ Use this skill to roll released Terra packages such as Docs, Hygiene, or Styling
 
 ## Update and verify consumers
 
-1. If a requested package change has not been released, complete and validate its source package first. Publish only when the active request authorizes publication; follow [npm access and publishing](npm.md) for npm authentication, trusted publishers, and release verification. Do not create credentials or change package access as part of a routine dependency update.
+1. If a requested package change has not been released, complete and validate its source package first. Publish only when the active request authorizes publication; follow [npm access and publishing](/1-hygiene/2-additional-skills/package/references/npm/) for npm authentication, trusted publishers, and release verification. Do not create credentials or change package access as part of a routine dependency update.
 2. In every identified consumer, update all applicable manifest declarations and package-manager pins to the intended release. Use that repository's package manager and regenerate its lockfile from the repository root. Preserve peer-dependency, build-script, and workspace policies; do not hand-edit lockfile resolutions.
 3. Install from the updated lockfile and run the package's hygiene checks plus the affected consumer's hygiene, type, and build checks. Use focused checks where only one workspace is affected, and record skipped checks or failures rather than reporting the repository as verified.
 4. Repeat the full package-name and version-literal search after the update. Confirm no manifest, source file, script, plugin, CI workflow, command, or documentation reference remains on an older or unintended version or source. Review each diff for accidental dependency churn and preserve pre-existing changes.
 
 ## Restart existing local servers
 
-Read [the local port assignments and acquisition guidance](../../port/SKILL.md) before handling development servers. Include existing Docs servers and other local development servers whose repository consumes an updated package. Use current listener and process evidence; the port table is a guide, not proof that a process still belongs to a particular repository.
+Read [the local port assignments and acquisition guidance](/1-hygiene/2-additional-skills/port/) before handling development servers. Include existing Docs servers and other local development servers whose repository consumes an updated package. Use current listener and process evidence; the port table is a guide, not proof that a process still belongs to a particular repository.
 
 1. Before changing dependencies, inventory the device's running local development servers and listeners, including Docs instances. Record each server's port, process, command, and working directory where available. Do not assume the port table lists every running server.
 2. Match each process to its repository and determine whether that repository is an affected consumer. Use the process command, working directory, and current Git worktree evidence together; do not infer ownership from a port number alone. Preserve this before-update inventory for comparison after installation.

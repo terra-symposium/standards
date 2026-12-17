@@ -1,112 +1,102 @@
 ---
-title: Add and configure a React error boundary
-description: Choose a recovery region, provide an accessible fallback, and configure reset and.
+title: React boundaries
+description: Contain React render failures and choose a useful recovery action.
 ---
 
-Use this guide when a client-rendered React region needs a local fallback after a descendant render failure. The boundary contains the failed UI region; the application still owns recovery, retry policy, and telemetry.
+Use `ErrBoundary` when a client-rendered React region needs a local fallback after a supported descendant render failure. The application still owns what to retry, what to report, and how to store the result.
 
-## Install and choose a recovery region
+## Choose what to contain
 
-```sh
-pnpm add @terra-symposium/boundaries
-```
+Wrap the smallest report, panel, or route region that can recover independently. Keep navigation and unrelated content outside it so one failed child does not hide healthy siblings.
 
-Wrap a useful recovery unit, such as one report panel or route region. Keep independent content outside the boundary so one rendering failure does not remove working navigation or sibling panels.
+### Keep independent UI available
 
-## Render the fallback
+`ErrBoundary` catches failures in its descendants, not in itself. It does not catch ordinary event handlers, most asynchronous callbacks, server rendering, or failures before React starts. Handle those at the operation or framework layer; see [Boundary model](/2-boundaries/0-concepts/boundary-model/).
 
-The fallback should identify the user-facing problem and offer only an action the application can perform. Do not show raw exception text or a component stack.
+## Render recovery UI
+
+The fallback should identify the unavailable feature and offer an action the application can perform. Keep raw errors and component stacks out of visible UI.
+
+### Custom fallback
 
 ```tsx
-import { ErrBoundary } from '@terra-symposium/boundaries/react';
+import { ErrBoundary } from "@terra-symposium/boundaries/react";
 
 <ErrBoundary
-	name='Usage report'
-	resetKey={workspaceId}
-	onError={(error, context) => reportBoundaryError(error, context)}
-	fallback={() => (
-		<section role='alert' aria-labelledby='usage-error-title'>
-			<h2 id='usage-error-title'>Usage data could not be shown</h2>
-			<p>Your workspace and other reports are still available.</p>
-			<button onClick={reloadUsage} type='button'>
-				Retry this report
-			</button>
-		</section>
-	)}
+  name="Usage report"
+  resetKey={workspaceId}
+  fallback={() => (
+    <section role="alert" aria-labelledby="usage-error-title">
+      <h2 id="usage-error-title">Usage data could not be shown</h2>
+      <p>Your workspace and other reports are still available.</p>
+      <button onClick={reloadUsage} type="button">
+        Retry this report
+      </button>
+    </section>
+  )}
 >
-	<UsageReport workspaceId={workspaceId} />
+  <UsageReport workspaceId={workspaceId} />
 </ErrBoundary>;
 ```
 
-The diagram traces the render path. A successful child render stays in place; a caught error switches only that boundary to its fallback and invokes the application callback.
+The screenshot shows the failed report replaced by its fallback while the adjacent account summary remains available.
 
-<Nodes
-	direction='LR'
-	nodes={[
-		{ id: 'children', type: 'origin', data: { title: 'Render descendants' } },
-		{ id: 'success', type: 'process', data: { title: 'Render normally' } },
-		{
-			id: 'boundary',
-			type: 'process',
-			data: { title: 'Boundary captures error' },
-		},
-		{ id: 'fallback', type: 'process', data: { title: 'Show local fallback' } },
-		{ id: 'callback', type: 'terminal', data: { title: 'Call onError' } },
-	]}
-	edges={[
-		{ id: 'render-success', source: 'children', target: 'success' },
-		{ id: 'render-caught', source: 'children', target: 'boundary' },
-		{ id: 'boundary-fallback', source: 'boundary', target: 'fallback' },
-		{ id: 'fallback-callback', source: 'fallback', target: 'callback' },
-	]}
-	height={230}
-/>
+![React boundary fallback for an unavailable usage report while the account summary remains visible.](./react-boundaries/_ui/_react-fallback.png)
 
-## Choose reset behavior
+### Default fallback
 
-The package clears its captured error when the configured reset input changes. Choose the reset trigger that matches the state the user can change.
+Without `fallback`, the component renders a generic `role="alert"` message. Supply a custom fallback when readers need context or a meaningful next action.
 
-|||[Reset when inputs change]
+## Reset failed content
 
-Pass a stable identity such as the selected account or workspace as `resetKey`. A new identity retries the child tree automatically.
+The boundary keeps its captured error until its reset input changes. Resetting asks React to render the child tree again; it does not retry a failed network request by itself.
+
+### Reset when inputs change
+
+Pass a stable identity, such as the selected account or workspace, as `resetKey`. A new identity clears the captured error and retries rendering.
+
+### Retry explicitly
+
+Have the fallback run an application action that changes `resetKey` or the child inputs. Add retry limits and request recovery in the application.
+
+## Report a failure
+
+`onError` receives the captured `Error` and React component stack. Keep the callback synchronous and nonthrowing; the boundary catches callback exceptions so reporting cannot replace the fallback.
+
+|||[Callback]
+
+### Callback
+
+```tsx
+<ErrBoundary
+  name="Search results"
+  onError={(error, { name, componentStack }) => {
+    telemetry.captureException(error, { boundary: name, componentStack });
+  }}
+  fallback={() => <SearchFailure />}
+>
+  <SearchResults />
+</ErrBoundary>
+```
 
 |||
 
-|||[Explicit retry]
+|||[Package]
 
-Have the fallback call an application action that changes the key or input passed to `resetKey`. The boundary does not retry a failed request or backing service on its own.
+### Built-in delivery
+
+When `window.__terraBoundaryReporting` has an endpoint and site, the package also sends a bounded report. See [Error reporting](/2-boundaries/0-concepts/error-reporting/) for configuration, payload fields, and the collector boundary.
 
 |||
 
-## Props and exports
+## API and limits
 
-| Prop or export                               | Contract                                                                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `children`                                   | Descendant tree rendered until a failure is captured.                                                                     |
-| `fallback`                                   | Optional function that returns application recovery UI. If omitted, the package renders a generic `role="alert"` message. |
-| `name`                                       | Stable boundary name sent to `onError`; defaults to `Component`.                                                          |
-| `onError`                                    | Receives the captured `Error` and React component stack from `componentDidCatch`.                                         |
-| `resetKey`                                   | Changing this value clears the captured error and retries descendants.                                                    |
-| `withErrBoundary(Component, name, onError?)` | Higher-order wrapper that preserves component props and sets a useful display name.                                       |
+The `/react` entry exports `ErrBoundary`, `ErrBoundaryProps`, `ErrBoundaryState`, `ErrReporter`, and `withErrBoundary`.
 
-The package root re-exports the React API. Prefer the explicit `/react` subpath in application components.
+### Props and wrapper
 
-===[What React does not catch]
+`fallback` receives the captured error, `name` labels it for reports, `resetKey` controls retry after input changes, and `onError` receives the error plus component stack. `withErrBoundary(Component, name, onError?)` preserves the wrapped component's props and assigns a useful display name.
 
-React boundaries catch descendant render, constructor, and lifecycle failures. React also documents errors thrown inside a `startTransition` action as boundary-caught. They do not catch ordinary event-handler exceptions, most asynchronous callbacks such as timers, server-rendering failures, errors in the boundary itself, or failures before React starts.
+### Uncaught failures
 
-Use normal `try`/`catch` and rejected-promise handling for imperative work. Add browser coverage for the user-visible fallback and verify that an independent sibling remains available.
-
-===
-
-:::note[Application-owned behavior]
-
-Choose boundary size, fallback copy, retry limits, and telemetry destination in the application. The shared package contains the UI failure; it does not recover the underlying operation.
-
-:::
-
-## Next steps
-
-- Review [boundary scope and framework limits](/2-boundaries/0-concepts/boundary-model/).
-- Connect the [error callback](/2-boundaries/0-concepts/error-reporting/) to an approved application event pipeline.
-- Read the [package export reference](/2-boundaries/4-packages/package-api/).
+React boundaries catch descendant render, constructor, and lifecycle failures. The behavior for errors thrown inside a `startTransition` action follows the React version in use. They do not catch ordinary event-handler exceptions, most timer or promise callbacks, server-rendering failures, errors thrown by the boundary itself, or failures before React starts. Use `try`/`catch`, rejected-promise handling, or Astro recovery at those boundaries.

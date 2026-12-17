@@ -1,0 +1,98 @@
+---
+title: Browser tests
+description: Test user behavior with isolated data and scenario-specific viewports.
+---
+
+Browser evidence is useful when the route, setup, and expected visible result are deterministic.
+
+## Fixtures
+
+### Ownership and data
+
+A fixture belongs beside the tests that own its shape and lifecycle. Give mutable data a unique run ID, keep test order irrelevant, and mock external providers at their public boundary unless live integration is the purpose.
+
+### Cleanup
+
+Clean up in `finally`, verify cleanup succeeded, and keep secrets in the normal environment store. Do not write secrets into fixtures, screenshots, or result metadata.
+
+## User journeys
+
+### Route and state
+
+Record the journey's:
+
+- route and actor;
+- starting state and fixture;
+- action and expected result;
+- important forbidden outcome.
+
+Use `test.step` for meaningful phases. Keep separate journeys when permissions, persistence, or recovery need independent results.
+
+### Interaction and assertion
+
+Use roles, labels, accessible names, or stable test-contract selectors. Assert visible behavior and relevant negative outcomes. Check browser, page, request, and terminal errors unless the scenario intentionally owns them.
+
+## Viewports
+
+Inspect source media/container queries and measure the rendered UI. Choose sizes for the risk they expose:
+
+| Risk                         | Viewport evidence                                 |
+| ---------------------------- | ------------------------------------------------- |
+| Interaction changes at a cut | Just below, at, and above the measured threshold  |
+| Layout or wrapping           | A size that reproduces the issue                  |
+| Layout-independent behavior  | Run once at the canonical desktop size            |
+| Additional viewport          | State the distinct risk it covers                |
+
+Record the source rule or measured transition, viewport names and dimensions, and why each size adds coverage.
+
+Declare scenario-specific combinations with native Playwright tags and `viewport-reason`. Once all cases are annotated, set the Reporting helper to `viewportPolicy: 'declared'`; select during collection, not with runtime skips. Verify collection when project `grep` and viewport selection interact.
+
+Avoid blanket viewport matrices; add a size only for a distinct risk.
+
+The helper may retain a legacy default for unmigrated consumers. Migrated suites declare selections through the supported catalog/configuration. Report expected and executed test/viewport combinations so omissions stay visible.
+
+### Screenshots and diagnostics
+
+Capture and report evidence with stable identities:
+
+- Save captures and metadata as the run proceeds.
+- Use the shared Reporting package for screenshots and reports.
+- Label expected, executed, interrupted, and retried combinations.
+- Keep historical captures out of current coverage.
+- Pair reports with runner results, diagnostics, and cleanup outcomes.
+
+## Lifecycle states
+
+When routing, data loading, and composition affect the rendered state, test through the public browser route. Hold an operation behind a promise gate, assert the visible loading state, resolve or reject it, then assert the result. Never use an arbitrary delay to catch a transient state.
+
+```ts
+let finishLoad!: (items: Item[]) => void;
+const load = new Promise<Item[]>(resolve => { finishLoad = resolve; });
+renderPanel({ load: () => load });
+await user.click(screen.getByRole('button', { name: 'Load' }));
+expect(screen.getByRole('status')).toHaveTextContent('Loading');
+finishLoad([]);
+expect(await screen.findByText('No items yet')).toBeVisible();
+```
+
+## Fixture diagnostics
+
+===[Styles and events]
+
+Load compiled styles before checking layout. Register listeners on the dispatch target; a `document` listener cannot hear an event emitted only on `window`.
+
+===
+
+===[Production enhancements]
+
+If a real route lacks markup for a DOM enhancement, inject a minimal fixture after load and assert the production observer or clipboard behavior. Do not mock the production script.
+
+===
+
+===[Listener cleanup]
+
+Remove every listener. Memoize callbacks when measuring registrations across rerenders, and distinguish component listeners from harness listeners.
+
+===
+
+For project setup, see [Suite runs](/3-testing/2-execute/suites/). For persistent captures and reconciliation, see [Results](/3-testing/2-execute/results/).

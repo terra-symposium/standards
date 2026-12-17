@@ -1,0 +1,69 @@
+---
+title: Reporting API
+description: Install the package and configure its public evidence integrations.
+---
+
+## Install
+
+```sh
+pnpm add -D @terra-symposium/reporting @playwright/test
+```
+
+| Requirement | Supported value |
+| --- | --- |
+| Node.js | `>=18.18` |
+| `@playwright/test` peer | `>=1.52.0 <2` |
+| Artifact libraries | Installed as package runtime dependencies |
+| Browser and server | Configured by the consuming repository |
+
+## Configure
+
+### Responsive projects
+
+Wrap an existing Playwright config. The helper preserves its settings and reporters while adding viewport projects and evidence capture.
+
+```ts
+import { defineConfig } from '@playwright/test';
+import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
+
+export default withResponsivePlaywright(defineConfig({ testDir: './tests' }));
+```
+
+### Load and artifact options
+
+| Option | Purpose |
+| --- | --- |
+| `singleRunProjects` | Keep selected named projects from viewport expansion |
+| `viewportPolicy` | Run every selected viewport or only tagged scenarios |
+| `viewportCatalog` | Supply the suite's named viewport sizes |
+| `loadTesting` | Override timing settings from the repository config |
+| `outputRoot`, `screenshotsDirectory` | Set report and persistent capture folders |
+| `reportFile`, `slideshowFile` | Set artifact filenames |
+| `supplementalResultsFile` | Add structured results from another runner |
+| `screenshotOnlySlideshow` | Write a deck containing keyed screenshots only |
+
+See [Playwright evidence](/4-reporting/0-test-evidence/playwright-evidence/), [Load testing](/4-reporting/0-test-evidence/load-testing/), and [Artifacts](/4-reporting/0-test-evidence/artifacts/) for complete usage guidance.
+
+## Exports
+
+### Root and core
+
+The package root and `/core` expose normalized result types and shared helpers, including `VisualResult`, `ReportRun`, `statusCounts`, and `resultsForFile`.
+
+### Playwright
+
+`/playwright` exposes `diagnosticsTest`, `loadTest`, `visualTest`, `ReportingOpts`, and evidence helpers. The default export is `ProgressReporter`.
+
+### Viewports and load testing
+
+`/viewports` exposes `withResponsivePlaywright`, the default viewport catalog, and project-name helpers. `/load-testing` exposes budget validation, aggregation, and grading helpers.
+
+### Spreadsheets and slideshows
+
+`/spreadsheet` exposes `writeSpreadsheet()` for a normalized `ReportRun`. `/slideshow` exposes `writeSlideshow()` and screenshot-only slideshow writers.
+
+## Consumer responsibilities
+
+The package has no reporting CLI. It records evidence; the consumer owns test scenarios, authentication, server setup, secrets, CI upload permissions, and artifact retention. It does not publish or secure the consumer's artifacts.
+
+For repository health, history, and test-runner reports, use [`@terra-symposium/hygiene/reports`](/1-hygiene/1-packages/reports/).
