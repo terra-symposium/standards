@@ -481,3 +481,153 @@ status = 301
 from = "/hygiene/4-workflows/cli-and-ci/"
 to = "/hygiene/0-getting-started/0-overview/"
 status = 301
+
+
+[[redirects]]
+from = "/3-testing/0-getting-started/guide/"
+to = "/3-testing/0-plan/strategy/"
+status = 301
+
+[[redirects]]
+from = "/3-testing/0-getting-started/test/"
+to = "/3-testing/0-plan/workflow/"
+status = 301
+
+[[redirects]]
+from = "/3-testing/1-structure/guide/"
+to = "/3-testing/1-design/file-structure/"
+status = 301
+
+[[redirects]]
+from = "/3-testing/1-structure/test-imports-and-results/"
+to = "/3-testing/2-execute/results/"
+status = 301
+
+[[redirects]]
+from = "/3-testing/2-coverage/guide/"
+to = "/3-testing/2-execute/coverage/"
+status = 301
+
+
+[[redirects]]
+from = "/3-testing/0-getting-started/strategy/"
+to = "/3-testing/0-plan/strategy/"
+status = 301
+
+[[redirects]]
+from = "/3-testing/0-getting-started/testing-workflow/"
+to = "/3-testing/0-plan/workflow/"
+status = 301
+
+
+[[redirects]]
+from = "/3-testing/1-design/"
+to = "/3-testing/1-design/file-structure/"
+status = 301
+
+[[redirects]]
+from = "/3-testing/2-execution/"
+to = "/3-testing/2-execute/coverage/"
+status = 301
+
+# Reporting tree routes moved into evidence and review branches.
+[[redirects]]
+from = "/4-reporting/0-getting-started/overview/"
+to = "/4-reporting/0-test-evidence/overview/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/0-getting-started/playwright-evidence/"
+to = "/4-reporting/0-test-evidence/playwright-evidence/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/0-getting-started/load-testing/"
+to = "/4-reporting/0-test-evidence/load-testing/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/0-getting-started/artifacts/"
+to = "/4-reporting/0-test-evidence/artifacts/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/1-packages/reporting/"
+to = "/4-reporting/0-test-evidence/reporting-api/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/skills/reports/"
+to = "/4-reporting/0-test-evidence/overview/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/skills/review-guide/"
+to = "/4-reporting/1-review-workflows/review-workflow/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/skills/review/"
+to = "/4-reporting/1-review-workflows/review-workflow/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/skills/review/references/daily/"
+to = "/4-reporting/1-review-workflows/daily-review/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/skills/review/references/contributors/"
+to = "/4-reporting/1-review-workflows/contributor-review/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/skills/review/references/weekly/"
+to = "/4-reporting/1-review-workflows/weekly-terra-review/"
+status = 301
+
+[[redirects]]
+from = "/4-reporting/skills/test/references/test-structure-and-responsive-evidence/"
+to = "/3-testing/0-plan/workflow/references/test-structure-and-responsive-evidence/"
+status = 301
+
+# Quality pages merged into the Hygiene tree.
+[[redirects]]
+from = "/quality/"
+to = "/1-hygiene/0-getting-started/get-started/"
+status = 301
+
+[[redirects]]
+from = "/quality/5-operations/npm-publishing/"
+to = "/1-hygiene/3-operations/npm-publishing/"
+status = 301
+
+[[redirects]]
+from = "/quality/5-operations/"
+to = "/1-hygiene/3-operations/npm-publishing/"
+status = 301
+
+[[redirects]]
+from = "/quality/checks/"
+to = "/1-hygiene/1-packages/packages/"
+status = 301
+
+[[redirects]]
+from = "/quality/commands/"
+to = "/1-hygiene/0-getting-started/get-started/"
+status = 301
+
+[[redirects]]
+from = "/quality/configuration/"
+to = "/1-hygiene/0-getting-started/get-started/"
+status = 301
+
+[[redirects]]
+from = "/quality/overview/"
+to = "/1-hygiene/0-getting-started/get-started/"
+status = 301
+
+[[redirects]]
+from = "/quality/troubleshooting/"
+to = "/1-hygiene/2-additional-skills/hygiene/"
+status = 301

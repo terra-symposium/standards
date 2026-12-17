@@ -1,0 +1,77 @@
+---
+title: Load testing
+description: Measure page and operation timings against warning and failure budgets.
+---
+
+A load budget sets allowed duration for a test or named operation. Measurements flow from the fixture through budget grading into the report.
+
+<Nodes
+	direction='LR'
+	nodes={[
+		{ id: 'measure', type: 'origin', data: { title: 'Capture duration' } },
+		{ id: 'budget', type: 'process', data: { title: 'Resolve budget' } },
+		{ id: 'grade', type: 'process', data: { title: 'Compare with limits' } },
+		{ id: 'report', type: 'terminal', data: { title: 'Add timing result' } },
+	]}
+	edges={[
+		{ id: 'measure-budget', source: 'measure', target: 'budget' },
+		{ id: 'budget-grade', source: 'budget', target: 'grade' },
+		{ id: 'grade-report', source: 'grade', target: 'report' },
+	]}
+	height={220}
+/>
+
+## Set budgets
+
+### Defaults and configuration
+
+Defaults are 2,000 ms to warn and 5,000 ms to fail. Configure global, per-test, and per-operation values in `hygiene.json`:
+
+```json
+{
+	"loadTesting": {
+		"enabled": true,
+		"defaultBudget": { "warnMs": 2000, "failMs": 5000 },
+		"testBudgets": { "tests/account.spec.ts::Account page loads": { "warnMs": 4000, "failMs": 8000 } },
+		"operationBudgets": { "load account summary": { "warnMs": 2500, "failMs": 5000 } }
+	}
+}
+```
+
+### Test and operation keys
+
+A test key is `<repo-relative test file>::<full title path>`. An operation key matches the name passed to `measure`. Budgets use milliseconds, cannot be negative, and `failMs` must exceed `warnMs`.
+
+## Measure
+
+### Page loads
+
+Import `loadTest` for suites that need page-load or operation timings. The fixture records page navigation timing automatically.
+
+```ts
+import { loadTest as test, expect } from '@terra-symposium/reporting/playwright';
+
+test('account summary loads', async ({ load, page }) => {
+	load.setTestBudget({ warnMs: 4000, failMs: 8000 });
+	await load.measure('load account summary', () => page.goto('/account'));
+	await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+});
+```
+
+### Named operations
+
+Use `load.measure(name, operation, budget?)` to time synchronous or asynchronous work. It returns the operation's value and records elapsed time even if it throws. `load.setTestBudget` overrides the total test budget.
+
+## Read results
+
+### Precedence
+
+For an operation, the direct `measure` budget takes precedence over its configured operation budget, then the default. For total test duration, the fixture override takes precedence over the configured test budget, then the default.
+
+### Budget grades
+
+Measurements above `warnMs` are warnings; those above `failMs` are failures. A failed budget marks the reporter run as failed. Explicit `loadTesting` options override matching `hygiene.json` settings. Set `loadTesting.enabled` to `false` to disable timing capture and enforcement while keeping visual evidence.
+
+## Other runners
+
+A non-Playwright runner can provide a supplemental result file with `loadMeasurements` on each result. See [Playwright evidence](/4-reporting/0-test-evidence/playwright-evidence/) for supplemental inventory and [Artifacts](/4-reporting/0-test-evidence/artifacts/) for report output.

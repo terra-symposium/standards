@@ -106,7 +106,7 @@ Use `hygieneCommands` only for static checks without a native Hygiene equivalent
 
 `github.repositories` accepts `owner/name` slugs. With authenticated `gh` read access, the report checks issues, pull requests, alerts, and available repository settings. `github.requiredFeatures` can require `dependencyGraph`, `dependabotAlerts`, `malwareAlerts`, `securityUpdates`, `versionUpdates`, `groupedUpdates`, `secretScanning`, `pushProtection`, or `codeScanning`. Unavailable data is reported as unknown, never zero. The check reads but does not change GitHub state.
 
-`loadTesting` belongs to `@terra-symposium/reporting`. Its default warning and failure budgets are 2,000 ms and 5,000 ms. Override with `defaultBudget`, `testBudgets` keyed by `<file>::<full title>`, or `operationBudgets` keyed by measurement name. Test-local overrides take precedence. See [load testing](/4-reporting/0-getting-started/load-testing/) for examples.
+`loadTesting` belongs to `@terra-symposium/reporting`. Its default warning and failure budgets are 2,000 ms and 5,000 ms. Override with `defaultBudget`, `testBudgets` keyed by `<file>::<full title>`, or `operationBudgets` keyed by measurement name. Test-local overrides take precedence. See [load testing](/4-reporting/0-test-evidence/load-testing/) for examples.
 
 ## Run locally and in CI
 

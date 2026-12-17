@@ -18,7 +18,7 @@ skills.
 | sanitymigration    | Plan and run safe Sanity schema and content migrations with delayed cleanup.                         | [docs/1-hygiene/2-additional-skills/sanitymigration/SKILL.md](../docs/1-hygiene/2-additional-skills/sanitymigration/SKILL.md)       |
 | security           | Review source security policy and remediate dependency alerts.                                       | [docs/1-hygiene/2-additional-skills/security/SKILL.md](../docs/1-hygiene/2-additional-skills/security/SKILL.md)                     |
 | storage            | Audit local disk usage and reclaim space from caches and generated files while preserving user data. | [docs/1-hygiene/2-additional-skills/storage/SKILL.md](../docs/1-hygiene/2-additional-skills/storage/SKILL.md)                       |
-| test               | Create, order, run, repair, and report Terra tests.                                                  | [docs/3-testing/0-getting-started/test/SKILL.md](../docs/3-testing/0-getting-started/test/SKILL.md)                                 |
+| test               | Create, order, run, repair, and report Terra tests.                                                  | [docs/3-testing/0-plan-and-ownership/testing-workflow/SKILL.md](../docs/3-testing/0-plan-and-ownership/testing-workflow/SKILL.md)                                 |
 | typecentralization | Group, merge, name, and document shared TypeScript contracts after Hygiene centralization.           | [docs/1-hygiene/2-additional-skills/typecentralization/SKILL.md](../docs/1-hygiene/2-additional-skills/typecentralization/SKILL.md) |
 
 15 skills.

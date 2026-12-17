@@ -10,7 +10,7 @@
 			"files": ["**/*.md", "**/*.mdx"],
 			"options": {
 				"parser": "mdx",
-				"objectWrap": "collapse"
+				"objectWrap": "preserve"
 			}
 		}
 	]

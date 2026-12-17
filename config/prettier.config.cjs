@@ -4,5 +4,5 @@
  */
 const cfg = { arrowParens: 'avoid', jsxSingleQuote: true, printWidth: 200, proseWrap: 'never', singleQuote: true, useTabs: true };
 cfg.plugins = [require.resolve('prettier-plugin-astro')];
-cfg.overrides = [{ files: ['**/*.md', '**/*.mdx'], options: { parser: 'mdx', objectWrap: 'collapse' } }];
+cfg.overrides = [{ files: ['**/*.md', '**/*.mdx'], options: { parser: 'mdx', objectWrap: 'preserve' } }];
 cfg.cfg = cfg;
