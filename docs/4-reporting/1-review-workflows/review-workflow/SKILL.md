@@ -5,7 +5,7 @@ title: Review workflow
 metadata:
   related-files:
     - docs/4-reporting/1-review-workflows/daily-review.md
-    - docs/4-reporting/1-review-workflows//4-reporting/1-review-workflows/contributor-review/
+    - docs/4-reporting/1-review-workflows/contributor-review.md
     - docs/4-reporting/1-review-workflows/weekly-terra-review.md
 skill: true
 ---
