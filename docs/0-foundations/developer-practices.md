@@ -131,6 +131,24 @@ Validation is part of authoring, not a final cleanup step. Meet the project lint
 - Keep formatter, lint, and type failures visible rather than hiding them behind a fallback.
 - Use focused tests for the path changed, then run the requested broader checks.
 
+### User-facing errors
+
+Treat errors as two separate boundaries: form validation happens before a request, while server and network failures arrive with an HTTP status. Convert both into clear, actionable copy. Never render raw schema messages, provider responses, exception text, or stack traces to a user; keep technical detail in server logs.
+
+For request failures, select the public message from the HTTP status rather than parsing the response text. Preserve the status when translating between APIs and client actions.
+
+| Status | User-facing response |
+| ------ | -------------------- |
+| 400 or 422 | Ask the user to review the relevant fields. Show only safe, field-specific guidance when available. |
+| 401 | Ask the user to sign in again. |
+| 403 | Explain that they do not have permission to complete the action. |
+| 404 | Say the requested item could not be found and suggest refreshing. |
+| 409 | Explain that the item changed and suggest refreshing before retrying. |
+| 429 | Ask the user to wait before trying again. |
+| 5xx or network failure | Give a brief service error and suggest trying again. |
+
+Client-side validation has no HTTP status. Map known schema failures to plain field guidance, such as “Email address is required” or “Enter a valid email address”; use a generic correction hint for unknown failures. Keep identifiers, schema names, expected types, raw input, and implementation details out of the message.
+
 ## Commenting
 
 Comments exist to retain intent and constraints that naming and types cannot express. A comment should remain useful after the implementation changes.

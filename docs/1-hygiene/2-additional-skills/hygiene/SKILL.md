@@ -88,6 +88,7 @@ For rolling a released Terra package through Desktop consumers and restarting th
 | Synchronize and run Hygiene safely             | [Safe run sequence](#synchronize-and-run-hygiene)                |
 | Review builds, deployment, or GitHub findings  | Repository and environment health                                |
 | Improve source structure, comments, or tests   | Source readability, comments, and documentation                  |
+| Extract conditional render bodies               | [Conditional render bodies](/1-hygiene/2-additional-skills/conditional-rendering/) |
 | Review complete browser or runtime behavior    | Full browser and runtime issue review                            |
 | Remove redundant code or stale generated files | [Compact file workflow](/1-hygiene/2-additional-skills/compact/) |
 | Standardize shared controls before a UI sweep  | [UI matrix process](#ui-standardization)                         |
@@ -204,6 +205,8 @@ Do not call an environment deployment-ready while required evidence is missing.
 ### Source readability, comments, and documentation
 
 Use comments to preserve intent, contracts, boundaries, and trade-offs that names and code cannot show. Keep them accurate after refactoring; omit narration and filler.
+
+For conditional JSX bodies inside a function's return, follow [Conditional render bodies](/1-hygiene/2-additional-skills/conditional-rendering/): define the conditional body as a subcomponent before the parent return and render that subcomponent from the return. Audit all render branches in the requested source scope, preserving their conditions, props, accessibility, and behavior.
 
 ### Review sequence
 
