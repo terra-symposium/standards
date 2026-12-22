@@ -12,6 +12,7 @@
 		"typecheck": "astro check --config config/astro.config.mjs --tsconfig config/tsconfig.json"
 	},
 	"dependencies": {
+		"@tailwindcss/postcss": "^4.3.5",
 		"@astrojs/react": "^7.1.0",
 		"@neondatabase/serverless": "^1.0.2",
 		"@terra-symposium/boundaries": "latest",
