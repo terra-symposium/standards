@@ -4,5 +4,5 @@
  */
 
 module.exports = {
-	plugins: [require('tailwindcss')({ config: './tailwind.config.mjs' })],
+	plugins: [require('@tailwindcss/postcss')({ config: './tailwind.config.mjs' })],
 };
