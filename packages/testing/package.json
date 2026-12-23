@@ -38,6 +38,6 @@
 		"test": "mkdir -p tests/results && node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=tests/results/junit.xml tests/*.test.mjs"
 	},
 	"dependencies": {
-		"typescript": "^6.0.3"
+		"typescript": "^7.1.2"
 	}
 }
