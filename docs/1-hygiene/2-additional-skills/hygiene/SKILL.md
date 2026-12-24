@@ -21,6 +21,7 @@ Use this skill for the shared Terra Hygiene package and repository maintenance. 
 | Batch repository chat setup                            | [Included scripts](#included-scripts)                           |
 | Explicit Cloud execution                               | [Cloud workflows](#cloud-execution)                             |
 | Shared UI variants and caller cleanup                  | [UI standardization](#ui-standardization)                       |
+| Component-first source and stylesheet placement          | [Non-native Architecture](/1-hygiene/2-additional-skills/non-native-architecture/) |
 | Command or build runtime                               | [Workflow efficiency](#workflow-efficiency)                     |
 | Compact source or generated output                     | [Compact skill](/1-hygiene/2-additional-skills/compact/)        |
 | Package updates                                        | [Package skill](/1-hygiene/2-additional-skills/package/_SKILL/) |
@@ -55,6 +56,7 @@ For multi-repository tasks, use the Repos skill, rediscover repositories under t
 - When authoring or compacting Terra Docs content, read the Docs Leaf and Blocks guidance and inspect the Nodes fixture and target host before writing presentation markup. Use the registered `<Nodes>` block for a real process flow, dependency, hand-off, or state transition; do not replace it with styled HTML, text arrows, or SVG. Follow the documented syntax for the file type: Markdown uses multiline JSON array attributes; MDX uses JavaScript array props for both `nodes` and `edges`, with each object on its own line. Do not put either array in a template string because Prettier cannot format its contents. Verify the host's component registration or Markdown parser, then inspect a rendered screenshot for labels, connections, and errors.
 - Keep `@terra-symposium/hygiene` implementation in `packages/hygiene/src` and tests in `packages/hygiene/tests`.
 - For authorized public API changes, verify runtime and TypeScript imports from a consumer, run package checks, and add a Changeset when publishable.
+- For authored UI, inline behavior, or stylesheet moves, follow the [Non-native Architecture skill](/1-hygiene/2-additional-skills/non-native-architecture/) and run its package check before the full repository gate.
 - For UI changes, run `hygiene ui-recommendations` and `hygiene mapped-form-fields` across the full touched UI source scope, then review all shared-component `className` callers in scope.
   - Consolidate sibling Terra Styling fields in one `MappedFormFields` array, retaining field behavior, accessibility names, layout, and specialized control props. Use a nearby `hygiene-ignore mapped-form-fields -- reason` only when keeping the sibling fields separate is required.
   - Prefer shared `variant`, size, and named props for styles the component owns.
@@ -62,6 +64,7 @@ For multi-repository tasks, use the Repos skill, rediscover repositories under t
 - Keep comments, TSDoc, and semantic decisions agent-authored.
 - Use `hygiene-ignore single-use` only for a specific declaration when inlining would change behavior or cross a documented API boundary.
   - Put the concrete reason beside that declaration and follow the installed Hygiene version's syntax.
+  - Single-use analysis resolves named default-export functions imported into Astro under another local name. Treat a one-use React component as review-only; preserve its named declaration and component identity while applying safe value inlines and dead-code fixes elsewhere.
 - For a separate full browser-test phase, finish the Hygiene sweep first, then follow the Test skill's complete Playwright procedure.
 - For measured workflow improvements, use [workflow efficiency](#workflow-efficiency).
 

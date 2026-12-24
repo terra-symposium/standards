@@ -1382,6 +1382,22 @@ test('single-use analysis recognizes default exports consumed by Astro frontmatt
 	assert.match(fixtureText(root, 'src/Marquee.tsx'), /export default function Marquee/);
 });
 
+test('single-use analysis reports a default function used once in Astro under a different import name', () => {
+	const root = fixtureRoot('hygiene-single-use-astro-renamed-default-function-');
+	fixtureFile(root, 'src/about-content.tsx', `export default function VuHuaProfile() { return null; }\n`);
+	fixtureFile(root, 'src/about-vu-hua.astro', `---\nimport AboutPage from './about-content';\n---\n<AboutPage />\n`);
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
+	const finding = singleUseFindings(cfg).find(({ name }) => name === 'VuHuaProfile');
+
+	assert.deepEqual(
+		finding && { name: finding.name, decision: finding.decision, autofixable: finding.autofixable },
+		{ name: 'VuHuaProfile', decision: 'REVIEW', autofixable: false },
+	);
+	assert.match(finding.reason, /one Astro framework consumer/u);
+	assert.equal(fixSingleUse(cfg), 0);
+	assert.match(fixtureText(root, 'src/about-content.tsx'), /export default function VuHuaProfile/);
+});
+
 test('unused Astro import syntax is not a framework consumer', () => {
 	const root = fixtureRoot('hygiene-single-use-astro-import-only-');
 	fixtureFile(root, 'src/admin.tsx', `export function AdminPage() { return null; }\nvoid AdminPage;\n`);

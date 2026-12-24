@@ -13,6 +13,8 @@ description: Analyze object forwarding, single-use declarations, and private dea
 - Finds eligible single-use declarations and private unused functions.
 - Type-checks candidate declaration edits before writing.
 
+Single-use analysis resolves named default-export functions imported by Astro through a different local name. A one-use React component is reported under its declaration name as review-only because Astro renders it across a component boundary; Hygiene does not inline that function. Safe values and private declarations remain eligible for canonical autofixes.
+
 **Does not**
 
 - It does not infer equivalent persistence, authorization, redaction, schema, or API contracts.

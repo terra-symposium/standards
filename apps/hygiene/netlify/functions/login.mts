@@ -1,37 +1,17 @@
 /**
  * apps/hygiene/netlify/functions/login.mts
- * Starts GitHub OAuth sign-in with a protected callback cookie.
+ * Starts the package-owned GitHub OAuth sign-in flow.
  */
 
-/*//////////////////////////////////////////////////
-IMPORTS
-//////////////////////////////////////////////////*/
+import { startGitHubSignIn } from '@terra-symposium/auth/github';
+import { getAuth } from '../../src/lib/server/auth.js';
 
-// API
-import { cookieSecurityAttr } from '../../src/lib/server/auth.js';
-import { randomBytes } from 'node:crypto';
-
-/*//////////////////////////////////////////////////
-HELPERS
-//////////////////////////////////////////////////*/
-
-/**
- * Starts GitHub OAuth with a random state value stored in a short-lived cookie.
- *
- * @returns A redirect to GitHub's authorization page, or an error if required app configuration is missing.
- */
-// @terra-test-source hygiene.login.handler
-export default async function handler(): Promise<Response> {
-	const state = randomBytes(24).toString('base64url');
-	const origin = process.env.APP_ORIGIN;
-	const clientId = process.env.GITHUB_CLIENT_ID;
-	if (!origin || !clientId) throw new Error('APP_ORIGIN and GITHUB_CLIENT_ID are required');
-	const url = new URL('https://github.com/login/oauth/authorize');
-	url.searchParams.set('client_id', clientId);
-	url.searchParams.set('redirect_uri', new URL('/api/callback', origin).toString());
-	url.searchParams.set('state', state);
-	return new Response(null, {
-		status: 302,
-		headers: { Location: url.toString(), 'Set-Cookie': `terra_hygiene_state=${state}; Path=/api/callback; HttpOnly${cookieSecurityAttr(origin)}; SameSite=Lax; Max-Age=600` },
-	});
+export default async function handler(request: Request): Promise<Response> {
+	if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+	try {
+		return await startGitHubSignIn(getAuth(), request, '/');
+	} catch (error) {
+		console.error('GitHub sign-in could not start', error instanceof Error ? error.message : 'unknown error');
+		return new Response('GitHub sign-in is unavailable.', { status: 503 });
+	}
 }

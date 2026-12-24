@@ -181,6 +181,18 @@
 			},
 			"additionalProperties": false
 		},
+		"nonNativeArchitecture": {
+			"type": "object",
+			"properties": {
+				"stylesDirectory": { "type": "string", "minLength": 1 },
+				"stylesheetExtensions": { "type": "array", "items": { "type": "string", "pattern": "^\\." } },
+				"sourceExtensions": { "type": "array", "items": { "type": "string", "pattern": "^\\." } },
+				"ignoredDirectories": { "type": "array", "items": { "type": "string" } },
+				"ignoredFiles": { "type": "array", "items": { "type": "string" } }
+			},
+			"additionalProperties": false,
+			"description": "Checks for inline style, script, and native dialog tags, native HTML pages, and stylesheets scattered outside one flat styles directory. Required native tags need a nearby reasoned hygiene-ignore comment."
+		},
 		"performancePatterns": {
 			"type": "object",
 			"properties": {
@@ -373,6 +385,10 @@
 				"mapped-form-fields": {
 					"type": "boolean",
 					"description": "Requires sibling Terra Styling field controls to share one MappedFormFields group unless a nearby reasoned hygiene-ignore documents why they stay separate."
+				},
+				"non-native-architecture": {
+					"type": "boolean",
+					"description": "Checks component-first native-tag rules and keeps all stylesheets directly under the configured src/styles directory."
 				},
 				"mapped-form-fields": {
 					"type": "boolean",

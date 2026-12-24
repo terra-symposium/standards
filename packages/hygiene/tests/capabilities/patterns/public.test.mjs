@@ -22,6 +22,7 @@ test('public API exports the capability contract', () => {
 	assert.ok('repeatedClassFindings' in api, 'exports repeatedClassFindings');
 	assert.ok('regexFindings' in api, 'exports regexFindings');
 	assert.ok('uiPatternFindings' in api, 'exports uiPatternFindings');
+	assert.ok('nonNativeArchitectureFindings' in api, 'exports nonNativeArchitectureFindings');
 });
 
 test('standalone CLI exposes shared help', () => {

@@ -1,1 +1,1 @@
-pnpm run hygiene --warn
+pnpm run hygiene:warn

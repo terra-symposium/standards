@@ -10,7 +10,7 @@ IMPORTS
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { repoAdmin } from '../src/lib/server/github.js';
-import { canReadRepo } from '../src/lib/server/auth.js';
+import { canReadRepo } from '../src/lib/server/github.js';
 
 /*//////////////////////////////////////////////////
 TESTS

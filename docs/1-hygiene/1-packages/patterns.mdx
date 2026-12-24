@@ -1,6 +1,6 @@
 ---
 title: Patterns
-description: Analyze performance, repeated classes, regular expressions, and Tailwind classes.
+description: Analyze source patterns and enforce component-first UI and stylesheet architecture.
 ---
 
 ## Purpose
@@ -12,6 +12,7 @@ description: Analyze performance, repeated classes, regular expressions, and Tai
 - Finds nested collection searches that may merit precomputation.
 - Finds repeated class strings and regular expressions.
 - Checks Tailwind classes against the installed design system and configured UI string policy.
+- `non-native-architecture` rejects inline native UI tags and requires stylesheets directly under one flat styles directory.
 
 **Does not**
 
@@ -61,13 +62,15 @@ pnpm add -D @terra-symposium/hygiene
 | Repeated classes    | <code>repeatedClasses.minimumCount</code> and <code>extensions</code>.                                                              |
 | Regular expressions | <code>regexDedup.minimumCount</code>, <code>extensions</code>, <code>skippedDirectories</code>, optional <code>sharedModule</code>. |
 | Tailwind            | <code>tailwindCanonical.stylesheet</code> and optional <code>sourceRoots</code>.                                                    |
+| Non-native architecture | <code>nonNativeArchitecture.stylesDirectory</code>, defaulting to <code>src/styles</code>; optional source/style extensions and explicit generated/vendor exclusions. |
 | Other patterns      | <code>performancePatterns</code> and <code>uiPatterns.forbidden</code>.                                                             |
 
 ```json
 {
 	"repeatedClasses": { "minimumCount": 2, "extensions": [".tsx"] },
 	"regexDedup": { "minimumCount": 2 },
-	"tailwindCanonical": { "stylesheet": "src/styles/global.css" }
+	"tailwindCanonical": { "stylesheet": "src/styles/global.css" },
+	"nonNativeArchitecture": { "stylesDirectory": "src/styles" }
 }
 ```
 
@@ -81,13 +84,14 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 | -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Local, changed files | pnpm exec patterns                     | Uses changed and untracked files; supported fixes are enabled by default.                                           |
 | CI, full scope       | pnpm exec patterns --all --warn        | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Architecture gate    | pnpm exec hygiene non-native-architecture --all --warn | Checks native-tag use and flat stylesheet placement. |
 | Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
 | Entry point | Representative exports |
 | --- | --- |
-| @terra-symposium/hygiene/patterns | <code>performancePatternFindings</code>, <code>repeatedClassFindings</code>, <code>fixRepeatedClasses</code>, <code>regexFindings</code>, <code>runTailwindCanonical</code>, and <code>uiPatternFindings</code>. |
+| @terra-symposium/hygiene/patterns | <code>performancePatternFindings</code>, <code>repeatedClassFindings</code>, <code>fixRepeatedClasses</code>, <code>regexFindings</code>, <code>runTailwindCanonical</code>, <code>uiPatternFindings</code>, and <code>nonNativeArchitectureFindings</code>. |
 | @terra-symposium/hygiene/patterns/cli | CLI export; installed command: <code>patterns</code>. |
 
 ```ts
