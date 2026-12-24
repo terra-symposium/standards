@@ -4,3 +4,4 @@
  */
 
 export * from './lib/patterns.js';
+export * from './lib/non-native-architecture.js';

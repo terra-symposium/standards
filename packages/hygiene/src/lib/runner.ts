@@ -41,7 +41,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { fileURLToPath } from 'node:url';
 import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
-import { fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '@terra-symposium/hygiene/patterns';
+import { fixRegexDedup, fixRepeatedClasses, nonNativeArchitectureFindings, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '@terra-symposium/hygiene/patterns';
 import { inspectLangProfileTool, isLangProfileId, resLangProfiles } from '@terra-symposium/hygiene/languages';
 import { securityFindings } from '@terra-symposium/hygiene/security';
 import { spawnSync } from 'node:child_process';
@@ -223,6 +223,7 @@ const CLI_CMDS = new Set([
 	'ui-patterns',
 	'ui-recommendations',
 	'mapped-form-fields',
+	'non-native-architecture',
 	'error-boundaries',
 	'imports',
 	'aliases',
@@ -507,6 +508,7 @@ function hygieneLabel(name: string): string {
 		typecheck: 'Typecheck',
 		'ui-patterns': 'UI Patterns',
 		'ui-recommendations': 'UI Recommendations',
+		'non-native-architecture': 'Non-native Architecture',
 		'error-boundaries': 'React Error Boundaries',
 	};
 	if (labels[key]) return labels[key];
@@ -3373,6 +3375,7 @@ function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 	if (cfg.repeatedClasses && hygieneCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
 	if (cfg.regexDedup && hygieneCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
 	if (cfg.uiPatterns && hygieneCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
+	if (cfg.nonNativeArchitecture && hygieneCheckEnabled(cfg, 'non-native-architecture')) checks.push(['non-native-architecture', () => nonNativeArchitectureFindings(cfg)]);
 	if (hygieneCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
 	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
 	for (const [name, check] of checks) {
@@ -4264,7 +4267,7 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 	if (args.includes('--help') || args.includes('-h')) {
 		console.info('Usage: hygiene <command> [options]');
 		console.info(
-			'Commands include hygiene, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, mapped-form-fields, and domain.',
+			'Commands include hygiene, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, mapped-form-fields, non-native-architecture, and domain.',
 		);
 		console.info(
 			'Options: --all, --warn, --fix, --safe-fix, --strict, --skip-commands, --skip-recommendations, --report-json <path>, --repository owner/name; history also accepts --branch <name> and --base-sha <sha>.',
@@ -4345,6 +4348,14 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 	if (cmd === 'tailwind-canonical') {
 		if (!hygieneCheckEnabled(cfg, 'tailwind-canonical') || !cfg.tailwindCanonical) return;
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical'));
+	}
+	if (cmd === 'non-native-architecture') {
+		if (!cfg.nonNativeArchitecture || !hygieneCheckEnabled(cfg, 'non-native-architecture')) return;
+		const findings = nonNativeArchitectureFindings(cfg);
+		hygieneHeader(cmd, 'Checking component-first source and flat styles directory');
+		printFindings(findings, finding => `${finding.file}:${finding.line} ${finding.message}`);
+		if (findings.length) process.exitCode = 1;
+		return;
 	}
 	if (cmd === 'security' || cmd === 'repeated-classes' || cmd === 'regex-dedup' || cmd === 'ui-patterns' || cmd === 'mapped-form-fields') {
 		if (cmd === 'repeated-classes' && fix('repeatedClasses')) {

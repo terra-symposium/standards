@@ -1,10 +1,15 @@
 [build]
-command = "pnpm --filter @terra-symposium/hygiene-dashboard db:migrate && pnpm --filter @terra-symposium/hygiene-dashboard build"
+command = "pnpm --filter @terra-symposium/hygiene-dashboard db:migrate && pnpm --filter @terra-symposium/hygiene-dashboard auth:migrate && pnpm --filter @terra-symposium/hygiene-dashboard build"
 publish = "dist/apps/hygiene"
 
 [functions]
 directory = "/apps/hygiene/netlify/functions"
 node_bundler = "esbuild"
+
+[[redirects]]
+from = "/api/auth/*"
+to = "/.netlify/functions/auth/:splat"
+status = 200
 
 [[redirects]]
 from = "/api/*"

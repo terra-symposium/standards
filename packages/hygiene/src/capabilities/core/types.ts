@@ -102,6 +102,13 @@ export type HygieneCfg = {
 		ignoredDirectories?: string[];
 	};
 	uiMappedFormFields?: { extensions?: string[] };
+	nonNativeArchitecture?: {
+		stylesDirectory?: string;
+		stylesheetExtensions?: string[];
+		sourceExtensions?: string[];
+		ignoredDirectories?: string[];
+		ignoredFiles?: string[];
+	};
 	github?: {
 		repositories?: string[];
 		requiredFeatures?: ('dependencyGraph' | 'dependabotAlerts' | 'malwareAlerts' | 'securityUpdates' | 'versionUpdates' | 'groupedUpdates' | 'secretScanning' | 'pushProtection' | 'codeScanning')[];
@@ -164,6 +171,7 @@ export const HYGIENE_CHECK_NAMES = [
 	'ui-patterns',
 	'ui-recommendations',
 	'mapped-form-fields',
+	'non-native-architecture',
 	'error-boundaries',
 	'github',
 ] as const;

@@ -106,6 +106,7 @@ export const HYGIENE_CAPABILITY_CHECKS: readonly HygieneCheckName[] = [
 	'regex-dedup',
 	'ui-patterns',
 	'ui-recommendations',
+	'non-native-architecture',
 	'github',
 ];
 
@@ -154,7 +155,7 @@ const native = (provider: string): LangCapability => ({ status: 'supported', pro
  */
 const notApplicable = (reason: string): LangCapability => ({ status: 'not-applicable', provider: 'none', reason });
 const NO_NATIVE_FIX = 'No safe language-native autofix is provided for this check.';
-const COMMON_SHARED_CHECKS: HygieneCheckName[] = ['documented-cmds', 'recommend', 'command', 'diff', 'github'];
+const COMMON_SHARED_CHECKS: HygieneCheckName[] = ['documented-cmds', 'recommend', 'command', 'diff', 'github', 'non-native-architecture'];
 const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<HygieneCheckName, string>> = {
 	forward: 'Object-forwarding analysis follows JavaScript and TypeScript syntax.',
 	accessibility: 'Accessible-name analysis applies to JSX/TSX and UI framework semantics.',

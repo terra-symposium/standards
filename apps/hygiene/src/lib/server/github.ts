@@ -47,3 +47,14 @@ export async function repoAdmin(owner: string, name: string, login: string, toke
 		throw err;
 	}
 }
+
+/**
+ * Checks that a shared Terra Auth session's GitHub identity administers the selected repository.
+ *
+ * @param user Authenticated GitHub login and access token.
+ * @param repo Repository owner and name.
+ * @return Whether the user has administrator permission on the repository.
+ */
+export async function canReadRepo(user: { github_login: string; access_token: string }, repo: { owner: string; name: string }): Promise<boolean> {
+	return repoAdmin(repo.owner, repo.name, user.github_login, user.access_token);
+}

@@ -11,7 +11,7 @@ IMPORTS
 
 // API
 import { capabilityAutofixEnabled, capabilityCheckEnabled, runCapabilityCli } from '@terra-symposium/hygiene/core';
-import { fixRegexDedup, fixRepeatedClasses, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './index.js';
+import { fixRegexDedup, fixRepeatedClasses, nonNativeArchitectureFindings, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './index.js';
 
 /*//////////////////////////////////////////////////
 CLI
@@ -31,6 +31,7 @@ runCapabilityCli('patterns', async (c, o) => {
 	const uiWarnings = capabilityCheckEnabled(c, 'ui-patterns') ? uiPatternFindings(c) : [];
 	for (const finding of uiWarnings) console.warn(`[warning] ${finding.file}: ${finding.pattern} — ${finding.recommendation}`);
 	return [
+		...(c.nonNativeArchitecture && capabilityCheckEnabled(c, 'non-native-architecture') ? nonNativeArchitectureFindings(c) : []),
 		...tailwindFindings,
 		...(capabilityCheckEnabled(c, 'performance-patterns') ? performancePatternFindings(c) : []),
 		...(capabilityCheckEnabled(c, 'repeated-classes') ? repeatedClassFindings(c) : []),

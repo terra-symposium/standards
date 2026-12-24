@@ -8,7 +8,8 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { canReadRepo, session } from '../../src/lib/server/auth.js';
+import { session } from '../../src/lib/server/auth.js';
+import { canReadRepo } from '../../src/lib/server/github.js';
 import { db } from '../../src/lib/server/db.js';
 
 /*//////////////////////////////////////////////////

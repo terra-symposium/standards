@@ -24,7 +24,8 @@ pnpm add -D @terra-symposium/hygiene
 {
 	"$schema": "./node_modules/@terra-symposium/hygiene/hygiene.schema.json",
 	"sourceRoots": ["src"],
-	"extensions": [".js", ".jsx", ".ts", ".tsx"],
+	"extensions": [".js", ".jsx", ".ts", ".tsx", ".astro"],
+	"nonNativeArchitecture": { "stylesDirectory": "src/styles" },
 	"enabledChecks": { "format": false, "lint": false, "knip": false, "dead-code": false }
 }
 ```
@@ -49,6 +50,8 @@ The package exports focused APIs under `/core`, `/reports`, `/ui`, `/languages`,
 
 `hygiene.json` selects source roots, checks, autofixes, tools, and repository-owned static commands. Keep builds and functional tests in separate scripts. Put secrets in the consuming environment, never in config or Hygiene reports. The React and Astro error-boundary check is mandatory.
 
+The `non-native-architecture` check requires authored stylesheets to live directly under the configured `stylesDirectory` (default `src/styles`), with no nested folders. It rejects inline `<style>`, `<script>`, and native `<dialog>` tags, and native `.html`/`.htm` pages. A required native tag needs an immediately preceding, reasoned `hygiene-ignore non-native-architecture -- ...` comment; a native HTML page needs the same directive in its file. Keep each stylesheet named for the component or feature it serves. Put interaction in React/Terra components, server behavior in Astro actions or API modules, and stylesheet files in the flat styles directory. See the [Non-native Architecture skill](../../docs/1-hygiene/2-additional-skills/non-native-architecture/SKILL.md).
+
 For a specific declaration whose identity or evaluation order must remain, place a `// hygiene-ignore single-use -- <concrete reason>` comment immediately before it or its TSDoc. The exemption applies only to that declaration's single-use finding.
 
 ## Development
@@ -64,9 +67,11 @@ For a specific declaration whose identity or evaluation order must remain, place
 
 | Command                | Checks                        |
 | ---------------------- | ----------------------------- |
-| `pnpm run hygiene:all` | Full configured Hygiene scope |
+| `pnpm run hygiene:all` | Full configured Hygiene scope, including `non-native-architecture` when configured |
 | `pnpm run test`        | Unit or project tests         |
 | `pnpm run build`       | Build output                  |
+
+Run the focused architecture gate with `pnpm exec hygiene non-native-architecture --all --warn`.
 
 Hygiene can apply safe fixes; review the diff before committing. No separate browser or Playwright test command is defined here.
 

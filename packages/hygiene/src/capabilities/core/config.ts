@@ -98,6 +98,7 @@ export function capabilityCheckEnabled(
 		| 'ui-patterns'
 		| 'ui-recommendations'
 		| 'mapped-form-fields'
+		| 'non-native-architecture'
 		| 'error-boundaries'
 		| 'github',
 ): boolean {

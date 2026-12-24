@@ -516,6 +516,21 @@ function hasAstroConsumer(candidate: Candidate, consumers: Set<string>, checker:
 }
 
 /**
+ * Checks whether a named function declaration is specifically the default export consumed from Astro.
+ *
+ * @param candidate Function declaration whose default export is inspected.
+ * @param consumers Source-and-export keys collected from Astro frontmatter.
+ * @param checker Type checker used to resolve the module's default export.
+ *
+ * @return Whether Astro consumes this declaration through a default import, regardless of its local alias.
+ */
+function hasAstroDefaultConsumer(candidate: Candidate, consumers: Set<string>, checker: ts.TypeChecker): boolean {
+	if (!consumers.has(`${candidate.file}\u0000default`)) return false;
+	const moduleSymbol = checker.getSymbolAtLocation(candidate.source);
+	return Boolean(moduleSymbol && checker.getExportsOfModule(moduleSymbol).some(e => e.name === 'default' && canonical(checker, e) === candidate.symbol));
+}
+
+/**
  * Keeps explicitly configured module contracts out of single-consumer cleanup.
  *
  * @param cfg hygiene configuration containing explicit framework export contracts.
@@ -1449,6 +1464,23 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		const directive = byCandidate.get(`${c.file}:${c.name.getStart(c.source)}`);
 		const publicContract = isCfgdPublicContract(cfg, c, checker) || isPackageEntryExport(cfg, c, checker, program);
 		const uses = c.kind === 'type' || c.kind === 'interface' ? typeRefs(c, refs) : (refs.get(c.symbol) ?? []).filter(r => !isImportNode(r.node) && !isExportSpecifierRef(r));
+		const astroDefaultUse = hasAstroDefaultConsumer(c, astroConsumers, checker);
+		if (uses.length === 0 && astroDefaultUse && c.kind === 'function' && !publicContract) {
+			if (directive?.reason) {
+				usedDirectives.add(directive);
+				continue;
+			}
+			findings.push({
+				file: relative(cfg.root, c.file),
+				line: c.source.getLineAndCharacterOfPosition(c.name.getStart(c.source)).line + 1,
+				name: c.name.text,
+				decision: 'REVIEW',
+				autofixable: false,
+				reason: 'function has one Astro framework consumer through its module export; preserve the component declaration and identity',
+				agentAction: 'Keep the function component named in its module because Astro renders it as a component boundary; verify any unused surrounding declarations separately.',
+			});
+			continue;
+		}
 		// A package-local scan can have one consumer while the repository scan sees more.
 		// Keep that declaration's specific, reasoned marker valid when another source file consumes its exported boundary.
 		if (directive?.reason && uses.some(u => u.file !== c.file) && (uses.length > 1 || publicContract)) usedDirectives.add(directive);
