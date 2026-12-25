@@ -10,6 +10,8 @@ skill: true
 
 Choose the scope before acting. This skill covers repository file and script audits, generated output and caches, Git branches, pull requests, worktrees, and local Codex storage. Treat each repository file as needing one active owner and canonical location; when cleanup is requested, make the clear moves and merges instead of stopping at recommendations. Use the [repository file and script audit guide](references/repository-files.md) and [repository output guide](references/repository-output.md) for detailed checks. Use the Git scope below for branches, pull requests, and worktrees, and the device scope for local Codex storage and duplicate skills. A request can cover several scopes; inventory and verify each separately.
 
+For repository structure audits, move every configuration to the `config/` directory of its owning repository or package, including conventional root files such as `knip.json`, TypeScript, Playwright, formatter, lint, CSS, framework, test, and environment settings. Pass config paths explicitly when supported. Keep a root or package-root discovery facade only when an inspected tool or editor requires that exact path, and keep the actual settings under `config/`. Record the consumer and discovery rule, then verify the facade and canonical config from a fresh checkout. Follow the mandatory configuration-placement audit in the repository file guide.
+
 ## Workflow
 
 ### Consolidate generated build output

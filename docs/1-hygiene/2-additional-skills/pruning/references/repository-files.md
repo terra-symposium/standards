@@ -1,6 +1,6 @@
 ---
-title: 'Repository file and script audit guide'
-description: 'Treat every file as a cost that must justify its existence.'
+title: "Repository file and script audit guide"
+description: "Treat every file as a cost that must justify its existence."
 ---
 
 Treat every file as a cost that must justify its existence. A file stays only when it has one identifiable owner, one active purpose, and one canonical location. When asked to run this skill, make the clear moves, merges, and deletions; do not stop at recommendations. Work read-only only when the user explicitly asks for a report.
@@ -9,7 +9,19 @@ Treat every file as a cost that must justify its existence. A file stays only wh
 
 ### Repository layout
 
-For the Desktop `contracting/`, `personal/`, and `terra-symposium/` repositories, apply the shared layout rule and verify each tool's actual discovery behavior. Keep Git-owned files such as `.gitignore` at the root. Put substantive tool settings and the package implementation under `config/`; retain only the root package/workspace/lockfile entry points and other root-discovered files needed by their tools. A root `package.json` may be a small workspace adapter or a link when the package manager supports it. Update scripts and consumers when moving configuration.
+For the Desktop `contracting/`, `personal/`, and `terra-symposium/` repositories, apply the shared layout rule and verify each tool's actual discovery behavior. Keep Git-owned files such as `.gitignore` at the root. Put substantive repository-wide tool settings in root `config/`; put package-owned settings in that package's `config/` directory. Keep application and package implementation in their source owners, never in `config/`. Retain root package/workspace/lockfile entry points and other exact-path files only when their owning tool requires those locations. A root `package.json` may be a small workspace adapter or a link when the package manager supports it. Update scripts and consumers when moving configuration.
+
+#### Configuration placement is mandatory
+
+During every structure audit, recursively inventory configuration by purpose, not by filename alone. Include hidden files, extension-based settings (`*.config.*`), `tsconfig*.json`, manifests consumed by tools, and settings in nested package boundaries. Inspect tool and editor discovery, package scripts, shell commands, CI, generated commands, docs, and repository skills to identify each real consumer.
+
+The canonical path for repository-wide configuration is `config/<tool-or-purpose>/...` or a directly named file under `config/`. The canonical path for package-owned configuration is `<package>/config/<tool-or-purpose>/...` or a directly named file under that package's `config/`. This applies to files named `knip.json`, `playwright.config.*`, `tsconfig*.json`, `eslint.config.*`, `prettier.config.*`, `.prettierrc*`, `.prettierignore`, `postcss.config.*`, `tailwind.config.*`, framework configs, quality/test manifests, and environment-provider metadata. Keep one authoritative copy; do not keep duplicated policy in a root config and a `config/` file.
+
+If a tool accepts an explicit config path, put the canonical file under the owning `config/` directory, pass that path in every supported command, and remove a root auto-discovery copy or symlink unless another verified consumer requires it. For example, use `config/knip.json` with `knip --config config/knip.json`; Knip's default search for a root `knip.json` does not justify retaining one when callers pass `--config`.
+
+Keep a root or package-root config facade only when an inspected tool, language service, or editor requires that exact discovery path and has no supported explicit configuration path in the actual workflow. The facade must contain no independent settings: use a symlink, a thin import/extends, or the smallest framework-required launcher. Name the exact consumer and discovery rule in the repository's structure notes. Verify that ordinary commands consume the canonical file and that a fresh checkout can still use the required facade. Do not preserve a facade solely for hypothetical external commands or convenience.
+
+Package manifests, lockfiles, workspace declarations, Git-owned files, and deployment or data-platform files with a verified exact-path contract are not moved just because they contain configuration. Record the tool and contract that require each such path. A file's `config` substring or location does not establish that it is an active configuration; inspect its format and callers before moving or deleting it.
 
 Place generated application output and caches under `dist/`; package-local `dist/` is valid for published workspace packages whose exports require it. Put each build output in its existing named child, such as `dist/site/` or `dist/lib/`, and do not create sibling `*-dist` directories. A required root output path, such as `.astro` or `next-env.d.ts`, may be a tracked link into `dist/cache/`. Ensure supported build and development commands create the link target before the tool writes to it, including on a fresh checkout. Keep test source directories named `tests/` at each package boundary and test output under `tests/results/`. When `test/` and `tests/` coexist at one package boundary, merge owned test sources into `tests/`; inspect nested singular `test/` directories and move test cases or purpose-named support code into the nearest `tests/` tree.
 
