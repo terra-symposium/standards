@@ -363,6 +363,7 @@ test('collection callbacks shorten row aliases and numeric indexes', () => {
 		root,
 		'src/main.ts',
 		`const mapped = rows.map((row, index) => row.id + index);
+const markets = values.map((market) => market.id);
 const nested = (withRows) => withRows((rows) => rows.map((row) => omitRecordKey(row, 'key')));
 const collided = values.map((member, metadata, m) => member + metadata + m);
 void [mapped, nested, collided];
@@ -379,6 +380,7 @@ void [mapped, nested, collided];
 		[
 			['row', 'r'],
 			['index', 'i'],
+			['market', 'm'],
 			['rows', 'rs'],
 			['row', 'r'],
 			['member', 'e'],
