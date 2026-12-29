@@ -19,6 +19,7 @@ Use this skill for the shared Terra Hygiene package and repository maintenance. 
 | ------------------------------------------------------ | --------------------------------------------------------------- |
 | Repository health, source review, security, or runtime | [Hygiene workflows](#repository-health-and-source-review)       |
 | Batch repository chat setup                            | [Included scripts](#included-scripts)                           |
+| Large repetitive single-repository sweeps              | [Lanes skill](/1-hygiene/2-additional-skills/lanes/)             |
 | Explicit Cloud execution                               | [Cloud workflows](#cloud-execution)                             |
 | Shared UI variants and caller cleanup                  | [UI standardization](#ui-standardization)                       |
 | Component-first source and stylesheet placement          | [Non-native Architecture](/1-hygiene/2-additional-skills/non-native-architecture/) |
@@ -72,7 +73,7 @@ For multi-repository tasks, use the Repos skill, rediscover repositories under t
 
 Choose the lowest-cost capable model when delegating, and name it explicitly. Run the narrowest relevant check before the required gate. For package API changes, verify runtime import and TypeScript resolution from a consumer. Report commands, scope, exit codes, evidence, and remaining risks.
 
-For a review spanning independent domains, assign disjoint paths and give each reviewer the shared contract, concrete acceptance criteria, and limits on runtime changes. Keep shared files with the coordinator; review each result against its implementation and integrate the changes before running affected checks. Skip delegation when setup would cost more than it saves.
+For a review spanning independent domains, assign disjoint paths and give each reviewer the shared contract, concrete acceptance criteria, and limits on runtime changes. Keep shared files with the coordinator; review each result against its implementation and integrate the changes before running affected checks. Skip delegation when setup would cost more than it saves. For large repetitive sweeps, use the Lanes skill to run domain goals concurrently, integrate each completed lane directly when authorized, and reconcile the final repository-wide gate.
 
 ## Included scripts
 
