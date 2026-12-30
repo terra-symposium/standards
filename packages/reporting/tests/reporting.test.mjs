@@ -313,7 +313,8 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	assert.deepEqual(cfg.projects.find(({ name: n }) => n === 'app-xs').dependencies, ['auth-setup']);
 	assert.equal(cfg.projects.find(({ name: n }) => n === 'browser-xs').use.viewport.width, 390);
 	assert.ok(cfg.reporter.some(r => Array.isArray(r) && r[0] === '@terra-symposium/reporting/playwright'));
-	assert.ok(cfg.reporter.includes('list'));
+	assert.ok(cfg.reporter.some(r => Array.isArray(r) && r[0] === 'list'));
+	assert.ok(cfg.reporter.every(Array.isArray), 'Playwright reporter arrays must contain reporter tuples');
 	assert.equal(cfg.reporter.filter(r => Array.isArray(r) && r[0] === '@terra-symposium/reporting/playwright').length, 1);
 	assert.ok(cfg.build.external.some(e => /[\\/]dist[\\/]\*\*$/u.test(e)));
 	// hygiene-ignore single-use -- Keep the screenshot-only configuration distinct from the default browser projects.
@@ -333,6 +334,17 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	assert.equal(focused.reporter.find(r => Array.isArray(r) && r[0] === '@terra-symposium/reporting/playwright')[1].screenshotOnlySlideshow, true);
 	if (orig === undefined) delete process.env.PW_VIEWPORTS;
 	else process.env.PW_VIEWPORTS = orig;
+});
+
+test('normalizes native and configured reporters to Playwright reporter tuples', () => {
+	const stringReporter = withResponsivePlaywright({ reporter: 'list' }, { screenshotOnlySlideshow: false });
+	assert.deepEqual(stringReporter.reporter[0], ['list']);
+	assert.equal(stringReporter.reporter[1][0], '@terra-symposium/reporting/playwright');
+	assert.equal(stringReporter.reporter[1][1].screenshotOnlySlideshow, false);
+	const configured = withResponsivePlaywright({ reporter: [['json', { outputFile: 'results.json' }], ['@terra-symposium/reporting/playwright', {}]] });
+	assert.deepEqual(configured.reporter[0], ['json', { outputFile: 'results.json' }]);
+	assert.equal(configured.reporter.length, 2);
+	assert.equal(configured.reporter[1][0], '@terra-symposium/reporting/playwright');
 });
 
 test('collects only declared viewport scenarios and passes custom dimensions to reporting', () => {

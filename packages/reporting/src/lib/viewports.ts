@@ -275,10 +275,9 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 	};
 	// hygiene-ignore single-use -- Assemble reporters before spreading the returned Playwright configuration.
 	const reporters = [
-		...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : []).filter(r => {
-			const name = Array.isArray(r) ? r[0] : r;
-			return !(typeof name === 'string' && name.includes('@terra-symposium/reporting/playwright'));
-		}),
+		...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : [])
+			.map(r => (Array.isArray(r) ? r : [r]))
+			.filter(r => !(typeof r[0] === 'string' && r[0].includes('@terra-symposium/reporting/playwright'))),
 		['@terra-symposium/reporting/playwright', reportingOpts],
 	];
 	return {
