@@ -17,9 +17,9 @@ Read the Playwright config, package scripts, test README, selected tests, fixtur
 | Revision  | Branch, commit, worktree, or deployment URL         |
 | Command   | Exact command and environment/profile               |
 | Selection | Projects, files, groups, workers, retries, timeouts |
-| Viewports | Selected names and actual dimensions               |
+| Viewports | Selected names and actual dimensions                |
 | Services  | Auth, database, CMS, storage, external dependencies |
-| Evidence  | Expected inventory and artifact directory          |
+| Evidence  | Expected inventory and artifact directory           |
 
 Use the runtime pinned by the repository (`.nvmrc`, Volta, or equivalent) and run its setup verifier before interpreting suite results. In the same shell used for tests, record `node --version`, `command -v node`, `pnpm --version`, and `command -v pnpm`; confirm subprocesses inherit that runtime. A passing run on an unsupported runtime is not repository verification. If the pinned runtime is unavailable, inspect installed runtime managers and versions before treating the environment as blocked.
 
@@ -29,22 +29,7 @@ Never switch a dirty worktree between branches. Use a separate clean worktree or
 
 Use manifest order if the runner orchestrates it. Otherwise follow this dependency sequence:
 
-<Nodes nodes={`[
-    {"id":"static","type":"origin","data":{"title":"Diff and static checks"}},
-    {"id":"focused","type":"process","data":{"title":"Focused unit and integration"}},
-    {"id":"owner","type":"process","data":{"title":"Owning domain"}},
-    {"id":"consumers","type":"process","data":{"title":"Dependent consumers"}},
-    {"id":"browser","type":"process","data":{"title":"Public and authenticated browser"}},
-    {"id":"viewport","type":"process","data":{"title":"Scenario viewports"}},
-    {"id":"complete","type":"terminator","data":{"title":"Full suite and evidence"}}
-]`} edges={`[
-    {"id":"static-focused","source":"static","target":"focused"},
-    {"id":"focused-owner","source":"focused","target":"owner"},
-    {"id":"owner-consumers","source":"owner","target":"consumers"},
-    {"id":"consumers-browser","source":"consumers","target":"browser"},
-    {"id":"browser-viewport","source":"browser","target":"viewport"},
-    {"id":"viewport-complete","source":"viewport","target":"complete"}
-]`} />
+<Nodes nodes={`[     {"id":"static","type":"origin","data":{"title":"Diff and static checks"}},     {"id":"focused","type":"process","data":{"title":"Focused unit and integration"}},     {"id":"owner","type":"process","data":{"title":"Owning domain"}},     {"id":"consumers","type":"process","data":{"title":"Dependent consumers"}},     {"id":"browser","type":"process","data":{"title":"Public and authenticated browser"}},     {"id":"viewport","type":"process","data":{"title":"Scenario viewports"}},     {"id":"complete","type":"terminator","data":{"title":"Full suite and evidence"}} ]`} edges={`[     {"id":"static-focused","source":"static","target":"focused"},     {"id":"focused-owner","source":"focused","target":"owner"},     {"id":"owner-consumers","source":"owner","target":"consumers"},     {"id":"consumers-browser","source":"consumers","target":"browser"},     {"id":"browser-viewport","source":"browser","target":"viewport"},     {"id":"viewport-complete","source":"viewport","target":"complete"} ]`} />
 
 Use the README and CI workflow to distinguish CI suites, separate browser runners, and opt-in suites.
 

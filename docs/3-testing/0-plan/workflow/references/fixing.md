@@ -56,13 +56,13 @@ On a deterministic provisioning failure, stop and diagnose immediately. Retry on
 
 Before editing, capture the test ID, project, viewport, retry, command, output, branch, fixture, source path, relevant history, renames, and diff. Classify one primary cause:
 
-| Cause                       | Repair boundary                                                   |
-| -------------------------- | ----------------------------------------------------------------- |
-| Application defect         | Fix the owning implementation and add missing regression proof    |
-| Stale test contract        | Update the test, fixture, selector, route, or source contract     |
-| Infrastructure defect      | Repair the runner, setup, or reporter at its owner                 |
-| Environment blocker        | Preserve the access, service, data, or auth blocker               |
-| Intentional contract change| Coordinate source and test updates                                 |
+| Cause                       | Repair boundary                                                |
+| --------------------------- | -------------------------------------------------------------- |
+| Application defect          | Fix the owning implementation and add missing regression proof |
+| Stale test contract         | Update the test, fixture, selector, route, or source contract  |
+| Infrastructure defect       | Repair the runner, setup, or reporter at its owner             |
+| Environment blocker         | Preserve the access, service, data, or auth blocker            |
+| Intentional contract change | Coordinate source and test updates                             |
 
 Repair the current source of truth. Preserve intentional migrations by updating stale test mechanics; repair production only for a demonstrated regression. Do not add proxies, aliases, shims, duplicate routes, compatibility bridges, skipped cases, weakened assertions, broad selectors, swallowed errors, or unexplained timeout/retry increases.
 

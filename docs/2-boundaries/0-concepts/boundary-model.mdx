@@ -5,12 +5,12 @@ description: Choose the recovery layer that matches where a failure occurs.
 
 ## Failure layers
 
-| Failure point                                           | React boundary                                | Astro boundary                                        | Owner when neither catches                      |
-| ------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------- |
-| Descendant render, constructor, or lifecycle failure    | Captures the failure and renders fallback UI. | React can catch after island hydration starts.        | Application callback and fallback.              |
-| Island fails before hydration completes                 | Not active until React starts.                | Wrapper or page integration can reveal fallback HTML. | Astro page handling.                            |
-| Server render fails before HTML is sent                 | Cannot catch it.                              | Browser code cannot run.                              | Server or framework response.                   |
-| Event handler, timer, or unrelated async callback fails | Usually cannot catch it.                      | Cannot catch it.                                      | Local handling or a global application handler. |
+| Failure point | React boundary | Astro boundary | Owner when neither catches |
+| --- | --- | --- | --- |
+| Descendant render, constructor, or lifecycle failure | Captures the failure and renders fallback UI. | React can catch after island hydration starts. | Application callback and fallback. |
+| Island fails before hydration completes | Not active until React starts. | Wrapper or page integration can reveal fallback HTML. | Astro page handling. |
+| Server render fails before HTML is sent | Cannot catch it. | Browser code cannot run. | Server or framework response. |
+| Event handler, timer, or unrelated async callback fails | Usually cannot catch it. | Cannot catch it. | Local handling or a global application handler. |
 
 ===[React rendering]
 

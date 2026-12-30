@@ -13,13 +13,13 @@ Boundary recovery and telemetry are separate concerns. React and Astro boundarie
 
 ```tsx
 <ErrBoundary
-  name="Search results"
-  onError={(error, { name, componentStack }) => {
-    telemetry.captureException(error, { boundary: name, componentStack });
-  }}
-  fallback={() => <SearchFailure />}
+	name='Search results'
+	onError={(error, { name, componentStack }) => {
+		telemetry.captureException(error, { boundary: name, componentStack });
+	}}
+	fallback={() => <SearchFailure />}
 >
-  <SearchResults />
+	<SearchResults />
 </ErrBoundary>
 ```
 
@@ -47,9 +47,9 @@ Install `window.__terraBoundaryReporting` before a boundary reports a failure:
 
 ```ts
 window.__terraBoundaryReporting = {
-  endpoint: "/api/error-report",
-  site: "website",
-  delivery: "http",
+	endpoint: '/api/error-report',
+	site: 'website',
+	delivery: 'http',
 };
 ```
 
@@ -64,17 +64,17 @@ The endpoint and site are required. `delivery` is optional; `email` adds a deliv
 Pass endpoint and site to `terraErrBoundaryIntegration` to install configuration before island hydration:
 
 ```js
-import { defineConfig } from "astro/config";
-import { terraErrBoundaryIntegration } from "@terra-symposium/boundaries/astro-integration";
+import { defineConfig } from 'astro/config';
+import { terraErrBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
 
 export default defineConfig({
-  integrations: [
-    terraErrBoundaryIntegration({
-      endpoint: "/api/error-report",
-      site: "website",
-      delivery: "http",
-    }),
-  ],
+	integrations: [
+		terraErrBoundaryIntegration({
+			endpoint: '/api/error-report',
+			site: 'website',
+			delivery: 'http',
+		}),
+	],
 });
 ```
 

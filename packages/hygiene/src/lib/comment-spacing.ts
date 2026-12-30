@@ -30,6 +30,8 @@ export type SectionCommentRange = {
  *
  * @param src Source text to inspect.
 
+ *
+
  * @returns Offsets of banner comments and uppercase single-line section labels.
  */
 export function sectionCommentRanges(src: string): SectionCommentRange[] {
@@ -58,14 +60,14 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
 	collectLiterals(parsed);
 	const candidates = new Map<number, { start: number; end: number }>();
 	for (const { start, end } of comments) {
-		if (!literals.some(range => start >= range.start && start < range.end)) candidates.set(start, { start, end });
+		if (!literals.some(r => start >= r.start && start < r.end)) candidates.set(start, { start, end });
 	}
 	const sectionPattern = /\/\*\/{3,}[ \t]*\r?\n[ \t]*[A-Z][A-Z0-9 &/_-]*[ \t]*\r?\n\/{3,}\*\/|\/\/[ \t]+[A-Z][A-Z0-9 &/_-]*[ \t]*(?=\r?$)/gmu;
 	for (const match of src.matchAll(sectionPattern)) {
 		const start = match.index!;
 		const end = start + match[0].length;
-		if (literals.some(range => start >= range.start && start < range.end)) continue;
-		if (comments.some(range => range.start < start && range.end >= end)) continue;
+		if (literals.some(r => start >= r.start && start < r.end)) continue;
+		if (comments.some(r => r.start < start && r.end >= end)) continue;
 		candidates.set(start, { start, end });
 	}
 	const ranges: SectionCommentRange[] = [];
@@ -93,6 +95,8 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
  * @param src Source text containing the section heading.
  * @param start Comment offset for the heading.
 
+ *
+
  * @returns Whether a blank line is missing before the heading.
  */
 export function needsBlankLineBeforeSection(src: string, start: number): boolean {
@@ -115,6 +119,8 @@ export function needsBlankLineBeforeSection(src: string, start: number): boolean
  * @param src Source text containing the section heading.
  * @param end Comment end offset for the heading.
 
+ *
+
  * @returns Whether a blank line is missing after the heading.
  */
 export function needsBlankLineAfterSection(src: string, end: number): boolean {
@@ -131,6 +137,8 @@ export function needsBlankLineAfterSection(src: string, end: number): boolean {
  * @param src Source text containing the comment group.
  * @param end Comment end offset for the group.
 
+ *
+
  * @returns Whether a blank line immediately follows the group.
  */
 export function hasBlankLineAfterGroup(src: string, end: number): boolean {
@@ -145,6 +153,8 @@ export function hasBlankLineAfterGroup(src: string, end: number): boolean {
  * Adds one blank line before standalone section comments when source above is not already separated.
  *
  * @param src Source text to format.
+
+ *
 
  * @returns Formatted source, or the original text when section spacing is already correct.
  */

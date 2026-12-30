@@ -6,6 +6,7 @@
 'use strict';
 const fill = require('fill-range');
 const { isInvalidBrace, reduce } = require('./utils');
+// @terra-test-source braces.compile
 /**
  * Compiles a parsed brace-expression tree into a regular-expression fragment.
  *
@@ -14,7 +15,6 @@ const { isInvalidBrace, reduce } = require('./utils');
  *
  * @return Regular-expression source for the parsed brace expression.
  */
-// @terra-test-source braces.compile
 const compile = (ast, opts = {}) => {
 	// @terra-test-source braces.compile.walk
 	const walk = (node, parent = {}) => {

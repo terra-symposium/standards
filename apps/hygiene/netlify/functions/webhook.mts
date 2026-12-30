@@ -72,48 +72,52 @@ export async function acceptDelivery(delivery: string | null, claim: () => Promi
 /**
  * Processes signed GitHub installation webhooks and updates repository access state.
  *
- * @param req POST webhook request containing the signed event and delivery headers.
+ * @param database Database factory; defaults to the configured server database.
  *
- * @return A 202 response after handling the event, or an error response for invalid requests.
+ * @returns A request handler enforcing the documented access and response contract.
  */
-export default async function handler(req: Request): Promise<Response> {
-	if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-	const body = await req.text();
-	if (!process.env.GITHUB_WEBHOOK_SECRET || !verifySignature(body, req.headers.get('x-hub-signature-256') ?? '', process.env.GITHUB_WEBHOOK_SECRET))
-		return new Response('Invalid signature', { status: 401 });
-	const event = JSON.parse(body) as {
-		action?: string;
-		installation?: { id: number; account?: { login?: string } };
-		repositories?: GithubRepo[];
-		repositories_added?: GithubRepo[];
-		repositories_removed?: GithubRepo[];
-	};
-	const kind = req.headers.get('x-github-event');
-	const installationId = event.installation?.id;
-	if (!installationId) return new Response('Missing installation', { status: 400 });
-	const sql = db();
-	const delivery = req.headers.get('x-github-delivery');
-	await acceptDelivery(
-		delivery,
-		async () =>
-			(
-				await sql`INSERT INTO deliveries (id) VALUES (${delivery}) ON CONFLICT (id) DO UPDATE SET received_at = now()
+export function createWebhookHandler(database: typeof db = db): (req: Request) => Promise<Response> {
+	return async function handler(req: Request): Promise<Response> {
+		if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+		const body = await req.text();
+		if (!process.env.GITHUB_WEBHOOK_SECRET || !verifySignature(body, req.headers.get('x-hub-signature-256') ?? '', process.env.GITHUB_WEBHOOK_SECRET))
+			return new Response('Invalid signature', { status: 401 });
+		const event = JSON.parse(body) as {
+			action?: string;
+			installation?: { id: number; account?: { login?: string } };
+			repositories?: GithubRepo[];
+			repositories_added?: GithubRepo[];
+			repositories_removed?: GithubRepo[];
+		};
+		const kind = req.headers.get('x-github-event');
+		const installationId = event.installation?.id;
+		if (!installationId) return new Response('Missing installation', { status: 400 });
+		const sql = database();
+		const delivery = req.headers.get('x-github-delivery');
+		await acceptDelivery(
+			delivery,
+			async () =>
+				(
+					await sql`INSERT INTO deliveries (id) VALUES (${delivery}) ON CONFLICT (id) DO UPDATE SET received_at = now()
       WHERE deliveries.received_at < now() - INTERVAL '15 minutes' RETURNING id`
-			).length > 0,
-		async () => {
-			if (kind === 'installation' || kind === 'installation_repositories') {
-				for (const repo of event.repositories ?? event.repositories_added ?? []) {
-					await sql`INSERT INTO repositories (id, installation_id, owner, name, private, active) VALUES (${repo.id}, ${installationId}, ${repoOwner(repo, event.installation?.account?.login)}, ${repo.name}, ${repo.private}, true)
+				).length > 0,
+			async () => {
+				if (kind === 'installation' || kind === 'installation_repositories') {
+					for (const repo of event.repositories ?? event.repositories_added ?? []) {
+						await sql`INSERT INTO repositories (id, installation_id, owner, name, private, active) VALUES (${repo.id}, ${installationId}, ${repoOwner(repo, event.installation?.account?.login)}, ${repo.name}, ${repo.private}, true)
             ON CONFLICT (id) DO UPDATE SET installation_id = excluded.installation_id, owner = excluded.owner, name = excluded.name, private = excluded.private, active = true, updated_at = now()`;
-					for (const branch of ['main', 'development']) await sql`INSERT INTO branches (repository_id, name) VALUES (${repo.id}, ${branch}) ON CONFLICT DO NOTHING`;
+						for (const branch of ['main', 'development']) await sql`INSERT INTO branches (repository_id, name) VALUES (${repo.id}, ${branch}) ON CONFLICT DO NOTHING`;
+					}
+					for (const repo of event.repositories_removed ?? []) await sql`UPDATE repositories SET active = false, updated_at = now() WHERE id = ${repo.id}`;
+					if (event.action === 'deleted') await sql`UPDATE repositories SET active = false, updated_at = now() WHERE installation_id = ${installationId}`;
 				}
-				for (const repo of event.repositories_removed ?? []) await sql`UPDATE repositories SET active = false, updated_at = now() WHERE id = ${repo.id}`;
-				if (event.action === 'deleted') await sql`UPDATE repositories SET active = false, updated_at = now() WHERE installation_id = ${installationId}`;
-			}
-		},
-		async () => {
-			await sql`DELETE FROM deliveries WHERE id = ${delivery}`;
-		},
-	);
-	return new Response(null, { status: 202 });
+			},
+			async () => {
+				await sql`DELETE FROM deliveries WHERE id = ${delivery}`;
+			},
+		);
+		return new Response(null, { status: 202 });
+	};
 }
+
+export default createWebhookHandler();

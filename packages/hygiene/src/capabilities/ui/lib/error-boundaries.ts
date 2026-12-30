@@ -90,7 +90,14 @@ function importedBoundaries(src: ts.SourceFile): Set<string> {
 		if (!clause.namedBindings || !ts.isNamedImports(clause.namedBindings)) continue;
 		for (const specifier of clause.namedBindings.elements) {
 			const orig = specifier.propertyName?.text ?? specifier.name.text;
-			if (ERR_BOUNDAR_IU_REGEX.test(orig) || (ERR_BOUNDAR_IU_REGEX.test(statement.moduleSpecifier.text) && orig === 'default')) names.add(specifier.name.text);
+			if (
+				!clause.isTypeOnly &&
+				!specifier.isTypeOnly &&
+				((statement.moduleSpecifier.text === '@terra-symposium/boundaries/react' && orig === 'ErrBoundary') ||
+					ERR_BOUNDAR_IU_REGEX.test(orig) ||
+					(ERR_BOUNDAR_IU_REGEX.test(statement.moduleSpecifier.text) && orig === 'default'))
+			)
+				names.add(specifier.name.text);
 		}
 	}
 	return names;

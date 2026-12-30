@@ -84,8 +84,8 @@ export type ReportingOpts = {
 	viewportCatalog?: ViewportCatalog;
 	outputRoot?: string;
 	/**
- * Opt in to merging partial runs into a canonical workspace workbook and deck.
- */
+	 * Opt in to merging partial runs into a canonical workspace workbook and deck.
+	 */
 	incrementalWorkspace?: boolean;
 	/**
 	 * Folder for durable screenshot captures shared across partial and repeated test runs.
@@ -96,8 +96,8 @@ export type ReportingOpts = {
 	supplementalResultsFile?: string;
 	qualityConfigFile?: string;
 	/**
- * Optional current Hygiene configuration path; supersedes legacy Quality alias.
- */
+	 * Optional current Hygiene configuration path; supersedes legacy Quality alias.
+	 */
 	hygieneConfigFile?: string;
 	loadTesting?: LoadTestingCfg;
 	/**
@@ -571,7 +571,14 @@ const testIdentity = (
 	const nonVisual = test.annotations?.find(a => a.type === 'visual-not-applicable');
 	return {
 		...(nonVisual ? { visualApplicability: 'not-applicable', visualApplicabilityReason: redactEvidence(nonVisual.description) || undefined } : {}),
-		description: redactEvidence((test.annotations || []).filter(a => a.type === 'description').map(a => a.description?.trim()).filter(Boolean).join('\n')) || undefined,
+		description:
+			redactEvidence(
+				(test.annotations || [])
+					.filter(a => a.type === 'description')
+					.map(a => a.description?.trim())
+					.filter(Boolean)
+					.join('\n'),
+			) || undefined,
 		file: redactEvidence(file),
 		groups: redactEvidence(titlePath.join(' › ')),
 		project: redactEvidence(baseVisualProjectName(cfgdProject, viewportCatalog)),
@@ -642,7 +649,10 @@ export default class ProgressReporter {
 	private readonly screenshotCaptures: ScreenshotCapture[] = [];
 	private readonly terminalDiagnostics = new Map<object, string[]>();
 	private readonly runDiagnostics: string[] = [];
-	private readonly expectedTests = new Map<string, { location: { file: string }; title: string; titlePath: () => string[]; annotations?: readonly { type: string; description?: string }[]; parent: { project: () => { name: string } | undefined } }>();
+	private readonly expectedTests = new Map<
+		string,
+		{ location: { file: string }; title: string; titlePath: () => string[]; annotations?: readonly { type: string; description?: string }[]; parent: { project: () => { name: string } | undefined } }
+	>();
 	private readonly completedTests = new Set<string>();
 	private readonly expectedCaptureGroups = new Map<string, Set<string>>();
 	private readonly workspaceStage?: string;
@@ -841,7 +851,11 @@ export default class ProgressReporter {
 			}
 			let capturePath = img.path || '';
 			if (!capturePath && img.body) {
-				capturePath = path.resolve(this.workspaceStage || this.options.outputRoot, 'attachments', `${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-${result.retry}-${path.basename(capture.attachmentName)}.${capture.contentType === 'image/png' ? 'png' : 'jpg'}`);
+				capturePath = path.resolve(
+					this.workspaceStage || this.options.outputRoot,
+					'attachments',
+					`${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-${result.retry}-${path.basename(capture.attachmentName)}.${capture.contentType === 'image/png' ? 'png' : 'jpg'}`,
+				);
 				fs.mkdirSync(path.dirname(capturePath), { recursive: true });
 				fs.writeFileSync(capturePath, img.body);
 			}
@@ -882,7 +896,9 @@ export default class ProgressReporter {
 		const cells = new Map<string, VisualResult>();
 		const imgs: Record<string, string> = {};
 		for (const row of [...(prev?.results ?? []), ...this.results]) {
-			const key = createHash('sha256').update(JSON.stringify([row.project, row.file, row.groups, row.title, row.viewport])).digest('hex');
+			const key = createHash('sha256')
+				.update(JSON.stringify([row.project, row.file, row.groups, row.title, row.viewport]))
+				.digest('hex');
 			const incoming = this.results.includes(row);
 			const data = incoming ? (row.screenshot ? fs.readFileSync(row.screenshot).toString('base64') : '') : prev?.screenshotData?.[key];
 			if (data) imgs[key] = data;
@@ -899,7 +915,11 @@ export default class ProgressReporter {
 		const featureFiles = [...new Set(results.map(r => r.file))];
 		const projects = [...new Set(results.map(r => r.project))].map(n => ({ name: n, configuredFiles: featureFiles.filter(f => results.some(r => r.project === n && r.file === f)) }));
 		await writeSpreadsheet(path.join(stage, 'report.xlsx'), {
-			results: visible, runDiagnostics, featureFiles, projects, loadTestingEnabled: this.options.loadTesting.enabled,
+			results: visible,
+			runDiagnostics,
+			featureFiles,
+			projects,
+			loadTestingEnabled: this.options.loadTesting.enabled,
 			workspaceState: { version: 1, results, runDiagnostics, captures: Object.keys(imgs), screenshotData: imgs },
 		});
 		await writeSlideshow(path.join(stage, 'report.pptx'), visible, { loadTestingEnabled: this.options.loadTesting.enabled });

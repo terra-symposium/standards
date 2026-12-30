@@ -21,6 +21,7 @@ export type NextRouteErrProps = { error: NextRouteErr; reset: () => void };
 FUNCTIONS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source boundaries.next.err-digest
 /**
  * Returns the framework-provided digest without exposing an error message as a public identifier.
  *
@@ -28,7 +29,6 @@ FUNCTIONS
  *
  * @return The framework digest, when present, without exposing the error message.
  */
-// @terra-test-source boundaries.next.err-digest
 export function errDigest(err: NextRouteErr): string | undefined {
 	return err.digest;
 }

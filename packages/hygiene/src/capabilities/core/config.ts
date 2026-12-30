@@ -50,7 +50,6 @@ export function loadHygieneCfg(file?: string): HygieneCfg {
 	};
 }
 
-
 /**
  * Resolves the shared scope fields accepted by every capability API.
  *
@@ -62,6 +61,7 @@ export function hygieneScope(cfg: HygieneCfg): HygieneScope {
 	return { root: cfg.root, sourceRoots: cfg.sourceRoots, includeRoots: cfg.includeRoots, skippedDirectories: cfg.skippedDirectories, skippedFiles: cfg.skippedFiles, extensions: cfg.extensions };
 }
 
+// @terra-test-source standards.hygiene.core.config.check-enabled
 /**
  * Applies the aggregate runner's default and opt-in check semantics to a capability CLI.
  *
@@ -70,7 +70,6 @@ export function hygieneScope(cfg: HygieneCfg): HygieneScope {
  *
  * @return Whether the selected capability should run under this configuration.
  */
-// @terra-test-source standards.hygiene.core.config.check-enabled
 export function capabilityCheckEnabled(
 	cfg: HygieneCfg,
 	check:
@@ -107,6 +106,7 @@ export function capabilityCheckEnabled(
 	return cfg.enabledChecks?.[check] !== false;
 }
 
+// @terra-test-source standards.hygiene.core.config.autofix-enabled
 /**
  * Applies hygiene.json autofix opt-outs together with the CLI's write mode.
  *
@@ -116,7 +116,6 @@ export function capabilityCheckEnabled(
  *
  * @return Whether the selected fixer may write changes.
  */
-// @terra-test-source standards.hygiene.core.config.autofix-enabled
 export function capabilityAutofixEnabled(
 	cfg: HygieneCfg,
 	fix:

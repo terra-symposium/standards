@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ignoredDirs = new Set(['.git', '.next', '.nuxt', '.turbo', '.vercel', '.vite', 'build', 'coverage', 'dist', 'node_modules', 'out']);
 
+// @terra-test-source standards.typecheck.child-dirs
 /**
  * Lists immediate workspace directories without descending into generated trees.
  *
@@ -23,7 +24,6 @@ const ignoredDirs = new Set(['.git', '.next', '.nuxt', '.turbo', '.vercel', '.vi
  *
  * @return Absolute paths to eligible child directories.
  */
-// @terra-test-source standards.typecheck.child-dirs
 function childDirs(dir) {
 	return readdirSync(dir, { withFileTypes: true })
 		.filter(
@@ -36,6 +36,7 @@ function childDirs(dir) {
 		);
 }
 
+// @terra-test-source standards.typecheck.has-typescript-source
 /**
  * Checks whether a workspace contains authored TypeScript or Astro source.
  *
@@ -43,7 +44,6 @@ function childDirs(dir) {
  *
  * @return Whether the workspace contains a source file that needs a typecheck.
  */
-// @terra-test-source standards.typecheck.has-typescript-source
 function hasTypeScriptSrc(dir) {
 	const pending = [dir];
 	while (pending.length) {
@@ -57,6 +57,7 @@ function hasTypeScriptSrc(dir) {
 	return false;
 }
 
+// @terra-test-source standards.typecheck.discover-targets
 /**
  * Discovers TypeScript-bearing workspaces and requires each one to declare a runnable typecheck.
  *
@@ -64,7 +65,6 @@ function hasTypeScriptSrc(dir) {
  *
  * @return Sorted workspace commands ready to run.
  */
-// @terra-test-source standards.typecheck.discover-targets
 export function discoverTypecheckTgts(repoRoot = root) {
 	const tgts = [];
 	for (const group of ['packages', 'apps']) {
@@ -91,6 +91,7 @@ export function discoverTypecheckTgts(repoRoot = root) {
 	);
 }
 
+// @terra-test-source standards.typecheck.run-targets
 /**
  * Runs each discovered workspace typecheck and returns the first failure status.
  *
@@ -100,7 +101,6 @@ export function discoverTypecheckTgts(repoRoot = root) {
  *
  * @return Zero when every workspace passes, otherwise the first nonzero status.
  */
-// @terra-test-source standards.typecheck.run-targets
 export function runTypecheckTgts(tgts, repoRoot = root, spawn = spawnSync) {
 	for (const tgt of tgts) {
 		const result = spawn('pnpm', ['--dir', relative(repoRoot, tgt.directory), 'run', tgt.script], { cwd: repoRoot, stdio: 'inherit' });
@@ -110,6 +110,7 @@ export function runTypecheckTgts(tgts, repoRoot = root, spawn = spawnSync) {
 	return 0;
 }
 
+// @terra-test-source standards.typecheck.main
 // hygiene-ignore single-use -- Keep exported main as a module API for callers outside this file.
 /**
  * Discovers and runs every eligible package or app typecheck.
@@ -119,7 +120,6 @@ export function runTypecheckTgts(tgts, repoRoot = root, spawn = spawnSync) {
  *
  * @return Zero when all projects pass, or the failing child exit status.
  */
-// @terra-test-source standards.typecheck.main
 export function main(repoRoot = root, spawn = spawnSync) {
 	const tgts = discoverTypecheckTgts(repoRoot);
 	if (!tgts.length) throw new Error('No TypeScript workspaces with typecheck scripts were discovered.');

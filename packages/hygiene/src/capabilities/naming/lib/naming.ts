@@ -125,7 +125,7 @@ export const REPLACEMENTS = replacementMap([
 	['operator', 'op'],
 	['value', 'val'],
 ]);
-const REPLACEMENT_TARGETS = new Set(Object.values(REPLACEMENTS));
+const REPLACEMENT_TGTS = new Set(Object.values(REPLACEMENTS));
 const CALLBACK_REPLACEMENTS = replacementMap([
 	['event', 'e'],
 	['row', 'r'],
@@ -277,7 +277,7 @@ export function idTokens(name: string): string[] {
  */
 export function callbackAlias(name: string, reserved: string[] = [], _collection = false): string {
 	if (!name || name.startsWith('_')) return name;
-	if (REPLACEMENT_TARGETS.has(name.toLowerCase())) return name;
+	if (REPLACEMENT_TGTS.has(name.toLowerCase())) return name;
 	const preferred = replacementFor(name.toLowerCase(), { callback: true });
 	if (preferred && !reserved.includes(preferred)) return preferred;
 	if (_collection) {
@@ -285,7 +285,7 @@ export function callbackAlias(name: string, reserved: string[] = [], _collection
 			.join('')
 			.toLowerCase()
 			.split('')
-			.find(char => /[a-z]/.test(char) && !reserved.includes(char));
+			.find(c => /[a-z]/.test(c) && !reserved.includes(c));
 		if (alias) return alias;
 	}
 	return name;
@@ -728,6 +728,7 @@ export function namingFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): Nam
 			: (analysis?.sources.get(f) ?? program.getSourceFile(f) ?? ts.createSourceFile(f, srcText, ts.ScriptTarget.Latest, true, f.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS));
 		const srcOffset = frontmatter?.offset ?? 0;
 		const safetyByScope = new Map<ts.Node, { declared: Set<string>; proposals: Map<string, number> }>();
+		const renamedByScope = new Map<ts.Node, Map<string, ts.Identifier[]>>();
 
 		const collect = (n: ts.Node): void => {
 			if (ts.isIdentifier(n) && isRenamableDec(n)) {
@@ -738,6 +739,11 @@ export function namingFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): Nam
 				};
 				safety.declared.add(n.text);
 				const suggestion = renameDec(n);
+				if (suggestion !== n.text && !n.text.startsWith('_') && !protectedNames.has(n.text)) {
+					const names = renamedByScope.get(scope) ?? new Map<string, ts.Identifier[]>();
+					names.set(suggestion, [...(names.get(suggestion) ?? []), n]);
+					renamedByScope.set(scope, names);
+				}
 				if (!n.text.startsWith('_') && suggestion !== n.text && !isCallbackDec(n)) safety.proposals.set(suggestion, (safety.proposals.get(suggestion) ?? 0) + 1);
 				safetyByScope.set(scope, safety);
 			}
@@ -759,9 +765,37 @@ export function namingFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): Nam
 						: undefined;
 			return !!statement && ts.canHaveModifiers(statement) && !!ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword);
 		};
+		/**
+		 * Prevents simultaneous nested rename proposals from rebinding an outer reference.
+		 *
+		 * @param dec Declaration being considered for renaming.
+		 * @param suggestion Identifier that would be assigned by this rename.
+		 *
+		 * @returns Whether the enclosing scope proposes the same name for a referenced binding.
+		 */
+		const capturesPlannedOuter = (dec: ts.Identifier, suggestion: string): boolean => {
+			const scope = decScope(dec);
+			for (let parent = scope.parent; parent; parent = parent.parent) {
+				for (const outer of renamedByScope.get(parent)?.get(suggestion) ?? []) {
+					const symbol = checker.getSymbolAtLocation(outer);
+					let captures = false;
+					const visit = (node: ts.Node): void => {
+						if (captures) return;
+						if (ts.isIdentifier(node) && node.text === outer.text) {
+							// Detached Astro frontmatter lacks bound symbols: preserve the longer name conservatively.
+							if ((ts.isShorthandPropertyAssignment(node.parent) ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node)) === symbol || !symbol) captures = true;
+						}
+						ts.forEachChild(node, visit);
+					};
+					visit(scope);
+					if (captures) return true;
+				}
+			}
+			return false;
+		};
 		const inspect = (n: ts.Node): void => {
 			if (ts.isIdentifier(n) && isRenamableDec(n) && !isExported(n) && !n.text.startsWith('_') && !protectedNames.has(n.text)) {
-				const suggestion = renameDec(n);
+				let suggestion = renameDec(n);
 				const safety = safetyByScope.get(decScope(n));
 				if (suggestion !== n.text && parameterRenameCapturesDefault(n, suggestion, checker)) {
 					findings.push({
@@ -774,6 +808,27 @@ export function namingFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): Nam
 						reason: `renaming would capture the free identifier ${suggestion} in this parameter's default initializer`,
 					});
 					return;
+				}
+				if (suggestion !== n.text && capturesPlannedOuter(n, suggestion)) {
+					const kind = callbackKind(n);
+					if (!kind) return;
+					const reserved = new Set(kind.reserved);
+					const planned = renamedByScope.get(decScope(n));
+					const originalSuggestion = suggestion;
+					for (const [alias, decs] of planned ?? []) {
+						if (decs.some(d => d !== n)) reserved.add(alias);
+					}
+					while (suggestion !== n.text && capturesPlannedOuter(n, suggestion)) {
+						reserved.add(suggestion);
+						suggestion = renameId(n.text, { ...kind, reserved: [...reserved] });
+					}
+					if (suggestion !== originalSuggestion && planned) {
+						planned.set(
+							originalSuggestion,
+							(planned.get(originalSuggestion) ?? []).filter(d => d !== n),
+						);
+						if (suggestion !== n.text) planned.set(suggestion, [...(planned.get(suggestion) ?? []), n]);
+					}
 				}
 				if (!isCallbackDec(n) && (safety?.declared.has(suggestion) || (safety?.proposals.get(suggestion) ?? 0) > 1 || renameCapturesOuterReference(n, suggestion, checker))) return;
 				if (suggestion !== n.text)

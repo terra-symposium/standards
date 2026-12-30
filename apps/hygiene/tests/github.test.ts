@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/tests/github.test.ts
+ * Checks GitHub access and repository administrator permissions with synthetic fetch responses.
  */
 
 /*//////////////////////////////////////////////////
@@ -18,21 +19,23 @@ TESTS
 
 // @terra-test-id hygiene.github.repo-admin
 test('repository permission distinguishes admin from lower collaborator roles', async () => {
-	let requestUrl = '';
-	let requestHeaders = new Headers();
-	const isAdmin = await withFetch(
-		async (input, init) => {
-			requestUrl = String(input);
-			requestHeaders = new Headers(init?.headers);
-			return Response.json({ permission: 'admin' });
-		},
-		() => repoAdmin('terra', 'standards', 'alice', 'token'),
+	let reqUrl = '';
+	let reqHeaders = new Headers();
+	assert.equal(
+		await withFetch(
+			async (input, init) => {
+				reqUrl = String(input);
+				reqHeaders = new Headers(init?.headers);
+				return Response.json({ permission: 'admin' });
+			},
+			() => repoAdmin('terra', 'standards', 'alice', 'token'),
+		),
+		true,
 	);
-	assert.equal(isAdmin, true);
-	assert.equal(requestUrl, 'https://api.github.com/repos/terra/standards/collaborators/alice/permission');
-	assert.equal(requestHeaders.get('authorization'), 'Bearer token');
-	assert.equal(requestHeaders.get('accept'), 'application/vnd.github+json');
-	assert.equal(requestHeaders.get('x-github-api-version'), '2022-11-28');
+	assert.equal(reqUrl, 'https://api.github.com/repos/terra/standards/collaborators/alice/permission');
+	assert.equal(reqHeaders.get('authorization'), 'Bearer token');
+	assert.equal(reqHeaders.get('accept'), 'application/vnd.github+json');
+	assert.equal(reqHeaders.get('x-github-api-version'), '2022-11-28');
 
 	assert.equal(
 		await withFetch(
@@ -72,34 +75,34 @@ test('repository permission treats missing access as false and propagates other 
 
 // @terra-test-id hygiene.github.request-contract
 test('GitHub request encodes each path segment before making an authenticated fetch', async () => {
-	let requestUrl = '';
+	let reqUrl = '';
 	let authorization = '';
 	const isAdmin = await withFetch(
 		async (input, init) => {
-			requestUrl = String(input);
+			reqUrl = String(input);
 			authorization = new Headers(init?.headers).get('authorization') ?? '';
 			return Response.json({ permission: 'admin' });
 		},
 		() => repoAdmin('terra/team', 'repo name', 'alice/admin', 'token'),
 	);
-	assert.equal(requestUrl, 'https://api.github.com/repos/terra%2Fteam/repo%20name/collaborators/alice%2Fadmin/permission');
+	assert.equal(reqUrl, 'https://api.github.com/repos/terra%2Fteam/repo%20name/collaborators/alice%2Fadmin/permission');
 	assert.equal(authorization, 'Bearer token');
 	assert.equal(isAdmin, true);
 });
 
 // @terra-test-id hygiene.github.can-read-repo
 test('authenticated repository access delegates the session identity and token', async () => {
-	let requestUrl = '';
+	let reqUrl = '';
 	let authorization = '';
 	const canRead = await withFetch(
 		async (input, init) => {
-			requestUrl = String(input);
+			reqUrl = String(input);
 			authorization = new Headers(init?.headers).get('authorization') ?? '';
 			return Response.json({ permission: 'admin' });
 		},
 		() => canReadRepo({ github_user_id: 4, github_login: 'bob', access_token: 'session-token' }, { owner: 'acme', name: 'repo' }),
 	);
-	assert.equal(requestUrl, 'https://api.github.com/repos/acme/repo/collaborators/bob/permission');
+	assert.equal(reqUrl, 'https://api.github.com/repos/acme/repo/collaborators/bob/permission');
 	assert.equal(authorization, 'Bearer session-token');
 	assert.equal(canRead, true);
 });
@@ -108,6 +111,14 @@ test('authenticated repository access delegates the session identity and token',
 HELPERS
 //////////////////////////////////////////////////*/
 
+/**
+ * Temporarily replaces global fetch with a synthetic response function.
+ *
+ * @param mock Fixture fetch implementation.
+ * @param run Scenario that exercises GitHub calls.
+ *
+ * @returns Scenario result after restoring fetch.
+ */
 async function withFetch<T>(mock: typeof fetch, run: () => Promise<T>): Promise<T> {
 	const prevFetch = globalThis.fetch;
 	globalThis.fetch = mock;

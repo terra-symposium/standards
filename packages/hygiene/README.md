@@ -65,11 +65,11 @@ For a specific declaration whose identity or evaluation order must remain, place
 
 ### Checks
 
-| Command                | Checks                        |
-| ---------------------- | ----------------------------- |
+| Command                | Checks                                                                             |
+| ---------------------- | ---------------------------------------------------------------------------------- |
 | `pnpm run hygiene:all` | Full configured Hygiene scope, including `non-native-architecture` when configured |
-| `pnpm run test`        | Unit or project tests         |
-| `pnpm run build`       | Build output                  |
+| `pnpm run test`        | Unit or project tests                                                              |
+| `pnpm run build`       | Build output                                                                       |
 
 Run the focused architecture gate with `pnpm exec hygiene non-native-architecture --all --warn`.
 

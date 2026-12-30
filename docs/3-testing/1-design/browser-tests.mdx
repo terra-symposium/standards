@@ -36,11 +36,11 @@ Use roles, labels, accessible names, or stable test-contract selectors. Assert v
 
 Inspect source media/container queries and measure the rendered UI. Choose sizes for the risk they expose:
 
-| Risk                         | Viewport evidence                                 |
-| ---------------------------- | ------------------------------------------------- |
-| Interaction changes at a cut | Just below, at, and above the measured threshold  |
-| Layout or wrapping           | A size that reproduces the issue                  |
-| Layout-independent behavior  | Run once at the canonical desktop size            |
+| Risk                         | Viewport evidence                                |
+| ---------------------------- | ------------------------------------------------ |
+| Interaction changes at a cut | Just below, at, and above the measured threshold |
+| Layout or wrapping           | A size that reproduces the issue                 |
+| Layout-independent behavior  | Run once at the canonical desktop size           |
 | Additional viewport          | State the distinct risk it covers                |
 
 Record the source rule or measured transition, viewport names and dimensions, and why each size adds coverage.
@@ -67,7 +67,9 @@ When routing, data loading, and composition affect the rendered state, test thro
 
 ```ts
 let finishLoad!: (items: Item[]) => void;
-const load = new Promise<Item[]>(resolve => { finishLoad = resolve; });
+const load = new Promise<Item[]>(resolve => {
+	finishLoad = resolve;
+});
 renderPanel({ load: () => load });
 await user.click(screen.getByRole('button', { name: 'Load' }));
 expect(screen.getByRole('status')).toHaveTextContent('Loading');

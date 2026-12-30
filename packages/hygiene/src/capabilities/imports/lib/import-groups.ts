@@ -178,14 +178,14 @@ API
  * @return Findings for import sections that differ from the canonical grouping.
  */
 export function importGroupFindings(cfg: HygieneCfg): ImportGroupFinding[] {
-	return srcFiles(cfg).flatMap(file => {
-		if (!SRC_EXTS.has(extname(file))) return [];
-		const src = readFileSync(file, 'utf8');
-		const section = importSection(file, src);
+	return srcFiles(cfg).flatMap(f => {
+		if (!SRC_EXTS.has(extname(f))) return [];
+		const src = readFileSync(f, 'utf8');
+		const section = importSection(f, src);
 		if (!section || src.slice(section.start, section.end) === section.expected) return [];
 		return [
 			{
-				file: displayPath(cfg, file),
+				file: displayPath(cfg, f),
 				line: section.line,
 				reason: section.safe ? 'group imports by binding name and CSS module path under API, COMPONENTS, DATA, STYLES, and TYPES' : 'import group needs manual review because it contains comments',
 			},

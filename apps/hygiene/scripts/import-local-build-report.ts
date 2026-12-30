@@ -1,4 +1,13 @@
-/** Imports test and Hygiene results from a verified local checkout. */
+/**
+ * apps/hygiene/scripts/import-local-build-report.ts
+ * Imports test and Hygiene results from a verified local checkout.
+ */
+
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import { basename, join, resolve } from 'node:path';
 import { db } from '../src/lib/server/db.js';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -8,10 +17,22 @@ import { ingestBuildReport } from '../src/lib/server/ingest.js';
 import { parseBuildReport } from '../src/lib/server/history.js';
 import { tmpdir } from 'node:os';
 import { git, opt, optionalOpt, resRevision, validImportTgt } from './local-import-utils.js';
+
+// TYPES
 import type { db as Db } from '../src/lib/server/db.js';
 import type { ingestBuildReport as Ingest } from '../src/lib/server/ingest.js';
 
 // @terra-test-source hygiene.import-local-build-report.run
+/**
+ * Runs the requested local command in CI mode and returns its exit status.
+ *
+ * @param cmd Executable name.
+ * @param args Command arguments.
+ * @param cwd Local working directory.
+ * @param spawn Child-process implementation.
+ *
+ * @returns Process status, or one if terminated without a status.
+ */
 export function run(cmd: string, args: string[], cwd: string, spawn: typeof spawnSync = spawnSync): number {
 	const result = spawn(cmd, args, {
 		cwd,
@@ -21,39 +42,38 @@ export function run(cmd: string, args: string[], cwd: string, spawn: typeof spaw
 	if (result.error) throw result.error;
 	return result.status ?? 1;
 }
-// hygiene-ignore single-use -- Keep the documented import workflow as a named script entry point.
+// @terra-test-source hygiene.import-local-build-report.main
 /**
  * Imports verified local test and Hygiene reports into the Hygiene dashboard.
  *
+ * @param args Command-line repository, checkout, branch and timestamp arguments.
+ * @param overrides Optional synthetic fixture dependencies.
+ *
  * @return Resolves after importing the report and cleaning up its temporary worktree.
  */
-// @terra-test-source hygiene.import-local-build-report.main
-async function main(): Promise<void> {
-	const localEnv = resolve(fileURLToPath(new URL('..', import.meta.url)), '.env.local');
+export async function main(
+	args: string[] = process.argv.slice(2),
+	overrides: {
+		db?: typeof Db;
+		run?: (cmd: string, args: string[], cwd: string) => number;
+		ingest?: typeof Ingest;
+		localEnvPath?: string;
+		log?: (msg: string) => void;
+	} = {},
+): Promise<void> {
+	const localEnv = overrides.localEnvPath ?? resolve(fileURLToPath(new URL('..', import.meta.url)), '.env.local');
 	if (existsSync(localEnv)) process.loadEnvFile(localEnv);
-	const repo = opt('--repository');
-	const checkout = resolve(opt('--checkout'));
-	const branch = opt('--branch');
-	const reqCompletedAt = (function optionalOpt(name: string): string | undefined {
-		const index = args.indexOf(name);
-		if (index < 0) return undefined;
-		const val = args[index + 1];
-		if (!val || val.startsWith('--') || args.lastIndexOf(name) !== index) throw new Error(`Pass ${name} <value>.`);
-		return val;
-	})('--completed-at');
-	if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error('Repository must use owner/name format.');
-	if (!/^[A-Za-z0-9._/-]{1,100}$/.test(branch) || branch.includes('..') || branch.startsWith('/')) throw new Error('Invalid branch name.');
+	const repo = opt(args, '--repository');
+	const checkout = resolve(opt(args, '--checkout'));
+	const branch = opt(args, '--branch');
+	const reqCompletedAt = optionalOpt(args, '--completed-at');
+	validImportTgt(repo, checkout, branch);
 	if (reqCompletedAt && !Number.isFinite(Date.parse(reqCompletedAt))) throw new Error('Invalid report timestamp.');
-	if (
-		(/* @terra-test-source hygiene.import-local-build-report.github-repo */ function githubRepo(remote: string): string | null {
-			return /(?:github\.com[:/])([^/]+\/[^/]+?)(?:\.git)?$/i.exec(remote)?.[1]?.toLowerCase() ?? null;
-		})(git(checkout, ['remote', 'get-url', 'origin'])) !== repo.toLowerCase()
-	)
-		throw new Error('Checkout origin does not match the requested GitHub repository.');
-	const sql = db();
+	const sql = (overrides.db ?? db)();
 	const repoRow = (await sql`SELECT id FROM repositories WHERE active AND lower(owner || '/' || name) = lower(${repo})`)[0] as { id: number } | undefined;
 	if (!repoRow) throw new Error('Repository is not connected to this dashboard database.');
 	if (!(await sql`SELECT name FROM branches WHERE repository_id = ${repoRow.id} AND name = ${branch} AND enabled`).length) throw new Error(`Branch ${branch} is not enabled for ${repo}.`);
+	// hygiene-ignore single-use -- Resolve the authorized revision before allocating temporary directories so invalid refs leave no worktree artifacts.
 	const revision = resRevision(checkout, branch);
 	const tmpRoot = mkdtempSync(join(tmpdir(), 'hygiene-report-'));
 	const worktree = join(tmpRoot, basename(checkout) || 'checkout');
@@ -76,12 +96,12 @@ async function main(): Promise<void> {
 			mkdirSync(join(worktree, 'config'), { recursive: true });
 			writeFileSync(hygieneCfgPath, `${sharedPolicy}\n`);
 		}
-		const testStatus = run(
+		const testStatus = (overrides.run ?? run)(
 			'pnpm',
 			['dlx', '--package', 'node@24', 'node', '--import', 'tsx', '--test', '--test-reporter=junit', `--test-reporter-destination=${junitPath}`, 'functions/maintenance-commands/providers.test.ts'],
 			join(worktree, 'sanity'),
 		);
-		const hygieneStatus = run(
+		const hygieneStatus = (overrides.run ?? run)(
 			'pnpm',
 			[
 				'dlx',
@@ -111,29 +131,38 @@ async function main(): Promise<void> {
 			branch,
 			headSha,
 			completedAt: reqCompletedAt ?? new Date().toISOString(),
-			conclusion: testStatus === 0 && qualityStatus === 0 ? 'success' : 'failure',
+			conclusion: testStatus === 0 && hygieneStatus === 0 ? 'success' : 'failure',
 			junitXml,
-			hygiene,
+			quality: hygiene,
 			history: null,
 		});
-		await ingestBuildReport(Number(repoRow.id), report, 'local', hygienePolicyBranch);
+		await (overrides.ingest ?? ingestBuildReport)(Number(repoRow.id), report, 'local', hygienePolicyBranch);
 		// hygiene-ignore single-use -- Prepare the test summary before any report lines are emitted.
 		const testCounts = report.tests ? `${report.tests.passed} passed, ${report.tests.failed} failed, ${report.tests.skipped} skipped` : 'JUnit report missing';
 		// hygiene-ignore single-use -- Prepare the Hygiene summary before any report lines are emitted.
-		const hygieneCounts = report.hygiene
-			? `${report.hygiene.clean}/${report.hygiene.enabled} clean checks, ${report.hygiene.findings} findings, ${report.hygiene.total} total checks`
+		const hygieneCounts = report.quality
+			? `${report.quality.clean}/${report.quality.enabled} clean checks, ${report.quality.findings} findings, ${report.quality.total} total checks`
 			: 'Terra Hygiene report missing';
-		console.info(`Imported local report for ${repo} (${branch}) at ${headSha.slice(0, 9)}.`);
-		console.info(`Terra Hygiene policy: ${hygienePolicyBranch} branch configuration${hygienePolicyBranch === branch ? '' : ' (the target branch has no config/hygiene.json)'}.`);
-		console.info(`Tests: ${testCounts}; command exit ${testStatus}.`);
-		console.info(`Hygiene: ${hygieneCounts}; command exit ${hygieneStatus}.`);
+		(overrides.log ?? console.info)(`Imported local report for ${repo} (${branch}) at ${headSha.slice(0, 9)}.`);
+		(overrides.log ?? console.info)(`Terra Hygiene policy: ${hygienePolicyBranch} branch configuration${hygienePolicyBranch === branch ? '' : ' (the target branch has no config/hygiene.json)'}.`);
+		(overrides.log ?? console.info)(`Tests: ${testCounts}; command exit ${testStatus}.`);
+		(overrides.log ?? console.info)(`Hygiene: ${hygieneCounts}; command exit ${hygieneStatus}.`);
 	} finally {
-		try { git(checkout, ['worktree', 'remove', '--force', worktree]); } catch { /* Worktree creation may have failed. */ }
+		try {
+			git(checkout, ['worktree', 'remove', '--force', worktree]);
+		} catch {
+			/* Worktree creation may have failed. */
+		}
 		rmSync(tmpRoot, { recursive: true, force: true });
 	}
 }
 
 // @terra-test-source hygiene.import-local-build-report.cli-error
+/**
+ * Reports a known CLI failure without exposing unknown error objects.
+ *
+ * @param err Error thrown by the importer.
+ */
 export function handleCliErr(err: unknown): void {
 	console.error(err instanceof Error ? err.message : 'Local report import failed.');
 	process.exitCode = 1;

@@ -29,10 +29,19 @@
 			"enabled": true,
 			"workflow": "api",
 			"secretEnv": "SESSION_SECRET",
-			"database": { "provider": "postgres", "urlEnv": "DATABASE_URL" },
-			"methods": { "emailPassword": false },
+			"database": {
+				"provider": "postgres",
+				"urlEnv": "DATABASE_URL"
+			},
+			"methods": {
+				"emailPassword": false
+			},
 			"providers": {
-				"github": { "enabled": true, "clientIdEnv": "GITHUB_CLIENT_ID", "clientSecretEnv": "GITHUB_CLIENT_SECRET" }
+				"github": {
+					"enabled": true,
+					"clientIdEnv": "GITHUB_CLIENT_ID",
+					"clientSecretEnv": "GITHUB_CLIENT_SECRET"
+				}
 			}
 		}
 	},
@@ -42,7 +51,6 @@
 		"@terra-symposium/hygiene": "latest",
 		"@types/node": "^26.6.5",
 		"@types/react": "^19.3.0",
-		"tailwindcss": "4.3.5",
 		"tsx": "^4.20.6",
 		"typescript": "^7.1.2"
 	}

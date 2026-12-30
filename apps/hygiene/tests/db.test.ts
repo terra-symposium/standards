@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/tests/db.test.ts
+ * Verifies server database URL preference and missing-configuration handling.
  */
 
 /*//////////////////////////////////////////////////

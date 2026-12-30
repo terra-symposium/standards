@@ -18,8 +18,18 @@ import { spawnSync } from 'node:child_process';
 RUNNER
 //////////////////////////////////////////////////*/
 
-const suites = ['@terra-symposium/boundaries', '@terra-symposium/hygiene', '@terra-symposium/reporting', '@terra-symposium/testing', '@terra-symposium/hygiene-dashboard'];
+const suites = [
+	'braces',
+	'@terra-symposium/cloud-runtime',
+	'@terra-symposium/boundaries',
+	'@terra-symposium/hygiene',
+	'@terra-symposium/reporting',
+	'@terra-symposium/testing',
+	'@terra-symposium/hygiene-dashboard',
+];
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const preparation = spawnSync('node', ['packages/reporting/scripts/workspace-results.mjs', '--prepare'], { cwd: root, stdio: 'inherit' });
+if (preparation.error || preparation.status !== 0) throw new Error('Could not prepare fresh workspace test results.');
 let failed = false;
 console.error('\nTESTS\n  Unit / Contract · Standards workspace');
 hygieneProgress('Test suites', 0, suites.length);
@@ -33,6 +43,7 @@ for (const [idx, name] of suites.entries()) {
 		console.error(`  ${name} failed to start: ${result.error.message}`);
 		failed = true;
 	} else if (result.status !== 0) {
+		console.error(`  ${name} failed: ${result.signal ? `signal ${result.signal}` : `exit ${result.status}`}`);
 		failed = true;
 	}
 	hygieneProgress('Test suites', idx + 1, suites.length);

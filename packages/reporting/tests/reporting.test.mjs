@@ -115,7 +115,9 @@ const writeVariedScreenshot = async (sharp, file) =>
 
 /**
  * Finds the latest timestamped report directory in an isolated test archive.
+ *
  * @param root Report archive root.
+ *
  * @returns The path to its latest run directory.
  */
 const latestRunDir = async root => {
@@ -125,7 +127,6 @@ const latestRunDir = async root => {
 		.sort();
 	return path.join(root, dirs.at(-1));
 };
-
 
 // RESULT NORMALIZATION AND VIEWPORT IDENTITY
 // @terra-test-id standards.reporting.viewport-contracts
@@ -341,7 +342,12 @@ test('normalizes native and configured reporters to Playwright reporter tuples',
 	assert.deepEqual(stringReporter.reporter[0], ['list']);
 	assert.equal(stringReporter.reporter[1][0], '@terra-symposium/reporting/playwright');
 	assert.equal(stringReporter.reporter[1][1].screenshotOnlySlideshow, false);
-	const configured = withResponsivePlaywright({ reporter: [['json', { outputFile: 'results.json' }], ['@terra-symposium/reporting/playwright', {}]] });
+	const configured = withResponsivePlaywright({
+		reporter: [
+			['json', { outputFile: 'results.json' }],
+			['@terra-symposium/reporting/playwright', {}],
+		],
+	});
 	assert.deepEqual(configured.reporter[0], ['json', { outputFile: 'results.json' }]);
 	assert.equal(configured.reporter.length, 2);
 	assert.equal(configured.reporter[1][0], '@terra-symposium/reporting/playwright');
@@ -936,7 +942,8 @@ test('writes neutral spreadsheet and slideshow artifacts', async () => {
 	const { stdout: slideText } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide1.xml']);
 	assert.doesNotMatch(slideText, POWERPOINT_EXCEL_TERRA_REGEX);
 	const { stdout: notes } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/notesSlides/notesSlide1.xml']);
-	assert.match(notes, /full-page screenshot/);
+	assert.match(notes, /browser screenshot images\//);
+	assert.doesNotMatch(notes, /full-page screenshot/);
 	const workbook = new ExcelJS.Workbook();
 	await workbook.xlsx.readFile(spreadsheet);
 	assert.equal(workbook.creator, 'Test evidence reporter');
@@ -1032,7 +1039,10 @@ test('distinguishes declared nonvisual results from missing, failed, unreadable 
 		const deck = path.join(root, 'report.pptx');
 		await writeSlideshow(deck, results);
 		await writeSpreadsheet(spreadsheet, {
-			results, projects: [], featureFiles: ['example.spec.ts'], runDiagnostics: [],
+			results,
+			projects: [],
+			featureFiles: ['example.spec.ts'],
+			runDiagnostics: [],
 			workspaceState: { version: 1, results, runDiagnostics: [] },
 		});
 		const archive = await JSZip.loadAsync(await fs.readFile(deck));
@@ -1049,7 +1059,10 @@ test('distinguishes declared nonvisual results from missing, failed, unreadable 
 		const book = new ExcelJS.Workbook();
 		await book.xlsx.readFile(spreadsheet);
 		const sheet = book.getWorksheet('example.spec.ts');
-		assert.deepEqual([2, 3, 4, 5, 6, 7].map(i => sheet.getCell(i, 12).value), ['Not applicable', 'Screenshot missing', 'Capture failed', 'Screenshot unreadable', '', 'Screenshot missing']);
+		assert.deepEqual(
+			[2, 3, 4, 5, 6, 7].map(i => sheet.getCell(i, 12).value),
+			['Not applicable', 'Screenshot missing', 'Capture failed', 'Screenshot unreadable', '', 'Screenshot missing'],
+		);
 		assert.match(JSON.stringify(sheet.getCell(2, 12).note), /Checks a pure rule/);
 		assert.deepEqual((await readWorkspaceState(spreadsheet)).results, results);
 	} finally {
@@ -1245,8 +1258,7 @@ test('records missing visual attachments in workbook diagnostics', async () => {
 		await reporter.onEnd();
 
 		const runDir = await latestRunDir(outputRoot);
-		const captures = readScreenshotCapturesFromDir(path.join(outputRoot, 'screenshots'));
-		assert.equal(captures.length, 0);
+		assert.equal(readScreenshotCapturesFromDir(path.join(outputRoot, 'screenshots')).length, 0);
 
 		const { default: ExcelJS } = await import('exceljs');
 		const workbook = new ExcelJS.Workbook();
@@ -1455,7 +1467,10 @@ test('reports load timing details and fails only when enabled budgets are exceed
 		id: 'slow-test',
 		location: { file: path.join(root, 'tests', 'slow.spec.ts') },
 		title: 'takes too long',
-		annotations: [{ type: 'description', description: 'Checks realistic measured latency.' }, { type: 'issue', description: 'unrelated annotation' }],
+		annotations: [
+			{ type: 'description', description: 'Checks realistic measured latency.' },
+			{ type: 'issue', description: 'unrelated annotation' },
+		],
 		titlePath: () => ['slow.spec.ts', 'takes too long'],
 		parent: { project: () => ({ name: 'root-example' }) },
 	};
@@ -1672,8 +1687,7 @@ test('workspace aggregation writes canonical artifacts, upserts partial runs, an
 		await fs.writeFile(packageReport, `<testsuites>${caseXml('rerun')}</testsuites>`);
 		await fs.writeFile(untouchedReport, `<testsuites><testcase name="retained" time="0.02" file="${path.join(root, 'apps/console/tests/api.test.mjs')}"/></testsuites>`);
 		await fs.writeFile(retainedArtifact, 'preserve non-JUnit output');
-		const initial = await aggregateWorkspaceResults(root);
-		assert.equal(initial.results.length, 2);
+		assert.equal((await aggregateWorkspaceResults(root)).results.length, 2);
 
 		await fs.mkdir(path.dirname(packageReport), { recursive: true });
 		await fs.writeFile(packageReport, `<testsuites>${caseXml('rerun', '<failure message="assertion failed">details</failure>')}</testsuites>`);
@@ -1699,12 +1713,12 @@ test('workspace aggregation writes canonical artifacts, upserts partial runs, an
 			);
 		}
 		assert.equal(await fs.readFile(retainedArtifact, 'utf8'), 'preserve non-JUnit output');
-		const state = await readWorkspaceState(path.join(reportDir, 'report.xlsx'));
-		assert.equal(state.results.length, 2);
+		assert.equal((await readWorkspaceState(path.join(reportDir, 'report.xlsx'))).results.length, 2);
 		const { default: JSZip } = await import('jszip');
-		const deck = await JSZip.loadAsync(await fs.readFile(path.join(reportDir, 'report.pptx')));
-		const slide = await deck.file('ppt/slides/slide1.xml').async('string');
-		assert.match(slide.replace(/<[^>]+>/gu, ''), /No browser test results were collected in this run/);
+		assert.match(
+			(await (await JSZip.loadAsync(await fs.readFile(path.join(reportDir, 'report.pptx')))).file('ppt/slides/slide1.xml').async('string')).replace(/<[^>]+>/gu, ''),
+			/No browser test results were collected in this run/,
+		);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}

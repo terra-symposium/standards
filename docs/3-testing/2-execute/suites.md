@@ -66,20 +66,7 @@ List mode proves collection only. Record actual execution, retries, skips, inter
 
 Follow the manifest order when the runner orchestrates it. Otherwise use this dependency sequence:
 
-<Nodes nodes={`[
-    {"id":"static","type":"origin","data":{"title":"Static and source checks"}},
-    {"id":"unit","type":"process","data":{"title":"Focused unit and integration"}},
-    {"id":"owner","type":"process","data":{"title":"Owning domain"}},
-    {"id":"consumers","type":"process","data":{"title":"Dependent consumers"}},
-    {"id":"browser","type":"process","data":{"title":"Browser and responsive"}},
-    {"id":"full","type":"terminator","data":{"title":"Full suite and evidence"}}
-]`} edges={`[
-    {"id":"static-unit","source":"static","target":"unit"},
-    {"id":"unit-owner","source":"unit","target":"owner"},
-    {"id":"owner-consumers","source":"owner","target":"consumers"},
-    {"id":"consumers-browser","source":"consumers","target":"browser"},
-    {"id":"browser-full","source":"browser","target":"full"}
-]`} />
+<Nodes nodes={`[     {"id":"static","type":"origin","data":{"title":"Static and source checks"}},     {"id":"unit","type":"process","data":{"title":"Focused unit and integration"}},     {"id":"owner","type":"process","data":{"title":"Owning domain"}},     {"id":"consumers","type":"process","data":{"title":"Dependent consumers"}},     {"id":"browser","type":"process","data":{"title":"Browser and responsive"}},     {"id":"full","type":"terminator","data":{"title":"Full suite and evidence"}} ]`} edges={`[     {"id":"static-unit","source":"static","target":"unit"},     {"id":"unit-owner","source":"unit","target":"owner"},     {"id":"owner-consumers","source":"owner","target":"consumers"},     {"id":"consumers-browser","source":"consumers","target":"browser"},     {"id":"browser-full","source":"browser","target":"full"} ]`} />
 
 Run authenticated or mutation-backed browser cases in their required contexts. Keep services isolated and preserve configured worker limits unless evidence shows a shared-resource constraint. CI should invoke canonical suites once.
 

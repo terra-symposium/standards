@@ -526,7 +526,7 @@ function decorativeIcons(el: ElRef): ElRef[] {
 				literalTitle(attrOf(n, 'title')).state === 'empty' &&
 				contentState(n) === 'empty' &&
 				hiddenState(n) === 'empty' &&
-				!(attrsOf(n).properties.some(ts.isJsxSpreadAttribute) || ['focusable', 'tabIndex'].some(name => attrOf(n, name)))
+				!(attrsOf(n).properties.some(ts.isJsxSpreadAttribute) || ['focusable', 'tabIndex'].some(a => attrOf(n, a)))
 			)
 				icons.push(n);
 			return;

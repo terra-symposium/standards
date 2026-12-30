@@ -9,12 +9,12 @@ description: Install the package and configure its public evidence integrations.
 pnpm add -D @terra-symposium/reporting @playwright/test
 ```
 
-| Requirement | Supported value |
-| --- | --- |
-| Node.js | `>=18.18` |
-| `@playwright/test` peer | `>=1.52.0 <2` |
-| Artifact libraries | Installed as package runtime dependencies |
-| Browser and server | Configured by the consuming repository |
+| Requirement             | Supported value                           |
+| ----------------------- | ----------------------------------------- |
+| Node.js                 | `>=18.18`                                 |
+| `@playwright/test` peer | `>=1.52.0 <2`                             |
+| Artifact libraries      | Installed as package runtime dependencies |
+| Browser and server      | Configured by the consuming repository    |
 
 ## Configure
 
@@ -31,16 +31,16 @@ export default withResponsivePlaywright(defineConfig({ testDir: './tests' }));
 
 ### Load and artifact options
 
-| Option | Purpose |
-| --- | --- |
-| `singleRunProjects` | Keep selected named projects from viewport expansion |
-| `viewportPolicy` | Run every selected viewport or only tagged scenarios |
-| `viewportCatalog` | Supply the suite's named viewport sizes |
-| `loadTesting` | Override timing settings from the repository config |
-| `outputRoot`, `screenshotsDirectory` | Set report and persistent capture folders |
-| `reportFile`, `slideshowFile` | Set artifact filenames |
-| `supplementalResultsFile` | Add structured results from another runner |
-| `screenshotOnlySlideshow` | Write a deck containing keyed screenshots only |
+| Option                               | Purpose                                              |
+| ------------------------------------ | ---------------------------------------------------- |
+| `singleRunProjects`                  | Keep selected named projects from viewport expansion |
+| `viewportPolicy`                     | Run every selected viewport or only tagged scenarios |
+| `viewportCatalog`                    | Supply the suite's named viewport sizes              |
+| `loadTesting`                        | Override timing settings from the repository config  |
+| `outputRoot`, `screenshotsDirectory` | Set report and persistent capture folders            |
+| `reportFile`, `slideshowFile`        | Set artifact filenames                               |
+| `supplementalResultsFile`            | Add structured results from another runner           |
+| `screenshotOnlySlideshow`            | Write a deck containing keyed screenshots only       |
 
 See [Playwright evidence](/4-reporting/0-test-evidence/playwright-evidence/), [Load testing](/4-reporting/0-test-evidence/load-testing/), and [Artifacts](/4-reporting/0-test-evidence/artifacts/) for complete usage guidance.
 

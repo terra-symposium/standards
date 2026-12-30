@@ -20,22 +20,22 @@ The fallback should identify the unavailable feature and offer an action the app
 ### Custom fallback
 
 ```tsx
-import { ErrBoundary } from "@terra-symposium/boundaries/react";
+import { ErrBoundary } from '@terra-symposium/boundaries/react';
 
 <ErrBoundary
-  name="Usage report"
-  resetKey={workspaceId}
-  fallback={() => (
-    <section role="alert" aria-labelledby="usage-error-title">
-      <h2 id="usage-error-title">Usage data could not be shown</h2>
-      <p>Your workspace and other reports are still available.</p>
-      <button onClick={reloadUsage} type="button">
-        Retry this report
-      </button>
-    </section>
-  )}
+	name='Usage report'
+	resetKey={workspaceId}
+	fallback={() => (
+		<section role='alert' aria-labelledby='usage-error-title'>
+			<h2 id='usage-error-title'>Usage data could not be shown</h2>
+			<p>Your workspace and other reports are still available.</p>
+			<button onClick={reloadUsage} type='button'>
+				Retry this report
+			</button>
+		</section>
+	)}
 >
-  <UsageReport workspaceId={workspaceId} />
+	<UsageReport workspaceId={workspaceId} />
 </ErrBoundary>;
 ```
 
@@ -69,13 +69,13 @@ Have the fallback run an application action that changes `resetKey` or the child
 
 ```tsx
 <ErrBoundary
-  name="Search results"
-  onError={(error, { name, componentStack }) => {
-    telemetry.captureException(error, { boundary: name, componentStack });
-  }}
-  fallback={() => <SearchFailure />}
+	name='Search results'
+	onError={(error, { name, componentStack }) => {
+		telemetry.captureException(error, { boundary: name, componentStack });
+	}}
+	fallback={() => <SearchFailure />}
 >
-  <SearchResults />
+	<SearchResults />
 </ErrBoundary>
 ```
 

@@ -1675,13 +1675,13 @@ function singleUseCssClassFindings(cfg: HygieneCfg): SingleUseFinding[] {
 function singleUseComponentFindings(cfg: HygieneCfg): SingleUseFinding[] {
 	const exts = ['.astro', '.jsx', '.tsx'];
 	const files = srcFiles({ ...cfg, extensions: exts });
-	const componentFiles = new Set(files.filter(file => file.split(sep).includes('_components') && ASTRO_JSX_TSX_U_REGEX.test(file)));
+	const componentFiles = new Set(files.filter(f => f.split(sep).includes('_components') && ASTRO_JSX_TSX_U_REGEX.test(f)));
 	const consumers = new Map<string, Set<string>>();
 	const componentIgnore = /hygiene-ignore\s+component-single-use\s+--\s+\S/u;
 	const resComponent = (importer: string, specifier: string): string | undefined => {
 		if (!specifier.startsWith('.')) return undefined;
 		const base = resolve(dirname(importer), specifier);
-		return [base, ...exts.map(ext => `${base}${ext}`), ...exts.map(ext => join(base, `index${ext}`))].map(file => normalize(file)).find(file => componentFiles.has(file));
+		return [base, ...exts.map(ext => `${base}${ext}`), ...exts.map(ext => join(base, `index${ext}`))].map(f => normalize(f)).find(f => componentFiles.has(f));
 	};
 	const addConsumer = (component: string, consumer: string): void => {
 		const componentConsumers = consumers.get(component) ?? new Set<string>();
@@ -1698,14 +1698,14 @@ function singleUseComponentFindings(cfg: HygieneCfg): SingleUseFinding[] {
 			const component = resComponent(file, statement.moduleSpecifier.text);
 			if (!component) continue;
 			const clause = statement.importClause;
-			const bindings = [clause.name, ...(clause.namedBindings && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements.map(element => element.name) : [])].filter(
-				(name): name is ts.Identifier => Boolean(name),
+			const bindings = [clause.name, ...(clause.namedBindings && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements.map(e => e.name) : [])].filter((n): n is ts.Identifier =>
+				Boolean(n),
 			);
-			if (bindings.some(name => new RegExp(`<\\s*${name.text}\\b`, 'u').test(markup))) addConsumer(component, file);
+			if (bindings.some(n => new RegExp(`<\\s*${n.text}\\b`, 'u').test(markup))) addConsumer(component, file);
 			else if (!frontmatter) {
 				let referenced = false;
 				const visit = (node: ts.Node): void => {
-					if (node !== statement && ts.isIdentifier(node) && bindings.some(name => name.text === node.text)) referenced = true;
+					if (node !== statement && ts.isIdentifier(node) && bindings.some(n => n.text === node.text)) referenced = true;
 					if (!referenced) ts.forEachChild(node, visit);
 				};
 				visit(parsed);
@@ -1714,13 +1714,13 @@ function singleUseComponentFindings(cfg: HygieneCfg): SingleUseFinding[] {
 		}
 	}
 	return [...componentFiles]
-		.filter(file => consumers.get(file)?.size === 1 && !componentIgnore.test(readFileSync(file, 'utf8')))
-		.sort((left, right) => left.localeCompare(right))
-		.map(file => {
+		.filter(f => consumers.get(f)?.size === 1 && !componentIgnore.test(readFileSync(f, 'utf8')))
+		.sort((l, r) => l.localeCompare(r))
+		.map(f => {
 			return {
-				file: relative(cfg.root, file),
+				file: relative(cfg.root, f),
 				line: 1,
-				name: basename(file).replace(ASTRO_JSX_TSX_U_REGEX, ''),
+				name: basename(f).replace(ASTRO_JSX_TSX_U_REGEX, ''),
 				decision: 'REVIEW',
 				autofixable: false,
 				reason: 'local component module has one importing consumer; inline a small wrapper unless it protects a concrete state, behavior, or domain boundary',

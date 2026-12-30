@@ -20,20 +20,7 @@ skill: true
 
 Preserve existing work and assign one authoritative owner per behavior.
 
-<Nodes nodes={`[
-    {"id":"scope","type":"origin","data":{"title":"Scope"}},
-    {"id":"inventory","type":"process","data":{"title":"Inventory"}},
-    {"id":"proof","type":"process","data":{"title":"Map proof"}},
-    {"id":"change","type":"process","data":{"title":"Change"}},
-    {"id":"run","type":"process","data":{"title":"Run"}},
-    {"id":"reconcile","type":"terminator","data":{"title":"Reconcile"}}
-]`} edges={`[
-    {"id":"scope-inventory","source":"scope","target":"inventory"},
-    {"id":"inventory-proof","source":"inventory","target":"proof"},
-    {"id":"proof-change","source":"proof","target":"change"},
-    {"id":"change-run","source":"change","target":"run"},
-    {"id":"run-reconcile","source":"run","target":"reconcile"}
-]`} />
+<Nodes nodes={`[     {"id":"scope","type":"origin","data":{"title":"Scope"}},     {"id":"inventory","type":"process","data":{"title":"Inventory"}},     {"id":"proof","type":"process","data":{"title":"Map proof"}},     {"id":"change","type":"process","data":{"title":"Change"}},     {"id":"run","type":"process","data":{"title":"Run"}},     {"id":"reconcile","type":"terminator","data":{"title":"Reconcile"}} ]`} edges={`[     {"id":"scope-inventory","source":"scope","target":"inventory"},     {"id":"inventory-proof","source":"inventory","target":"proof"},     {"id":"proof-change","source":"proof","target":"change"},     {"id":"change-run","source":"change","target":"run"},     {"id":"run-reconcile","source":"run","target":"reconcile"} ]`} />
 
 ## Scope
 
@@ -57,12 +44,12 @@ Collection is discovery, not execution.
 
 Map each behavior to an assertion-bearing case or justified exclusion. Include relevant risks and states:
 
-| Area       | Check                                                        |
-| ---------- | ------------------------------------------------------------ |
-| Reliability| Correctness, integrity, diagnostics, performance             |
-| Access     | Authorization, permissions, security                         |
-| Experience | Accessibility, responsive behavior                           |
-| Lifecycle  | Initial, empty, valid, invalid, loading, success, failure, retry, cleanup |
+| Area        | Check                                                                     |
+| ----------- | ------------------------------------------------------------------------- |
+| Reliability | Correctness, integrity, diagnostics, performance                          |
+| Access      | Authorization, permissions, security                                      |
+| Experience  | Accessibility, responsive behavior                                        |
+| Lifecycle   | Initial, empty, valid, invalid, loading, success, failure, retry, cleanup |
 
 ### Proof layer
 

@@ -1,12 +1,35 @@
-/** Applies the Hygiene dashboard schema migrations in filename order. */
+/**
+ * apps/hygiene/scripts/migrate.ts
+ * Applies authored SQL schema migrations in filename order using a configured direct database connection.
+ */
+
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import { neon } from '@neondatabase/serverless';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+/**
+ * Selects migration filenames in deterministic execution order.
+ *
+ * @param files Candidate filenames from the migration directory.
+ *
+ * @returns Sorted SQL migration filenames.
+ */
 export function orderSqlMigrations(files: string[]): string[] {
 	return files.filter(f => /^\d+.*\.sql$/.test(f)).sort();
 }
 
+/**
+ * Splits SQL without breaking quoted strings or dollar-quoted blocks.
+ *
+ * @param contents Complete SQL migration text.
+ *
+ * @returns Ordered nonempty SQL statements.
+ */
 export function splitMigrationStatements(contents: string): string[] {
 	const statements: string[] = [];
 	let start = 0;
@@ -21,35 +44,45 @@ export function splitMigrationStatements(contents: string): string[] {
 			} else cursor++;
 			continue;
 		}
-	const char = contents[cursor];
-	if (char === "'") {
-		if (inString && contents[cursor + 1] === "'") cursor += 2;
-		else {
-			inString = !inString;
-			cursor++;
-		}
-		continue;
-	}
-	if (!inString && char === '$') {
-		const tag = contents.slice(cursor).match(/^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/u)?.[0];
-		if (tag) {
-			quote = tag;
-			cursor += tag.length;
+		const char = contents[cursor];
+		if (char === "'") {
+			if (inString && contents[cursor + 1] === "'") cursor += 2;
+			else {
+				inString = !inString;
+				cursor++;
+			}
 			continue;
 		}
-	}
-	if (!inString && char === ';') {
-		const statement = contents.slice(start, cursor).trim();
-		if (statement) statements.push(statement);
-		start = cursor + 1;
-	}
-	cursor++;
+		if (!inString && char === '$') {
+			const tag = contents.slice(cursor).match(/^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/u)?.[0];
+			if (tag) {
+				quote = tag;
+				cursor += tag.length;
+				continue;
+			}
+		}
+		if (!inString && char === ';') {
+			const statement = contents.slice(start, cursor).trim();
+			if (statement) statements.push(statement);
+			start = cursor + 1;
+		}
+		cursor++;
 	}
 	const finalStatement = contents.slice(start).trim();
 	if (finalStatement) statements.push(finalStatement);
 	return statements;
 }
 
+/**
+ * Reads and executes each selected migration statement sequentially.
+ *
+ * @param files Ordered migration filenames.
+ * @param dir Migration directory URL.
+ * @param readFile Migration file reader.
+ * @param query Statement executor.
+ *
+ * @returns Number of executed SQL statements.
+ */
 export async function applySqlMigrations(
 	files: string[],
 	dir: URL,
@@ -66,6 +99,13 @@ export async function applySqlMigrations(
 	return count;
 }
 
+/**
+ * Selects the configured direct database connection and applies all migration files.
+ *
+ * @param opts Optional explicit environment, directory, IO and connection dependencies.
+ *
+ * @returns Number of applied statements.
+ */
 export async function main(
 	opts: {
 		env?: NodeJS.ProcessEnv;
@@ -73,7 +113,7 @@ export async function main(
 		listFiles?: (dir: URL) => string[];
 		readFile?: (file: URL, encoding: BufferEncoding) => string;
 		connect?: (url: string) => { query(statement: string): Promise<unknown> };
-		log?: (message: string) => void;
+		log?: (msg: string) => void;
 	} = {},
 ): Promise<number> {
 	const env = opts.env ?? process.env;
@@ -84,6 +124,7 @@ export async function main(
 	const connection = (
 		opts.connect ??
 		(connectionUrl => {
+			// hygiene-ignore single-use -- Create one SQL client before closing over it; inlining would construct a new client for each migration statement.
 			const sql = neon(connectionUrl);
 			return { query: async (statement: string) => sql.query(statement) };
 		})

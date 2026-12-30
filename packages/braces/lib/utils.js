@@ -4,6 +4,7 @@
  */
 
 'use strict';
+// @terra-test-source braces.utils.is-integer
 /**
  * Validates integers represented as numbers or non-empty numeric strings.
  *
@@ -11,7 +12,6 @@
  *
  * @return Whether the input can be interpreted as an integer.
  */
-// @terra-test-source braces.utils.is-integer
 const isInteger = num => {
 	if (typeof num === 'number') return Number.isInteger(num);
 	if (typeof num === 'string' && num.trim() !== '') return Number.isInteger(Number(num));

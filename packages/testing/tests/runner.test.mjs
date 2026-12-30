@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { readCoveragePlan, readTestPlan, runTestPlan, validTestPlan, validateCoveragePlan, validateTestPlan } from '../src/index.mjs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readTestPlan, runTestPlan, validTestPlan } from '../src/index.mjs';
 import { tmpdir } from 'node:os';
 
 /*//////////////////////////////////////////////////

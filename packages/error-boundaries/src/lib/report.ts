@@ -29,6 +29,7 @@ declare global {
 	}
 }
 
+// @terra-test-source boundaries.report-boundary-error
 /**
  * Sends a render failure to the host application's configured receiver.
  *
@@ -37,7 +38,6 @@ declare global {
  *
  * @return Whether the receiver accepted the report.
  */
-// @terra-test-source boundaries.report-boundary-error
 export async function reportBoundaryErr(err: unknown, comp: string): Promise<boolean> {
 	if (typeof window === 'undefined') return false;
 	const cfg = window.__terraBoundaryReporting;

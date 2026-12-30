@@ -41,26 +41,22 @@ Configure `window.__terraBoundaryReporting` before reporting events or pass endp
 
 The package root exports React, Astro status, and Next.js helper APIs. The integrations and report helper are available only from their subpaths:
 
-| Entry point                   | Public exports                                                                                                                                                                                              |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry point | Public exports |
+| --- | --- |
 | `@terra-symposium/boundaries` | `ErrBoundary`, `ErrBoundaryProps`, `ErrBoundaryState`, `ErrReporter`, `withErrBoundary`, `ErrStatus`, `ErrStatusCopy`, `ERR_STATUS_COPY`, `errStatusCopy`, `NextRouteErr`, `NextRouteErrProps`, `errDigest` |
-| `/react`                      | `ErrBoundary`, `ErrBoundaryProps`, `ErrBoundaryState`, `ErrReporter`, `withErrBoundary`                                                                                                                     |
-| `/astro`                      | `ErrStatus`, `ErrStatusCopy`, `ERR_STATUS_COPY`, `errStatusCopy`                                                                                                                                            |
-| `/report`                     | `BoundaryReport`, `BoundaryReportingCfg`, `reportBoundaryErr`                                                                                                                                               |
-| `/astro-integration`          | `terraErrBoundaryIntegration`                                                                                                                                                                               |
-| `/astro-boundary`             | `AstroErrorBoundary.astro` component                                                                                                                                                                        |
-| `/next`                       | `NextRouteErr`, `NextRouteErrProps`, `errDigest`                                                                                                                                                            |
+| `/react` | `ErrBoundary`, `ErrBoundaryProps`, `ErrBoundaryState`, `ErrReporter`, `withErrBoundary` |
+| `/astro` | `ErrStatus`, `ErrStatusCopy`, `ERR_STATUS_COPY`, `errStatusCopy` |
+| `/report` | `BoundaryReport`, `BoundaryReportingCfg`, `reportBoundaryErr` |
+| `/astro-integration` | `terraErrBoundaryIntegration` |
+| `/astro-boundary` | `AstroErrorBoundary.astro` component |
+| `/next` | `NextRouteErr`, `NextRouteErrProps`, `errDigest` |
 
 ### Package root
 
 Import shared APIs from the package root when that entry suits the framework:
 
 ```ts
-import {
-  ErrBoundary,
-  errStatusCopy,
-  errDigest,
-} from "@terra-symposium/boundaries";
+import { ErrBoundary, errStatusCopy, errDigest } from '@terra-symposium/boundaries';
 ```
 
 The Astro component, integration, and reporting types/function are not re-exported from the root.
@@ -70,10 +66,7 @@ The Astro component, integration, and reporting types/function are not re-export
 Use `/react` to import the React boundary and HOC explicitly:
 
 ```tsx
-import {
-  ErrBoundary,
-  withErrBoundary,
-} from "@terra-symposium/boundaries/react";
+import { ErrBoundary, withErrBoundary } from '@terra-symposium/boundaries/react';
 ```
 
 ### Astro

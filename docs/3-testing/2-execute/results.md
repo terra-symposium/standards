@@ -7,19 +7,7 @@ description: Reconcile executed outcomes and preserve reviewable run evidence.
 
 These are separate inventories. Preserve each state through reconciliation.
 
-<Nodes nodes={`[
-    {"id":"expected","type":"origin","data":{"title":"Expected"}},
-    {"id":"collected","type":"process","data":{"title":"Collected"}},
-    {"id":"executed","type":"process","data":{"title":"Executed"}},
-    {"id":"captured","type":"process","data":{"title":"Visual capture (if needed)"}},
-    {"id":"reconciled","type":"terminator","data":{"title":"Reconciled"}}
-]`} edges={`[
-    {"id":"expected-collected","source":"expected","target":"collected"},
-    {"id":"collected-executed","source":"collected","target":"executed"},
-    {"id":"executed-reconciled","source":"executed","target":"reconciled"},
-    {"id":"executed-captured","source":"executed","target":"captured"},
-    {"id":"captured-reconciled","source":"captured","target":"reconciled"}
-]`} />
+<Nodes nodes={`[     {"id":"expected","type":"origin","data":{"title":"Expected"}},     {"id":"collected","type":"process","data":{"title":"Collected"}},     {"id":"executed","type":"process","data":{"title":"Executed"}},     {"id":"captured","type":"process","data":{"title":"Visual capture (if needed)"}},     {"id":"reconciled","type":"terminator","data":{"title":"Reconciled"}} ]`} edges={`[     {"id":"expected-collected","source":"expected","target":"collected"},     {"id":"collected-executed","source":"collected","target":"executed"},     {"id":"executed-reconciled","source":"executed","target":"reconciled"},     {"id":"executed-captured","source":"executed","target":"captured"},     {"id":"captured-reconciled","source":"captured","target":"reconciled"} ]`} />
 
 A manifest row is assigned; a collected case is discoverable; a runner result is executed. None alone proves coverage.
 
@@ -37,14 +25,14 @@ Use a stable identity that includes repository, domain, test ID, runner project,
 
 Record the evidence needed to identify and review each case:
 
-| Field group | Record                                                         |
-| ----------- | -------------------------------------------------------------- |
-| Owner       | Repository, domain, source path, behavior, test ID              |
-| Run         | Suite, command, config/project, status, duration, retries       |
-| Fixture     | Actor or target, fixture owner, cleanup                         |
-| Viewport    | Selected size and rationale when layout matters                 |
-| Outcome     | Expected and observed result, failure details, coverage state   |
-| Artifacts   | Screenshots and diagnostics; reason for any gap                 |
+| Field group | Record                                                        |
+| ----------- | ------------------------------------------------------------- |
+| Owner       | Repository, domain, source path, behavior, test ID            |
+| Run         | Suite, command, config/project, status, duration, retries     |
+| Fixture     | Actor or target, fixture owner, cleanup                       |
+| Viewport    | Selected size and rationale when layout matters               |
+| Outcome     | Expected and observed result, failure details, coverage state |
+| Artifacts   | Screenshots and diagnostics; reason for any gap               |
 
 ## Captures
 
@@ -58,10 +46,10 @@ tests/results/
 └── report.pptx
 ```
 
-| File          | Use                                                         |
-| ------------- | ----------------------------------------------------------- |
-| `report.xlsx` | Detailed case, run, error, and capture-link record           |
-| `report.pptx` | Selected screenshots grouped by domain and test identity    |
+| File          | Use                                                      |
+| ------------- | -------------------------------------------------------- |
+| `report.xlsx` | Detailed case, run, error, and capture-link record       |
+| `report.pptx` | Selected screenshots grouped by domain and test identity |
 
 Keep logic-only tests in the workbook; they should not create blank slides.
 
@@ -103,10 +91,10 @@ After each run, inspect the filesystem rather than trusting a reporter summary. 
 
 ## Shared tools
 
-| Package                      | Owns                                                   | Consumers own                         |
-| ---------------------------- | ------------------------------------------------------ | -------------------------------------- |
-| `@terra-symposium/testing`   | Suite-plan validation and execution                   | Tests, services, credentials, configs  |
-| `@terra-symposium/reporting` | Result normalization and report generation            | Environments and artifact locations   |
+| Package                      | Owns                                       | Consumers own                         |
+| ---------------------------- | ------------------------------------------ | ------------------------------------- |
+| `@terra-symposium/testing`   | Suite-plan validation and execution        | Tests, services, credentials, configs |
+| `@terra-symposium/reporting` | Result normalization and report generation | Environments and artifact locations   |
 
 Read current exports and declarations before relying on an API. A manifest does not prove assertions cover behavior. Keep missing or unreadable captures visible as evidence gaps.
 

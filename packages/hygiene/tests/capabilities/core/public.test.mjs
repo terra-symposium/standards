@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/core/public.test.mjs
+ * Checks the public core capability API and repository source analysis contracts.
  */
 
 /*//////////////////////////////////////////////////

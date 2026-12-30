@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/reports/github.test.mjs
+ * Verifies GitHub report normalization, repository checks and source metrics using synthetic inputs.
  */
 
 /*//////////////////////////////////////////////////

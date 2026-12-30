@@ -3,14 +3,35 @@
  * Verify validated report ingestion and SQL intent without a database connection.
  */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildRunId, ingestBuildReport, ingestHistoryReport } from '../src/lib/server/ingest.js';
-import type { db } from '../src/lib/server/db.js';
-import type { BuildReport, HistoryReport } from '../src/lib/server/history.js';
+import { buildRunId, ingestBuildReport, ingestHistReport } from '../src/lib/server/ingest.js';
 
+// TYPES
+import type { db } from '../src/lib/server/db.js';
+import type { BuildReport, HistReport } from '../src/lib/server/history.js';
+
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * One observed SQL statement and its parameter values.
+ */
 type Query = { statement: string; values: unknown[] };
 
+/**
+ * Records SQL intent and returns synthetic rows for each statement.
+ *
+ * @param respond Fixture response selector.
+ *
+ * @returns The observed calls, injected database factory, and connection count.
+ */
 function recordingDatabase(respond: (query: Query) => unknown[] = () => []) {
 	const calls: Query[] = [];
 	let connections = 0;
@@ -37,15 +58,26 @@ const build: BuildReport = {
 	completedAt: '2026-12-01T12:00:00.000Z',
 	conclusion: 'success',
 	tests: { passed: 4, failed: 1, skipped: 2 },
-	hygiene: { total: 3, enabled: 3, clean: 2, findings: 1 },
+	quality: { total: 3, enabled: 3, clean: 2, findings: 1 },
 	history: null,
 };
 
+/**
+ * Returns a synthetic active repository and enabled branch.
+ *
+ * @param query SQL statement recorded by the fixture.
+ *
+ * @returns Matching database rows.
+ */
 function repoBranch(query: Query): unknown[] {
 	if (query.statement.startsWith('SELECT owner, name FROM repositories')) return [{ owner: 'owner', name: 'repo' }];
 	if (query.statement.startsWith('SELECT name FROM branches')) return [{ name: 'main' }];
 	return [];
 }
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id hygiene.ingest.build-report
 test('build ingestion authorizes repository and branch before writing normalized run values', async () => {
@@ -79,7 +111,7 @@ test('build ingestion rejects inactive or mismatched repositories and disabled b
 	assert.ok(disabled.calls.every(q => !q.statement.startsWith('INSERT INTO runs')));
 });
 
-const history: HistoryReport = {
+const hist: HistReport = {
 	schemaVersion: 1,
 	mode: 'snapshot',
 	repository: 'Owner/Repo',
@@ -93,7 +125,7 @@ const history: HistoryReport = {
 // @terra-test-id hygiene.ingest.history-report
 test('history ingestion validates active repository and enabled branch then submits snapshot SQL intent in one statement', async () => {
 	const sql = recordingDatabase(repoBranch);
-	await ingestHistoryReport(9, history, sql.database);
+	await ingestHistReport(9, hist, sql.database);
 	assert.equal(sql.connectionCount(), 1);
 	assert.equal(sql.calls.length, 3);
 	assert.deepEqual(sql.calls[0].values, [9]);
@@ -103,22 +135,22 @@ test('history ingestion validates active repository and enabled branch then subm
 	assert.match(sql.calls[2].statement, /INSERT INTO commits/u);
 	assert.match(sql.calls[2].statement, /DELETE FROM commits/u);
 	assert.match(sql.calls[2].statement, /UPDATE branches/u);
-	assert.ok(sql.calls[2].values.includes(JSON.stringify(history.commits)));
-	assert.ok(sql.calls[2].values.includes(buildRunId({ repository: history.repository, branch: history.branch, headSha: history.headSha, completedAt: history.generatedAt })));
+	assert.ok(sql.calls[2].values.includes(JSON.stringify(hist.commits)));
+	assert.ok(sql.calls[2].values.includes(buildRunId({ repository: hist.repository, branch: hist.branch, headSha: hist.headSha, completedAt: hist.generatedAt })));
 });
 
 // @terra-test-id hygiene.ingest.history-report-guards
 test('history ingestion rejects malformed, mismatched and disabled reports before persisting snapshots', async () => {
 	const malformed = recordingDatabase();
-	await assert.rejects(ingestHistoryReport(9, null, malformed.database), /Invalid history report/u);
+	await assert.rejects(ingestHistReport(9, null, malformed.database), /Invalid history report/u);
 	assert.equal(malformed.connectionCount(), 0, 'parse failures do not open a database connection');
 
 	const mismatch = recordingDatabase();
-	await assert.rejects(ingestHistoryReport(9, history, mismatch.database), /does not match an active repository/u);
+	await assert.rejects(ingestHistReport(9, hist, mismatch.database), /does not match an active repository/u);
 	assert.equal(mismatch.calls.length, 1);
 
 	const disabled = recordingDatabase(query => (query.statement.startsWith('SELECT owner, name FROM repositories') ? [{ owner: 'owner', name: 'repo' }] : []));
-	await assert.rejects(ingestHistoryReport(9, history, disabled.database), /branch is not enabled/u);
+	await assert.rejects(ingestHistReport(9, hist, disabled.database), /branch is not enabled/u);
 	assert.equal(disabled.calls.length, 2);
 	assert.ok(!disabled.calls.some(q => q.statement.includes('WITH eligible AS')));
 });

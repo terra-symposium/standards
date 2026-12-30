@@ -3,6 +3,11 @@
  * Checks the package build script's syntax validation and failure propagation.
  */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +18,10 @@ import test from 'node:test';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const buildScript = resolve(packageRoot, 'scripts/build.mjs');
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id braces.build.syntax-check
 test('build validates the entrypoint and every library file and returns syntax failures', () => {

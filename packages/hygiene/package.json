@@ -145,7 +145,7 @@
 	},
 	"dependencies": {
 		"@terra-symposium/boundaries": "latest",
-		"typescript": "^7.1.2"
+		"typescript": "^5.0.0"
 	},
 	"peerDependencies": {
 		"eslint": ">=9"

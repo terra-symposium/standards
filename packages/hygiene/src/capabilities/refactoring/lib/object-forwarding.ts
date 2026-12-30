@@ -87,17 +87,17 @@ function jsxForwardingGroups(node: ts.JsxOpeningElement | ts.JsxSelfClosingEleme
 function completeJsxForwarding(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement, checker: ts.TypeChecker): { source: ts.Identifier; attributes: ts.JsxAttribute[]; properties: string[] }[] {
 	const tgts = checker.getContextualType(node.attributes);
 	if (!tgts) return [];
-	return jsxForwardingGroups(node).flatMap(({ source: src, attributes: forwarded, indexes: is, spreadIndex: spreadI }) => {
-		if (spreadI !== undefined || forwarded.length < 3 || is.some((index, i) => i > 0 && index !== is[i - 1]! + 1)) return [];
-		const names = new Set(forwarded.map(attr => (attr.name as ts.Identifier).text));
+	return jsxForwardingGroups(node).flatMap(({ source: src, attributes: f, indexes: is, spreadIndex: s }) => {
+		if (s !== undefined || f.length < 3 || is.some((index, i) => i > 0 && index !== is[i - 1]! + 1)) return [];
+		const names = new Set(f.map(attr => (attr.name as ts.Identifier).text));
 		const srcType = checker.getTypeAtLocation(src);
 		if (srcType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return [];
 		const srcTypes = srcType.isUnion() ? srcType.types : [srcType];
-		if (srcTypes.some(type => checker.getIndexInfoOfType(type, ts.IndexKind.String) || checker.getIndexInfoOfType(type, ts.IndexKind.Number))) return [];
-		const srcNames = new Set(srcTypes.flatMap(type => checker.getPropertiesOfType(type).map(prop => prop.getName())));
-		if (srcNames.size !== names.size || [...srcNames].some(name => !names.has(name))) return [];
-		if ([...names].some(name => !checker.getPropertyOfType(tgts, name))) return [];
-		return [{ source: src, attributes: forwarded, properties: [...names] }];
+		if (srcTypes.some(t => checker.getIndexInfoOfType(t, ts.IndexKind.String) || checker.getIndexInfoOfType(t, ts.IndexKind.Number))) return [];
+		const srcNames = new Set(srcTypes.flatMap(t => checker.getPropertiesOfType(t).map(prop => prop.getName())));
+		if (srcNames.size !== names.size || [...srcNames].some(n => !names.has(n))) return [];
+		if ([...names].some(n => !checker.getPropertyOfType(tgts, n))) return [];
+		return [{ source: src, attributes: f, properties: [...names] }];
 	});
 }
 
@@ -112,9 +112,9 @@ function duplicateJsxForwarding(node: ts.JsxOpeningElement | ts.JsxSelfClosingEl
 	source: ts.Identifier;
 	attributes: ts.JsxAttribute[];
 }[] {
-	return jsxForwardingGroups(node).flatMap(({ source: src, attributes: attrs, indexes: is, spreadIndex: spreadI }) => {
-		if (spreadI === undefined) return [];
-		const duplicates = attrs.filter((_, i) => is[i]! > spreadI);
+	return jsxForwardingGroups(node).flatMap(({ source: src, attributes: attrs, indexes: is, spreadIndex: s }) => {
+		if (s === undefined) return [];
+		const duplicates = attrs.filter((_, i) => is[i]! > s);
 		return duplicates.length ? [{ source: src, attributes: duplicates }] : [];
 	});
 }

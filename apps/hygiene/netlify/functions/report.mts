@@ -28,12 +28,13 @@ HELPERS
  *
  * @param repoName Owner/name identifier supplied by the report client.
  * @param token Bearer credential presented for the report operation.
+ * @param database Configured repository database factory.
  *
  * @return The matching repository row, or `null` when no active authorized repository exists.
  */
-async function authorizedRepo(repoName: string, token: string) {
+async function authorizedRepo(repoName: string, token: string, database: typeof db) {
 	const repo = (
-		await db()`SELECT id, owner, name, report_token_hash FROM repositories
+		await database()`SELECT id, owner, name, report_token_hash FROM repositories
 		WHERE active AND lower(owner || '/' || name) = lower(${repoName})`
 	)[0] as { id: number; owner: string; name: string; report_token_hash: string | null } | undefined;
 	return repo && matchesReportToken(token, repo.report_token_hash) ? repo : null;
@@ -44,10 +45,11 @@ async function authorizedRepo(repoName: string, token: string) {
  * Handles report status lookups and authenticated build-report ingestion.
  *
  * @param req GET status request or POST report body authenticated by a repository token.
+ * @param deps Optional database and ingestion dependencies.
  *
  * @return A status JSON response, a no-content response after ingestion, or an HTTP error response.
  */
-async function handle(req: Request): Promise<Response> {
+async function handle(req: Request, deps: { db?: typeof db; ingestBuildReport?: typeof ingestBuildReport }): Promise<Response> {
 	const token = (function bearer(req: Request): string {
 		return /^Bearer (\S+)$/i.exec(req.headers.get('authorization') ?? '')?.[1] ?? '';
 	})(req);
@@ -58,10 +60,10 @@ async function handle(req: Request): Promise<Response> {
 		const repoName = url.searchParams.get('repository') ?? '';
 		// hygiene-ignore single-use -- Snapshot the branch parameter before the authorization request and database query.
 		const branch = url.searchParams.get('branch') ?? '';
-		const repo = await authorizedRepo(repoName, token);
+		const repo = await authorizedRepo(repoName, token, deps.db ?? db);
 		if (!repo) return new Response('Not found', { status: 404 });
 		const state = (
-			await db()`SELECT b.history_status, b.history_head, MAX(h.imported_at) FILTER (WHERE h.mode = 'snapshot') AS snapshot_at
+			await (deps.db ?? db)()`SELECT b.history_status, b.history_head, MAX(h.imported_at) FILTER (WHERE h.mode = 'snapshot') AS snapshot_at
 			FROM branches b LEFT JOIN history_reports h ON h.repository_id = b.repository_id AND h.branch = b.name
 			WHERE b.repository_id = ${repo.id} AND b.name = ${branch} AND b.enabled
 			GROUP BY b.history_status, b.history_head`
@@ -86,10 +88,10 @@ async function handle(req: Request): Promise<Response> {
 	} catch (error) {
 		return Response.json({ error: error instanceof Error ? error.message : 'Invalid report' }, { status: 400 });
 	}
-	const repo = await authorizedRepo(report.repository, token);
+	const repo = await authorizedRepo(report.repository, token, deps.db ?? db);
 	if (!repo) return new Response('Not found', { status: 404 });
 	try {
-		await ingestBuildReport(Number(repo.id), report);
+		await (deps.ingestBuildReport ?? ingestBuildReport)(Number(repo.id), report);
 		return new Response(null, { status: 204 });
 	} catch (error) {
 		if (String(error).includes('branch is not enabled')) return new Response('Branch is not enabled', { status: 404 });
@@ -100,17 +102,21 @@ async function handle(req: Request): Promise<Response> {
 /**
  * Provides the report endpoint's common error boundary.
  *
- * @param req Incoming GET or POST report request.
+ * @param deps Optional server dependencies for controlled fixtures; production defaults remain unchanged.
  *
- * @return The report response, or a sanitized 500 response when processing throws.
+ * @returns A request handler enforcing the documented access and response contract.
  */
-export default async function handler(req: Request): Promise<Response> {
-	try {
-		return await handle(req);
-	} catch (err) {
-		// hygiene-ignore single-use -- Read the error code before evaluating the error name for logging.
-		const code = err && typeof err === 'object' && 'code' in err && typeof err.code === 'string' ? err.code : 'no-code';
-		console.error('Terra Hygiene report request failed', err instanceof Error ? err.name : 'UnknownError', code);
-		return Response.json({ error: 'Report request failed' }, { status: 500 });
-	}
+export function createHandler(deps: { db?: typeof db; ingestBuildReport?: typeof ingestBuildReport } = {}): (req: Request) => Promise<Response> {
+	return async function handler(req: Request): Promise<Response> {
+		try {
+			return await handle(req, deps);
+		} catch (err) {
+			// hygiene-ignore single-use -- Read the error code before evaluating the error name for logging.
+			const code = err && typeof err === 'object' && 'code' in err && typeof err.code === 'string' ? err.code : 'no-code';
+			console.error('Terra Hygiene report request failed', err instanceof Error ? err.name : 'UnknownError', code);
+			return Response.json({ error: 'Report request failed' }, { status: 500 });
+		}
+	};
 }
+
+export default createHandler();

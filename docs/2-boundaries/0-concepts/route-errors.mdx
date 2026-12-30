@@ -37,12 +37,12 @@ A status page must run in a route or error handler that can set the framework re
 `NextRouteErr` and `NextRouteErrProps` describe route error props; `errDigest(error)` reads the framework-provided digest when present:
 
 ```tsx
-import { errDigest } from "@terra-symposium/boundaries/next";
-import type { NextRouteErrProps } from "@terra-symposium/boundaries/next";
+import { errDigest } from '@terra-symposium/boundaries/next';
+import type { NextRouteErrProps } from '@terra-symposium/boundaries/next';
 
 export default function ErrorPage({ error }: NextRouteErrProps) {
-  const digest = errDigest(error);
-  return <p role="alert">Reference: {digest ?? "unavailable"}</p>;
+	const digest = errDigest(error);
+	return <p role='alert'>Reference: {digest ?? 'unavailable'}</p>;
 }
 ```
 

@@ -1,3 +1,13 @@
+/**
+ * apps/hygiene/tests/prepare-cache.test.ts
+ * Checks that generated dependency cache links target the expected workspace directories.
+ */
+
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync } from 'node:fs';
@@ -6,6 +16,10 @@ import { join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { ensureCacheLink } from '../scripts/cache-link.mjs';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id hygiene.prepare-cache.ensure-link-created
 test('prepare-cache creates the expected dependency symlink and reuses it', async () => {

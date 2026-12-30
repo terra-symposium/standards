@@ -19,6 +19,7 @@ import type { HygieneCfg } from './types.js';
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source standards.hygiene.core.cli.run-capability
 /**
  * Shared command-line boundary for independently runnable hygiene capabilities.
  *
@@ -26,7 +27,6 @@ HELPERS
  * @param execute Capability operation that receives the resolved scope and command-line options.
  * @param args Arguments to parse; defaults to the current process arguments after the executable name.
  */
-// @terra-test-source standards.hygiene.core.cli.run-capability
 export async function runCapabilityCli(
 	name: string,
 	execute: (cfg: HygieneCfg, opts: { fix: boolean; all: boolean; files?: string[]; configPath?: string; args?: string[] }) => unknown | Promise<unknown>,

@@ -66,7 +66,7 @@ Consumers own their `hygiene.json`, native tool settings, application policy, cr
 | `pnpm run hygiene:all` | Full configured Hygiene scope                              |
 | `pnpm run test`        | Project test plan                                          |
 | `pnpm run build`       | Workspace packages                                         |
-| `pnpm run docs:build` | Documentation site                                         |
+| `pnpm run docs:build`  | Documentation site                                         |
 | `pnpm run verify`      | Hygiene, tests, build, and documentation build in sequence |
 
 Hygiene can apply supported safe fixes; inspect its diff before committing. `pnpm run verify` uses Hygiene's default fix behavior. See the [Hygiene workflow guide](docs/1-hygiene/0-getting-started/get-started.md) for scopes and skip controls. Consumers should also run their application builds and functional checks.

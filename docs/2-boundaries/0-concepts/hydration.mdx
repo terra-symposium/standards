@@ -35,16 +35,16 @@ The screenshot shows that fallback beside the page content that remains usable.
 Add the integration when one fallback should cover any failed island on a page:
 
 ```js
-import { defineConfig } from "astro/config";
-import { terraErrBoundaryIntegration } from "@terra-symposium/boundaries/astro-integration";
+import { defineConfig } from 'astro/config';
+import { terraErrBoundaryIntegration } from '@terra-symposium/boundaries/astro-integration';
 
 export default defineConfig({
-  integrations: [
-    terraErrBoundaryIntegration({
-      endpoint: "/api/error-report",
-      site: "website",
-    }),
-  ],
+	integrations: [
+		terraErrBoundaryIntegration({
+			endpoint: '/api/error-report',
+			site: 'website',
+		}),
+	],
 });
 ```
 
@@ -59,7 +59,7 @@ The integration accepts an optional reporting object with `endpoint`, `site`, an
 ### Endpoint and site
 
 ```js
-terraErrBoundaryIntegration({ endpoint: "/api/error-report", site: "website" });
+terraErrBoundaryIntegration({ endpoint: '/api/error-report', site: 'website' });
 ```
 
 Keep endpoint policy, consent, and access controls in the host. The package sends a bounded message and stack when reporting is configured; the receiving collector decides what to retain. See [Error reporting](/2-boundaries/0-concepts/error-reporting/#configure-delivery) for setup and [Payload and collector](/2-boundaries/0-concepts/error-reporting/#payload-and-collector) for the receiver boundary.

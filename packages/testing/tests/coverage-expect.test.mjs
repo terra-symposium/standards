@@ -15,6 +15,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateCoveragePlan } from '../src/index.mjs';
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 // @terra-test-id testing.coverage.expect-assertion
 test('coverage accepts a direct expect matcher in a linked test callback', () => {
 	const root = mkdtempSync(join(tmpdir(), 'standards-coverage-expect-'));
@@ -61,6 +65,7 @@ test('coverage follows assertions through awaited local fixture callbacks and ig
 		 * Creates a minimal plan that links one behavior to a test file.
 		 *
 		 * @param file Repository-relative test file path.
+		 *
 		 * @return A valid one-item test coverage plan.
 		 */
 		const planFor = file => ({

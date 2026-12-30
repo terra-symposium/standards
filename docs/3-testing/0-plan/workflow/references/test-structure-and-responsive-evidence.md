@@ -17,13 +17,13 @@ Before migration, build a case-level map: existing file/case, source owner, obse
 
 Name folders for the source or product owner, not test style. Nest each feature under the owner it serves.
 
-| Domain | Example owner |
-| --- | --- |
-| Reader routes | `public/articles` |
-| Authentication and security | `access` |
-| Sanity administration | `sanity` |
-| Staff stimulus workflow | `dashboard/stimulus` |
-| Shared schemas | `content` |
+| Domain                      | Example owner        |
+| --------------------------- | -------------------- |
+| Reader routes               | `public/articles`    |
+| Authentication and security | `access`             |
+| Sanity administration       | `sanity`             |
+| Staff stimulus workflow     | `dashboard/stimulus` |
+| Shared schemas              | `content`            |
 
 Keep each behavior in one home. Place feature fixtures and harnesses beside that owner; centralize only support shared across domains. Keep filenames short in context, preserve runner suffixes, and remove empty or duplicate folders after moves. Support and generated output are not product domains.
 
@@ -33,25 +33,25 @@ When paths change, update manifests, runner configs, imports, fixtures, CI, and 
 
 Use the canonical `config/tests.json`; do not maintain duplicate registries. Expand ownership patterns and require every discovered test file to have exactly one owner. Include entry specs and imported test modules.
 
-| Check | Evidence |
-| --- | --- |
-| File ownership | Every discovered file maps to one manifest owner. |
-| Collection | List every declared config and project; collection does not prove execution. |
-| Viewports | Compare expected, collected, and executed test/viewport identities, including skips. |
-| Auxiliary configs | Classify as runnable, diagnostic-only, or obsolete. |
-| CI and scripts | Each canonical suite runs once; opt-in suites are explicit. |
+| Check             | Evidence                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| File ownership    | Every discovered file maps to one manifest owner.                                    |
+| Collection        | List every declared config and project; collection does not prove execution.         |
+| Viewports         | Compare expected, collected, and executed test/viewport identities, including skips. |
+| Auxiliary configs | Classify as runnable, diagnostic-only, or obsolete.                                  |
+| CI and scripts    | Each canonical suite runs once; opt-in suites are explicit.                          |
 
 Prefer direct specs over import-only aggregators. Replace hardcoded file-to-config routing with the manifest map. Share startup and authentication where safe; serialize only proven shared mutable resources. Use readiness assertions instead of sleeps or network-idle waits.
 
 ## Terra source ownership
 
-| Repository | Owns | Consumer boundary |
-| --- | --- | --- |
-| Docs | Workspace, editor, rich blocks, simulated CRUD | Host integration added by the consumer |
-| Website | Authorization, Sanity operations, migrations, host adapters | Product workflow and host wiring |
-| Styling | Reusable components, variants, responsive primitives | Application composition and workflow |
-| Standards | Hygiene, reporting, test runner, composite actions | Public consumers call the package/action |
-| Portfolio | Demo-specific and host composition behavior | Shared component behavior stays with Styling |
+| Repository | Owns                                                        | Consumer boundary                            |
+| ---------- | ----------------------------------------------------------- | -------------------------------------------- |
+| Docs       | Workspace, editor, rich blocks, simulated CRUD              | Host integration added by the consumer       |
+| Website    | Authorization, Sanity operations, migrations, host adapters | Product workflow and host wiring             |
+| Styling    | Reusable components, variants, responsive primitives        | Application composition and workflow         |
+| Standards  | Hygiene, reporting, test runner, composite actions          | Public consumers call the package/action     |
+| Portfolio  | Demo-specific and host composition behavior                 | Shared component behavior stays with Styling |
 
 Treat architecture, integration, visual, and regression as proof descriptions, not domains. Retain a consumer test only when it proves a boundary the source package cannot.
 

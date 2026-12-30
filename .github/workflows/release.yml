@@ -39,4 +39,4 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           publish-script: pnpm release
           pr-base-branch: development
-          pr-title: "chore: release shared packages"
+          pr-title: 'chore: release shared packages'

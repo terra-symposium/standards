@@ -14,6 +14,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source hygiene.report-auth.hash
 /**
  * Hashes a report bearer token before it is stored or compared with a stored value.
  *
@@ -21,11 +22,11 @@ HELPERS
  *
  * @returns The lowercase hexadecimal SHA-256 digest.
  */
-// @terra-test-source hygiene.report-auth.hash
 export function hashReportToken(token: string): string {
 	return createHash('sha256').update(token).digest('hex');
 }
 
+// @terra-test-source hygiene.report-auth.matches
 /**
  * Compares a report token with its stored digest using a timing-safe byte comparison.
  *
@@ -34,7 +35,6 @@ export function hashReportToken(token: string): string {
  *
  * @returns Whether the token hashes to the expected digest.
  */
-// @terra-test-source hygiene.report-auth.matches
 export function matchesReportToken(token: string, expectedHash: string | null): boolean {
 	if (!expectedHash || !token) return false;
 	const actual = Buffer.from(hashReportToken(token), 'hex');

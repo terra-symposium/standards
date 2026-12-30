@@ -29,6 +29,7 @@ const {
 	CHAR_ZERO_WIDTH_NOBREAK_SPACE,
 } = require('./constants');
 
+// @terra-test-source braces.parse
 /**
  * Parses a brace pattern into the syntax tree used by the compile and expand steps.
  *
@@ -37,8 +38,6 @@ const {
  *
  * @return The root syntax-tree node and its parsed children.
  */
-
-// @terra-test-source braces.parse
 const parse = (input, options = {}) => {
 	if (typeof input !== 'string') throw new TypeError('Expected a string');
 	const opts = options || {};

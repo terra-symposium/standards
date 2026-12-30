@@ -58,8 +58,8 @@ After a run-created PR merges, verify its merge and commit on `development`, the
 
 Give one concise row per repository. Keep all issue counts and findings in **Issues**; use **State** for remaining findings, blockers, and delivery status.
 
-| Repo | Issues | State |
-| --- | --- | --- |
+| Repo | Issues                                                                        | State                                                     |
+| ---- | ----------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Name | Baseline Hygiene issue/warning counts, analytics, Dependabot, and PR findings | Remaining counts, blockers, PR status, merge, and cleanup |
 
 Include exact commands and exit statuses. Do not reduce a warning-bearing result to pass/fail. Finish with the highest-priority user action, if any.

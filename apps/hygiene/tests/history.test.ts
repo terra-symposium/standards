@@ -3,9 +3,14 @@
  * Verify report parsing and history branch selection as pure contracts.
  */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseBuildReport, parseHistoryReport, reportTgtsTrackedBranch } from '../src/lib/server/history.js';
+import { parseBuildReport, parseHistReport, reportTgtsTrackedBranch } from '../src/lib/server/history.js';
 
 const head = 'a'.repeat(40);
 const snapshot = {
@@ -19,9 +24,13 @@ const snapshot = {
 	commits: [{ sha: head, authorDate: '2026-12-01T11:00:00.000Z', additions: 3, deletions: 1, sourceLines: 20, ignored: 'discard' }],
 };
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 // @terra-test-id hygiene.history.parse-snapshot-normalization
 test('history snapshots retain validated fields and normalize each commit projection', () => {
-	assert.deepEqual(parseHistoryReport(snapshot), {
+	assert.deepEqual(parseHistReport(snapshot), {
 		schemaVersion: 1,
 		mode: 'snapshot',
 		repository: 'Owner/Repo',
@@ -35,7 +44,7 @@ test('history snapshots retain validated fields and normalize each commit projec
 
 // @terra-test-id hygiene.history.parse-history-boundaries
 test('history parser rejects invalid metadata, duplicate commits, and invalid snapshot or delta boundaries', () => {
-	for (const [input, message] of [
+	for (const [input, msg] of [
 		[null, /Invalid history report/u],
 		[{ ...snapshot, schemaVersion: 2 }, /Unsupported history report schema/u],
 		[{ ...snapshot, repository: 'owner' }, /Invalid history report repository/u],
@@ -46,11 +55,11 @@ test('history parser rejects invalid metadata, duplicate commits, and invalid sn
 		[{ ...snapshot, headSha: 'b'.repeat(40) }, /does not end at its head/u],
 		[{ ...snapshot, commits: [{ ...snapshot.commits[0], sourceLines: -1 }] }, /Invalid history commit sourceLines/u],
 	]) {
-		assert.throws(() => parseHistoryReport(input), message);
+		assert.throws(() => parseHistReport(input), msg);
 	}
 	const emptyDelta = { ...snapshot, mode: 'delta', baseSha: head, commits: [] };
-	assert.deepEqual(parseHistoryReport(emptyDelta).commits, []);
-	assert.throws(() => parseHistoryReport({ ...emptyDelta, baseSha: 'b'.repeat(40) }), /Empty delta/u);
+	assert.deepEqual(parseHistReport(emptyDelta).commits, []);
+	assert.throws(() => parseHistReport({ ...emptyDelta, baseSha: 'b'.repeat(40) }), /Empty delta/u);
 });
 
 // @terra-test-id hygiene.history.parse-build-report
@@ -74,8 +83,8 @@ test('build parser drops raw artifacts and returns metric counts with normalized
 		completedAt: '2026-12-01T12:00:00.000Z',
 		conclusion: 'failure',
 		tests: { passed: 1, failed: 1, skipped: 0 },
-		hygiene: { total: 1, enabled: 1, clean: 0, findings: 2 },
-		history: parseHistoryReport(snapshot),
+		quality: { total: 1, enabled: 1, clean: 0, findings: 2 },
+		history: parseHistReport(snapshot),
 	});
 	assert.ok(!('junitXml' in report));
 	assert.throws(() => parseBuildReport({ schemaVersion: 2 }), /Unsupported build report schema/u);
@@ -114,7 +123,7 @@ test('build parser drops raw artifacts and returns metric counts with normalized
 
 // @terra-test-id hygiene.history.tracked-branch
 test('history branch guard requires a matching repository and exact enabled branch', () => {
-	const report = parseHistoryReport(snapshot);
+	const report = parseHistReport(snapshot);
 	assert.equal(reportTgtsTrackedBranch(report, 'OWNER/REPO', ['main', 'development']), true);
 	assert.equal(reportTgtsTrackedBranch(report, 'owner/other', ['main']), false);
 	assert.equal(reportTgtsTrackedBranch(report, 'owner/repo', ['development']), false);

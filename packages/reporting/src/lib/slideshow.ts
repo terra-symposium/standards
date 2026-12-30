@@ -146,11 +146,6 @@ export type ScreenshotSlideshowOpts = {
 export type ScreenshotDirSrc = { label: string; directory: string; runId?: string };
 
 /**
- * One test result paired with a graded timing measurement for the report.
- */
-type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['loadMeasurements']>[number] };
-
-/**
  * Semantic tonal surfaces from Styling's native presentation guide, rather than the randomized hue.
  * Keep failure and caution recognizable across generated reports.
  */
@@ -312,7 +307,7 @@ const resultLoadGrade = (r: VisualResult): string => {
  * @param durationMs Recorded duration; undefined when no measurement exists.
  * @return A two-decimal seconds caption or an explicit missing placeholder.
  */
-const secondsLabel = (durationMs?: number): string => durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? (durationMs / 1000).toFixed(2) + ' s' : '--';
+const secondsLabel = (durationMs?: number): string => (durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? (durationMs / 1000).toFixed(2) + ' s' : '--');
 /**
  * Describes test duration separately from the slowest actual page/operation load.
  *
@@ -339,8 +334,13 @@ const isSlow = (result: VisualResult): boolean => result.status === 'timedOut' |
  */
 const warningCount = (result: VisualResult): number => {
 	const measurements = loadGradeCounts(result.loadMeasurements || []);
-	return measurements.warning + measurements.fail + diagnosticCount(result.browserErrors) + diagnosticCount(result.terminalErrors)
-		+ Number(result.status === 'timedOut' && !(result.loadMeasurements || []).some(m => m.kind === 'test' && m.grade !== 'pass'));
+	return (
+		measurements.warning +
+		measurements.fail +
+		diagnosticCount(result.browserErrors) +
+		diagnosticCount(result.terminalErrors) +
+		Number(result.status === 'timedOut' && !(result.loadMeasurements || []).some(m => m.kind === 'test' && m.grade !== 'pass'))
+	);
 };
 /**
  * Builds the review copy and diagnostics retained in speaker notes.
@@ -391,17 +391,43 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 	slide.background = { color: tone.fill };
 	addReportTitle(slide, `${String(slideNum).padStart(3, '0')}  ${first.title}`, colors, 24);
 	slide.addText(`${first.project} · ${first.file} · responsive evidence`, {
-		color: colors.muted, fontFace: 'Authentic Sans', fontSize: 10, fit: 'shrink', margin: 0,
-		x: 0.55, y: 0.93, w: 7.7, h: 0.24,
+		color: colors.muted,
+		fontFace: 'Authentic Sans',
+		fontSize: 10,
+		fit: 'shrink',
+		margin: 0,
+		x: 0.55,
+		y: 0.93,
+		w: 7.7,
+		h: 0.24,
 	});
-	slide.addText(`${fails ? `${fails}/${group.length} failed` : 'No failures'} · ${warnings} warning${warnings === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}${interrupted ? ` · ${interrupted} interrupted` : ''}`, {
-		align: 'right', bold: true, color: tone.text, fontFace: 'Authentic Sans', fontSize: 10, fit: 'shrink', margin: 0,
-		x: 8.12, y: 0.93, w: 4.63, h: 0.24,
-	});
+	slide.addText(
+		`${fails ? `${fails}/${group.length} failed` : 'No failures'} · ${warnings} warning${warnings === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}${interrupted ? ` · ${interrupted} interrupted` : ''}`,
+		{
+			align: 'right',
+			bold: true,
+			color: tone.text,
+			fontFace: 'Authentic Sans',
+			fontSize: 10,
+			fit: 'shrink',
+			margin: 0,
+			x: 8.12,
+			y: 0.93,
+			w: 4.63,
+			h: 0.24,
+		},
+	);
 	// Legacy reports have no description annotation; display recorded test hierarchy, not invented copy.
 	slide.addText(group.find(r => r.description?.trim())?.description || first.groups || first.file, {
-		color: colors.ink, fontFace: 'Authentic Sans', fontSize: 11, fit: 'shrink', margin: 0,
-		x: 0.55, y: 1.22, w: 12.2, h: 0.32,
+		color: colors.ink,
+		fontFace: 'Authentic Sans',
+		fontSize: 11,
+		fit: 'shrink',
+		margin: 0,
+		x: 0.55,
+		y: 1.22,
+		w: 12.2,
+		h: 0.32,
 	});
 	slide.addShape(presentation.ShapeType.line, { line: { color: tone.border, width: fails || warnings || interrupted ? 2 : 0.8 }, x: 0.55, y: 1.64, w: 12.2, h: 0 });
 	const notes: string[] = [
@@ -446,10 +472,19 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 		if (preview) {
 			const review = await reviewImg(r.screenshot, r);
 			slide.addImage({ data: preview.data, ...fitImg(preview.width, preview.height, x + 0.08, y + 0.55, width - 0.16, height - 0.63) });
-			notes.push(`${r.viewport}: full-page screenshot images/${path.basename(r.screenshot)}\n${slideCopy(r, review)}`);
+			notes.push(`${r.viewport}: browser screenshot images/${path.basename(r.screenshot)}\n${slideCopy(r, review)}`);
 		} else {
 			const evidence = isVisualNotApplicable(r) ? 'NO VISUAL SURFACE' : r.screenshot && fs.existsSync(r.screenshot) ? 'SCREENSHOT UNREADABLE' : 'SCREENSHOT MISSING';
-			slide.addText(evidence, { align: 'center', color: isVisualNotApplicable(r) ? colors.muted : colors.secondary, fontFace: 'Authentic Sans', fontSize: 12, x: x + 0.2, y: y + height / 2 - 0.14, w: width - 0.4, h: 0.28 });
+			slide.addText(evidence, {
+				align: 'center',
+				color: isVisualNotApplicable(r) ? colors.muted : colors.secondary,
+				fontFace: 'Authentic Sans',
+				fontSize: 12,
+				x: x + 0.2,
+				y: y + height / 2 - 0.14,
+				w: width - 0.4,
+				h: 0.28,
+			});
 			notes.push(`${r.viewport}: ${evidence.toLowerCase()}\n${slideCopy(r, { cues: [], height: 0, width: 0 })}`);
 		}
 	}
@@ -504,7 +539,9 @@ export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | 
 				return [];
 			const group = capture.group;
 			const viewport = capture.viewport;
-			const screenshot = path.isAbsolute(capture.screenshot) ? capture.screenshot : [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c)) ?? path.resolve(dir, capture.screenshot);
+			const screenshot = path.isAbsolute(capture.screenshot)
+				? capture.screenshot
+				: ([path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c)) ?? path.resolve(dir, capture.screenshot));
 			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
 			const currTest =
 				currCaptureGroups?.size && captureRunId === markerRunId
@@ -541,7 +578,7 @@ export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | 
  * @param colors Palette used for the summary slide's background and text.
  */
 const addLoadSummarySlide = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): void => {
-	const measurements: LoadRow[] = results.flatMap(r => (r.loadMeasurements || []).map(m => ({ result: r, measurement: m })));
+	const measurements = results.flatMap(r => (r.loadMeasurements || []).map(m => ({ result: r, measurement: m })));
 	const counts = loadGradeCounts(measurements.map(({ measurement: m }) => m));
 	const slowest = [...measurements].sort((a, b) => b.measurement.durationMs - a.measurement.durationMs).slice(0, 6);
 	const slide = presentation.addSlide();
@@ -563,7 +600,11 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
 			: 'Load timings: -- (no measurements collected).',
 		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 16, fit: 'shrink', margin: 0, x: 0.58, y: 2.05, w: 11.7, h: 1.2 },
 	);
-	slide.addNotes(slowest.length ? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${secondsLabel(m.durationMs)}  ${r.file} · ${r.title} · ${m.name}`).join('\n')}` : 'No measurements collected.');
+	slide.addNotes(
+		slowest.length
+			? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${secondsLabel(m.durationMs)}  ${r.file} · ${r.title} · ${m.name}`).join('\n')}`
+			: 'No measurements collected.',
+	);
 };
 /**
  * Writes screenshot-backed results as single-viewport or responsive review slides.
@@ -694,7 +735,8 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 				.rotate()
 				.resize({ width: 720, height: 405, fit: 'inside', withoutEnlargement: true })
 				.jpeg({ quality: 62, mozjpeg: true })
-				.toBuffer({ resolveWithObject: true }).catch(() => undefined);
+				.toBuffer({ resolveWithObject: true })
+				.catch(() => undefined);
 			if (!preview) {
 				const reason = fs.existsSync(capture.screenshot) ? 'Screenshot could not be read' : 'Screenshot file is missing';
 				slide.addText(`CAPTURE UNAVAILABLE · ${capture.viewport} · ${reason}`, { color: colors.ink, align: 'center', fontSize: 12, x, y, w: cellWidth, h: cellHeight });

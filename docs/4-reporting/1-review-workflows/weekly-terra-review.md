@@ -9,20 +9,7 @@ Use only for Terra Symposium's weekly contributor deck. The [contributor review]
 
 The sequence keeps goals, activity, and presentation evidence distinct:
 
-<Nodes nodes={`[
-    {"id":"sources","type":"origin","data":{"title":"Authorized sources"}},
-    {"id":"goals","type":"process","data":{"title":"State goals"}},
-    {"id":"git","type":"process","data":{"title":"Verify Git evidence"}},
-    {"id":"ui","type":"process","data":{"title":"Capture UI evidence"}},
-    {"id":"deck","type":"process","data":{"title":"Build the deck"}},
-    {"id":"handoff","type":"terminator","data":{"title":"Verify and hand off"}}
-  ]`} edges={`[
-    {"id":"sources-goals","source":"sources","target":"goals"},
-    {"id":"goals-git","source":"goals","target":"git"},
-    {"id":"git-ui","source":"git","target":"ui"},
-    {"id":"ui-deck","source":"ui","target":"deck"},
-    {"id":"deck-handoff","source":"deck","target":"handoff"}
-  ]`} direction="LR" height={260} />
+<Nodes nodes={`[     {"id":"sources","type":"origin","data":{"title":"Authorized sources"}},     {"id":"goals","type":"process","data":{"title":"State goals"}},     {"id":"git","type":"process","data":{"title":"Verify Git evidence"}},     {"id":"ui","type":"process","data":{"title":"Capture UI evidence"}},     {"id":"deck","type":"process","data":{"title":"Build the deck"}},     {"id":"handoff","type":"terminator","data":{"title":"Verify and hand off"}}   ]`} edges={`[     {"id":"sources-goals","source":"sources","target":"goals"},     {"id":"goals-git","source":"goals","target":"git"},     {"id":"git-ui","source":"git","target":"ui"},     {"id":"ui-deck","source":"ui","target":"deck"},     {"id":"deck-handoff","source":"deck","target":"handoff"}   ]`} direction="LR" height={260} />
 
 ### Planning records
 
@@ -129,13 +116,13 @@ Adjust slides to evidence. Do not create one dense slide per commit or expose pr
 
 Inspect current repository tokens and components first.
 
-| Area | Requirement |
-| --- | --- |
-| Typography | Authentic Sans throughout; normal-weight headings; Avara Italic only on the cover; Menlo or SF Mono for code and SHAs. Use a suitable fallback if unavailable. |
-| Colour | Use generated Terra OKLCH hues, not fixed person palettes. Avoid raw hues 70–130°. Keep each person's hue stable and use secondary colour only as a narrow accent with readable text. |
-| Layout | Reuse `astro/src/components/ui/card.tsx` language. Prefer tonal surfaces and thin rules; do not add title kickers. |
-| Code | Show complete contiguous source ranges with file, commit, and relevance. Preserve source order and indentation; disable wrapping where supported. |
-| Copy | Compose visible lines explicitly. Set character budgets from the actual frame and shorten or break copy when needed. Keep the generator generic; do not patch report content into it. |
+| Area       | Requirement                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typography | Authentic Sans throughout; normal-weight headings; Avara Italic only on the cover; Menlo or SF Mono for code and SHAs. Use a suitable fallback if unavailable.                        |
+| Colour     | Use generated Terra OKLCH hues, not fixed person palettes. Avoid raw hues 70–130°. Keep each person's hue stable and use secondary colour only as a narrow accent with readable text. |
+| Layout     | Reuse `astro/src/components/ui/card.tsx` language. Prefer tonal surfaces and thin rules; do not add title kickers.                                                                    |
+| Code       | Show complete contiguous source ranges with file, commit, and relevance. Preserve source order and indentation; disable wrapping where supported.                                     |
+| Copy       | Compose visible lines explicitly. Set character budgets from the actual frame and shorten or break copy when needed. Keep the generator generic; do not patch report content into it. |
 
 ### PDF review
 

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
 // prettier-ignore
-import { aliasFindings, callbackAlias, createHygieneAnalysis, createHygieneCfg, decScope, fixNaming, hasReplacement, idTokens, isApprovedId, isCallbackDec, isProtectedFilename, isProtectedPath, isRenamableDec, namingFindings, renameDec, renameId } from '../../../dist/index.js';
+import { aliasFindings, callbackAlias, createHygieneAnalysis, createHygieneCfg, fixNaming, hasReplacement, idTokens, isApprovedId, isCallbackDec, isProtectedFilename, isProtectedPath, isRenamableDec, namingFindings, renameDec, renameId } from '../../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../../support/fixtures.mjs';
 
 // DATA
@@ -209,6 +209,28 @@ test('naming fixes numeric indexes in direct, nested, and Array.from callbacks',
 	assert.deepEqual(namingFindings(cfg), []);
 });
 
+test('naming preserves outer bindings when nested callback proposals share an initial', () => {
+	const root = fixtureRoot('hygiene-nested-rename-capture-');
+	const src =
+		'const sections = [{ end: 2 }];\nconst statements = [{ start: 3, end: 4 }];\nconst result = sections.map(section => statements.some(statement => statement.start >= section.end));\nvoid result;\n';
+	fixtureFile(root, 'src/main.ts', src);
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	assert.equal(fixNaming(cfg), 1);
+	const updated = fixtureText(root, 'src/main.ts');
+	assert.match(updated, /sections\.map\(s => statements\.some\(t => t\.start >= s\.end\)\)/u);
+	assert.deepEqual(Function(src + 'return result;')(), [true]);
+	assert.deepEqual(Function(updated + 'return result;')(), [true]);
+	assert.equal(fixNaming(cfg), 0);
+	assert.deepEqual(namingFindings(cfg), []);
+	const nestedSrc =
+		'const sections = [{ end: 2 }];\nconst statements = [{ start: 3, end: 4 }];\nconst steps = [{ start: 5 }];\nconst result = sections.map(section => statements.some(statement => steps.some(step => step.start > statement.end && statement.start >= section.end)));\nvoid result;\n';
+	fixtureFile(root, 'src/main.ts', nestedSrc);
+	assert.equal(fixNaming(cfg), 1);
+	assert.deepEqual(Function(nestedSrc + 'return result;')(), [true]);
+	assert.deepEqual(Function(fixtureText(root, 'src/main.ts') + 'return result;')(), [true]);
+	assert.equal(fixNaming(cfg), 0);
+});
+
 test('target locals shorten without changing the target object property', () => {
 	const root = fixtureRoot('hygiene-target-local-');
 	fixtureFile(root, 'src/main.ts', 'function move(item) { const target = item.target; return target; }\n');
@@ -290,7 +312,7 @@ test('generated headers stay in source scope but do not receive source naming re
 });
 
 test('declaration predicates include exported declarations and exclude parameter properties', () => {
-	const { file, nodes } = ids(`
+	const { nodes } = ids(`
 const localValue = 1;
 export const publicValue = 2;
 function localFunction(parameter: string) { return parameter; }
@@ -697,7 +719,10 @@ test('exported repository declarations use replacements and update local referen
 	});
 	assert.deepEqual(
 		namingFindings(cfg).map(({ name: n, suggestion: s }) => [n, s]),
-		[['evaluateFilterToken', 'evalFilterToken'], ['value', 'val']],
+		[
+			['evaluateFilterToken', 'evalFilterToken'],
+			['value', 'val'],
+		],
 	);
 	assert.equal(fixNaming(cfg), 1);
 	assert.equal(fixtureText(root, 'src/main.ts'), "export function evalFilterToken(val: string): string { return val; }\nconst result = evalFilterToken('ok');\nvoid result;\n");

@@ -9,6 +9,7 @@ const compile = require('./lib/compile');
 const expand = require('./lib/expand');
 const parse = require('./lib/parse');
 
+// @terra-test-source braces.api.main
 /**
  * Expand the given pattern or create a regex-compatible string.
  *
@@ -25,8 +26,6 @@ const parse = require('./lib/parse');
  *
  * @api public
  */
-
-// @terra-test-source braces.api.main
 const braces = (input, opts = {}) => {
 	let output = [];
 	if (Array.isArray(input)) {

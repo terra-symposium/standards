@@ -17,14 +17,14 @@ tests/dashboard/stimulus/
 
 Prefer `tests/dashboard/classes/harness.ts` over `classes-syllabus.harness.ts`; the parent already supplies the domain context. Prefer `map.test.ts` over `stimulus-map-helpers.test.ts` when the folder owns the stimulus map. Keep suffixes required by the runner (`.test`, `.spec`, `.case.test`) and make files distinct by behavior, not by adjectives such as `regression`, `integration`, or `helpers`.
 
-| Owner                | Keep together                                                         |
-| -------------------- | --------------------------------------------------------------------- |
+| Owner                | Keep together                                                        |
+| -------------------- | -------------------------------------------------------------------- |
 | `access`             | Authentication and security cases sharing account boundaries         |
-| `public/articles`    | Reader journeys; reusable schemas stay with their package owner       |
-| `dashboard/stimulus` | Staff stimulus behavior and feature-only helpers                       |
+| `public/articles`    | Reader journeys; reusable schemas stay with their package owner      |
+| `dashboard/stimulus` | Staff stimulus behavior and feature-only helpers                     |
 | `sanity`             | Studio administration and diagnostics with a shared product boundary |
-| Domain helpers       | Keep local; centralize only for multiple real consumers                |
-| Folder shape         | Avoid single-file, empty, duplicate, and test-style folders            |
+| Domain helpers       | Keep local; centralize only for multiple real consumers              |
+| Folder shape         | Avoid single-file, empty, duplicate, and test-style folders          |
 
 ## Write a focused case
 

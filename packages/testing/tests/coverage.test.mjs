@@ -3,6 +3,11 @@
  * Verifies exhaustive source-function accounting and assertion-bearing links.
  */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,12 +18,16 @@ import { readCoveragePlan, validateCoveragePlan, validTestPlan } from '../src/in
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 test('Braces coverage maps every runtime declaration to assertion-bearing cases', () => {
 	const plan = readCoveragePlan(root);
 	assert.equal(plan.sources.includes('packages/braces/scripts/build.mjs'), true);
 	assert.equal(plan.sources.includes('packages/braces/lib/constants.js'), true);
 	assert.equal(
-		plan.items.some(({ tests }) => tests.some(({ id }) => id === 'braces.build.syntax-check')),
+		plan.items.some(({ tests: t }) => t.some(({ id }) => id === 'braces.build.syntax-check')),
 		true,
 	);
 });

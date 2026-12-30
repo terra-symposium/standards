@@ -91,13 +91,13 @@ PW_VIEWPORTS=desktop PW_WORKERS=1 TERRA_CLOUD_RESULT_DIR=tests/results/cloud-smo
 
 ### Evidence and cleanup
 
-| Check       | Record or verify                                                               |
-| ----------- | ------------------------------------------------------------------------------ |
-| Revision    | Live environment revision, task URL, and inherited proxy/CA trust              |
-| Credentials | Test-only deliveries; identity mismatch, denial, or missing keys block the run |
-| Manifest    | Selected/executed counts, project totals, viewport evidence, and cleanup       |
-| Failures    | Assertion failures versus infrastructure or policy blockers                    |
-| Cleanup     | Stop services; remove fixtures/sessions; close ports; clear auth fixture files |
+| Check       | Record or verify                                                                        |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Revision    | Live environment revision, task URL, and inherited proxy/CA trust                       |
+| Credentials | Test-only deliveries; identity mismatch, denial, or missing keys block the run          |
+| Manifest    | Selected/executed counts, project totals, viewport evidence, and cleanup                |
+| Failures    | Assertion failures versus infrastructure or policy blockers                             |
+| Cleanup     | Stop services; remove fixtures/sessions; close ports; clear auth fixture files          |
 | Artifacts   | Review `tests/results/cloud/manifest.json` or `tests/results/cloud-smoke/manifest.json` |
 
 `filtered` describes selected scope, not full-suite evidence. Full-suite prerequisite metadata is advisory and does not schedule a rerun. Preserve denied CDN or blocked SMTP assertions and report dependency causes; do not bypass policy or weaken TLS. Keep reports, credentials, sessions, and `work/` scratch out of commits. Confirm `.terra-cloud-auth-fixture.json` is absent.

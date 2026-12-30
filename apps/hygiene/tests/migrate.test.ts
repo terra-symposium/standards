@@ -38,13 +38,15 @@ test('migration execution applies ordered fixture files in statement order to is
 	writeFileSync(join(dir, '001.sql'), 'CREATE TABLE ledger (id integer); INSERT INTO ledger VALUES (1);');
 	const database = new PGlite();
 	try {
-		const count = await applySqlMigrations(
-			orderSqlMigrations(['002.sql', '001.sql']),
-			pathToFileURL(`${dir}/`),
-			(file, encoding) => readFileSync(file, encoding),
-			statement => database.exec(statement),
+		assert.equal(
+			await applySqlMigrations(
+				orderSqlMigrations(['002.sql', '001.sql']),
+				pathToFileURL(`${dir}/`),
+				(file, encoding) => readFileSync(file, encoding),
+				statement => database.exec(statement),
+			),
+			3,
 		);
-		assert.equal(count, 3);
 		assert.deepEqual((await database.query('SELECT id FROM ledger ORDER BY id')).rows, [{ id: 1 }, { id: 2 }]);
 	} finally {
 		await database.close();
@@ -81,21 +83,23 @@ test('migration main rejects a missing direct URL before listing files or connec
 test('migration main selects the first configured direct URL and logs applied totals', async () => {
 	const calls: string[] = [];
 	const logs: string[] = [];
-	const count = await main({
-		env: {
-			DATABASE_URL_UNPOOLED: 'postgres://direct',
-			NETLIFY_DATABASE_URL: 'postgres://fallback',
-		},
-		directory: new URL('file:///migrations/'),
-		listFiles: () => ['002.sql', 'README.md', '001.sql'],
-		readFile: file => (file.pathname.endsWith('001.sql') ? 'SELECT 1; SELECT 2;' : 'SELECT 3;'),
-		connect: url => {
-			assert.equal(url, 'postgres://direct');
-			return { query: async statement => calls.push(statement) };
-		},
-		log: message => logs.push(message),
-	});
-	assert.equal(count, 3);
+	assert.equal(
+		await main({
+			env: {
+				DATABASE_URL_UNPOOLED: 'postgres://direct',
+				NETLIFY_DATABASE_URL: 'postgres://fallback',
+			},
+			directory: new URL('file:///migrations/'),
+			listFiles: () => ['002.sql', 'README.md', '001.sql'],
+			readFile: file => (file.pathname.endsWith('001.sql') ? 'SELECT 1; SELECT 2;' : 'SELECT 3;'),
+			connect: url => {
+				assert.equal(url, 'postgres://direct');
+				return { query: async statement => calls.push(statement) };
+			},
+			log: msg => logs.push(msg),
+		}),
+		3,
+	);
 	assert.deepEqual(calls, ['SELECT 1', 'SELECT 2', 'SELECT 3']);
 	assert.deepEqual(logs, ['Applied 3 schema statements from 2 migrations.']);
 });

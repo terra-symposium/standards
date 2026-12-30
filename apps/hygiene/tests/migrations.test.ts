@@ -29,9 +29,8 @@ test('dashboard migrations create the current schema, defaults, and constraints'
 		const initial = await readFile(join(migrationDir, '001_initial.sql'), 'utf8');
 		await database.exec(initial);
 
-		const tables = await database.query<{ tablename: string }>("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
 		assert.deepEqual(
-			tables.rows.map(({ tablename: t }) => t),
+			(await database.query<{ tablename: string }>("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename")).rows.map(({ tablename: t }) => t),
 			['blob_lines', 'branches', 'commit_queue', 'commits', 'deliveries', 'repositories', 'runs', 'sessions'],
 		);
 
@@ -50,7 +49,7 @@ test('dashboard migrations create the current schema, defaults, and constraints'
 		await database.exec(await readFile(join(migrationDir, '007_hygiene_metric_columns.sql'), 'utf8'));
 
 		const branchNames = (await database.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'branches' ORDER BY column_name")).rows.map(
-			({ column_name: col_name }) => col_name,
+			({ column_name: c }) => c,
 		);
 		assert.ok(branchNames.includes('history_head'));
 		assert.ok(branchNames.includes('history_status'));
@@ -63,30 +62,37 @@ test('dashboard migrations create the current schema, defaults, and constraints'
 			INSERT INTO runs (repository_id, branch, run_id, run_attempt, head_sha, completed_at, conclusion)
 			VALUES (1, 'main', 100, 1, 'abc', now(), 'success');
 		`);
-		const defaults = await database.query<{
-			active: boolean;
-			enabled: boolean;
-			history_status: string;
-			run_source: string;
-		}>(
-			`SELECT r.active, b.enabled, b.history_status, run.run_source
+		assert.deepEqual(
+			(
+				await database.query<{
+					active: boolean;
+					enabled: boolean;
+					history_status: string;
+					run_source: string;
+				}>(
+					`SELECT r.active, b.enabled, b.history_status, run.run_source
 			 FROM repositories r JOIN branches b ON b.repository_id = r.id
 			 JOIN runs run ON run.repository_id = r.id`,
+				)
+			).rows[0],
+			{
+				active: true,
+				enabled: true,
+				history_status: 'pending',
+				run_source: 'github-actions',
+			},
 		);
-		assert.deepEqual(defaults.rows[0], {
-			active: true,
-			enabled: true,
-			history_status: 'pending',
-			run_source: 'github-actions',
-		});
 
-		const repoCols = await database.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'repositories'");
-		assert.ok(repoCols.rows.some(({ column_name: col_name }) => col_name === 'report_token_hash'));
+		assert.ok(
+			(await database.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'repositories'")).rows.some(
+				({ column_name: c }) => c === 'report_token_hash',
+			),
+		);
 		const runCols = await database.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'runs'");
-		assert.ok(runCols.rows.some(({ column_name: col_name }) => col_name === 'hygiene_policy_branch'));
-		assert.ok(runCols.rows.some(({ column_name: col_name }) => col_name === 'hygiene_findings'));
-		assert.ok(!runCols.rows.some(({ column_name: col_name }) => col_name === 'quality_policy_branch'));
-		assert.ok(!runCols.rows.some(({ column_name: col_name }) => col_name === 'quality_findings'));
+		assert.ok(runCols.rows.some(({ column_name: c }) => c === 'hygiene_policy_branch'));
+		assert.ok(runCols.rows.some(({ column_name: c }) => c === 'hygiene_findings'));
+		assert.ok(!runCols.rows.some(({ column_name: c }) => c === 'quality_policy_branch'));
+		assert.ok(!runCols.rows.some(({ column_name: c }) => c === 'quality_findings'));
 		await assert.rejects(database.exec(`UPDATE runs SET run_source = 'unknown' WHERE run_id = 100`), /check constraint/i);
 		await database.exec(`
 			INSERT INTO history_reports (repository_id, run_id, run_attempt, branch, mode, head_sha)
@@ -95,12 +101,16 @@ test('dashboard migrations create the current schema, defaults, and constraints'
 		await assert.rejects(database.exec(`UPDATE history_reports SET mode = 'unknown' WHERE run_id = 100`), /check constraint/i);
 
 		await database.exec(`DELETE FROM repositories WHERE id = 1`);
-		const cascade = await database.query<{ branches: number; runs: number }>(
-			`SELECT
+		assert.deepEqual(
+			(
+				await database.query<{ branches: number; runs: number }>(
+					`SELECT
 				(SELECT count(*)::int FROM branches WHERE repository_id = 1) AS branches,
 				(SELECT count(*)::int FROM runs WHERE repository_id = 1) AS runs`,
+				)
+			).rows[0],
+			{ branches: 0, runs: 0 },
 		);
-		assert.deepEqual(cascade.rows[0], { branches: 0, runs: 0 });
 
 		for (const name of ['001_initial.sql', '003_local_history_reports.sql', '004_build_report_tokens.sql', '005_run_source.sql', '006_hygiene_policy_source.sql', '007_hygiene_metric_columns.sql'])
 			await database.exec(await readFile(join(migrationDir, name), 'utf8'));

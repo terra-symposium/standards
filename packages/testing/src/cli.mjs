@@ -16,8 +16,8 @@ import { readTestPlan, runTestPlan } from './index.mjs';
 HELPERS
 //////////////////////////////////////////////////*/
 
-// hygiene-ignore single-use -- Keep the documented parseArgs declaration so its parameter and return contract remains attached.
 // @terra-test-source testing.cli.parse-args
+// hygiene-ignore single-use -- Keep the documented parseArgs declaration so its parameter and return contract remains attached.
 /**
  * Parses the workspace test-runner command-line options.
  *
@@ -25,7 +25,6 @@ HELPERS
  *
  * @return The selected command, root, manifest, suites, and shared-suite mode.
  */
-// @terra-test-source testing.cli.parse-args
 function parseArgs(args) {
 	const [cmd, ...rest] = args;
 	if (!['run', 'validate'].includes(cmd)) throw new Error('Usage: test-runner <run|validate> [--root <path>] [--manifest <path>] [--suites <name,name>] [--shared-only]');
@@ -43,7 +42,6 @@ function parseArgs(args) {
 			opts.suites = val
 				.split(',')
 				.map(
-					// @terra-test-source testing.cli.suite-filter-trim
 					// @terra-test-source testing.cli.suite-filter-trim
 					n => n.trim(),
 				)

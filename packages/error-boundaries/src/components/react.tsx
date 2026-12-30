@@ -42,6 +42,7 @@ export type ErrBoundaryState = { error: Error | null };
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source boundaries.react.with-error-boundary
 /**
  * Wraps a component in a named error boundary without coupling it to application UI.
  *
@@ -51,8 +52,8 @@ HELPERS
  *
  * @return A component with the same props that renders through an error boundary.
  */
-// @terra-test-source boundaries.react.with-error-boundary
 export function withErrBoundary<P extends object>(CompToWrap: React.ComponentType<P>, name: string, onErr?: ErrReporter): React.ComponentType<P> {
+	// @terra-test-source boundaries.react.bounded-component
 	/**
 	 * Renders the wrapped component inside the configured boundary.
 	 *
@@ -60,7 +61,6 @@ export function withErrBoundary<P extends object>(CompToWrap: React.ComponentTyp
 	 *
 	 * @return The wrapped component as a React element under the error boundary.
 	 */
-	// @terra-test-source boundaries.react.bounded-component
 	function BoundedComp(props: P): React.JSX.Element {
 		return (
 			<ErrBoundary name={name} onError={onErr}>
@@ -76,6 +76,7 @@ export function withErrBoundary<P extends object>(CompToWrap: React.ComponentTyp
  */
 export class ErrBoundary extends Component<ErrBoundaryProps, ErrBoundaryState> {
 	state: ErrBoundaryState = { error: null };
+	// @terra-test-source boundaries.react.capture-state
 	/**
 	 * Stores a descendant render error so the boundary switches to its fallback.
 	 *
@@ -83,17 +84,16 @@ export class ErrBoundary extends Component<ErrBoundaryProps, ErrBoundaryState> {
 	 *
 	 * @return State containing the captured error.
 	 */
-	// @terra-test-source boundaries.react.capture-state
 	static getDerivedStateFromError(err: Error): ErrBoundaryState {
 		return { error: err };
 	}
+	// @terra-test-source boundaries.react.report-catch
 	/**
 	 * Reports a captured render error with its component stack when a callback is configured.
 	 *
 	 * @param err Error caught while rendering a child.
 	 * @param info React component stack captured for the failed render.
 	 */
-	// @terra-test-source boundaries.react.report-catch
 	componentDidCatch(err: Error, info: React.ErrorInfo): void {
 		try {
 			this.props.onError?.(err, {
@@ -105,21 +105,21 @@ export class ErrBoundary extends Component<ErrBoundaryProps, ErrBoundaryState> {
 		}
 		void reportBoundaryErr(err, this.props.name ?? 'Component');
 	}
+	// @terra-test-source boundaries.react.reset-state
 	/**
 	 * Clears the captured error when the boundary receives a new reset key.
 	 *
 	 * @param prev Props from the previous render, used to detect reset-key changes.
 	 */
-	// @terra-test-source boundaries.react.reset-state
 	componentDidUpdate(prev: ErrBoundaryProps): void {
 		if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null });
 	}
+	// @terra-test-source boundaries.react.render-fallback
 	/**
 	 * Renders the children until an error is captured, then renders fallback content.
 	 *
 	 * @return The children, configured fallback, or default alert.
 	 */
-	// @terra-test-source boundaries.react.render-fallback
 	render(): React.ReactNode {
 		if (!this.state.error) return this.props.children;
 		if (this.props.fallback) return this.props.fallback(this.state.error);

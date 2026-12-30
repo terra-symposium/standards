@@ -2,7 +2,7 @@
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"workspaces": {
 		".": {
-			"entry": ["scripts/hygiene-runner.mjs", "prettier.config.cjs"],
+			"entry": ["scripts/hygiene-runner.mjs", "scripts/clear-docs-caches.mjs", "prettier.config.cjs"],
 			"project": ["scripts/**/*.mjs", "prettier.config.cjs"],
 			"ignoreBinaries": ["uv"]
 		},
@@ -25,9 +25,13 @@
 			"project": ["src/**/*.ts", "tests/**/*.mjs"],
 			"ignoreDependencies": ["@oai/artifact-tool", "colorjs.io"]
 		},
+		"packages/cloud-runtime": {
+			"entry": ["bin/terra-cloud-runtime.mjs", "src/runtime.mjs", "tests/*.test.mjs"],
+			"project": ["bin/*.mjs", "src/*.mjs", "tests/*.mjs"]
+		},
 		"packages/testing": {
-			"entry": ["src/index.mjs", "src/cli.mjs"],
-			"project": ["src/**/*.mjs"]
+			"entry": ["src/index.mjs", "src/cli.mjs", "tests/*.test.mjs"],
+			"project": ["src/**/*.mjs", "tests/**/*.mjs"]
 		},
 		"packages/hygiene": {
 			"entry": [

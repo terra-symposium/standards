@@ -57,13 +57,13 @@ pnpm add -D @terra-symposium/hygiene
 
 ## Configuration
 
-| Setting             | Purpose                                                                                                                             |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Repeated classes    | <code>repeatedClasses.minimumCount</code> and <code>extensions</code>.                                                              |
-| Regular expressions | <code>regexDedup.minimumCount</code>, <code>extensions</code>, <code>skippedDirectories</code>, optional <code>sharedModule</code>. |
-| Tailwind            | <code>tailwindCanonical.stylesheet</code> and optional <code>sourceRoots</code>.                                                    |
+| Setting                 | Purpose                                                                                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repeated classes        | <code>repeatedClasses.minimumCount</code> and <code>extensions</code>.                                                                                                |
+| Regular expressions     | <code>regexDedup.minimumCount</code>, <code>extensions</code>, <code>skippedDirectories</code>, optional <code>sharedModule</code>.                                   |
+| Tailwind                | <code>tailwindCanonical.stylesheet</code> and optional <code>sourceRoots</code>.                                                                                      |
 | Non-native architecture | <code>nonNativeArchitecture.stylesDirectory</code>, defaulting to <code>src/styles</code>; optional source/style extensions and explicit generated/vendor exclusions. |
-| Other patterns      | <code>performancePatterns</code> and <code>uiPatterns.forbidden</code>.                                                             |
+| Other patterns          | <code>performancePatterns</code> and <code>uiPatterns.forbidden</code>.                                                                                               |
 
 ```json
 {
@@ -80,12 +80,12 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context              | Command                                | Scope and effect                                                                                                    |
-| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Local, changed files | pnpm exec patterns                     | Uses changed and untracked files; supported fixes are enabled by default.                                           |
-| CI, full scope       | pnpm exec patterns --all --warn        | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
-| Architecture gate    | pnpm exec hygiene non-native-architecture --all --warn | Checks native-tag use and flat stylesheet placement. |
-| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                                                | Scope and effect                                                                                                    |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec patterns                                     | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec patterns --all --warn                        | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Architecture gate    | pnpm exec hygiene non-native-architecture --all --warn | Checks native-tag use and flat stylesheet placement.                                                                |
+| Aggregate CI         | pnpm exec hygiene hygiene --all --warn                 | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 

@@ -11,7 +11,16 @@ IMPORTS
 
 // API
 import { capabilityAutofixEnabled, capabilityCheckEnabled, runCapabilityCli } from '@terra-symposium/hygiene/core';
-import { fixRegexDedup, fixRepeatedClasses, nonNativeArchitectureFindings, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from './index.js';
+import {
+	fixRegexDedup,
+	fixRepeatedClasses,
+	nonNativeArchitectureFindings,
+	performancePatternFindings,
+	regexFindings,
+	repeatedClassFindings,
+	runTailwindCanonical,
+	uiPatternFindings,
+} from './index.js';
 
 /*//////////////////////////////////////////////////
 CLI

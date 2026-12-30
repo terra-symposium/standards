@@ -124,7 +124,7 @@ test('UI recommendations report native textareas regardless of classes', () => {
 	const root = fixtureRoot('hygiene-ui-textarea-');
 	fixtureFile(root, 'src/view.tsx', '<textarea />\n');
 	assert.deepEqual(
-		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component, import: importPath }) => ({ element, component, importPath })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element: e, component: c, import: i }) => ({ element: e, component: c, importPath: i })),
 		[{ element: 'textarea', component: 'Textarea', importPath: '@terra-symposium/styling/ui' }],
 	);
 });
@@ -156,7 +156,7 @@ test('UI recommendations cover every supported native form control', () => {
 		].join('\n'),
 	);
 	assert.deepEqual(
-		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element: e, component: c }) => ({ element: e, component: c })),
 		[
 			{ element: 'button', component: 'Button' },
 			{ element: 'input', component: 'Input' },
@@ -182,7 +182,7 @@ test('UI recommendations include hidden file pickers in the shared input rule', 
 	const root = fixtureRoot('hygiene-ui-hidden-file-');
 	fixtureFile(root, 'src/view.tsx', '<input type="file" className="hidden" />\n');
 	assert.deepEqual(
-		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element: e, component: c }) => ({ element: e, component: c })),
 		[{ element: 'input', component: 'Input' }],
 	);
 });
@@ -191,7 +191,7 @@ test('UI recommendations cover radio controls, fieldsets, legends, and labels', 
 	const root = fixtureRoot('hygiene-ui-form-primitives-');
 	fixtureFile(root, 'src/view.tsx', '<fieldset className="space-y-2"><legend className="font-bold">Choice</legend><label className="flex gap-2"><input type="radio" /> Yes</label></fieldset>\n');
 	assert.deepEqual(
-		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element, component }) => ({ element, component })),
+		uiComponentRecommendations(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] })).map(({ element: e, component: c }) => ({ element: e, component: c })),
 		[
 			{ element: 'fieldset', component: 'Fieldset' },
 			{ element: 'legend', component: 'Legend' },

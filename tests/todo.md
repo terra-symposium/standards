@@ -275,60 +275,39 @@ This checklist inventories repository-owned functions, documents, and configurat
 
 ### `packages/braces/index.js`
 
-- [x] `braces`, `create`, `parse`, `stringify`, `compile`, and `expand`:
-      [`packages/braces/tests/public.test.mjs`](../packages/braces/tests/public.test.mjs) asserts
-      default compilation, expansion options, exact serialization/compiler output, malformed input,
-      and parser limits. `braces.api.*` source IDs map the six entrypoints to assertion-bearing
-      cases.
+- [x] `braces`, `create`, `parse`, `stringify`, `compile`, and `expand`: [`packages/braces/tests/public.test.mjs`](../packages/braces/tests/public.test.mjs) asserts default compilation, expansion options, exact serialization/compiler output, malformed input, and parser limits. `braces.api.*` source IDs map the six entrypoints to assertion-bearing cases.
 
 ### `packages/braces/lib/compile.js`
 
-- [x] `compile` and recursive `walk`: public cases assert nested alternatives, padded and unpadded
-      ranges, escaped-comma matching, malformed-brace preservation, and `escapeInvalid` behavior.
+- [x] `compile` and recursive `walk`: public cases assert nested alternatives, padded and unpadded ranges, escaped-comma matching, malformed-brace preservation, and `escapeInvalid` behavior.
 
 ### `packages/braces/lib/constants.js`
 
-- [x] This file declares constants, not runtime functions. Public cases assert the default
-      10,000-character parser boundary and escaped comma, dot, and brace behavior.
+- [x] This file declares constants, not runtime functions. Public cases assert the default 10,000-character parser boundary and escaped comma, dot, and brace behavior.
 
 ### `packages/braces/lib/expand.js`
 
-- [x] `append`, its enclosure callback, `expand`, and recursive `walk`: public cases assert nested
-      prefix/suffix order, empty and duplicate filtering, range limits and override, and
-      malformed-pattern preservation.
+- [x] `append`, its enclosure callback, `expand`, and recursive `walk`: public cases assert nested prefix/suffix order, empty and duplicate filtering, range limits and override, and malformed-pattern preservation.
 
 ### `packages/braces/lib/parse.js`
 
-- [x] `parse`, `advance`, and `push`: public cases assert maximum input length/depth, non-string
-      rejection, malformed-brace AST repair, and parent/previous-sibling links.
-- [x] Unclosed-node repair callback: the malformed-input case checks the repaired node types,
-      values, open marker, and invalid marker.
+- [x] `parse`, `advance`, and `push`: public cases assert maximum input length/depth, non-string rejection, malformed-brace AST repair, and parent/previous-sibling links.
+- [x] Unclosed-node repair callback: the malformed-input case checks the repaired node types, values, open marker, and invalid marker.
 
 ### `packages/braces/lib/stringify.js`
 
-- [x] `stringify` and its recursive visitor: public cases assert exact nested round trips from
-      strings and parsed ASTs, malformed-pattern preservation, and null-AST rejection.
+- [x] `stringify` and its recursive visitor: public cases assert exact nested round trips from strings and parsed ASTs, malformed-pattern preservation, and null-AST rejection.
 
 ### `packages/braces/lib/utils.js`
 
-- [x] `isInteger` through `exceedsLimit`: the utility case checks accepted numeric strings and
-      numbers, invalid decimal bounds, range boundaries, and disabled limits.
-- [x] `exceedsLimit`, `encloseBrace`, `isInvalidBrace`, `isOpenOrClose`, `reduce`, `flatten`, and
-      their reducer/recursive callbacks:
-      [`packages/braces/tests/utils.test.mjs`](../packages/braces/tests/utils.test.mjs) asserts
-      return values, malformed-node mutation, in-place range normalization, and nested flattening.
+- [x] `isInteger` through `exceedsLimit`: the utility case checks accepted numeric strings and numbers, invalid decimal bounds, range boundaries, and disabled limits.
+- [x] `exceedsLimit`, `encloseBrace`, `isInvalidBrace`, `isOpenOrClose`, `reduce`, `flatten`, and their reducer/recursive callbacks: [`packages/braces/tests/utils.test.mjs`](../packages/braces/tests/utils.test.mjs) asserts return values, malformed-node mutation, in-place range normalization, and nested flattening.
 
 ### `packages/braces/scripts/build.mjs`
 
-- [x] Library-file filter and path mapper:
-      [`packages/braces/tests/build.test.mjs`](../packages/braces/tests/build.test.mjs) runs the
-      real build successfully and uses a temporary package with invalid library syntax to prove the
-      script checks `lib/*.js` and propagates the failing status.
+- [x] Library-file filter and path mapper: [`packages/braces/tests/build.test.mjs`](../packages/braces/tests/build.test.mjs) runs the real build successfully and uses a temporary package with invalid library syntax to prove the script checks `lib/*.js` and propagates the failing status.
 
-The `config/test-coverage.json` inventory links 29 behavior and owner-covered rows across all eight
-Braces source files. The test runner validates this inventory before running suites; every runtime
-function-like declaration in the declared scope needs a source marker and an assertion-bearing test
-link. Private helpers remain owner-covered only where public outcomes are asserted.
+The `config/test-coverage.json` inventory links 29 behavior and owner-covered rows across all eight Braces source files. The test runner validates this inventory before running suites; every runtime function-like declaration in the declared scope needs a source marker and an assertion-bearing test link. Private helpers remain owner-covered only where public outcomes are asserted.
 
 ### `packages/braces/tests/public.test.mjs`
 

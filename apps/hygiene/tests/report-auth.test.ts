@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/tests/report-auth.test.ts
+ * Verifies report token hashing and timing-safe match behavior.
  */
 
 /*//////////////////////////////////////////////////

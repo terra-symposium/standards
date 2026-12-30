@@ -37,10 +37,6 @@ export type SpreadsheetSrc = { label: string; file: string };
  */
 type WorkspaceState = { version: 1; results: VisualResult[]; runDiagnostics: string[]; captures?: string[]; screenshotData?: Record<string, string> };
 
-
-
-
-
 // STATUS AND TIMING STYLES
 const STATUS_STYLES: Record<string, { fill: string; font: string }> = {
 	passed: { fill: 'FFDCEFE0', font: 'FF166534' },
@@ -228,12 +224,16 @@ export const writeSpreadsheet = async (file: string, run: ReportRun & { workspac
 			}
 			try {
 				const img = fs.readFileSync(val.screenshot);
-				const { width, height, format } = await sharp(img).metadata();
-				if (!width || !height || (format !== 'png' && format !== 'jpeg')) throw new Error('Unsupported or dimensionless screenshot');
+				const { width, height, format: fmt } = await sharp(img).metadata();
+				if (!width || !height || (fmt !== 'png' && fmt !== 'jpeg')) throw new Error('Unsupported or dimensionless screenshot');
 				const scale = Math.min(180 / width, 135 / height);
 				const size = { height: Math.round(height * scale), width: Math.round(width * scale) };
 				row.height = Math.ceil(size.height * 0.75) + 6;
-				sheet.addImage(book.addImage({ buffer: img as unknown as ExcelJS.Image['buffer'], extension: format }), { editAs: 'oneCell', ext: size, tl: { col: loadEnabled ? 12 : 11, row: row.number - 1 } });
+				sheet.addImage(book.addImage({ buffer: img as unknown as ExcelJS.Image['buffer'], extension: fmt }), {
+					editAs: 'oneCell',
+					ext: size,
+					tl: { col: loadEnabled ? 12 : 11, row: row.number - 1 },
+				});
 			} catch {
 				evidenceCell.value = 'Screenshot unreadable';
 				evidenceCell.note = `Recorded evidence: ${val.visual}`;
@@ -398,8 +398,6 @@ export const mergeSpreadsheets = async (file: string, srcs: readonly Spreadsheet
 	await aggregate.xlsx.writeFile(file);
 	await neutralizeApplicationMetadata(file);
 };
-
-
 
 /**
  * Recovers the versioned workspace result inventory from an aggregation workbook.

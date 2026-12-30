@@ -7,6 +7,7 @@
 FUNCTIONS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source boundaries.astro.integration
 /**
  * Adds a shared accessible fallback before Astro starts hydrating any page islands.
  *
@@ -14,7 +15,6 @@ FUNCTIONS
  *
  * @return An Astro integration that handles each failed island without replacing the page.
  */
-// @terra-test-source boundaries.astro.integration
 export function terraErrBoundaryIntegration(reporting?: { endpoint: string; site: string; delivery?: 'http' | 'email' }) {
 	if (reporting && (!reporting.endpoint || !reporting.site)) throw new Error('Error boundary reporting requires an endpoint and site.');
 	return {

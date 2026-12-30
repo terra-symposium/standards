@@ -7,6 +7,7 @@
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import braces from '../index.js';
@@ -84,10 +85,10 @@ test('braces compiler preserves malformed input and escapes its invalid opener o
 
 // @terra-test-id braces.compile.escaped-delimiter
 test('braces compiler keeps an escaped comma literal while compiling alternatives', () => {
-	const expression = new RegExp(`^${braces.compile(String.raw`{a\,b,c}`)}$`, 'u');
-	assert.equal(expression.test('a,b'), true);
-	assert.equal(expression.test('c'), true);
-	assert.equal(expression.test('a'), false);
+	const expr = new RegExp(`^${braces.compile(String.raw`{a\,b,c}`)}$`, 'u');
+	assert.equal(expr.test('a,b'), true);
+	assert.equal(expr.test('c'), true);
+	assert.equal(expr.test('a'), false);
 });
 
 // @terra-test-id braces.parse.max-depth-boundary
@@ -138,14 +139,16 @@ test('braces expansion treats escaped commas, dots, and braces as literal text',
 
 // @terra-test-id braces.parse.unclosed-brace
 test('braces parser preserves unclosed brace text and marks its nodes invalid', () => {
-	const nodes = braces.parse('{a').nodes;
 	assert.deepEqual(
-		nodes.slice(1, -1).map(({ type, value, isOpen, invalid }) => ({
-			type,
-			value,
-			isOpen,
-			invalid,
-		})),
+		braces
+			.parse('{a')
+			.nodes.slice(1, -1)
+			.map(({ type: t, value: val, isOpen: i, invalid: n }) => ({
+				type: t,
+				value: val,
+				isOpen: i,
+				invalid: n,
+			})),
 		[
 			{ type: 'text', value: '{', isOpen: true, invalid: true },
 			{ type: 'text', value: 'a', isOpen: undefined, invalid: true },
@@ -184,8 +187,8 @@ test('custom nesting limits may narrow but cannot raise the parser safety cap', 
 // @terra-test-id braces.parse.parent-prev-links
 test('braces parser links inserted nodes to parents and previous siblings', () => {
 	const ast = braces.parse('{a,b}');
-	const brace = ast.nodes.find(({ type }) => type === 'brace');
-	const comma = brace.nodes.find(({ type }) => type === 'comma');
+	const brace = ast.nodes.find(({ type: t }) => t === 'brace');
+	const comma = brace.nodes.find(({ type: t }) => t === 'comma');
 	const afterComma = brace.nodes[brace.nodes.indexOf(comma) + 1];
 
 	assert.equal(brace.parent, ast);

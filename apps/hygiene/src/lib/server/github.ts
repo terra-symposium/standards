@@ -16,6 +16,7 @@ export type GithubRepo = { id: number; name: string; private: boolean; owner?: {
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source hygiene.github.repo-admin
 /**
  * Checks whether a GitHub account has administrator permission on a repository.
  *
@@ -28,7 +29,6 @@ HELPERS
  *
  * @throws {Error} If the permission request fails for a reason other than a missing resource.
  */
-// @terra-test-source hygiene.github.repo-admin
 export async function repoAdmin(owner: string, name: string, login: string, token: string): Promise<boolean> {
 	try {
 		return (
@@ -53,6 +53,7 @@ export async function repoAdmin(owner: string, name: string, login: string, toke
  *
  * @param user Authenticated GitHub login and access token.
  * @param repo Repository owner and name.
+ *
  * @return Whether the user has administrator permission on the repository.
  */
 export async function canReadRepo(user: { github_login: string; access_token: string }, repo: { owner: string; name: string }): Promise<boolean> {

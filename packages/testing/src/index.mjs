@@ -11,11 +11,10 @@ IMPORTS
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readCoveragePlan, validateCoveragePlan as validCoveragePlan } from './coverage.mjs';
+import { readCoveragePlan } from './coverage.mjs';
 
-// hygiene-ignore single-use -- Preserve the published validator name while exposing its concise Hygiene name.
-export const validateCoveragePlan = validCoveragePlan;
-export { readCoveragePlan, validCoveragePlan };
+// Preserve the established public API while exposing the concise implementation name.
+export { readCoveragePlan, validCoveragePlan, validCoveragePlan as validateCoveragePlan } from './coverage.mjs';
 
 /*//////////////////////////////////////////////////
 CONFIG
@@ -40,6 +39,7 @@ const isInside = (root, path) => {
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source testing.runner.list-test-files
 // hygiene-ignore single-use -- Keep the documented listTestFiles declaration so its parameter and return contract remains attached.
 /**
  * Recursively lists source files under tests directories and test-named files.
@@ -48,11 +48,8 @@ HELPERS
  *
  * @return Repository-relative, slash-normalized test file paths.
  */
-// @terra-test-source testing.runner.list-test-files
-// @terra-test-source testing.runner.list-test-files
 function listTestFiles(root) {
 	const files = [];
-	// @terra-test-source testing.runner.list-test-files.visit
 	// @terra-test-source testing.runner.list-test-files.visit
 	const visit = dir => {
 		for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -79,7 +76,6 @@ function listTestFiles(root) {
  *
  * @return A regular expression that matches the complete normalized path.
  */
-// @terra-test-source testing.runner.glob-regex
 // @terra-test-source testing.runner.glob-regex
 function globRegex(pattern) {
 	let src = '^';
@@ -187,7 +183,6 @@ function runLinearHist(root) {
  * @return {{version: 1, suites: Array<{name: string, command: string, args: string[], cwd?: string, owns?: string[]}>}}
  */
 // @terra-test-source testing.runner.read-test-plan
-// @terra-test-source testing.runner.read-test-plan
 export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
 	const absoluteRoot = resolve(root);
 	if (!manifestPath) return emptyTestPlan;
@@ -195,10 +190,11 @@ export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
 	const absoluteManifest = resolve(absoluteRoot, manifestPath);
 	if (!existsSync(absoluteManifest)) return emptyTestPlan;
 	const plan = JSON.parse(readFileSync(absoluteManifest, 'utf8'));
-	validateTestPlan(plan, absoluteRoot);
+	validTestPlan(plan, absoluteRoot);
 	return plan;
 }
 
+// @terra-test-source testing.runner.default-manifest-path
 // hygiene-ignore single-use -- Keep the documented defaultManifestPath declaration so its parameter and return contract remains attached.
 /**
  * Prefer the centralized config location while retaining compatibility with existing consumers.
@@ -207,8 +203,6 @@ export function readTestPlan(root, manifestPath = defaultManifestPath(root)) {
  *
  * @return {string} Repository-relative manifest path.
  */
-// @terra-test-source testing.runner.default-manifest-path
-// @terra-test-source testing.runner.default-manifest-path
 function defaultManifestPath(root) {
 	const absoluteRoot = resolve(root);
 	if (existsSync(resolve(absoluteRoot, 'config/tests.json'))) return 'config/tests.json';
@@ -229,8 +223,7 @@ function defaultManifestPath(root) {
  * @return {asserts value is {version: 1, suites: Array<{name: string, command: string, args: string[], cwd?: string, owns?: string[]}>}}
  */
 // @terra-test-source testing.runner.validate-test-plan
-// @terra-test-source testing.runner.validate-test-plan
-export function validateTestPlan(val, root) {
+export function validTestPlan(val, root) {
 	if (!val || typeof val !== 'object' || Array.isArray(val)) throw new Error('Test plan must be a JSON object.');
 	const plan = /** @type {Record<string, unknown>} */ (val);
 	if (plan.version !== 1 || !Array.isArray(plan.suites)) throw new Error('Test plan must have version 1 and a suites array.');
@@ -255,7 +248,6 @@ export function validateTestPlan(val, root) {
 			(!Array.isArray(suite.args) ||
 				suite.args.some(
 					// @terra-test-source testing.runner.validate-test-plan.args
-					// @terra-test-source testing.runner.validate-test-plan.args
 					a => typeof a !== 'string',
 				))
 		)
@@ -272,7 +264,6 @@ export function validateTestPlan(val, root) {
 			(!Array.isArray(suite.modules) ||
 				suite.modules.some(
 					// @terra-test-source testing.runner.validate-test-plan.modules
-					// @terra-test-source testing.runner.validate-test-plan.modules
 					o => typeof o !== 'string' || o.trim() === '',
 				))
 		)
@@ -282,7 +273,6 @@ export function validateTestPlan(val, root) {
 			!Array.isArray(primaryOwners) ||
 			primaryOwners.some(
 				// @terra-test-source testing.runner.validate-test-plan.primary-owners
-				// @terra-test-source testing.runner.validate-test-plan.primary-owners
 				o => typeof o !== 'string' || o.trim() === '',
 			)
 		)
@@ -290,7 +280,6 @@ export function validateTestPlan(val, root) {
 		const suiteOwners = [...primaryOwners, ...(suite.modules ?? [])];
 		if (
 			suiteOwners.some(
-				// @terra-test-source testing.runner.validate-test-plan.owns
 				// @terra-test-source testing.runner.validate-test-plan.owns
 				o => typeof o !== 'string' || o.trim() === '',
 			)
@@ -304,7 +293,6 @@ export function validateTestPlan(val, root) {
 			owners.set(norm, suite.name);
 			for (const file of testFiles.filter(
 				// @terra-test-source testing.runner.validate-test-plan.glob
-				// @terra-test-source testing.runner.validate-test-plan.glob
 				p => globRegex(norm).test(p),
 			)) {
 				const prev = ownedFiles.get(file);
@@ -315,13 +303,12 @@ export function validateTestPlan(val, root) {
 	}
 	const omitted = testFiles.filter(
 		// @terra-test-source testing.runner.validate-test-plan.unowned
-		// @terra-test-source testing.runner.validate-test-plan.unowned
 		f => !ownedFiles.has(f),
 	);
 	if (omitted.length) throw new Error(`Test files are not owned by any suite: ${omitted.join(', ')}`);
 }
 
-export const validTestPlan = validateTestPlan;
+export { validTestPlan as validateTestPlan };
 
 /**
  * Runs the requested suites serially and aggregates failures into one process result.

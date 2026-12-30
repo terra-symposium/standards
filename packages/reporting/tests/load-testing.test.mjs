@@ -7,22 +7,16 @@
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {
-	DEFAULT_LOAD_BUDGET,
-	gradeLoad,
-	gradeLoadMeasurement,
-	loadGradeCounts,
-	loadTestId,
-	normLoadTestingCfg,
-	readLoadTestingCfg,
-	timeLoadOp,
-	validLoadBudgetOverride,
-} from '../dist/lib/load-testing.js';
+import { gradeLoad, gradeLoadMeasurement, loadGradeCounts, loadTestId, normLoadTestingCfg, readLoadTestingCfg, timeLoadOp, validLoadBudgetOverride } from '../dist/lib/load-testing.js';
+
+// DATA
+import { DEFAULT_LOAD_BUDGET } from '../dist/lib/load-testing.js';
 
 /*//////////////////////////////////////////////////
 TESTS
@@ -30,16 +24,18 @@ TESTS
 
 // @terra-test-id reporting.load-testing.normalize-precedence
 test('normalization applies option precedence and merges named budgets', () => {
-	const norm = normLoadTestingCfg(
-		{ defaultBudget: { warnMs: 1000, failMs: 4000 }, testBudgets: { alpha: { warnMs: 1500, failMs: 5000 }, retained: { warnMs: 2000 } }, operationBudgets: { save: { warnMs: 2500, failMs: 7000 } } },
-		{ enabled: false, defaultBudget: { warnMs: 1200 }, testBudgets: { alpha: { failMs: 6000 }, added: { warnMs: 1700, failMs: 6200 } } },
+	assert.deepEqual(
+		normLoadTestingCfg(
+			{ defaultBudget: { warnMs: 1000, failMs: 4000 }, testBudgets: { alpha: { warnMs: 1500, failMs: 5000 }, retained: { warnMs: 2000 } }, operationBudgets: { save: { warnMs: 2500, failMs: 7000 } } },
+			{ enabled: false, defaultBudget: { warnMs: 1200 }, testBudgets: { alpha: { failMs: 6000 }, added: { warnMs: 1700, failMs: 6200 } } },
+		),
+		{
+			enabled: false,
+			defaultBudget: { warnMs: 1200, failMs: 4000 },
+			testBudgets: { alpha: { warnMs: 1500, failMs: 6000 }, retained: { warnMs: 2000 }, added: { warnMs: 1700, failMs: 6200 } },
+			operationBudgets: { save: { warnMs: 2500, failMs: 7000 } },
+		},
 	);
-	assert.deepEqual(norm, {
-		enabled: false,
-		defaultBudget: { warnMs: 1200, failMs: 4000 },
-		testBudgets: { alpha: { warnMs: 1500, failMs: 6000 }, retained: { warnMs: 2000 }, added: { warnMs: 1700, failMs: 6200 } },
-		operationBudgets: { save: { warnMs: 2500, failMs: 7000 } },
-	});
 	assert.deepEqual(normLoadTestingCfg(), { enabled: true, defaultBudget: DEFAULT_LOAD_BUDGET, testBudgets: {}, operationBudgets: {} });
 });
 

@@ -28,6 +28,7 @@ export type HygieneAnalysis = ReturnType<typeof createHygieneAnalysis>;
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source standards.hygiene.core.analysis.create
 /**
  * Builds the shared TypeScript program and source cache for a hygiene run.
  *
@@ -35,7 +36,6 @@ HELPERS
  *
  * @return Source paths, source texts, parsed files, and the TypeScript program and checker for this run.
  */
-// @terra-test-source standards.hygiene.core.analysis.create
 export function createHygieneAnalysis(cfg: HygieneCfg): { files: string[]; texts: Map<string, string>; sources: Map<string, ts.SourceFile>; program: ts.Program; checker: ts.TypeChecker } {
 	const files = srcFiles(cfg);
 	const program = ts.createProgram({

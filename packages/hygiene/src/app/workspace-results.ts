@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 FUNCTIONS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source hygiene.workspace.ensure-junit-dirs
 /**
  * Ensures every package test root has a directory for its JUnit reporter.
  *
@@ -22,8 +23,6 @@ FUNCTIONS
  *
  * @returns The paths created or confirmed for package-local JUnit output.
  */
-// @terra-test-source hygiene.workspace.ensure-junit-dirs
-// @terra-test-source hygiene.workspace.ensure-junit-dirs
 export function ensureWorkspaceJunitDirs(root: string): string[] {
 	const resultsDirs: string[] = [];
 	for (const area of ['packages', 'apps']) {

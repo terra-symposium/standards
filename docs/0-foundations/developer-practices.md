@@ -67,12 +67,12 @@ File names communicate whether a module is a route, private helper, component, o
 
 ```tsx
 const links = [
-  { href: "/dashboard/classes", label: "Classes" },
-  { href: "/dashboard/workshops", label: "Workshops" },
-  { href: "/docs", label: "Documentation" },
+	{ href: '/dashboard/classes', label: 'Classes' },
+	{ href: '/dashboard/workshops', label: 'Workshops' },
+	{ href: '/docs', label: 'Documentation' },
 ];
 
-return links.map((i) => i.label);
+return links.map(i => i.label);
 ```
 
 :::
@@ -137,15 +137,15 @@ Treat errors as two separate boundaries: form validation happens before a reques
 
 For request failures, select the public message from the HTTP status rather than parsing the response text. Preserve the status when translating between APIs and client actions.
 
-| Status | User-facing response |
-| ------ | -------------------- |
-| 400 or 422 | Ask the user to review the relevant fields. Show only safe, field-specific guidance when available. |
-| 401 | Ask the user to sign in again. |
-| 403 | Explain that they do not have permission to complete the action. |
-| 404 | Say the requested item could not be found and suggest refreshing. |
-| 409 | Explain that the item changed and suggest refreshing before retrying. |
-| 429 | Ask the user to wait before trying again. |
-| 5xx or network failure | Give a brief service error and suggest trying again. |
+| Status                 | User-facing response                                                                                |
+| ---------------------- | --------------------------------------------------------------------------------------------------- |
+| 400 or 422             | Ask the user to review the relevant fields. Show only safe, field-specific guidance when available. |
+| 401                    | Ask the user to sign in again.                                                                      |
+| 403                    | Explain that they do not have permission to complete the action.                                    |
+| 404                    | Say the requested item could not be found and suggest refreshing.                                   |
+| 409                    | Explain that the item changed and suggest refreshing before retrying.                               |
+| 429                    | Ask the user to wait before trying again.                                                           |
+| 5xx or network failure | Give a brief service error and suggest trying again.                                                |
 
 Client-side validation has no HTTP status. Map known schema failures to plain field guidance, such as “Email address is required” or “Enter a valid email address”; use a generic correction hint for unknown failures. Keep identifiers, schema names, expected types, raw input, and implementation details out of the message.
 

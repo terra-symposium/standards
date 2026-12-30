@@ -7,14 +7,17 @@
 IMPORTS
 //////////////////////////////////////////////////*/
 
+// API
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { diagnosticCount, normVisualStatus, orderedFiles, resultsForFile, statusCounts, statusLabel } from '@terra-symposium/reporting/core';
 
 /**
  * Creates the minimal report result shape used by framework-neutral contract tests.
+ *
  * @param file Feature file path.
  * @param status Observed result status.
+ *
  * @returns The result fixture.
  */
 const reportResult = (file, status) => ({ file, status });
@@ -71,7 +74,11 @@ test('reporting.core.results-for-file selects only the requested feature file', 
 // @terra-test-id reporting.core.full-slideshow-visible-seconds
 test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows and labels test and actual load separately', async () => {
 	const [{ default: fs }, { default: os }, { default: path }, { default: JSZip }, { writeSlideshow }] = await Promise.all([
-		import('node:fs/promises'), import('node:os'), import('node:path'), import('jszip'), import('../dist/lib/slideshow.js'),
+		import('node:fs/promises'),
+		import('node:os'),
+		import('node:path'),
+		import('jszip'),
+		import('../dist/lib/slideshow.js'),
 	]);
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-seconds-'));
 	try {
@@ -79,16 +86,31 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 		const budget = { warnMs: 2000, failMs: 5000 };
 		const viewports = ['xs', 'sm', 'md', 'lg', 'xl', '2xl'];
 		const results = viewports.map((v, i) => ({
-			file: 'test.spec.ts', groups: 'test group', title: 'rendered test', project: 'browser', description: 'Verify the real dashboard contents.',
-			status: i === 2 ? 'skipped' : i === 1 ? 'failed' : 'passed', retry: 0, screenshot: '', duration: i === 2 ? 0 : 1234,
-			viewport: v, viewportSize: [390,640,768,1024,1280,1536][i] + '×900',
-			visual: 'No visual surface', browserErrors: i === 1 ? 'Browser diagnostic A\nBrowser diagnostic B' : '',
-			terminalErrors: i === 1 ? 'Private terminal diagnostic' : '', error: i === 1 ? 'Detailed failure message' : '',
-			loadMeasurements: i === 0 ? [
-				{ name: 'test duration', kind: 'test', durationMs: 1234, grade: 'pass', budget },
-				{ name: 'page load', kind: 'page', durationMs: 678, grade: 'pass', budget },
-				{ name: 'operation', kind: 'operation', durationMs: 321, grade: 'pass', budget },
-			] : i === 3 ? [{ name: 'slow operation', kind: 'operation', durationMs: 6200, grade: 'fail', budget }] : [],
+			file: 'test.spec.ts',
+			groups: 'test group',
+			title: 'rendered test',
+			project: 'browser',
+			description: 'Verify the real dashboard contents.',
+			status: i === 2 ? 'skipped' : i === 1 ? 'failed' : 'passed',
+			retry: 0,
+			screenshot: '',
+			duration: i === 2 ? 0 : 1234,
+			viewport: v,
+			viewportSize: [390, 640, 768, 1024, 1280, 1536][i] + '×900',
+			visual: 'No visual surface',
+			browserErrors: i === 1 ? 'Browser diagnostic A\nBrowser diagnostic B' : '',
+			terminalErrors: i === 1 ? 'Private terminal diagnostic' : '',
+			error: i === 1 ? 'Detailed failure message' : '',
+			loadMeasurements:
+				i === 0
+					? [
+							{ name: 'test duration', kind: 'test', durationMs: 1234, grade: 'pass', budget },
+							{ name: 'page load', kind: 'page', durationMs: 678, grade: 'pass', budget },
+							{ name: 'operation', kind: 'operation', durationMs: 321, grade: 'pass', budget },
+						]
+					: i === 3
+						? [{ name: 'slow operation', kind: 'operation', durationMs: 6200, grade: 'fail', budget }]
+						: [],
 		}));
 		await writeSlideshow(file, results, { loadTestingEnabled: true });
 		const archive = await JSZip.loadAsync(await fs.readFile(file));
@@ -125,15 +147,30 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 // @terra-test-id reporting.core.slideshow.warning-tone-and-retries
 test('reporting.core.slideshow uses caution for warning-only final retries and retains legacy hierarchy', async () => {
 	const [{ default: fs }, { default: os }, { default: path }, { default: JSZip }, { writeSlideshow }] = await Promise.all([
-		import('node:fs/promises'), import('node:os'), import('node:path'), import('jszip'), import('../dist/lib/slideshow.js'),
+		import('node:fs/promises'),
+		import('node:os'),
+		import('node:path'),
+		import('jszip'),
+		import('../dist/lib/slideshow.js'),
 	]);
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-warning-tone-'));
 	try {
 		const file = path.join(root, 'report.pptx');
 		const result = {
-			file: 'warning.spec.ts', groups: 'Existing test hierarchy', title: 'warn only', project: 'browser',
-			status: 'passed', retry: 1, screenshot: '', duration: 2800, viewport: 'xs', viewportSize: '390×900',
-			visual: 'No visual surface', browserErrors: '', terminalErrors: '', error: '',
+			file: 'warning.spec.ts',
+			groups: 'Existing test hierarchy',
+			title: 'warn only',
+			project: 'browser',
+			status: 'passed',
+			retry: 1,
+			screenshot: '',
+			duration: 2800,
+			viewport: 'xs',
+			viewportSize: '390×900',
+			visual: 'No visual surface',
+			browserErrors: '',
+			terminalErrors: '',
+			error: '',
 			loadMeasurements: [{ name: 'test duration', kind: 'test', durationMs: 2800, grade: 'warning', budget: { warnMs: 2000, failMs: 5000 } }],
 		};
 		await writeSlideshow(file, [result, { ...result, status: 'failed', retry: 0, error: 'Earlier retry error' }], { loadTestingEnabled: false });
@@ -145,8 +182,7 @@ test('reporting.core.slideshow uses caution for warning-only final retries and r
 		assert.match(xml, /Existing test hierarchy/);
 		assert.match(xml, /⚠️/);
 		assert.match(xml, /Test: 2\.80 s/);
-		const notes = await archive.file('ppt/notesSlides/notesSlide1.xml').async('string');
-		assert.doesNotMatch(notes, /Earlier retry error/);
+		assert.doesNotMatch(await archive.file('ppt/notesSlides/notesSlide1.xml').async('string'), /Earlier retry error/);
 		assert.equal(archive.file('ppt/slides/slide2.xml'), null);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });

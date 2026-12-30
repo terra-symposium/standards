@@ -708,8 +708,7 @@ test('naming autofix preserves object-rest bindings', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-object-rest-'));
 	mkdirSync(join(root, 'src'), { recursive: true });
 	const file = join(root, 'src', 'main.ts');
-	const src = 'const results = records.map(({ ...item }) => item);\nvoid results;\n';
-	writeFileSync(file, src);
+	writeFileSync(file, 'const results = records.map(({ ...item }) => item);\nvoid results;\n');
 	runHygieneCli(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] }), ['naming', '--all', '--fix']);
 	const output = readFileSync(file, 'utf8');
 	assert.equal(output, 'const results = records.map(({ ...i }) => i);\nvoid results;\n');

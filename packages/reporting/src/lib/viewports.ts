@@ -60,8 +60,8 @@ export type ResponsivePlaywrightOpts = {
 	 */
 	outputRoot?: string;
 	/**
- * Opt in to canonical merging of incremental workspace runs.
- */
+	 * Opt in to canonical merging of incremental workspace runs.
+	 */
 	incrementalWorkspace?: boolean;
 	/**
 	 * Persistent directory used to accumulate screenshot and metadata pairs across runs.
@@ -76,8 +76,8 @@ export type ResponsivePlaywrightOpts = {
 	 */
 	qualityConfigFile?: string;
 	/**
- * Optional current Hygiene configuration path; supersedes legacy Quality alias.
- */
+	 * Optional current Hygiene configuration path; supersedes legacy Quality alias.
+	 */
 	hygieneConfigFile?: string;
 	/**
 	 * Explicit timing settings that override matching quality.json values.

@@ -244,11 +244,11 @@ test('documentation promotes an existing COMPONENTS group to a source banner', (
 		extensions: ['.tsx'],
 		documentation: { required: { functions: false, importSection: true } },
 	});
-	assert.ok(docFindings(cfg).some(({ name, reason }) => name === 'COMPONENTS' && reason === 'add a COMPONENTS section after imports and before the first component'));
+	assert.ok(docFindings(cfg).some(({ name: n, reason: r }) => n === 'COMPONENTS' && r === 'add a COMPONENTS section after imports and before the first component'));
 	assert.equal(docSrcFile(cfg, join(root, 'src/card.tsx')), true);
 	assert.match(fixtureText(root, 'src/card.tsx'), /\n\/\*\/{3,}\nCOMPONENTS\n/u);
 	assert.equal(
-		docFindings(cfg).some(({ name, reason }) => name === 'COMPONENTS' && reason === 'add a COMPONENTS section after imports and before the first component'),
+		docFindings(cfg).some(({ name: n, reason: r }) => n === 'COMPONENTS' && r === 'add a COMPONENTS section after imports and before the first component'),
 		false,
 	);
 });
@@ -286,11 +286,11 @@ test('documentation requires and inserts a TESTS section after imports', () => {
 		extensions: ['.ts'],
 		documentation: { required: { functions: false, importSection: true } },
 	});
-	assert.ok(docFindings(cfg).some(({ file: f, reason }) => f === 'tests/sample.test.ts' && reason === 'add a TESTS section after imports and before the first test'));
+	assert.ok(docFindings(cfg).some(({ file: f, reason: r }) => f === 'tests/sample.test.ts' && r === 'add a TESTS section after imports and before the first test'));
 	assert.equal(docSrcFile(cfg, file), true);
 	assert.match(fixtureText(root, 'tests/sample.test.ts'), /from 'node:test';\n\n\/\*\/{3,}\nTESTS\n/u);
 	assert.equal(
-		docFindings(cfg).some(({ reason }) => reason === 'add a TESTS section after imports and before the first test'),
+		docFindings(cfg).some(({ reason: r }) => r === 'add a TESTS section after imports and before the first test'),
 		false,
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'test section normalization is idempotent');
@@ -305,11 +305,11 @@ test('documentation inserts IMPORTS before TESTS while preserving the file heade
 		extensions: ['.ts'],
 		documentation: { required: { functions: false, importSection: true } },
 	});
-	assert.ok(docFindings(cfg).some(({ name, reason }) => name === 'IMPORTS' && reason === 'add an IMPORTS section heading before static imports'));
+	assert.ok(docFindings(cfg).some(({ name: n, reason: r }) => n === 'IMPORTS' && r === 'add an IMPORTS section heading before static imports'));
 	assert.equal(docSrcFile(cfg, file), true);
 	assert.match(fixtureText(root, 'tests/sample.test.ts'), /\* Checks a small public contract\.[\s\S]*IMPORTS[\s\S]*import test[\s\S]*TESTS[\s\S]*test\('sample'/u);
 	assert.deepEqual(
-		docFindings(cfg).filter(({ kind }) => kind === 'section'),
+		docFindings(cfg).filter(({ kind: k }) => k === 'section'),
 		[],
 	);
 	assert.equal(docSrcFile(cfg, file), false);
@@ -329,7 +329,7 @@ test('test section detection follows runner aliases and ignores unrelated import
 		extensions: ['.ts'],
 		documentation: { required: { functions: false, importSection: true } },
 	});
-	assert.equal(docFindings(cfg).filter(({ reason }) => reason === 'add a TESTS section after imports and before the first test').length, 5);
+	assert.equal(docFindings(cfg).filter(({ reason: r }) => r === 'add a TESTS section after imports and before the first test').length, 5);
 	assert.equal(docSrcFile(cfg, join(root, 'tests/alias.test.ts')), true);
 	assert.equal(docSrcFile(cfg, join(root, 'tests/namespace.spec.ts')), true);
 	assert.equal(docSrcFile(cfg, join(root, 'tests/default.test.ts')), true);
@@ -344,11 +344,11 @@ test('test section detection follows runner aliases and ignores unrelated import
 	assert.match(fixtureText(root, 'tests/commonjs.test.ts'), /require\('node:test'\);\n\n\/\*\/{3,}\nTESTS\n/u);
 	assert.match(fixtureText(root, 'tests/commonjs-namespace.test.ts'), /require\('node:test'\);\n\n\/\*\/{3,}\nTESTS\n/u);
 	assert.equal(
-		docFindings(cfg).some(({ file: f, reason }) => f === 'tests/unrelated.test.ts' && reason === 'add a TESTS section after imports and before the first test'),
+		docFindings(cfg).some(({ file: f, reason: r }) => f === 'tests/unrelated.test.ts' && r === 'add a TESTS section after imports and before the first test'),
 		false,
 	);
 	assert.deepEqual(
-		docFindings(cfg).filter(({ reason }) => reason === 'add a TESTS section after imports and before the first test'),
+		docFindings(cfg).filter(({ reason: r }) => r === 'add a TESTS section after imports and before the first test'),
 		[],
 	);
 });
@@ -366,22 +366,22 @@ test('documentation merges repeated section headings while preserving their sour
 		extensions: ['.ts'],
 		documentation: { required: { functions: false, importSection: true } },
 	});
-	assert.ok(docFindings(cfg).some(({ reason }) => reason === 'merge duplicate section headings'));
+	assert.ok(docFindings(cfg).some(({ reason: r }) => r === 'merge duplicate section headings'));
 	assert.equal(docSrcFile(cfg, file), true);
 	assert.equal((fixtureText(root, 'src/main.ts').match(/CONFIG/g) ?? []).length, 1);
 	assert.match(fixtureText(root, 'src/main.ts'), /const first = value;[\s\S]*const second = value;/u);
 	assert.equal(
-		docFindings(cfg).some(({ reason }) => reason === 'merge duplicate section headings'),
+		docFindings(cfg).some(({ reason: r }) => r === 'merge duplicate section headings'),
 		false,
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'duplicate section cleanup is idempotent');
 
 	fixtureFile(root, 'src/adjacent.ts', '/*/////\nCONFIG\n/////*/\n/*/////\nCONFIG\n/////*/\nconst value = 1;\nvoid value;\n');
-	assert.ok(docFindings(cfg).some(({ file: f, reason }) => f === 'src/adjacent.ts' && reason === 'merge duplicate section headings'));
+	assert.ok(docFindings(cfg).some(({ file: f, reason: r }) => f === 'src/adjacent.ts' && r === 'merge duplicate section headings'));
 	assert.equal(docSrcFile(cfg, join(root, 'src/adjacent.ts')), true);
 	assert.equal((fixtureText(root, 'src/adjacent.ts').match(/CONFIG/g) ?? []).length, 1);
 	assert.equal(
-		docFindings(cfg).some(({ file: f, reason }) => f === 'src/adjacent.ts' && reason === 'merge duplicate section headings'),
+		docFindings(cfg).some(({ file: f, reason: r }) => f === 'src/adjacent.ts' && r === 'merge duplicate section headings'),
 		false,
 	);
 });
@@ -401,7 +401,7 @@ test('function phase groups may repeat and survive section cleanup', () => {
 		documentation: { required: { functions: false, importSection: true } },
 	});
 	assert.deepEqual(
-		docFindings(cfg).filter(({ kind }) => kind === 'section'),
+		docFindings(cfg).filter(({ kind: k }) => k === 'section'),
 		[],
 	);
 	assert.equal(docSrcFile(cfg, file), false);
@@ -421,11 +421,11 @@ test('section cleanup recognizes comments after generic TypeScript arrows', () =
 		extensions: ['.ts'],
 		documentation: { required: { functions: false, importSection: true } },
 	});
-	assert.ok(docFindings(cfg).some(({ file: f, reason }) => f === 'src/generic.ts' && reason === 'merge duplicate section headings'));
+	assert.ok(docFindings(cfg).some(({ file: f, reason: r }) => f === 'src/generic.ts' && r === 'merge duplicate section headings'));
 	assert.equal(docSrcFile(cfg, file), true);
 	assert.equal((fixtureText(root, 'src/generic.ts').match(/CONFIG/g) ?? []).length, 1);
 	assert.equal(
-		docFindings(cfg).some(({ file: f, reason }) => f === 'src/generic.ts' && reason === 'merge duplicate section headings'),
+		docFindings(cfg).some(({ file: f, reason: r }) => f === 'src/generic.ts' && r === 'merge duplicate section headings'),
 		false,
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'generic TypeScript section cleanup is idempotent');
@@ -448,7 +448,7 @@ test('docSrcFile removes empty section banners without removing the following co
 	assert.doesNotMatch(fixtureText(root, 'src/main.tsx'), /FAILURE SURFACE/u);
 	assert.match(fixtureText(root, 'src/main.tsx'), /COMPONENTS[\s\S]*export function Panel/u);
 	assert.deepEqual(
-		docFindings(cfg).filter(({ reason }) => reason === 'remove the empty section heading or add its source content'),
+		docFindings(cfg).filter(({ reason: r }) => r === 'remove the empty section heading or add its source content'),
 		[],
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'empty section cleanup is idempotent');
@@ -506,7 +506,7 @@ test('Astro frontmatter inserts IMPORTS before TYPES and CONFIG', () => {
 	assert.equal(docSrcFile(cfg, file), true);
 	assert.match(fixtureText(root, 'src/surface.astro'), /---\n\/\*\/{3,}\nIMPORTS[\s\S]*import Layout[\s\S]*TYPES[\s\S]*interface Props[\s\S]*CONFIG[\s\S]*Astro\.props/u);
 	assert.deepEqual(
-		docFindings(cfg).filter(({ kind }) => kind === 'section'),
+		docFindings(cfg).filter(({ kind: k }) => k === 'section'),
 		[],
 	);
 	assert.equal(docSrcFile(cfg, file), false);
@@ -556,7 +556,7 @@ test('docSrcFile preserves top-level types grouped under populated domain sectio
 		documentation: { required: { functions: false, importSection: true } },
 	});
 	assert.deepEqual(
-		docFindings(cfg).filter(({ kind }) => kind === 'section'),
+		docFindings(cfg).filter(({ kind: k }) => k === 'section'),
 		[],
 	);
 	assert.equal(docSrcFile(cfg, file), false, 'domain sections are preserved without autofix');
@@ -1528,7 +1528,7 @@ void [existing, missing, publicMissing, inline];
 	const first = fixtureText(root, 'src/main.ts');
 	assert.match(first, /TYPES[\s\S]*type Existing[\s\S]*type Missing/u);
 	assert.match(first, /function missing\(\)/u, 'missing prose remains for an author to write');
-	assert.ok(docFindings(cfg).some(({ kind, name }) => kind === 'function' && name === 'missing'));
+	assert.ok(docFindings(cfg).some(({ kind: k, name: n }) => k === 'function' && n === 'missing'));
 	assert.equal(docSrcFile(cfg, file), false);
 	assert.equal(fixtureText(root, 'src/main.ts'), first);
 	assert.equal(docSrcFile({ ...cfg, documentation: { required: { types: true } }, root }, fixtureFile(root, 'src/notes.json', '{"value": true}\n')), false);

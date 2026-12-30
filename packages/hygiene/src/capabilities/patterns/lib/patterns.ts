@@ -1281,9 +1281,9 @@ function pruneUnusedRegexBindings(src: string, referencedNames: Set<string>): st
 			pending.push(dependency);
 		}
 	}
-	const removals = [...decs].flatMap(([name, entries]) => {
-		const hasExport = entries.some(entry => entry.exported);
-		return entries.flatMap(entry => ((hasExport && !entry.exported) || !live.has(name) ? [{ start: entry.start, end: entry.statement.end }] : []));
+	const removals = [...decs].flatMap(([n, e]) => {
+		const hasExport = e.some(e => e.exported);
+		return e.flatMap(e => ((hasExport && !e.exported) || !live.has(n) ? [{ start: e.start, end: e.statement.end }] : []));
 	});
 	let updated = src;
 	for (const removal of removals.sort((l, r) => r.start - l.start)) updated = `${updated.slice(0, removal.start)}${updated.slice(removal.end)}`;

@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/tests/local-import-utils.test.ts
+ * Verifies local checkout validation and exact Git branch resolution with temporary repositories.
  */
 
 /*//////////////////////////////////////////////////
@@ -61,6 +62,11 @@ test('revision resolution prefers the remote ref, falls back locally, and reject
 HELPERS
 //////////////////////////////////////////////////*/
 
+/**
+ * Creates and removes a temporary repository around a local import utility assertion.
+ *
+ * @param run Callback receiving the fixture checkout directory.
+ */
 function withCheckout(run: (checkout: string) => void): void {
 	const checkout = mkdtempSync(join(tmpdir(), 'standards-local-import-'));
 	try {
@@ -72,6 +78,14 @@ function withCheckout(run: (checkout: string) => void): void {
 	}
 }
 
+/**
+ * Runs Git against the isolated fixture checkout.
+ *
+ * @param cwd Fixture working directory.
+ * @param args Git command arguments.
+ *
+ * @returns Trimmed command output.
+ */
 function git(cwd: string, args: string[]): string {
 	return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }

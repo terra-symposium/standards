@@ -1,5 +1,6 @@
 /**
  * packages/hygiene/tests/capabilities/reports/history.test.mjs
+ * Verifies Git history snapshot and delta reports from controlled repository fixtures.
  */
 
 /*//////////////////////////////////////////////////

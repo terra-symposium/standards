@@ -10,18 +10,29 @@ IMPORTS
 // API
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acceptDelivery, repoOwner, verifySignature } from '../netlify/functions/webhook.mts';
+import webhookHandler, { acceptDelivery, createWebhookHandler, repoOwner, verifySignature } from '../netlify/functions/webhook.mts';
 import { buildReportCounts, buildRunId } from '../src/lib/server/ingest.js';
 import { createHmac } from 'node:crypto';
-import { hashReportToken, matchesReportToken } from '../src/lib/server/report-auth.js';
 import { parseBuildReport, parseHistReport, reportTgtsTrackedBranch } from '../src/lib/server/history.js';
 import { parseJUnit, parseQualityReport, score } from '../src/lib/server/metrics.js';
-import { createHmac } from 'node:crypto';
 import { repoAdmin } from '../src/lib/server/github.js';
 
+/*//////////////////////////////////////////////////
+TYPES
+//////////////////////////////////////////////////*/
+
+/**
+ * One captured SQL statement and its ordered substitution values.
+ */
 type SqlQuery = { statement: string; values: unknown[] };
 
-/** Build a recorded SQL tag with a test-selected response for each statement. */
+/**
+ * Builds a recorded SQL tag with a test-selected response for each statement.
+ *
+ * @param respond Test callback that supplies results for each captured query.
+ *
+ * @returns The captured queries and asynchronous SQL template tag.
+ */
 function captureSql(respond: (query: SqlQuery) => Promise<unknown[]> | unknown[] = () => []) {
 	const queries: SqlQuery[] = [];
 	const tag = async (strings: TemplateStringsArray, ...vals: unknown[]): Promise<unknown[]> => {
@@ -35,8 +46,17 @@ function captureSql(respond: (query: SqlQuery) => Promise<unknown[]> | unknown[]
 	return { queries, tag };
 }
 
-/** Sign a serialized event exactly as GitHub's webhook header does. */
-function signedWebhookRequest(payload: unknown, eventName: string, delivery: string, secret: string): Request {
+/**
+ * Signs a serialized event exactly as GitHub's webhook header does.
+ *
+ * @param payload JSON-serializable webhook payload.
+ * @param eventName GitHub event header value.
+ * @param delivery Synthetic delivery identifier.
+ * @param secret Synthetic test signing secret.
+ *
+ * @returns The signed webhook request.
+ */
+function signedWebhookReq(payload: unknown, eventName: string, delivery: string, secret: string): Request {
 	const body = JSON.stringify(payload);
 	const signature = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
 	return new Request('https://example.test/webhook', {
@@ -50,7 +70,14 @@ function signedWebhookRequest(payload: unknown, eventName: string, delivery: str
 	});
 }
 
-/** Restore the process secret after one signed-handler scenario. */
+/**
+ * Temporarily supplies a synthetic webhook secret and restores the prior environment.
+ *
+ * @param secret Test signing secret.
+ * @param run Asynchronous scenario that exercises the signed handler.
+ *
+ * @returns The scenario result.
+ */
 async function withWebhookSecret<T>(secret: string, run: () => Promise<T>): Promise<T> {
 	const prev = process.env.GITHUB_WEBHOOK_SECRET;
 	process.env.GITHUB_WEBHOOK_SECRET = secret;
@@ -72,7 +99,6 @@ const UNSUPPORTED_REGEX = /Unsupported/;
 TESTS
 //////////////////////////////////////////////////*/
 
-// TEST AND HYGIENE METRICS
 test('JUnit counts failures, errors and skipped cases without suite double counting', () => {
 	assert.deepEqual(
 		parseJUnit(
@@ -83,7 +109,7 @@ test('JUnit counts failures, errors and skipped cases without suite double count
 });
 test('hygiene contract rejects unknown versions and counts clean checks', () => {
 	assert.deepEqual(
-		parseHygieneReport({
+		parseQualityReport({
 			schemaVersion: 1,
 			checks: [
 				{ name: 'lint', status: 'passed', findings: 0 },
@@ -93,7 +119,7 @@ test('hygiene contract rejects unknown versions and counts clean checks', () => 
 		}),
 		{ total: 3, enabled: 2, clean: 1, findings: 2 },
 	);
-	assert.throws(() => parseHygieneReport({ schemaVersion: 2, checks: [] }), UNSUPPORTED_REGEX);
+	assert.throws(() => parseQualityReport({ schemaVersion: 2, checks: [] }), UNSUPPORTED_REGEX);
 });
 
 // BUILD REPORT NORMALIZATION
@@ -110,7 +136,7 @@ test('failed Netlify builds still produce both test and hygiene metric inputs', 
 		history: null,
 	});
 	assert.deepEqual(report.tests, { passed: 0, failed: 1, skipped: 0 });
-	assert.deepEqual(report.hygiene, { total: 1, enabled: 1, clean: 0, findings: 1 });
+	assert.deepEqual(report.quality, { total: 1, enabled: 1, clean: 0, findings: 1 });
 	assert.equal(report.report.conclusion, 'failure');
 	assert.throws(() => buildReportCounts(null), /Invalid build report/u);
 });
@@ -145,9 +171,9 @@ test('history-only build reports leave test and hygiene metrics missing', () => 
 		},
 	});
 	assert.equal(report.tests, null);
-	assert.equal(report.hygiene, null);
+	assert.equal(report.quality, null);
 	assert.equal(report.report.history?.commits.length, 1);
-	assert.equal(score(report.tests, report.hygiene).score, null);
+	assert.equal(score(report.tests, report.quality).score, null);
 });
 
 // BUILD AND HISTORY VALIDATION
@@ -247,9 +273,9 @@ test('score averages components and disappears with missing data', () => {
 test('score omits rates when the available denominator is zero', () => {
 	assert.deepEqual(score({ passed: 0, failed: 0, skipped: 0 }, { total: 0, enabled: 0, clean: 0, findings: 0 }), {
 		tests: { passed: 0, failed: 0, skipped: 0 },
-		hygiene: { total: 0, enabled: 0, clean: 0, findings: 0 },
+		quality: { total: 0, enabled: 0, clean: 0, findings: 0 },
 		testRate: null,
-		hygieneRate: null,
+		qualityRate: null,
 		score: null,
 	});
 });
@@ -283,9 +309,9 @@ test('history reports reject unknown versions and are scoped to enabled reposito
 // WEBHOOK AUTHENTICATION AND DELIVERY
 // @terra-test-id hygiene.webhook.handler.method
 test('webhook handler rejects non-POST requests before reading or processing an event', async () => {
-	const response = await webhookHandler(new Request('https://example.test/webhook', { method: 'GET' }));
-	assert.equal(response.status, 405);
-	assert.equal(await response.text(), 'Method not allowed');
+	const res = await webhookHandler(new Request('https://example.test/webhook', { method: 'GET' }));
+	assert.equal(res.status, 405);
+	assert.equal(await res.text(), 'Method not allowed');
 });
 // @terra-test-id hygiene.webhook.signature.reject-invalid
 test('webhook handler rejects missing and incorrect signatures before database access', async () => {
@@ -297,14 +323,18 @@ test('webhook handler rejects missing and incorrect signatures before database a
 		assert.equal(missing.status, 401);
 		assert.equal(await missing.text(), 'Invalid signature');
 
-		const incorrect = await webhookHandler(
-			new Request('https://example.test/webhook', {
-				method: 'POST',
-				body,
-				headers: { 'x-hub-signature-256': 'sha256=invalid' },
-			}),
+		assert.equal(
+			(
+				await webhookHandler(
+					new Request('https://example.test/webhook', {
+						method: 'POST',
+						body,
+						headers: { 'x-hub-signature-256': 'sha256=invalid' },
+					}),
+				)
+			).status,
+			401,
 		);
-		assert.equal(incorrect.status, 401);
 	} finally {
 		if (prevSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
 		else process.env.GITHUB_WEBHOOK_SECRET = prevSecret;
@@ -318,15 +348,15 @@ test('webhook handler rejects a validly signed event without an installation bef
 	try {
 		const body = JSON.stringify({ action: 'created', repositories: [] });
 		const signature = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
-		const response = await webhookHandler(
+		const res = await webhookHandler(
 			new Request('https://example.test/webhook', {
 				method: 'POST',
 				body,
 				headers: { 'x-hub-signature-256': signature },
 			}),
 		);
-		assert.equal(response.status, 400);
-		assert.equal(await response.text(), 'Missing installation');
+		assert.equal(res.status, 400);
+		assert.equal(await res.text(), 'Missing installation');
 	} finally {
 		if (prevSecret === undefined) delete process.env.GITHUB_WEBHOOK_SECRET;
 		else process.env.GITHUB_WEBHOOK_SECRET = prevSecret;
@@ -342,7 +372,7 @@ test('default webhook SQL factory is not created until a valid event reaches per
 	delete process.env.NETLIFY_DATABASE_URL;
 	try {
 		await assert.rejects(
-			webhookHandler(signedWebhookRequest({ action: 'created', installation: { id: 9 }, repositories: [] }, 'installation', 'delivery-default-factory', 'test-webhook-secret')),
+			webhookHandler(signedWebhookReq({ action: 'created', installation: { id: 9 }, repositories: [] }, 'installation', 'delivery-default-factory', 'test-webhook-secret')),
 			/DATABASE_URL or NETLIFY_DATABASE_URL is required/u,
 		);
 	} finally {
@@ -359,7 +389,7 @@ test('signed installation event upserts repositories and seeds both tracked bran
 	const secret = 'test-webhook-secret';
 	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
 	const handler = createWebhookHandler(() => captured.tag);
-	const request = signedWebhookRequest(
+	const req = signedWebhookReq(
 		{
 			action: 'created',
 			installation: { id: 7, account: { login: 'terra' } },
@@ -370,8 +400,7 @@ test('signed installation event upserts repositories and seeds both tracked bran
 		secret,
 	);
 	await withWebhookSecret(secret, async () => {
-		const response = await handler(request);
-		assert.equal(response.status, 202);
+		assert.equal((await handler(req)).status, 202);
 	});
 	assert.equal(captured.queries.length, 4);
 	assert.match(captured.queries[1].statement, /INSERT INTO repositories.*ON CONFLICT \(id\) DO UPDATE/u);
@@ -389,7 +418,7 @@ test('signed repository-added event uses the repositories_added fallback payload
 	const secret = 'test-webhook-secret';
 	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
 	const handler = createWebhookHandler(() => captured.tag);
-	const request = signedWebhookRequest(
+	const req = signedWebhookReq(
 		{
 			action: 'added',
 			installation: { id: 8, account: { login: 'terra-org' } },
@@ -400,8 +429,7 @@ test('signed repository-added event uses the repositories_added fallback payload
 		secret,
 	);
 	await withWebhookSecret(secret, async () => {
-		const response = await handler(request);
-		assert.equal(response.status, 202);
+		assert.equal((await handler(req)).status, 202);
 	});
 	assert.equal(captured.queries.length, 4);
 	assert.match(captured.queries[1].statement, /INSERT INTO repositories.*ON CONFLICT \(id\) DO UPDATE/u);
@@ -421,7 +449,7 @@ test('signed repository removal and installation deletion deactivate the intende
 	const handler = createWebhookHandler(() => captured.tag);
 	await withWebhookSecret(secret, async () => {
 		const removed = await handler(
-			signedWebhookRequest(
+			signedWebhookReq(
 				{
 					action: 'removed',
 					installation: { id: 7 },
@@ -433,7 +461,7 @@ test('signed repository removal and installation deletion deactivate the intende
 			),
 		);
 		const deleted = await handler(
-			signedWebhookRequest(
+			signedWebhookReq(
 				{
 					action: 'deleted',
 					installation: { id: 7 },
@@ -457,19 +485,23 @@ test('duplicate signed delivery is acknowledged without replaying repository mut
 	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [] : []));
 	const handler = createWebhookHandler(() => captured.tag);
 	await withWebhookSecret(secret, async () => {
-		const response = await handler(
-			signedWebhookRequest(
-				{
-					action: 'created',
-					installation: { id: 7 },
-					repositories: [{ id: 21, name: 'site', private: false, full_name: 'terra/site' }],
-				},
-				'installation',
-				'delivery-duplicate',
-				secret,
-			),
+		assert.equal(
+			(
+				await handler(
+					signedWebhookReq(
+						{
+							action: 'created',
+							installation: { id: 7 },
+							repositories: [{ id: 21, name: 'site', private: false, full_name: 'terra/site' }],
+						},
+						'installation',
+						'delivery-duplicate',
+						secret,
+					),
+				)
+			).status,
+			202,
 		);
-		assert.equal(response.status, 202);
 	});
 	assert.equal(captured.queries.length, 1);
 	assert.match(captured.queries[0].statement, /INSERT INTO deliveries/u);
@@ -496,7 +528,7 @@ test('failed signed event removes its delivery claim so a retry can process repo
 		return [];
 	});
 	const handler = createWebhookHandler(() => captured.tag);
-	const request = signedWebhookRequest(
+	const req = signedWebhookReq(
 		{
 			action: 'created',
 			installation: { id: 7 },
@@ -507,9 +539,8 @@ test('failed signed event removes its delivery claim so a retry can process repo
 		secret,
 	);
 	await withWebhookSecret(secret, async () => {
-		await assert.rejects(handler(request.clone()), /simulated repository write failure/u);
-		const retry = await handler(request);
-		assert.equal(retry.status, 202);
+		await assert.rejects(handler(req.clone()), /simulated repository write failure/u);
+		assert.equal((await handler(req)).status, 202);
 	});
 	assert.equal(captured.queries.filter(q => q.statement.startsWith('INSERT INTO deliveries')).length, 2);
 	assert.equal(captured.queries.filter(q => q.statement.startsWith('DELETE FROM deliveries')).length, 1);
@@ -572,7 +603,6 @@ test('concurrent duplicate webhook deliveries are claimed once', async () => {
 	});
 	await Promise.resolve();
 
-	// VERIFY THE DUPLICATE IS REJECTED WHILE THE FIRST HANDLER IS ACTIVE
 	assert.equal(
 		await acceptDelivery('delivery-1', claim, process, async () => {
 			claimed = false;

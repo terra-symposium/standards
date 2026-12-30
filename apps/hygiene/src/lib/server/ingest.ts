@@ -51,10 +51,9 @@ export function buildRunId(report: Pick<BuildReport, 'repository' | 'branch' | '
  * @param runId Stable build or import identifier associated with the history report.
  * @param report Validated history snapshot or delta to persist.
  * @param completedAt Timestamp used to prevent an older snapshot replacing newer history.
+ * @param sql Authorized caller's database SQL client for this report.
  */
-async function persistHistReport(repoId: number, runId: number, report: HistReport, completedAt: string): Promise<void> {
-	// hygiene-ignore single-use -- Open the database connection before computing snapshot state and executing the history query.
-	const sql = db();
+async function persistHistReport(repoId: number, runId: number, report: HistReport, completedAt: string, sql: ReturnType<typeof db>): Promise<void> {
 	const snapshot = report.mode === 'snapshot';
 	await sql`WITH eligible AS (
 		SELECT b.history_count
@@ -96,16 +95,17 @@ async function persistHistReport(repoId: number, runId: number, report: HistRepo
  *
  * @param repoId Database ID of the repository that owns the imported history.
  * @param input Untrusted history report to validate and persist.
+ * @param database Database client factory, defaulting to the configured server database.
  *
  * @throws {Error} If the report does not match an active repository or enabled branch.
  */
-export async function ingestHistReport(repoId: number, input: unknown): Promise<void> {
+export async function ingestHistReport(repoId: number, input: unknown, database: typeof db = db): Promise<void> {
 	const report = parseHistReport(input);
-	const sql = db();
+	const sql = database();
 	const repo = (await sql`SELECT owner, name FROM repositories WHERE id = ${repoId} AND active`)[0] as { owner: string; name: string } | undefined;
 	if (!repo || `${repo.owner}/${repo.name}`.toLowerCase() !== report.repository.toLowerCase()) throw new Error('report does not match an active repository');
 	if (!(await sql`SELECT name FROM branches WHERE repository_id = ${repoId} AND name = ${report.branch} AND enabled`).length) throw new Error('branch is not enabled');
-	await persistHistReport(repoId, buildRunId({ repository: report.repository, branch: report.branch, headSha: report.headSha, completedAt: report.generatedAt }), report, report.generatedAt);
+	await persistHistReport(repoId, buildRunId({ repository: report.repository, branch: report.branch, headSha: report.headSha, completedAt: report.generatedAt }), report, report.generatedAt, sql);
 }
 
 /**
@@ -115,11 +115,18 @@ export async function ingestHistReport(repoId: number, input: unknown): Promise<
  * @param report Validated build report to persist.
  * @param src Origin label stored with the build record.
  * @param qualityPolicyBranch Branch whose quality configuration produced the report, if known.
+ * @param database Database client factory, defaulting to the configured server database.
  *
  * @throws {Error} If the report does not match an active repository or enabled branch.
  */
-export async function ingestBuildReport(repoId: number, report: BuildReport, src: 'github-actions' | 'local' = 'github-actions', qualityPolicyBranch: string | null = null): Promise<void> {
-	const sql = db();
+export async function ingestBuildReport(
+	repoId: number,
+	report: BuildReport,
+	src: 'github-actions' | 'local' = 'github-actions',
+	qualityPolicyBranch: string | null = null,
+	database: typeof db = db,
+): Promise<void> {
+	const sql = database();
 	const repo = (await sql`SELECT owner, name FROM repositories WHERE id = ${repoId} AND active`)[0] as { owner: string; name: string } | undefined;
 	if (!repo || `${repo.owner}/${repo.name}`.toLowerCase() !== report.repository.toLowerCase()) throw new Error('report does not match an active repository');
 	if (!(await sql`SELECT name FROM branches WHERE repository_id = ${repoId} AND name = ${report.branch} AND enabled`).length) throw new Error('branch is not enabled');
@@ -130,5 +137,5 @@ export async function ingestBuildReport(repoId: number, report: BuildReport, src
 			conclusion = excluded.conclusion, tests_passed = excluded.tests_passed, tests_failed = excluded.tests_failed, tests_skipped = excluded.tests_skipped,
 			checks_enabled = excluded.checks_enabled, checks_total = excluded.checks_total, checks_clean = excluded.checks_clean,
 			quality_findings = excluded.quality_findings, run_source = excluded.run_source, quality_policy_branch = excluded.quality_policy_branch, processed_at = now()`;
-	if (report.history && reportTgtsTrackedBranch(report.history, `${repo.owner}/${repo.name}`, [report.branch])) await persistHistReport(repoId, runId, report.history, report.completedAt);
+	if (report.history && reportTgtsTrackedBranch(report.history, `${repo.owner}/${repo.name}`, [report.branch])) await persistHistReport(repoId, runId, report.history, report.completedAt, sql);
 }

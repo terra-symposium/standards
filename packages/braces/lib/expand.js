@@ -7,6 +7,7 @@
 const fill = require('fill-range');
 const stringify = require('./stringify');
 const { encloseBrace, exceedsLimit, flatten, reduce } = require('./utils');
+// @terra-test-source braces.expand.append
 /**
  * Combines queued prefixes with brace alternatives while preserving nested arrays.
  *
@@ -16,7 +17,6 @@ const { encloseBrace, exceedsLimit, flatten, reduce } = require('./utils');
  *
  * @return Flattened combinations in source order.
  */
-// @terra-test-source braces.expand.append
 const append = (queue = '', stash = '', enclose = false) => {
 	const result = [];
 	queue = [].concat(queue);
@@ -43,6 +43,7 @@ const append = (queue = '', stash = '', enclose = false) => {
 	}
 	return flatten(result);
 };
+// @terra-test-source braces.expand
 /**
  * Expands a parsed brace-expression tree into its concrete string alternatives.
  *
@@ -51,7 +52,6 @@ const append = (queue = '', stash = '', enclose = false) => {
  *
  * @return Every expanded alternative in source order.
  */
-// @terra-test-source braces.expand
 const expand = (ast, opts = {}) => {
 	// @terra-test-source braces.expand.walk
 	const walk = (node, parent = {}, rangeLimit = opts.rangeLimit === undefined ? 1000 : opts.rangeLimit) => {

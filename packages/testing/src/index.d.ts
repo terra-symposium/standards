@@ -21,6 +21,9 @@ export type TestSuite = {
  * A versioned list of repository-specific test suites.
  */
 export type TestPlan = { version: 1; suites: TestSuite[]; coverage?: string };
+/**
+ * An assertion-bearing test file and its stable coverage identifier.
+ */
 export type CoverageTestRef = { id: string; file: string };
 /**
  * A source behavior link or a reasoned exclusion from runtime coverage.
@@ -43,6 +46,9 @@ export type CoverageItem =
 			reason: string;
 			tests?: CoverageTestRef[];
 	  };
+/**
+ * Source scope and complete behavior or exclusion entries for a repository coverage plan.
+ */
 export type CoveragePlan = {
 	version: 1;
 	sources: string[];
@@ -73,12 +79,25 @@ export function readTestPlan(root: string, manifestPath?: string): TestPlan;
  *
  * @return Nothing when valid; throws when the plan is malformed.
  */
-export function validateTestPlan(value: unknown, root: string): asserts value is TestPlan;
-export const validTestPlan: typeof validateTestPlan;
+export function validTestPlan(value: unknown, root: string): asserts value is TestPlan;
+export const validateTestPlan: typeof validTestPlan;
 /**
  * Reads and validates source function accounting and assertion-bearing test links.
+ *
+ * @param root Repository root.
+ * @param manifestPath Repository-relative coverage manifest.
+ *
+ * @returns Validated coverage plan.
  */
 export function readCoveragePlan(root: string, manifestPath?: string): CoveragePlan;
+/**
+ * Checks source marker coverage and test references against a repository.
+ *
+ * @param value Parsed coverage plan.
+ * @param root Repository root used for source and test path validation.
+ *
+ * @returns Nothing when valid; throws if coverage is incomplete or malformed.
+ */
 export function validCoveragePlan(value: unknown, root: string): asserts value is CoveragePlan;
 export const validateCoveragePlan: typeof validCoveragePlan;
 /**

@@ -1,8 +1,25 @@
+/**
+ * apps/hygiene/tests/dashboard.test.ts
+ * Checks the dashboard data and presentation contract without relying on a deployed application.
+ */
+
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import test from 'node:test';
-import Dashboard, { date, LineChart, percent, year } from '../src/components/Dashboard.tsx';
+import { date, percent, year } from '../src/components/Dashboard.tsx';
+
+// COMPONENTS
+import Dashboard, { LineChart } from '../src/components/Dashboard.tsx';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 void test('dashboard.hygiene.percent rounds fractional rates and marks unavailable data', () => {
 	// @test dashboard.hygiene.percent

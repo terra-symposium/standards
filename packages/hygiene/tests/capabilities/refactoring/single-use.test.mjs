@@ -18,6 +18,14 @@ import ts from 'typescript';
 import { createHygieneCfg, fixSingleUseDecs as runSingleUseDecs, fixSingleUseTypes, singleUseFindings, srcFiles } from '../../../dist/index.js';
 import { fixtureFile, fixtureRoot, fixtureText } from '../../../support/fixtures.mjs';
 
+/**
+ * Runs the single-use fixer with fixture configuration and optional changed-file scope.
+ *
+ * @param cfg Synthetic Hygiene configuration.
+ * @param changedFiles Optional selected source paths.
+ *
+ * @returns The fixer result.
+ */
 function fixSingleUse(cfg, changedFiles) {
 	return runSingleUseDecs(cfg, changedFiles) + fixSingleUseTypes(cfg, changedFiles);
 }
@@ -1387,12 +1395,9 @@ test('single-use analysis reports a default function used once in Astro under a 
 	fixtureFile(root, 'src/about-content.tsx', `export default function VuHuaProfile() { return null; }\n`);
 	fixtureFile(root, 'src/about-vu-hua.astro', `---\nimport AboutPage from './about-content';\n---\n<AboutPage />\n`);
 	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.tsx'] });
-	const finding = singleUseFindings(cfg).find(({ name }) => name === 'VuHuaProfile');
+	const finding = singleUseFindings(cfg).find(({ name: n }) => n === 'VuHuaProfile');
 
-	assert.deepEqual(
-		finding && { name: finding.name, decision: finding.decision, autofixable: finding.autofixable },
-		{ name: 'VuHuaProfile', decision: 'REVIEW', autofixable: false },
-	);
+	assert.deepEqual(finding && { name: finding.name, decision: finding.decision, autofixable: finding.autofixable }, { name: 'VuHuaProfile', decision: 'REVIEW', autofixable: false });
 	assert.match(finding.reason, /one Astro framework consumer/u);
 	assert.equal(fixSingleUse(cfg), 0);
 	assert.match(fixtureText(root, 'src/about-content.tsx'), /export default function VuHuaProfile/);

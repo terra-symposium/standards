@@ -29,8 +29,10 @@ Use this skill when building, moving, or reviewing source that renders user inte
 If a platform or search-engine contract requires a native element, put a reasoned ignore immediately before that element using the comment syntax of its file:
 
 ```tsx
-{/* hygiene-ignore non-native-architecture -- Search engines require JSON-LD in a script element. */}
-<script type="application/ld+json" />
+{
+	/* hygiene-ignore non-native-architecture -- Search engines require JSON-LD in a script element. */
+}
+<script type='application/ld+json' />;
 ```
 
 ```astro
@@ -54,9 +56,9 @@ The `non-native-architecture` check lives in `@terra-symposium/hygiene`. Configu
 
 ```json
 {
-  "nonNativeArchitecture": {
-    "stylesDirectory": "src/styles"
-  }
+	"nonNativeArchitecture": {
+		"stylesDirectory": "src/styles"
+	}
 }
 ```
 

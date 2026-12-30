@@ -20,6 +20,7 @@ CONFIG
 // hygiene-ignore single-use -- Reuse this extension set for every collapse call instead of allocating it per file.
 const SUPPORTED = new Set(['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx']);
 
+// @terra-test-source standards.hygiene.formatting.collapse.tokenize
 /**
  * Captures non-whitespace tokens so a layout rewrite cannot change source code.
  *
@@ -28,7 +29,6 @@ const SUPPORTED = new Set(['.cjs', '.cts', '.js', '.jsx', '.mjs', '.mts', '.ts',
  *
  * @return The token kinds and original token text.
  */
-// @terra-test-source standards.hygiene.formatting.collapse.tokenize
 function srcTokens(text: string, variant: ts.LanguageVariant): string[] {
 	const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, variant, text);
 	const tokens: string[] = [];
@@ -43,6 +43,7 @@ function srcTokens(text: string, variant: ts.LanguageVariant): string[] {
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source standards.hygiene.formatting.collapse.candidate-span
 // hygiene-ignore single-use -- Keep the documented candidateSpan declaration so its parameter and return contract remains attached.
 /**
  * Finds the body span of an object, type literal, mapped type, or interface that can be collapsed safely.
@@ -52,7 +53,6 @@ HELPERS
  *
  * @return Collapsible source span, or `undefined` when the node is unsupported or contains JSX.
  */
-// @terra-test-source standards.hygiene.formatting.collapse.candidate-span
 function candidateSpan(n: ts.Node, src: string): { start: number; end: number } | undefined {
 	if (ts.isObjectLiteralExpression(n)) {
 		let containsJsx = false;
@@ -82,6 +82,7 @@ function candidateSpan(n: ts.Node, src: string): { start: number; end: number } 
 EXPORTS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source standards.hygiene.formatting.collapse.rewrite-file
 /**
  * Collapses whitespace inside object and type bodies so Prettier alone decides whether they exceed print width.
  *
@@ -89,7 +90,6 @@ EXPORTS
  *
  * @return `true` when an eligible object or type body was collapsed; otherwise `false`.
  */
-// @terra-test-source standards.hygiene.formatting.collapse.rewrite-file
 export function collapseTypesAndObjects(fileName: string): boolean {
 	// ENVIRONMENT
 	if (!SUPPORTED.has(extname(fileName))) return false;
@@ -97,6 +97,7 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	const parsed = ts.createSourceFile(fileName, orig, ts.ScriptTarget.Latest, true, srcKind(fileName)) as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] };
 	const edits: { start: number; end: number; text: string }[] = [];
 
+	// @terra-test-source standards.hygiene.formatting.collapse.collapse-span
 	// hygiene-ignore single-use -- Keep the documented collapse declaration so its parameter and return contract remains attached.
 	/**
 	 * Compacts one multiline node while preserving literal spans and refusing comments.
@@ -107,7 +108,6 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 	 *
 	 * @return Collapsed node text, or `undefined` when no safe rewrite is available.
 	 */
-	// @terra-test-source standards.hygiene.formatting.collapse.collapse-span
 	const collapse = (n: ts.Node, start: number, text: string): string | undefined => {
 		if (!/[\r\n]/.test(text)) return undefined;
 		const protectedRanges: { start: number; end: number }[] = [];
@@ -132,6 +132,7 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 			ts.forEachChild(c, protectLiterals);
 		};
 		protectLiterals(n);
+		// @terra-test-source standards.hygiene.formatting.collapse.is-protected
 		/**
 		 * Checks whether a source offset falls within a protected literal.
 		 *
@@ -139,7 +140,6 @@ export function collapseTypesAndObjects(fileName: string): boolean {
 		 *
 		 * @return Whether the offset belongs to a string, template, regex, or JSX text span.
 		 */
-		// @terra-test-source standards.hygiene.formatting.collapse.is-protected
 		const isProtected = (pos: number): boolean => protectedRanges.some(/* @terra-test-source standards.hygiene.formatting.collapse.range-is-protected */ r => pos >= r.start && pos < r.end);
 		const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, parsed.languageVariant, text);
 		let result = '';

@@ -1,7 +1,13 @@
 /**
  * packages/hygiene/tests/capabilities/core/cli.test.mjs
+ * Verifies core capability command parsing and executable dispatch.
  */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +15,10 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { runCapabilityCli } from '../../../dist/capabilities/core/index.js';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id hygiene.core.cli.dispatch
 test('dispatch resolves config and selected files and passes safe write options', async () => {

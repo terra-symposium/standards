@@ -1,5 +1,6 @@
 /**
  * apps/hygiene/tests/import-local-build-report.test.ts
+ * Exercises local build report import, validation, detached worktree cleanup and normalized ingestion using synthetic fixtures.
  */
 
 /*//////////////////////////////////////////////////
@@ -24,11 +25,13 @@ TESTS
 // @terra-test-id hygiene.import-local-build-report.run
 test('local report child runner sets CI, returns status, and propagates spawn errors', () => {
 	const calls: unknown[][] = [];
-	const status = run('pnpm', ['test'], '/tmp/checkout', (cmd, args, opts) => {
-		calls.push([cmd, args, opts]);
-		return { status: 7, signal: null, output: [], pid: 1, stdout: null, stderr: null };
-	});
-	assert.equal(status, 7);
+	assert.equal(
+		run('pnpm', ['test'], '/tmp/checkout', (cmd, args, opts) => {
+			calls.push([cmd, args, opts]);
+			return { status: 7, signal: null, output: [], pid: 1, stdout: null, stderr: null };
+		}),
+		7,
+	);
 	assert.equal(calls[0][0], 'pnpm');
 	assert.deepEqual(calls[0][1], ['test']);
 	assert.equal(calls[0][2].cwd, '/tmp/checkout');
@@ -38,8 +41,8 @@ test('local report child runner sets CI, returns status, and propagates spawn er
 		run('pnpm', [], '/tmp/checkout', () => ({ status: null, signal: 'SIGTERM', output: [], pid: 1, stdout: null, stderr: null })),
 		1,
 	);
-	const spawnFailure = new Error('spawn denied');
-	assert.throws(() => run('pnpm', [], '/tmp/checkout', () => ({ error: spawnFailure, status: null, signal: null, output: [], pid: 1, stdout: null, stderr: null })), spawnFailure);
+	const spawnFail = new Error('spawn denied');
+	assert.throws(() => run('pnpm', [], '/tmp/checkout', () => ({ error: spawnFail, status: null, signal: null, output: [], pid: 1, stdout: null, stderr: null })), spawnFail);
 });
 
 // @terra-test-id hygiene.import-local-build-report.success
@@ -82,7 +85,7 @@ test('local build report import validates the checkout, records parsed outputs, 
 				ingested.push(vals);
 			}) as typeof ingestBuildReport,
 			localEnvPath: join(checkout.root, 'absent.env'),
-			log: message => logs.push(message),
+			log: msg => logs.push(msg),
 		});
 
 		assert.equal(statements.length, 2);
@@ -91,7 +94,7 @@ test('local build report import validates the checkout, records parsed outputs, 
 		assert.equal(ingested[0][2], 'local');
 		assert.equal(ingested[0][3], 'main');
 		assert.deepEqual(ingested[0][1].tests, { passed: 1, failed: 0, skipped: 1 });
-		assert.deepEqual(ingested[0][1].hygiene, { total: 1, enabled: 1, clean: 1, findings: 0 });
+		assert.deepEqual(ingested[0][1].quality, { total: 1, enabled: 1, clean: 1, findings: 0 });
 		assert.equal(ingested[0][1].conclusion, 'success');
 		assert.equal(ingested[0][1].completedAt, '2026-12-03T01:02:03Z');
 		assert.match(logs[0], /Imported local report for terra-symposium\/standards \(main\)/);
@@ -216,15 +219,15 @@ test('local build report uses development policy when the target revision has no
 test('local report CLI prints a safe error message and sets a failing exit status', () => {
 	const originalExitCode = process.exitCode;
 	const originalErr = console.error;
-	const messages: string[] = [];
-	console.error = message => messages.push(String(message));
+	const msgs: string[] = [];
+	console.error = msg => msgs.push(String(msg));
 	try {
 		handleCliErr(new Error('Invalid target'));
 		assert.equal(process.exitCode, 1);
-		assert.deepEqual(messages, ['Invalid target']);
+		assert.deepEqual(msgs, ['Invalid target']);
 		process.exitCode = undefined;
 		handleCliErr({ secret: 'must not leak' });
-		assert.deepEqual(messages, ['Invalid target', 'Local report import failed.']);
+		assert.deepEqual(msgs, ['Invalid target', 'Local report import failed.']);
 	} finally {
 		console.error = originalErr;
 		process.exitCode = originalExitCode;
@@ -235,6 +238,13 @@ test('local report CLI prints a safe error message and sets a failing exit statu
 HELPERS
 //////////////////////////////////////////////////*/
 
+/**
+ * Creates an isolated Git checkout with synthetic report policy branches.
+ *
+ * @param opts Optional target policy fixture selection.
+ *
+ * @returns Temporary parent and checkout root.
+ */
 function createCheckout(opts: { targetPolicy?: boolean } = {}): { parent: string; root: string } {
 	const parent = mkdtempSync(join(tmpdir(), 'local-build-report-'));
 	const root = join(parent, 'standards');
@@ -265,14 +275,36 @@ function createCheckout(opts: { targetPolicy?: boolean } = {}): { parent: string
 	return { parent, root };
 }
 
+/**
+ * Supplies a complete importer CLI argument vector for the synthetic checkout.
+ *
+ * @param checkout Fixture repository root.
+ *
+ * @returns Repository, branch, checkout and timestamp arguments.
+ */
 function argsFor(checkout: { root: string }): string[] {
 	return ['--repository', 'terra-symposium/standards', '--checkout', checkout.root, '--branch', 'main', '--completed-at', '2026-12-03T01:02:03Z'];
 }
 
+/**
+ * Runs a Git command in the fixture checkout.
+ *
+ * @param cwd Synthetic repository working directory.
+ * @param args Git command arguments.
+ *
+ * @returns Trimmed command output.
+ */
 function git(cwd: string, args: string[]): string {
 	return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
+/**
+ * Lists registered worktree paths for the fixture checkout.
+ *
+ * @param checkout Synthetic repository root.
+ *
+ * @returns Absolute worktree paths.
+ */
 function worktreePaths(checkout: string): string[] {
 	return git(checkout, ['worktree', 'list', '--porcelain'])
 		.split('\n')

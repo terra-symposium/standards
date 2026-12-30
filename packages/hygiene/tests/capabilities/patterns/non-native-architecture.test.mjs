@@ -27,15 +27,11 @@ test('non-native architecture reports unapproved tags, HTML pages, and scattered
 	fixtureFile(root, 'src/pages/bad.astro', '<style>p { color: red; }</style>\n<script>start()</script>\n<dialog />\n');
 	fixtureFile(root, 'public/legacy.html', '<main>Legacy page</main>\n');
 	fixtureFile(root, 'public/exception.html', '<!-- hygiene-ignore non-native-architecture -- legacy vendor-required document -->\n<main>Vendor document</main>\n');
-	fixtureFile(
-		root,
-		'src/pages/structured-data.tsx',
-		'<>{/* hygiene-ignore non-native-architecture -- Search engines require JSON-LD script elements. */}\n<script type="application/ld+json" />\n</>',
-	);
+	fixtureFile(root, 'src/pages/structured-data.tsx', '<>{/* hygiene-ignore non-native-architecture -- Search engines require JSON-LD script elements. */}\n<script type="application/ld+json" />\n</>');
 
 	const findings = nonNativeArchitectureFindings(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.astro', '.tsx'], nonNativeArchitecture: {} }));
 	assert.deepEqual(
-		findings.filter(finding => finding.message.startsWith('<')).map(finding => [finding.file, finding.line, finding.message.slice(0, finding.message.indexOf(' '))]),
+		findings.filter(f => f.message.startsWith('<')).map(f => [f.file, f.line, f.message.slice(0, f.message.indexOf(' '))]),
 		[
 			['src/pages/bad.astro', 1, '<style>'],
 			['src/pages/bad.astro', 2, '<script>'],
@@ -43,11 +39,11 @@ test('non-native architecture reports unapproved tags, HTML pages, and scattered
 		],
 	);
 	assert.deepEqual(
-		findings.filter(finding => finding.message.includes('Stylesheets')).map(finding => finding.file),
+		findings.filter(f => f.message.includes('Stylesheets')).map(f => f.file),
 		['src/pages/profile.module.css', 'src/styles/home/hero.css'],
 	);
 	assert.deepEqual(
-		findings.filter(finding => finding.message.includes('HTML page')).map(finding => finding.file),
+		findings.filter(f => f.message.includes('HTML page')).map(f => f.file),
 		['public/legacy.html'],
 	);
 });
@@ -60,11 +56,7 @@ test('non-native architecture does not run unless the repository opts into its s
 
 test('the package executable dispatches the focused architecture check from consumer config', () => {
 	const root = fixtureRoot('hygiene-non-native-architecture-cli-');
-	fixtureFile(
-		root,
-		'hygiene.json',
-		JSON.stringify({ sourceRoots: ['src'], extensions: ['.astro'], nonNativeArchitecture: { stylesDirectory: 'src/styles' } }),
-	);
+	fixtureFile(root, 'hygiene.json', JSON.stringify({ sourceRoots: ['src'], extensions: ['.astro'], nonNativeArchitecture: { stylesDirectory: 'src/styles' } }));
 	fixtureFile(root, 'src/pages/home.astro', '<style>p { color: red; }</style>\n');
 	fixtureFile(root, 'src/pages/home.module.css', '.home { display: grid; }\n');
 	const runner = fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url));

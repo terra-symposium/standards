@@ -14,6 +14,9 @@ import { useEffect, useState } from 'react';
 import React from 'react';
 import { Button, CodeBlock, CodeBlockContent, Input, MappedFormFields } from '@terra-symposium/styling/ui';
 
+// TYPES
+import type { score } from '../lib/server/metrics.js';
+
 /*//////////////////////////////////////////////////
 TYPES
 //////////////////////////////////////////////////*/
@@ -55,23 +58,8 @@ type Detail = {
 		completed_at: string;
 		conclusion: string;
 		source: 'github-actions' | 'local';
-		hygiene_policy_branch: string | null;
-		metrics: {
-			tests: {
-				passed: number;
-				failed: number;
-				skipped: number;
-			} | null;
-			hygiene: {
-				total: number;
-				enabled: number;
-				clean: number;
-				findings: number;
-			} | null;
-			testRate: number | null;
-			hygieneRate: number | null;
-			score: number | null;
-		};
+		quality_policy_branch: string | null;
+		metrics: ReturnType<typeof score>;
 	}[];
 	commits: Commit[];
 	commitPage: number;
@@ -103,7 +91,7 @@ export function percent(val: number | null): string {
  *
  * @returns A localized calendar date.
  */
-function date(val: string): string {
+export function date(val: string): string {
 	return new Date(val).toLocaleDateString(undefined, {
 		day: 'numeric',
 		month: 'short',
@@ -235,7 +223,7 @@ export default function Dashboard() {
 			detail:
 				latest?.metrics.score === null || !latest
 					? 'Awaiting both test and hygiene reports'
-					: `${latest.source === 'local' ? `Local analysis${latest.hygiene_policy_branch ? ` · ${latest.hygiene_policy_branch} hygiene policy` : ''}` : 'GitHub Actions'} · equal blend of test and hygiene pass rates`,
+					: `${latest.source === 'local' ? `Local analysis${latest.quality_policy_branch ? ` · ${latest.quality_policy_branch} hygiene policy` : ''}` : 'GitHub Actions'} · equal blend of test and hygiene pass rates`,
 		},
 		{
 			key: 'test-rate',
@@ -248,9 +236,9 @@ export default function Dashboard() {
 			key: 'quality-rate',
 			className: 'min-h-[158px] rounded-[10px] border border-[#274036] bg-[#11231f] p-[22px]',
 			label: 'QUALITY CHECK RATE',
-			value: percent(latest?.metrics.hygieneRate ?? null),
-			detail: latest?.metrics.hygiene
-				? `${latest.metrics.hygiene.clean} / ${latest.metrics.hygiene.enabled} checks clean · ${latest.metrics.hygiene.findings} findings · ${latest.metrics.hygiene.enabled}/${latest.metrics.hygiene.total} coverage`
+			value: percent(latest?.metrics.qualityRate ?? null),
+			detail: latest?.metrics.quality
+				? `${latest.metrics.quality.clean} / ${latest.metrics.quality.enabled} checks clean · ${latest.metrics.quality.findings} findings · ${latest.metrics.quality.enabled}/${latest.metrics.quality.total} coverage`
 				: 'Terra Hygiene report missing',
 		},
 		{
@@ -502,7 +490,7 @@ export default function Dashboard() {
 										</div>
 										<span>
 											Latest {detail?.runs.length ?? 0} reports
-											{latest ? ` · ${latest.source === 'local' ? `Local analysis${latest.hygiene_policy_branch ? ` · ${latest.hygiene_policy_branch} policy` : ''}` : 'GitHub Actions'}` : ''}
+											{latest ? ` · ${latest.source === 'local' ? `Local analysis${latest.quality_policy_branch ? ` · ${latest.quality_policy_branch} policy` : ''}` : 'GitHub Actions'}` : ''}
 										</span>
 									</div>
 									<LineChart

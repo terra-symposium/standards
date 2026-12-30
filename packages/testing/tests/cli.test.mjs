@@ -13,8 +13,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+
+// DATA
+import { URL } from 'node:url';
 
 const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
@@ -30,6 +33,10 @@ const fixture = () => {
 	writeFileSync(join(root, 'tests/one.test.mjs'), 'export {};\n');
 	return root;
 };
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id testing.cli.validate-ownership
 test('validate checks test ownership without executing suite commands', () => {

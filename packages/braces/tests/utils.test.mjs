@@ -3,9 +3,18 @@
  * Covers the package's internal range and AST helpers directly.
  */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import utils from '../lib/utils.js';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id braces.utils.exceeds-limit
 test('range limit accepts integer strings and rejects invalid bounds', () => {

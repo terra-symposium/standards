@@ -41,7 +41,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { fileURLToPath } from 'node:url';
 import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
-import { fixRegexDedup, fixRepeatedClasses, nonNativeArchitectureFindings, performancePatternFindings, regexFindings, repeatedClassFindings, runTailwindCanonical, uiPatternFindings } from '@terra-symposium/hygiene/patterns';
+import {
+	fixRegexDedup,
+	fixRepeatedClasses,
+	nonNativeArchitectureFindings,
+	performancePatternFindings,
+	regexFindings,
+	repeatedClassFindings,
+	runTailwindCanonical,
+	uiPatternFindings,
+} from '@terra-symposium/hygiene/patterns';
 import { inspectLangProfileTool, isLangProfileId, resLangProfiles } from '@terra-symposium/hygiene/languages';
 import { securityFindings } from '@terra-symposium/hygiene/security';
 import { spawnSync } from 'node:child_process';
@@ -566,21 +575,6 @@ function printSkippedCheckStatus(name: string): void {
 	stopHygieneSpinner();
 	console.error(`  ↷ ${hygieneLabel(name)}`);
 	printHygieneDetails();
-}
-
-/**
- * Prints the advisory status used by GitHub reporting, which never blocks local work.
- *
- * @return Nothing; the warning and agent guidance are written to standard error.
- */
-function printGitHubWarning(): void {
-	const guidance = 'GitHub findings are advisory. Fix actionable issues where possible; unavailable or unresolved findings do not block committing or pushing.';
-	if (outputPhase && outputPhase !== 'PREPARING SAFE FIXES') {
-		stopHygieneSpinner();
-		console.error(`  ⚠ ${hygieneLabel('github')} (warning)`);
-		recordHygieneDetail(guidance);
-		printHygieneDetails();
-	} else if (!outputPhase) console.warn(`  ⚠ ${guidance}`);
 }
 
 /**

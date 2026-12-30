@@ -3,14 +3,28 @@
  * Checks report endpoint request limits and sanitized failures without live services.
  */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import handler, { createHandler } from '../netlify/functions/report.mts';
 import { hashReportToken } from '../src/lib/server/report-auth.js';
+
+// TYPES
 import type { db } from '../src/lib/server/db.js';
 
 const auth = { authorization: 'Bearer report-token' };
 
+/**
+ * Records synthetic SQL calls and returns controlled test rows.
+ *
+ * @param respond Callback supplying rows for each query and parameter list.
+ *
+ * @returns Recorded calls and injectable database factory.
+ */
 function database(respond: (query: string, vals: unknown[]) => unknown[]) {
 	const calls: { query: string; values: unknown[] }[] = [];
 	const sql = (strings: TemplateStringsArray, ...vals: unknown[]) => {
@@ -20,6 +34,10 @@ function database(respond: (query: string, vals: unknown[]) => unknown[]) {
 	};
 	return { db: (() => sql) as unknown as typeof db, calls };
 }
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id hygiene.report-route.bearer-auth
 test('report endpoint requires bearer auth and accepts only GET or POST', async () => {
@@ -33,8 +51,7 @@ test('report endpoint enforces declared and actual body size limits', async () =
 	assert.equal(await declared.text(), 'Report too large');
 
 	const body = ' '.repeat(5_500_001);
-	const actual = await handler(new Request('https://app.test/api/report', { method: 'POST', headers: auth, body }));
-	assert.equal(actual.status, 413);
+	assert.equal((await handler(new Request('https://app.test/api/report', { method: 'POST', headers: auth, body }))).status, 413);
 });
 
 test('report endpoint rejects malformed reports before database access and sanitizes storage failures', async () => {
@@ -82,12 +99,11 @@ test('authorized report status returns snapshot state without caching', async ()
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const headSha = 'a'.repeat(40);
 	const state = database(query => (query.includes('FROM repositories') ? [repo] : [{ history_status: 'complete', history_head: headSha, snapshot_at: new Date().toISOString() }]));
-	const route = createHandler({ db: state.db, ingestBuildReport: async () => {} });
-	const response = await route(new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=main', { headers: auth }));
+	const res = await createHandler({ db: state.db, ingestBuildReport: async () => {} })(new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=main', { headers: auth }));
 
-	assert.equal(response.status, 200);
-	assert.equal(response.headers.get('cache-control'), 'no-store');
-	assert.deepEqual(await response.json(), { snapshotRequired: false, baseSha: headSha });
+	assert.equal(res.status, 200);
+	assert.equal(res.headers.get('cache-control'), 'no-store');
+	assert.deepEqual(await res.json(), { snapshotRequired: false, baseSha: headSha });
 	assert.equal(state.calls.length, 2);
 	assert.deepEqual(state.calls[0].values, ['terra/docs']);
 	assert.deepEqual(state.calls[1].values, [9, 'main']);
@@ -97,14 +113,20 @@ test('authorized report status returns snapshot state without caching', async ()
 test('report status hides repositories with a mismatched token and rejects disabled branches', async () => {
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const deniedState = database(() => [repo]);
-	const deniedRoute = createHandler({ db: deniedState.db, ingestBuildReport: async () => {} });
-	const denied = await deniedRoute(new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=main', { headers: { authorization: 'Bearer wrong-token' } }));
-	assert.equal(denied.status, 404);
+	assert.equal(
+		(
+			await createHandler({ db: deniedState.db, ingestBuildReport: async () => {} })(
+				new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=main', { headers: { authorization: 'Bearer wrong-token' } }),
+			)
+		).status,
+		404,
+	);
 	assert.equal(deniedState.calls.length, 1);
 
 	const disabledState = database(query => (query.includes('FROM repositories') ? [repo] : []));
-	const disabledRoute = createHandler({ db: disabledState.db, ingestBuildReport: async () => {} });
-	const disabled = await disabledRoute(new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=retired', { headers: auth }));
+	const disabled = await createHandler({ db: disabledState.db, ingestBuildReport: async () => {} })(
+		new Request('https://app.test/api/report?repository=terra%2Fdocs&branch=retired', { headers: auth }),
+	);
 	assert.equal(disabled.status, 404);
 	assert.equal(await disabled.text(), 'Branch is not enabled');
 	assert.equal(disabledState.calls.length, 2);
@@ -133,10 +155,10 @@ test('authenticated report ingestion stores the parsed report and returns no con
 		history: null,
 	};
 
-	const response = await route(new Request('https://app.test/api/report', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(report) }));
+	const res = await route(new Request('https://app.test/api/report', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(report) }));
 
-	assert.equal(response.status, 204);
-	assert.equal(await response.text(), '');
+	assert.equal(res.status, 204);
+	assert.equal(await res.text(), '');
 	assert.equal(ingested.length, 1);
 	assert.equal(ingested[0].repositoryId, 9);
 	const stored = ingested[0].report as Record<string, unknown>;
@@ -152,13 +174,12 @@ test('authenticated report ingestion stores the parsed report and returns no con
 test('report ingestion maps a disabled-branch error to not found', async () => {
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
-	const route = createHandler({
+	const res = await createHandler({
 		db: state.db,
 		ingestBuildReport: async () => {
 			throw new Error('branch is not enabled');
 		},
-	});
-	const response = await route(
+	})(
 		new Request('https://app.test/api/report', {
 			method: 'POST',
 			headers: { ...auth, 'content-type': 'application/json' },
@@ -176,8 +197,8 @@ test('report ingestion maps a disabled-branch error to not found', async () => {
 		}),
 	);
 
-	assert.equal(response.status, 404);
-	assert.equal(await response.text(), 'Branch is not enabled');
+	assert.equal(res.status, 404);
+	assert.equal(await res.text(), 'Branch is not enabled');
 	assert.equal(state.calls.length, 1);
 });
 
@@ -185,13 +206,12 @@ test('report ingestion maps a disabled-branch error to not found', async () => {
 test('report ingestion hides unexpected persistence errors', async () => {
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
-	const route = createHandler({
+	const res = await createHandler({
 		db: state.db,
 		ingestBuildReport: async () => {
 			throw new Error('database password leaked');
 		},
-	});
-	const response = await route(
+	})(
 		new Request('https://app.test/api/report', {
 			method: 'POST',
 			headers: { ...auth, 'content-type': 'application/json' },
@@ -209,7 +229,7 @@ test('report ingestion hides unexpected persistence errors', async () => {
 		}),
 	);
 
-	assert.equal(response.status, 500);
-	assert.deepEqual(await response.json(), { error: 'Could not process report' });
+	assert.equal(res.status, 500);
+	assert.deepEqual(await res.json(), { error: 'Could not process report' });
 	assert.equal(state.calls.length, 1);
 });

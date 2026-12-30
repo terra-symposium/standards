@@ -15,18 +15,18 @@ skill: true
 
 Use this skill for the shared Terra Hygiene package and repository maintenance. Start with the narrowest guide:
 
-| Task                                                   | Guide                                                           |
-| ------------------------------------------------------ | --------------------------------------------------------------- |
-| Repository health, source review, security, or runtime | [Hygiene workflows](#repository-health-and-source-review)       |
-| Batch repository chat setup                            | [Included scripts](#included-scripts)                           |
-| Large repetitive single-repository sweeps              | [Lanes skill](/1-hygiene/2-additional-skills/lanes/)             |
-| Explicit Cloud execution                               | [Cloud workflows](#cloud-execution)                             |
-| Shared UI variants and caller cleanup                  | [UI standardization](#ui-standardization)                       |
-| Component-first source and stylesheet placement          | [Non-native Architecture](/1-hygiene/2-additional-skills/non-native-architecture/) |
-| Command or build runtime                               | [Workflow efficiency](#workflow-efficiency)                     |
-| Compact source or generated output                     | [Compact skill](/1-hygiene/2-additional-skills/compact/)        |
-| Package updates                                        | [Package skill](/1-hygiene/2-additional-skills/package/_SKILL/) |
-| Install and command failures                           | [Troubleshooting](#troubleshooting)                             |
+| Task                                                   | Guide                                                                              |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Repository health, source review, security, or runtime | [Hygiene workflows](#repository-health-and-source-review)                          |
+| Batch repository chat setup                            | [Included scripts](#included-scripts)                                              |
+| Large repetitive single-repository sweeps              | [Lanes skill](/1-hygiene/2-additional-skills/lanes/)                               |
+| Explicit Cloud execution                               | [Cloud workflows](#cloud-execution)                                                |
+| Shared UI variants and caller cleanup                  | [UI standardization](#ui-standardization)                                          |
+| Component-first source and stylesheet placement        | [Non-native Architecture](/1-hygiene/2-additional-skills/non-native-architecture/) |
+| Command or build runtime                               | [Workflow efficiency](#workflow-efficiency)                                        |
+| Compact source or generated output                     | [Compact skill](/1-hygiene/2-additional-skills/compact/)                           |
+| Package updates                                        | [Package skill](/1-hygiene/2-additional-skills/package/_SKILL/)                    |
+| Install and command failures                           | [Troubleshooting](#troubleshooting)                                                |
 
 ## Core rules
 
@@ -87,15 +87,15 @@ Choose a safe workflow for repository health, source readability, or behavior-pr
 
 For rolling a released Terra package through Desktop consumers and restarting their existing local servers, use the `package` skill's update guidance.
 
-| Reader task                                    | Start here                                                       |
-| ---------------------------------------------- | ---------------------------------------------------------------- |
-| Synchronize and run Hygiene safely             | [Safe run sequence](#synchronize-and-run-hygiene)                |
-| Review builds, deployment, or GitHub findings  | Repository and environment health                                |
-| Improve source structure, comments, or tests   | Source readability, comments, and documentation                  |
-| Extract conditional render bodies               | [Conditional render bodies](/1-hygiene/2-additional-skills/conditional-rendering/) |
-| Review complete browser or runtime behavior    | Full browser and runtime issue review                            |
-| Remove redundant code or stale generated files | [Compact file workflow](/1-hygiene/2-additional-skills/compact/) |
-| Standardize shared controls before a UI sweep  | [UI matrix process](#ui-standardization)                         |
+| Reader task                                    | Start here                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Synchronize and run Hygiene safely             | [Safe run sequence](#synchronize-and-run-hygiene)                                  |
+| Review builds, deployment, or GitHub findings  | Repository and environment health                                                  |
+| Improve source structure, comments, or tests   | Source readability, comments, and documentation                                    |
+| Extract conditional render bodies              | [Conditional render bodies](/1-hygiene/2-additional-skills/conditional-rendering/) |
+| Review complete browser or runtime behavior    | Full browser and runtime issue review                                              |
+| Remove redundant code or stale generated files | [Compact file workflow](/1-hygiene/2-additional-skills/compact/)                   |
+| Standardize shared controls before a UI sweep  | [UI matrix process](#ui-standardization)                                           |
 
 > **Caution: Preserve work and access boundaries**
 >

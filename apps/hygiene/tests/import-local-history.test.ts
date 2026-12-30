@@ -1,5 +1,13 @@
-/** Tests the local history importer without connecting to Neon or another repository. */
+/**
+ * apps/hygiene/tests/import-local-history.test.ts
+ * Tests the local history importer without connecting to Neon or another repository.
+ */
 
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
+// API
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
@@ -8,9 +16,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { handleCliErr, main } from '../scripts/import-local-history.js';
 import { db } from '../src/lib/server/db.js';
-import { ingestHistoryReport } from '../src/lib/server/ingest.js';
+import { ingestHistReport } from '../src/lib/server/ingest.js';
 
-const history = {
+const hist = {
 	schemaVersion: 1,
 	mode: 'snapshot',
 	repository: 'terra-symposium/standards',
@@ -28,6 +36,10 @@ const history = {
 		},
 	],
 } as const;
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id hygiene.import-local-history.validation
 test('local history import validates CLI options and repository origin before database access', async () => {
@@ -72,19 +84,19 @@ test('local history import ingests a validated snapshot from a detached worktree
 				assert.notEqual(root, checkout.root);
 				assert.equal(opts.repository, 'terra-symposium/standards');
 				assert.equal(opts.branch, 'main');
-				return history;
+				return hist;
 			},
 			ingest: (async (...vals: unknown[]) => {
 				ingested.push(vals);
-			}) as typeof ingestHistoryReport,
+			}) as typeof ingestHistReport,
 			localEnvPath: join(checkout.root, 'absent.env'),
-			log: message => logs.push(message),
+			log: msg => logs.push(msg),
 		});
 
 		assert.equal(statements.length, 2);
 		assert.equal(ingested.length, 1);
 		assert.equal(ingested[0]?.[0], 12);
-		assert.deepEqual(ingested[0]?.[1], history);
+		assert.deepEqual(ingested[0]?.[1], hist);
 		assert.match(logs[0] ?? '', /Imported 1 commits for terra-symposium\/standards \(main\)/u);
 		assert.deepEqual(
 			git(checkout.root, ['worktree', 'list', '--porcelain'])
@@ -128,12 +140,12 @@ test('local history import removes its temporary worktree when report generation
 test('local history CLI error handler sanitizes unknown errors and sets a failing status', () => {
 	const originalErr = console.error;
 	const originalExitCode = process.exitCode;
-	const messages: unknown[] = [];
-	console.error = message => messages.push(message);
+	const msgs: unknown[] = [];
+	console.error = msg => msgs.push(msg);
 	try {
 		process.exitCode = 0;
 		handleCliErr('secret detail');
-		assert.deepEqual(messages, ['Local history import failed.']);
+		assert.deepEqual(msgs, ['Local history import failed.']);
 		assert.equal(process.exitCode, 1);
 	} finally {
 		console.error = originalErr;
@@ -141,6 +153,10 @@ test('local history CLI error handler sanitizes unknown errors and sets a failin
 	}
 });
 
+/**
+ * Creates an isolated Git repository with the expected synthetic origin.
+ * @returns The temporary parent and repository root.
+ */
 function createCheckout(): { parent: string; root: string } {
 	const parent = mkdtempSync(join(tmpdir(), 'standards-history-import-'));
 	const root = join(parent, 'standards');
@@ -150,10 +166,25 @@ function createCheckout(): { parent: string; root: string } {
 	return { parent, root };
 }
 
+/**
+ * Builds the importer CLI options for a synthetic checkout.
+ *
+ * @param checkout Local test repository root.
+ *
+ * @returns Repository, checkout and branch arguments.
+ */
 function argsFor(checkout: string): string[] {
 	return ['--repository', 'terra-symposium/standards', '--checkout', checkout, '--branch', 'main'];
 }
 
+/**
+ * Executes a Git command against the temporary test repository.
+ *
+ * @param cwd Synthetic Git working directory.
+ * @param args Git arguments.
+ *
+ * @returns Trimmed command output.
+ */
 function git(cwd: string, args: string[]): string {
 	return execFileSync('git', args, {
 		cwd,

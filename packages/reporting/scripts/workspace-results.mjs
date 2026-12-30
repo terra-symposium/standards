@@ -46,6 +46,7 @@ const movedTestFiles = {
 HELPERS
 //////////////////////////////////////////////////*/
 
+// @terra-test-source reporting.workspace.decode-xml
 /**
  * Decodes the XML entities used in JUnit attributes and failure details.
  *
@@ -53,19 +54,15 @@ HELPERS
  *
  * @return {string} Decoded plain text.
  */
-// @terra-test-source reporting.workspace.decode-xml
-// @terra-test-source reporting.workspace.decode-xml
 const decodeXml = val =>
 	val
 		.replace(
 			/&#x([\da-f]+);/giu,
 			// @terra-test-source reporting.workspace.decode-hex-entity
-			// @terra-test-source reporting.workspace.decode-hex-entity
 			(_, code) => String.fromCodePoint(Number.parseInt(code, 16)),
 		)
 		.replace(
 			/&#(\d+);/gu,
-			// @terra-test-source reporting.workspace.decode-decimal-entity
 			// @terra-test-source reporting.workspace.decode-decimal-entity
 			(_, code) => String.fromCodePoint(Number.parseInt(code, 10)),
 		)
@@ -75,6 +72,7 @@ const decodeXml = val =>
 		.replace(/&gt;/gu, '>')
 		.replace(/&amp;/gu, '&');
 
+// @terra-test-source reporting.workspace.xml-attrs
 /**
  * Reads named XML attributes from a tag fragment.
  *
@@ -82,17 +80,15 @@ const decodeXml = val =>
  *
  * @return {Record<string, string>} Decoded attribute map.
  */
-// @terra-test-source reporting.workspace.xml-attrs
-// @terra-test-source reporting.workspace.xml-attrs
 const xmlAttrs = src =>
 	Object.fromEntries(
 		[...src.matchAll(/([\w:-]+)="([^"]*)"/gu)].map(
-			// @terra-test-source reporting.workspace.xml-attrs.entry
 			// @terra-test-source reporting.workspace.xml-attrs.entry
 			([, k, val]) => [k, decodeXml(val)],
 		),
 	);
 
+// @terra-test-source reporting.workspace.result-identity
 /**
  * Builds the stable reporting identity for one package test case.
  *
@@ -100,10 +96,9 @@ const xmlAttrs = src =>
  *
  * @return {string} Stable identity key.
  */
-// @terra-test-source reporting.workspace.result-identity
-// @terra-test-source reporting.workspace.result-identity
 const resultIdentity = result => [result.domain, result.file, result.project, result.groups, result.title, result.viewport].join('\u0000');
 
+// @terra-test-source reporting.workspace.domain-for-test
 /**
  * Maps a source test file to its package-relative product domain.
  *
@@ -112,14 +107,12 @@ const resultIdentity = result => [result.domain, result.file, result.project, re
  *
  * @return {string} Domain path including the package and nested test folder.
  */
-// @terra-test-source reporting.workspace.domain-for-test
-// @terra-test-source reporting.workspace.domain-for-test
 const domainForTest = (file, packageRoot) => {
-	const relativeTest = path.posix.relative(`${packageRoot}/tests`, file.replaceAll('\\', '/'));
-	const folders = path.posix.dirname(relativeTest);
+	const folders = path.posix.dirname(path.posix.relative(`${packageRoot}/tests`, file.replaceAll('\\', '/')));
 	return folders === '.' ? packageRoot : `${packageRoot}/${folders}`;
 };
 
+// @terra-test-source reporting.workspace.find-junit-files
 /**
  * Recursively finds package-local JUnit reports without entering generated or dependency trees.
  *
@@ -128,12 +121,9 @@ const domainForTest = (file, packageRoot) => {
  *
  * @return {Promise<string[]>} JUnit report paths relative to the repository.
  */
-// @terra-test-source reporting.workspace.find-junit-files
-// @terra-test-source reporting.workspace.find-junit-files
 async function findJUnitFiles(root, area) {
 	const base = path.join(root, area);
 	const reports = [];
-	// @terra-test-source reporting.workspace.find-junit-files.visit
 	// @terra-test-source reporting.workspace.find-junit-files.visit
 	async function visit(dir) {
 		let entries;
@@ -162,6 +152,7 @@ async function findJUnitFiles(root, area) {
 	return reports.sort();
 }
 
+// @terra-test-source reporting.workspace.prune-empty-dirs
 /**
  * Removes empty package-local result directories after their transient JUnit files are consumed.
  *
@@ -169,12 +160,9 @@ async function findJUnitFiles(root, area) {
  *
  * @return {Promise<void>} Resolves after empty package result directories are pruned.
  */
-// @terra-test-source reporting.workspace.prune-empty-dirs
-// @terra-test-source reporting.workspace.prune-empty-dirs
 async function pruneEmptyWorkspaceResultDirs(root) {
 	for (const area of ['packages', 'apps']) {
 		const resultDirs = [];
-		// @terra-test-source reporting.workspace.prune-empty-dirs.visit
 		// @terra-test-source reporting.workspace.prune-empty-dirs.visit
 		async function visit(dir) {
 			let entries;
@@ -195,7 +183,6 @@ async function pruneEmptyWorkspaceResultDirs(root) {
 		await visit(path.join(root, area));
 		for (const dir of resultDirs.sort(
 			// @terra-test-source reporting.workspace.prune-empty-dirs.order
-			// @terra-test-source reporting.workspace.prune-empty-dirs.order
 			(a, b) => b.length - a.length,
 		)) {
 			try {
@@ -207,6 +194,7 @@ async function pruneEmptyWorkspaceResultDirs(root) {
 	}
 }
 
+// @terra-test-source reporting.workspace.package-for-report
 /**
  * Finds package metadata for the directory that owns a tests/results report.
  *
@@ -215,8 +203,6 @@ async function pruneEmptyWorkspaceResultDirs(root) {
  *
  * @return {Promise<{root: string, name: string}>} Package directory and display name.
  */
-// @terra-test-source reporting.workspace.package-for-report
-// @terra-test-source reporting.workspace.package-for-report
 async function packageForReport(root, report) {
 	const packageRoot = report.split('/').slice(0, 2).join('/');
 	try {
@@ -231,6 +217,7 @@ async function packageForReport(root, report) {
 PUBLIC API
 //////////////////////////////////////////////////*/
 
+// @terra-test-source reporting.workspace.parse-junit
 /**
  * Converts one Node test-runner JUnit document into normalized non-visual results.
  *
@@ -241,8 +228,6 @@ PUBLIC API
  *
  * @return {Promise<Record<string, any>[]>} Normalized testcase records.
  */
-// @terra-test-source reporting.workspace.parse-junit
-// @terra-test-source reporting.workspace.parse-junit
 export async function parseJUnit(xml, report, packageName, root = scriptRoot) {
 	const packageRoot = report.split('/').slice(0, 2).join('/');
 	const cases = [];
@@ -281,6 +266,7 @@ export async function parseJUnit(xml, report, packageName, root = scriptRoot) {
 	return cases;
 }
 
+// @terra-test-source reporting.workspace.merge-results
 /**
  * Replaces matching identities while retaining cases outside this run's selection.
  *
@@ -289,12 +275,9 @@ export async function parseJUnit(xml, report, packageName, root = scriptRoot) {
  *
  * @return {Record<string, any>[]} Merged stable records.
  */
-// @terra-test-source reporting.workspace.merge-results
-// @terra-test-source reporting.workspace.merge-results
 export function mergeResults(prev, incoming) {
 	const updates = new Map(
 		incoming.map(
-			// @terra-test-source reporting.workspace.merge-results.index
 			// @terra-test-source reporting.workspace.merge-results.index
 			r => [resultIdentity(r), r],
 		),
@@ -303,7 +286,6 @@ export function mergeResults(prev, incoming) {
 	for (const result of incoming) completedFiles.add(result.file);
 	return [
 		...prev.filter(
-			// @terra-test-source reporting.workspace.merge-results.retain
 			// @terra-test-source reporting.workspace.merge-results.retain
 			r => {
 				if (updates.has(resultIdentity(r))) return false;
@@ -317,11 +299,11 @@ export function mergeResults(prev, incoming) {
 		...updates.values(),
 	].sort(
 		// @terra-test-source reporting.workspace.merge-results.order
-		// @terra-test-source reporting.workspace.merge-results.order
 		(a, b) => resultIdentity(a).localeCompare(resultIdentity(b)),
 	);
 }
 
+// @terra-test-source reporting.workspace.prepare-results
 /**
  * Removes stale nested JUnit files so a failed or partial test run cannot reuse old cases.
  *
@@ -329,8 +311,6 @@ export function mergeResults(prev, incoming) {
  *
  * @return {Promise<void>} Resolves after every package-local JUnit file is removed.
  */
-// @terra-test-source reporting.workspace.prepare-results
-// @terra-test-source reporting.workspace.prepare-results
 export async function prepareWorkspaceResults(root = scriptRoot) {
 	for (const area of ['packages', 'apps']) {
 		for (const report of await findJUnitFiles(root, area)) await rm(path.join(root, report), { force: true });
@@ -338,6 +318,7 @@ export async function prepareWorkspaceResults(root = scriptRoot) {
 	await pruneEmptyWorkspaceResultDirs(root);
 }
 
+// @terra-test-source reporting.workspace.aggregate-results
 /**
  * Aggregates fresh package JUnit, updates keyed state, and writes only the canonical artifact set.
  *
@@ -346,15 +327,12 @@ export async function prepareWorkspaceResults(root = scriptRoot) {
  *
  * @return {Promise<{results: Record<string, any>[], reports: string[]}>} Current report state and consumed reports.
  */
-// @terra-test-source reporting.workspace.aggregate-results
-// @terra-test-source reporting.workspace.aggregate-results
 export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostics = []) {
 	const outputDir = path.join(root, 'tests/results');
 	await mkdir(outputDir, { recursive: true });
 	const reports = (
 		await Promise.all(
 			['packages', 'apps'].map(
-				// @terra-test-source reporting.workspace.aggregate-results.areas
 				// @terra-test-source reporting.workspace.aggregate-results.areas
 				a => findJUnitFiles(root, a),
 			),
@@ -382,7 +360,6 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 		...new Set(
 			results.map(
 				// @terra-test-source reporting.workspace.aggregate-results.files
-				// @terra-test-source reporting.workspace.aggregate-results.files
 				r => r.file,
 			),
 		),
@@ -391,7 +368,6 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 		...new Set(
 			results.map(
 				// @terra-test-source reporting.workspace.aggregate-results.project-names
-				// @terra-test-source reporting.workspace.aggregate-results.project-names
 				r => r.project,
 			),
 		),
@@ -399,15 +375,12 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 		.sort()
 		.map(
 			// @terra-test-source reporting.workspace.aggregate-results.projects
-			// @terra-test-source reporting.workspace.aggregate-results.projects
 			n => ({
 				name: n,
 				configuredFiles: files.filter(
 					// @terra-test-source reporting.workspace.aggregate-results.project-files
-					// @terra-test-source reporting.workspace.aggregate-results.project-files
 					f =>
 						results.some(
-							// @terra-test-source reporting.workspace.aggregate-results.project-matches
 							// @terra-test-source reporting.workspace.aggregate-results.project-matches
 							r => r.project === n && r.file === f,
 						),
@@ -443,7 +416,6 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 		await Promise.all(
 			[workbookTemp, slideshowTemp].map(
 				// @terra-test-source reporting.workspace.aggregate-results.clean-temp
-				// @terra-test-source reporting.workspace.aggregate-results.clean-temp
 				f => rm(f, { force: true }),
 			),
 		);
@@ -451,19 +423,18 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 	return { results, reports };
 }
 
+// @terra-test-source reporting.workspace.runner-diagnostic
 /**
  * Converts a workspace runner exit argument into a report diagnostic.
  *
  * @param {string[]} args - Command-line arguments supplied to the reporter.
+ *
  * @return {string[]} One diagnostic when the runner failed, otherwise none.
  */
-// @terra-test-source reporting.workspace.runner-diagnostic
-// @terra-test-source reporting.workspace.runner-diagnostic
 export function runnerDiagnostic(args) {
 	for (const argument of args) {
 		if (argument.startsWith('--runner-exit=')) {
-			const code = argument.split('=')[1];
-			return [`Workspace test runner exited with code ${code}.`];
+			return [`Workspace test runner exited with code ${argument.split('=')[1]}.`];
 		}
 	}
 	return [];

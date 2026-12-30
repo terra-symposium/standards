@@ -11,17 +11,12 @@ IMPORTS
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { terraErrBoundaryIntegration } from '../dist/lib/astro-integration.js';
-import { errStatusCopy } from '../dist/lib/astro.js';
-import { errDigest } from '../dist/lib/next.js';
 import { reportBoundaryErr } from '../dist/lib/report.js';
 import { withErrBoundary } from '../dist/components/react.js';
 
 // COMPONENTS
 import React from 'react';
 import { ErrBoundary } from '../dist/components/react.js';
-
-// DATA
-import { ERR_STATUS_COPY } from '../dist/lib/astro.js';
 
 /*//////////////////////////////////////////////////
 TESTS

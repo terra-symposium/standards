@@ -106,6 +106,24 @@ test('accepts an existing top-level boundary, including a local alias', () => {
 	assert.deepEqual(errBoundaryFindings(cfg), []);
 });
 
+test('recognizes the exact shared ErrBoundary runtime import and alias but not a same-named unrelated or type-only import', () => {
+	const root = mkdtempSync(join(tmpdir(), 'hygiene-error-boundary-shared-export-'));
+	mkdirSync(join(root, 'src'));
+	const file = join(root, 'src', 'main.tsx');
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'] });
+	for (const [importSrc, name, expected] of [
+		["import { ErrBoundary } from '@terra-symposium/boundaries/react';", 'ErrBoundary', 0],
+		["import { ErrBoundary as AppBoundary } from '@terra-symposium/boundaries/react';", 'AppBoundary', 0],
+		["import { ErrBoundary } from './unrelated';", 'ErrBoundary', 1],
+		["import type { ErrBoundary } from '@terra-symposium/boundaries/react';", 'ErrBoundary', 1],
+		["import { type ErrBoundary } from '@terra-symposium/boundaries/react';", 'ErrBoundary', 1],
+	]) {
+		writeFileSync(file, `${importSrc}\nimport { createRoot } from 'react-dom/client';\ncreateRoot(document.body).render(<${name}><App /></${name}>);\n`);
+		assert.equal(errBoundaryFindings(cfg).length, expected);
+		if (!expected) assert.equal(fixErrBoundaries(cfg), 0);
+	}
+});
+
 test('recognizes the Quality compatibility re-export for existing Astro configs', () => {
 	const root = mkdtempSync(join(tmpdir(), 'hygiene-astro-boundary-compat-'));
 	writeFileSync(join(root, 'package.json'), JSON.stringify({ devDependencies: { '@terra-symposium/hygiene': '2.4.5' } }));
