@@ -140,12 +140,6 @@ test('authenticated report ingestion stores the parsed report and returns no con
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
 	const ingested: { repositoryId: number; report: unknown }[] = [];
-	const route = createHandler({
-		db: state.db,
-		ingestBuildReport: async (repoId, report) => {
-			ingested.push({ repositoryId: repoId, report });
-		},
-	});
 	const report = {
 		schemaVersion: 1,
 		repository: 'terra/docs',
@@ -158,7 +152,12 @@ test('authenticated report ingestion stores the parsed report and returns no con
 		history: null,
 	};
 
-	const res = await route(new Request('https://app.test/api/report', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(report) }));
+	const res = await createHandler({
+		db: state.db,
+		ingestBuildReport: async (repoId, report) => {
+			ingested.push({ repositoryId: repoId, report });
+		},
+	})(new Request('https://app.test/api/report', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(report) }));
 
 	assert.equal(res.status, 204);
 	assert.equal(await res.text(), '');

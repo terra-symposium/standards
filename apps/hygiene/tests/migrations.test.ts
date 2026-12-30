@@ -25,8 +25,7 @@ test('dashboard migrations create the current schema, defaults, and constraints'
 	const database = new PGlite();
 	try {
 		const migrationDir = join(fileURLToPath(new URL('..', import.meta.url)), 'migrations');
-		const initial = await readFile(join(migrationDir, '001_initial.sql'), 'utf8');
-		await database.exec(initial);
+		await database.exec(await readFile(join(migrationDir, '001_initial.sql'), 'utf8'));
 
 		assert.deepEqual(
 			(await database.query<{ tablename: string }>("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename")).rows.map(({ tablename: t }) => t),

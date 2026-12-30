@@ -60,13 +60,12 @@ function captureSql(respond: (query: SqlQuery) => Promise<unknown[]> | unknown[]
  */
 function signedWebhookReq(payload: unknown, eventName: string, delivery: string, secret: string): Request {
 	const body = JSON.stringify(payload);
-	const signature = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
 	return new Request('https://example.test/webhook', {
 		method: 'POST',
 		headers: {
 			'x-github-event': eventName,
 			'x-github-delivery': delivery,
-			'x-hub-signature-256': signature,
+			'x-hub-signature-256': `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`,
 		},
 		body,
 	});
@@ -349,12 +348,11 @@ test('webhook handler rejects a validly signed event without an installation bef
 	process.env.GITHUB_WEBHOOK_SECRET = secret;
 	try {
 		const body = JSON.stringify({ action: 'created', repositories: [] });
-		const signature = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
 		const res = await webhookHandler(
 			new Request('https://example.test/webhook', {
 				method: 'POST',
 				body,
-				headers: { 'x-hub-signature-256': signature },
+				headers: { 'x-hub-signature-256': `sha256=${createHmac('sha256', secret).update(body).digest('hex')}` },
 			}),
 		);
 		assert.equal(res.status, 400);
@@ -390,20 +388,27 @@ test('default webhook SQL factory is not created until a valid event reaches per
 test('signed installation event upserts repositories and seeds both tracked branches', async () => {
 	const secret = 'test-webhook-secret';
 	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
-	const handler = createWebhookHandler(() => captured.tag);
-	const req = signedWebhookReq(
-		{
-			action: 'created',
-			installation: { id: 7, account: { login: 'terra' } },
-			repositories: [{ id: 21, name: 'site', private: true, full_name: 'terra/site' }],
-		},
-		'installation',
-		'delivery-create',
-		secret,
+	assert.equal(
+		(
+			await withWebhookSecret(
+				secret,
+				createWebhookHandler(() => captured.tag).bind(
+					undefined,
+					signedWebhookReq(
+						{
+							action: 'created',
+							installation: { id: 7, account: { login: 'terra' } },
+							repositories: [{ id: 21, name: 'site', private: true, full_name: 'terra/site' }],
+						},
+						'installation',
+						'delivery-create',
+						secret,
+					),
+				),
+			)
+		).status,
+		202,
 	);
-	await withWebhookSecret(secret, async () => {
-		assert.equal((await handler(req)).status, 202);
-	});
 	assert.equal(captured.queries.length, 4);
 	assert.match(captured.queries[1].statement, /INSERT INTO repositories.*ON CONFLICT \(id\) DO UPDATE/u);
 	assert.deepEqual(captured.queries[1].values, [21, 7, 'terra', 'site', true]);
@@ -419,20 +424,27 @@ test('signed installation event upserts repositories and seeds both tracked bran
 test('signed repository-added event uses the repositories_added fallback payload', async () => {
 	const secret = 'test-webhook-secret';
 	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
-	const handler = createWebhookHandler(() => captured.tag);
-	const req = signedWebhookReq(
-		{
-			action: 'added',
-			installation: { id: 8, account: { login: 'terra-org' } },
-			repositories_added: [{ id: 34, name: 'docs', private: false, full_name: 'terra-org/docs' }],
-		},
-		'installation_repositories',
-		'delivery-added',
-		secret,
+	assert.equal(
+		(
+			await withWebhookSecret(
+				secret,
+				createWebhookHandler(() => captured.tag).bind(
+					undefined,
+					signedWebhookReq(
+						{
+							action: 'added',
+							installation: { id: 8, account: { login: 'terra-org' } },
+							repositories_added: [{ id: 34, name: 'docs', private: false, full_name: 'terra-org/docs' }],
+						},
+						'installation_repositories',
+						'delivery-added',
+						secret,
+					),
+				),
+			)
+		).status,
+		202,
 	);
-	await withWebhookSecret(secret, async () => {
-		assert.equal((await handler(req)).status, 202);
-	});
 	assert.equal(captured.queries.length, 4);
 	assert.match(captured.queries[1].statement, /INSERT INTO repositories.*ON CONFLICT \(id\) DO UPDATE/u);
 	assert.deepEqual(captured.queries[1].values, [34, 8, 'terra-org', 'docs', false]);
@@ -450,31 +462,38 @@ test('signed repository removal and installation deletion deactivate the intende
 	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [{ id: query.values[0] }] : []));
 	const handler = createWebhookHandler(() => captured.tag);
 	await withWebhookSecret(secret, async () => {
-		const removed = await handler(
-			signedWebhookReq(
-				{
-					action: 'removed',
-					installation: { id: 7 },
-					repositories_removed: [{ id: 21, name: 'site', private: true }],
-				},
-				'installation_repositories',
-				'delivery-remove',
-				secret,
-			),
+		assert.deepEqual(
+			[
+				(
+					await handler(
+						signedWebhookReq(
+							{
+								action: 'removed',
+								installation: { id: 7 },
+								repositories_removed: [{ id: 21, name: 'site', private: true }],
+							},
+							'installation_repositories',
+							'delivery-remove',
+							secret,
+						),
+					)
+				).status,
+				(
+					await handler(
+						signedWebhookReq(
+							{
+								action: 'deleted',
+								installation: { id: 7 },
+							},
+							'installation',
+							'delivery-delete',
+							secret,
+						),
+					)
+				).status,
+			],
+			[202, 202],
 		);
-		const deleted = await handler(
-			signedWebhookReq(
-				{
-					action: 'deleted',
-					installation: { id: 7 },
-				},
-				'installation',
-				'delivery-delete',
-				secret,
-			),
-		);
-		assert.equal(removed.status, 202);
-		assert.equal(deleted.status, 202);
 	});
 	assert.match(captured.queries[1].statement, /UPDATE repositories SET active = false.*WHERE id =$/u);
 	assert.deepEqual(captured.queries[1].values, [21]);
@@ -485,11 +504,12 @@ test('signed repository removal and installation deletion deactivate the intende
 test('duplicate signed delivery is acknowledged without replaying repository mutations', async () => {
 	const secret = 'test-webhook-secret';
 	const captured = captureSql(query => (query.statement.startsWith('INSERT INTO deliveries') ? [] : []));
-	const handler = createWebhookHandler(() => captured.tag);
-	await withWebhookSecret(secret, async () => {
-		assert.equal(
-			(
-				await handler(
+	assert.equal(
+		(
+			await withWebhookSecret(
+				secret,
+				createWebhookHandler(() => captured.tag).bind(
+					undefined,
 					signedWebhookReq(
 						{
 							action: 'created',
@@ -500,11 +520,11 @@ test('duplicate signed delivery is acknowledged without replaying repository mut
 						'delivery-duplicate',
 						secret,
 					),
-				)
-			).status,
-			202,
-		);
-	});
+				),
+			)
+		).status,
+		202,
+	);
 	assert.equal(captured.queries.length, 1);
 	assert.match(captured.queries[0].statement, /INSERT INTO deliveries/u);
 });

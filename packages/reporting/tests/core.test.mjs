@@ -86,34 +86,37 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 		const file = path.join(root, 'report.pptx');
 		const budget = { warnMs: 2000, failMs: 5000 };
 		const viewports = ['xs', 'sm', 'md', 'lg', 'xl', '2xl'];
-		const results = viewports.map((v, i) => ({
-			file: 'test.spec.ts',
-			groups: 'test group',
-			title: 'rendered test',
-			project: 'browser',
-			description: 'Verify the real dashboard contents.',
-			status: i === 2 ? 'skipped' : i === 1 ? 'failed' : 'passed',
-			retry: 0,
-			screenshot: '',
-			duration: i === 2 ? 0 : 1234,
-			viewport: v,
-			viewportSize: [390, 640, 768, 1024, 1280, 1536][i] + '×900',
-			visual: 'No visual surface',
-			browserErrors: i === 1 ? 'Browser diagnostic A\nBrowser diagnostic B' : '',
-			terminalErrors: i === 1 ? 'Private terminal diagnostic' : '',
-			error: i === 1 ? 'Detailed failure message' : '',
-			loadMeasurements:
-				i === 0
-					? [
-							{ name: 'test duration', kind: 'test', durationMs: 1234, grade: 'pass', budget },
-							{ name: 'page load', kind: 'page', durationMs: 678, grade: 'pass', budget },
-							{ name: 'operation', kind: 'operation', durationMs: 321, grade: 'pass', budget },
-						]
-					: i === 3
-						? [{ name: 'slow operation', kind: 'operation', durationMs: 6200, grade: 'fail', budget }]
-						: [],
-		}));
-		await writeSlideshow(file, results, { loadTestingEnabled: true });
+		await writeSlideshow(
+			file,
+			viewports.map((v, i) => ({
+				file: 'test.spec.ts',
+				groups: 'test group',
+				title: 'rendered test',
+				project: 'browser',
+				description: 'Verify the real dashboard contents.',
+				status: i === 2 ? 'skipped' : i === 1 ? 'failed' : 'passed',
+				retry: 0,
+				screenshot: '',
+				duration: i === 2 ? 0 : 1234,
+				viewport: v,
+				viewportSize: [390, 640, 768, 1024, 1280, 1536][i] + '×900',
+				visual: 'No visual surface',
+				browserErrors: i === 1 ? 'Browser diagnostic A\nBrowser diagnostic B' : '',
+				terminalErrors: i === 1 ? 'Private terminal diagnostic' : '',
+				error: i === 1 ? 'Detailed failure message' : '',
+				loadMeasurements:
+					i === 0
+						? [
+								{ name: 'test duration', kind: 'test', durationMs: 1234, grade: 'pass', budget },
+								{ name: 'page load', kind: 'page', durationMs: 678, grade: 'pass', budget },
+								{ name: 'operation', kind: 'operation', durationMs: 321, grade: 'pass', budget },
+							]
+						: i === 3
+							? [{ name: 'slow operation', kind: 'operation', durationMs: 6200, grade: 'fail', budget }]
+							: [],
+			})),
+			{ loadTestingEnabled: true },
+		);
 		const archive = await JSZip.loadAsync(await fs.readFile(file));
 		const xml = await archive.file('ppt/slides/slide2.xml').async('string');
 		assert.match(xml, /Test: 1\.23 s/);

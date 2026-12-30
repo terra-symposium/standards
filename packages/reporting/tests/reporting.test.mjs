@@ -121,11 +121,14 @@ const writeVariedScreenshot = async (sharp, file) =>
  * @returns The path to its latest run directory.
  */
 const latestRunDir = async root => {
-	const dirs = (await fs.readdir(root, { withFileTypes: true }))
-		.filter(e => e.isDirectory() && /^\d{4}-/u.test(e.name))
-		.map(e => e.name)
-		.sort();
-	return path.join(root, dirs.at(-1));
+	return path.join(
+		root,
+		(await fs.readdir(root, { withFileTypes: true }))
+			.filter(e => e.isDirectory() && /^\d{4}-/u.test(e.name))
+			.map(e => e.name)
+			.sort()
+			.at(-1),
+	);
 };
 
 // RESULT NORMALIZATION AND VIEWPORT IDENTITY
@@ -1185,8 +1188,7 @@ test('writes responsive screenshot-only slides', async () => {
 			);
 		}
 		assert.equal(await reporter.onEnd(), undefined);
-		const reporterSlides = path.join(await latestRunDir(path.join(root, 'reporter')), 'report.pptx');
-		const { stdout: reporterSlide } = await execFileAsync('unzip', ['-p', reporterSlides, 'ppt/slides/slide1.xml']);
+		const { stdout: reporterSlide } = await execFileAsync('unzip', ['-p', path.join(await latestRunDir(path.join(root, 'reporter')), 'report.pptx'), 'ppt/slides/slide1.xml']);
 		assert.equal((reporterSlide.match(P_PIC_G_REGEX()) || []).length, 6);
 		assert.match(reporterSlide, CURR_RUN_REGEX);
 	} finally {
@@ -1505,8 +1507,16 @@ test('reports load timing details and fails only when enabled budgets are exceed
 		status: 'passed',
 	});
 	assert.equal(await reporter.onEnd(), 'failed');
-	const enforcedRun = (await fs.readdir(path.join(root, 'enforced'))).find(n => /^\d{4}-/.test(n));
-	const { stdout: enforcedSlide } = await execFileAsync('unzip', ['-p', path.join(root, 'enforced', enforcedRun, 'report.pptx'), 'ppt/slides/slide2.xml']);
+	const { stdout: enforcedSlide } = await execFileAsync('unzip', [
+		'-p',
+		path.join(
+			root,
+			'enforced',
+			(await fs.readdir(path.join(root, 'enforced'))).find(n => /^\d{4}-/.test(n)),
+			'report.pptx',
+		),
+		'ppt/slides/slide2.xml',
+	]);
 	assert.match(enforcedSlide, /Checks realistic measured latency/);
 	assert.doesNotMatch(enforcedSlide, /unrelated annotation/);
 	const warningOnly = new ProgressReporter({
@@ -1598,8 +1608,12 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-junit-'));
 	try {
 		const file = path.join(root, 'packages/hygiene/tests/runner/hygiene.test.mjs');
-		const xml = `<testsuites><testcase name="passes" time="0.125" file="${file}"></testcase><testcase name="fails &amp; reports" time="0.25" file="${file}"><failure message="assertion &amp; output">expected &lt;1&gt;</failure></testcase><testcase name="skips" time="0" file="${file}"><skipped message="no CI range"/></testcase></testsuites>`;
-		const cases = await parseJUnit(xml, 'packages/hygiene/tests/results/junit.xml', '@terra-symposium/hygiene', root);
+		const cases = await parseJUnit(
+			`<testsuites><testcase name="passes" time="0.125" file="${file}"></testcase><testcase name="fails &amp; reports" time="0.25" file="${file}"><failure message="assertion &amp; output">expected &lt;1&gt;</failure></testcase><testcase name="skips" time="0" file="${file}"><skipped message="no CI range"/></testcase></testsuites>`,
+			'packages/hygiene/tests/results/junit.xml',
+			'@terra-symposium/hygiene',
+			root,
+		);
 		assert.deepEqual(
 			cases.map(({ domain: d, status: s, duration: u, title: t, error: err }) => ({
 				domain: d,
@@ -1632,38 +1646,11 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 				},
 			],
 		);
-		const older = { ...cases[0], title: 'untouched case' };
-		const merged = mergeResults([older, cases[1]], [{ ...cases[1], status: 'passed', error: '' }]);
+		const merged = mergeResults([{ ...cases[0], title: 'untouched case' }, cases[1]], [{ ...cases[1], status: 'passed', error: '' }]);
 		assert.equal(merged.length, 2);
 		assert.equal(merged.find(i => i.title === 'fails & reports').status, 'passed');
 		assert.equal(merged.find(i => i.title === 'untouched case').status, 'passed');
 
-		const suiteFail = (
-			await parseJUnit(
-				`<testsuites><testcase name="tests/runner/hygiene.test.mjs" time="0" file="${file}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
-				'packages/hygiene/tests/results/junit.xml',
-				'@terra-symposium/hygiene',
-				root,
-			)
-		)[0];
-		const unexecutedFile = path.join(root, 'apps/console/tests/api.test.mjs');
-		const unexecutedFail = (
-			await parseJUnit(
-				`<testsuites><testcase name="tests/api.test.mjs" time="0" file="${unexecutedFile}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
-				'apps/console/tests/results/junit.xml',
-				'@terra-symposium/console',
-				root,
-			)
-		)[0];
-		const migratedFile = path.join(root, 'packages/hygiene/tests/capabilities/documentation/diagnostics.test.mjs');
-		const migratedCase = (
-			await parseJUnit(
-				`<testsuites><testcase name="new documentation case" time="0.01" file="${migratedFile}"/></testsuites>`,
-				'packages/hygiene/tests/results/junit.xml',
-				'@terra-symposium/hygiene',
-				root,
-			)
-		)[0];
 		const movedOld = {
 			...cases[0],
 			file: 'packages/hygiene/tests/checks/documentation.test.mjs',
@@ -1674,7 +1661,41 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 			file: 'packages/hygiene/tests/checks/imports.test.mjs',
 			title: 'uncompleted import identity',
 		};
-		const reconciled = mergeResults([suiteFail, cases[1], unexecutedFail, movedOld, uncompletedOld], [cases[0], cases[2], migratedCase]);
+		const reconciled = mergeResults(
+			[
+				(
+					await parseJUnit(
+						`<testsuites><testcase name="tests/runner/hygiene.test.mjs" time="0" file="${file}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
+						'packages/hygiene/tests/results/junit.xml',
+						'@terra-symposium/hygiene',
+						root,
+					)
+				)[0],
+				cases[1],
+				(
+					await parseJUnit(
+						`<testsuites><testcase name="tests/api.test.mjs" time="0" file="${path.join(root, 'apps/console/tests/api.test.mjs')}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
+						'apps/console/tests/results/junit.xml',
+						'@terra-symposium/console',
+						root,
+					)
+				)[0],
+				movedOld,
+				uncompletedOld,
+			],
+			[
+				cases[0],
+				cases[2],
+				(
+					await parseJUnit(
+						`<testsuites><testcase name="new documentation case" time="0.01" file="${path.join(root, 'packages/hygiene/tests/capabilities/documentation/diagnostics.test.mjs')}"/></testsuites>`,
+						'packages/hygiene/tests/results/junit.xml',
+						'@terra-symposium/hygiene',
+						root,
+					)
+				)[0],
+			],
+		);
 		assert.equal(
 			reconciled.some(i => i.file === file && i.title === 'tests/runner/hygiene.test.mjs'),
 			false,

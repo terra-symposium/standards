@@ -57,6 +57,7 @@ test('repository route updates only safe branch names with an origin-bound POST'
 	process.env.APP_ORIGIN = 'https://app.test';
 	try {
 		const state = database(query => (query.includes('SELECT id') ? [repo] : []));
+		// hygiene-ignore single-use -- Reuse this exact handler and database state across all four origin/validation/write requests in the same route test.
 		const handler = createHandler({ session: async () => user, db: state.db, canReadRepo: async () => true, score });
 		const post = (body: unknown, origin = 'https://app.test') =>
 			handler(new Request('https://app.test/api/repo?id=3', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) }));

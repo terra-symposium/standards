@@ -31,14 +31,13 @@ const secret = 'isolated-webhook-integration-secret';
  */
 function signedReq(delivery: string, event: object): Request {
 	const body = JSON.stringify(event);
-	const signature = createHmac('sha256', secret).update(body).digest('hex');
 	return new Request('https://example.test/webhook', {
 		method: 'POST',
 		headers: {
 			'content-type': 'application/json',
 			'x-github-event': 'installation',
 			'x-github-delivery': delivery,
-			'x-hub-signature-256': `sha256=${signature}`,
+			'x-hub-signature-256': `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`,
 		},
 		body,
 	});
@@ -50,15 +49,18 @@ function signedReq(delivery: string, event: object): Request {
  * @returns Fixture database and injectable SQL adapter.
  */
 async function createWebhookDatabase() {
-	const root = fileURLToPath(new URL('..', import.meta.url));
 	const database = new PGlite();
 	const prevSecret = process.env.GITHUB_WEBHOOK_SECRET;
 	process.env.GITHUB_WEBHOOK_SECRET = secret;
-	await database.exec(await readFile(join(root, 'migrations/001_initial.sql'), 'utf8'));
+	await database.exec(await readFile(join(fileURLToPath(new URL('..', import.meta.url)), 'migrations/001_initial.sql'), 'utf8'));
 	// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 	const sql = async (strings: TemplateStringsArray, ...vals: unknown[]) => {
-		const query = strings.reduce((t, p, i) => t + p + (i < vals.length ? `$${i + 1}` : ''), '');
-		return (await database.query(query, vals)).rows;
+		return (
+			await database.query(
+				strings.reduce((t, p, i) => t + p + (i < vals.length ? `$${i + 1}` : ''), ''),
+				vals,
+			)
+		).rows;
 	};
 	return {
 		database,

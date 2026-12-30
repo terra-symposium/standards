@@ -205,8 +205,7 @@ async function pruneEmptyWorkspaceResultDirs(root) {
 async function packageForReport(root, report) {
 	const packageRoot = report.split('/').slice(0, 2).join('/');
 	try {
-		const pkg = JSON.parse(await readFile(path.join(root, packageRoot, 'package.json'), 'utf8'));
-		return { root: packageRoot, name: pkg.name || packageRoot };
+		return { root: packageRoot, name: JSON.parse(await readFile(path.join(root, packageRoot, 'package.json'), 'utf8')).name || packageRoot };
 	} catch {
 		return { root: packageRoot, name: packageRoot };
 	}
@@ -290,8 +289,7 @@ export function mergeResults(prev, incoming) {
 				if (updates.has(resultIdentity(r))) return false;
 				const movedTo = movedTestFiles[r.file];
 				if (movedTo && completedFiles.has(movedTo)) return false;
-				const packageRoot = r.file.split('/').slice(0, 2).join('/');
-				const suiteFile = path.posix.relative(packageRoot, r.file);
+				const suiteFile = path.posix.relative(r.file.split('/').slice(0, 2).join('/'), r.file);
 				return !(r.status === 'failed' && r.title === suiteFile && completedFiles.has(r.file));
 			},
 		),
@@ -342,6 +340,7 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 	const incoming = [];
 	const missingPackages = [];
 	for (const report of reports) {
+		// hygiene-ignore single-use -- Resolve package ownership and its missing-manifest fallback before reading the JUnit file; inlining would reverse the two asynchronous reads.
 		const pkg = await packageForReport(root, report);
 		incoming.push(...(await parseJUnit(await readFile(path.join(root, report), 'utf8'), report, pkg.name, root)));
 	}
