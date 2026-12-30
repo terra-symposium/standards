@@ -41,6 +41,90 @@ const EXPORT_FN_PARSEREPORT_REGEX = /export function parseReport/;
 TESTS
 //////////////////////////////////////////////////*/
 
+test('single-use retains only directly imported registration callbacks when inline functions are forbidden', () => {
+	const root = fixtureRoot('hygiene-single-use-test-registration-');
+	fixtureFile(
+		root,
+		'src/node.ts',
+		`
+import register, { test as registerTest, describe as suite } from 'node:test';
+import * as runner from 'node:test';
+function nodeDefault() {}
+function nodeNamed() {}
+function nodeSuite() {}
+function nodeDefaultSuite() {}
+function nodeNamespace() {}
+function nodeNamespaceSuite() {}
+function nodeWrongArgument() {}
+function nodeHook() {}
+function ordinary() {}
+function wrapper() {}
+register('default', nodeDefault);
+registerTest('named', {}, nodeNamed);
+suite('suite', nodeSuite);
+register.describe('suite', nodeDefaultSuite);
+runner.test('namespace', nodeNamespace);
+runner.describe('namespace suite', nodeNamespaceSuite);
+registerTest('wrong argument', nodeWrongArgument, {});
+register.before(nodeHook);
+ordinary();
+function scope(register: (title: string, run: () => void) => void) {
+	register('shadowed', wrapper);
+}
+scope(register);
+`,
+	);
+	fixtureFile(
+		root,
+		'src/playwright.ts',
+		`
+import { test as browserTest, expect as other } from '@playwright/test';
+import * as runner from '@playwright/test';
+function browserCase() {}
+function browserSuite() {}
+function browserNamespace() {}
+function stepCallback() {}
+function browserHook() {}
+function unrelatedMember() {}
+function otherImport() {}
+function expressionFactory() {}
+function callbackVariable() {}
+const assigned = () => {};
+browserTest('title', browserCase);
+browserTest.describe('suite', browserSuite);
+runner.test('namespace test', browserNamespace);
+browserTest.step('step', stepCallback);
+browserTest.beforeEach(browserHook);
+runner.describe('not exported', unrelatedMember);
+other('not registration', otherImport);
+browserTest('nested expression', expressionFactory());
+browserTest('named variable', assigned);
+callbackVariable();
+`,
+	);
+	fixtureFile(
+		root,
+		'src/local.ts',
+		`
+import { test } from './somewhere';
+function unrelatedTest() {}
+test('not a test runner', unrelatedTest);
+`,
+	);
+	const cfg = createHygieneCfg({
+		root,
+		sourceRoots: ['src'],
+		extensions: ['.ts'],
+	});
+	const protectedNames = ['nodeDefault', 'nodeNamed', 'nodeSuite', 'nodeDefaultSuite', 'nodeNamespace', 'nodeNamespaceSuite', 'browserCase', 'browserSuite', 'browserNamespace'];
+	const ordinaryNames = ['nodeWrongArgument', 'nodeHook', 'ordinary', 'wrapper', 'stepCallback', 'browserHook', 'unrelatedMember', 'otherImport', 'expressionFactory', 'assigned', 'callbackVariable', 'unrelatedTest'];
+	const defaultFindings = singleUseFindings(cfg);
+	const strictFindings = singleUseFindings({ ...cfg, documentation: { required: { noInlineFunctions: true } } });
+	for (const name of [...protectedNames, ...ordinaryNames]) assert.ok(defaultFindings.some(f => f.name === name), `default: ${name}`);
+	for (const name of protectedNames) assert.ok(!strictFindings.some(f => f.name === name), `protected: ${name}`);
+	for (const name of ordinaryNames) assert.ok(strictFindings.some(f => f.name === name), `ordinary: ${name}`);
+});
+
 test('single-use fixing inlines typed DOM closest as the final returned record field', () => {
 	const root = fixtureRoot('hygiene-single-use-dom-closest-record-');
 	fixtureFile(

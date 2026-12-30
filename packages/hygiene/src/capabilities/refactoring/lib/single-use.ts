@@ -1559,6 +1559,33 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		if (isRuntimeRepeatedRef(c, use, checker)) continue;
 		if (!inSingleUseScope(cfg, use.file)) continue;
 		if (isRequiredLifecycleVal(c, use)) continue;
+		// The documentation rule explicitly forbids inline callbacks. Preserve a direct
+		// named registration body only when the runner binding resolves to its import.
+		if (cfg.documentation?.required?.noInlineFunctions === true && c.kind === 'function' && c.file === use.file) {
+			const call = use.node.parent;
+			if (ts.isCallExpression(call) && call.arguments.length >= 2 && call.arguments.length <= 3 && call.arguments[call.arguments.length - 1] === use.node) {
+				const member = ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : undefined;
+				const binding = ts.isPropertyAccessExpression(call.expression) ? call.expression.expression : call.expression;
+				if (ts.isIdentifier(binding)) {
+					const importBinding = checker.getSymbolAtLocation(binding)?.declarations?.[0];
+					if (importBinding && (ts.isImportSpecifier(importBinding) || ts.isNamespaceImport(importBinding) || ts.isImportClause(importBinding))) {
+						const clause = ts.isImportSpecifier(importBinding) ? importBinding.parent.parent : ts.isNamespaceImport(importBinding) ? importBinding.parent : importBinding;
+						const source = clause.parent.moduleSpecifier;
+						if (!clause.isTypeOnly && ts.isStringLiteral(source) && (source.text === 'node:test' || source.text === '@playwright/test')) {
+							const imported = ts.isImportSpecifier(importBinding) ? importBinding.propertyName?.text ?? importBinding.name.text : undefined;
+							if (
+								(ts.isNamespaceImport(importBinding) && (member === 'test' || (member === 'describe' && source.text === 'node:test'))) ||
+								(ts.isImportClause(importBinding) && source.text === 'node:test' && (member === undefined || member === 'describe')) ||
+								(ts.isImportSpecifier(importBinding) &&
+									!importBinding.isTypeOnly &&
+									(imported === 'test' ? member === undefined || member === 'describe' : imported === 'describe' && source.text === 'node:test' && member === undefined))
+							)
+								continue;
+						}
+					}
+				}
+			}
+		}
 		if (c.kind === 'variable' && ts.isVariableStatement(c.statement)) {
 			const init = c.statement.declarationList.declarations[0]?.initializer;
 			if (init && ts.isPropertyAccessExpression(init) && init.name.text === 'value' && ts.isPropertyAccessExpression(init.expression) && init.expression.name.text === 'currentTarget') {
