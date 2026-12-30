@@ -22,10 +22,9 @@ TESTS
 //////////////////////////////////////////////////*/
 
 test('dashboard migrations create the current schema, defaults, and constraints', async () => {
-	const root = fileURLToPath(new URL('..', import.meta.url));
 	const database = new PGlite();
 	try {
-		const migrationDir = join(root, 'migrations');
+		const migrationDir = join(fileURLToPath(new URL('..', import.meta.url)), 'migrations');
 		const initial = await readFile(join(migrationDir, '001_initial.sql'), 'utf8');
 		await database.exec(initial);
 

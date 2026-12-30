@@ -42,8 +42,7 @@ void test('dashboard.hygiene.year groups timestamps by their UTC year', () => {
 
 void test('dashboard.hygiene.line-chart renders an accessible empty state and scaled points', () => {
 	// @test dashboard.hygiene.line-chart
-	const empty = renderToStaticMarkup(createElement(LineChart, { values: [], color: '#123456', label: 'Source lines' }));
-	assert.match(empty, /No data yet/u);
+	assert.match(renderToStaticMarkup(createElement(LineChart, { values: [], color: '#123456', label: 'Source lines' })), /No data yet/u);
 
 	const chart = renderToStaticMarkup(createElement(LineChart, { values: [10, 20, 15], color: '#123456', label: 'Source lines' }));
 	assert.match(chart, /role="img"/u);
@@ -53,6 +52,5 @@ void test('dashboard.hygiene.line-chart renders an accessible empty state and sc
 
 void test('dashboard.hygiene.loading-state renders the repository loading message', () => {
 	// @test dashboard.hygiene.loading-state
-	const markup = renderToStaticMarkup(createElement(Dashboard));
-	assert.match(markup, /Loading repository hygiene…/u);
+	assert.match(renderToStaticMarkup(createElement(Dashboard)), /Loading repository hygiene…/u);
 });

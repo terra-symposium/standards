@@ -43,8 +43,7 @@ TESTS
 
 // @terra-test-id hygiene.repo.authorization
 test('repository route rejects anonymous, invalid, inaccessible, and untracked requests', async () => {
-	const state = database(query => (query.includes('SELECT id') ? [repo] : []));
-	const base = { db: state.db, canReadRepo: async () => true, score };
+	const base = { db: database(query => (query.includes('SELECT id') ? [repo] : [])).db, canReadRepo: async () => true, score };
 	assert.equal((await createHandler({ ...base, session: async () => null })(new Request('https://app.test/api/repo?id=3'))).status, 401);
 	assert.equal((await createHandler({ ...base, session: async () => user })(new Request('https://app.test/api/repo?id=0'))).status, 400);
 	assert.equal((await createHandler({ ...base, session: async () => user, canReadRepo: async () => false })(new Request('https://app.test/api/repo?id=3'))).status, 404);

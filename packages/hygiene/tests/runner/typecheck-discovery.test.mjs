@@ -96,6 +96,7 @@ test('typecheck runner stops at the first failure and propagates spawn errors', 
 // @terra-test-id standards.typecheck.main
 test('typecheck main rejects empty inventories, dispatches targets, and records failures', () => {
 	const root = mkdtempSync(join(tmpdir(), 'typecheck-main-'));
+	// hygiene-ignore single-use -- Capture the original exit code before invoking a failing typecheck runner and restore it in finally.
 	const originalExitCode = process.exitCode;
 	try {
 		assert.throws(() => main(root, () => assert.fail('must not spawn')), /No TypeScript workspaces/u);

@@ -77,6 +77,7 @@ test('repository permission treats missing access as false and propagates other 
 test('GitHub request encodes each path segment before making an authenticated fetch', async () => {
 	let reqUrl = '';
 	let authorization = '';
+	// hygiene-ignore single-use -- Complete the synthetic GitHub request before asserting its captured URL and Authorization header.
 	const isAdmin = await withFetch(
 		async (input, init) => {
 			reqUrl = String(input);
@@ -94,6 +95,7 @@ test('GitHub request encodes each path segment before making an authenticated fe
 test('authenticated repository access delegates the session identity and token', async () => {
 	let reqUrl = '';
 	let authorization = '';
+	// hygiene-ignore single-use -- Complete the synthetic GitHub permission request before asserting its captured URL and token.
 	const canRead = await withFetch(
 		async (input, init) => {
 			reqUrl = String(input);
@@ -120,6 +122,7 @@ HELPERS
  * @returns Scenario result after restoring fetch.
  */
 async function withFetch<T>(mock: typeof fetch, run: () => Promise<T>): Promise<T> {
+	// hygiene-ignore single-use -- Capture the original fetch function before installing the synthetic transport and restore the same identity in finally.
 	const prevFetch = globalThis.fetch;
 	globalThis.fetch = mock;
 	try {

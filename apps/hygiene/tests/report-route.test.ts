@@ -57,6 +57,7 @@ test('report endpoint enforces declared and actual body size limits', async () =
 test('report endpoint rejects malformed reports before database access and sanitizes storage failures', async () => {
 	const prevDatabaseUrl = process.env.DATABASE_URL;
 	const prevNetlifyDatabaseUrl = process.env.NETLIFY_DATABASE_URL;
+	// hygiene-ignore single-use -- Retain the original console error function before suppressing expected fixture errors and restore it in finally.
 	const prevErr = console.error;
 	delete process.env.DATABASE_URL;
 	delete process.env.NETLIFY_DATABASE_URL;

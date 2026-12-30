@@ -138,7 +138,9 @@ test('local history import removes its temporary worktree when report generation
 
 // @terra-test-id hygiene.import-local-history.cli-error
 test('local history CLI error handler sanitizes unknown errors and sets a failing status', () => {
+	// hygiene-ignore single-use -- Capture the original console error function before installing the recorder and restore its identity in finally.
 	const originalErr = console.error;
+	// hygiene-ignore single-use -- Snapshot the original process exit code before the CLI mutates it and restore it in finally.
 	const originalExitCode = process.exitCode;
 	const msgs: unknown[] = [];
 	console.error = msg => msgs.push(msg);

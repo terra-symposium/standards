@@ -52,6 +52,7 @@ test('local build report import validates the checkout, records parsed outputs, 
 		const ingested: unknown[][] = [];
 		const statements: string[] = [];
 		const logs: string[] = [];
+		// hygiene-ignore single-use -- Keep one mutable status queue shared across both synthetic subprocess calls; allocating inside the callback would reset it.
 		const statuses = [0, 0];
 		const sql = async (parts: TemplateStringsArray, ...vals: unknown[]) => {
 			const statement = parts.join('?');
@@ -74,8 +75,7 @@ test('local build report import validates the checkout, records parsed outputs, 
 					writeFileSync(output, '<testsuites><testsuite><testcase name="ok"/><testcase name="skipped"><skipped/></testcase></testsuite></testsuites>');
 				} else {
 					assert.ok(cwd.endsWith('standards'));
-					const outputIndex = args.indexOf('--report-json');
-					const output = args[outputIndex + 1];
+					const output = args[args.indexOf('--report-json') + 1];
 					assert.ok(output);
 					writeFileSync(output, JSON.stringify({ schemaVersion: 1, checks: [{ name: 'format', status: 'passed', findings: 0 }] }));
 				}
@@ -217,7 +217,9 @@ test('local build report uses development policy when the target revision has no
 
 // @terra-test-id hygiene.import-local-build-report.cli-error
 test('local report CLI prints a safe error message and sets a failing exit status', () => {
+	// hygiene-ignore single-use -- Snapshot the original process exit code before testing error handling and restore it in finally.
 	const originalExitCode = process.exitCode;
+	// hygiene-ignore single-use -- Snapshot the original console error function before installing the test recorder and restore it in finally.
 	const originalErr = console.error;
 	const msgs: string[] = [];
 	console.error = msg => msgs.push(String(msg));

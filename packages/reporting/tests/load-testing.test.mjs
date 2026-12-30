@@ -52,6 +52,7 @@ test('budget validation rejects malformed records, thresholds, maps, and enable 
 // @terra-test-id reporting.load-testing.read-config
 test('configuration reader uses explicit files and the repository config fallback', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-load-config-'));
+	// hygiene-ignore single-use -- Capture the original working directory before switching into the fixture and restore it in finally.
 	const prev = process.cwd();
 	try {
 		await fs.mkdir(path.join(root, 'config'));
