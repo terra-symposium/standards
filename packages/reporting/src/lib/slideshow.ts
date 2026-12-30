@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { colors as terraColors, invert } from '@terra-symposium/styling';
 import { createRequire } from 'node:module';
 import { loadGradeCounts } from './load-testing.js';
+import { diagnosticCount } from './core.js';
 import { neutralizeApplicationMetadata } from './metadata.js';
 
 // DATA
@@ -148,6 +149,15 @@ export type ScreenshotDirSrc = { label: string; directory: string; runId?: strin
  * One test result paired with a graded timing measurement for the report.
  */
 type LoadRow = { result: VisualResult; measurement: NonNullable<VisualResult['loadMeasurements']>[number] };
+
+/**
+ * Semantic tonal surfaces from Styling's native presentation guide, rather than the randomized hue.
+ * Keep failure and caution recognizable across generated reports.
+ */
+const STATUS_TONES = {
+	failure: { fill: 'FFF1F2', border: 'FDA4AF', text: '881337' },
+	caution: { fill: 'FFFBEB', border: 'FCD34D', text: '78350F' },
+};
 
 /*//////////////////////////////////////////////////
 HELPERS
@@ -314,18 +324,38 @@ const timingCaption = (result: VisualResult): string => {
 	return `Test: ${secondsLabel(result.status === 'skipped' || (result.status === 'interrupted' && result.duration === 0) ? undefined : result.duration)}  ·  Load (max): ${secondsLabel(loads.length ? Math.max(...loads.map(m => m.durationMs)) : undefined)}`;
 };
 /**
- * Builds the visible review copy and diagnostics for one result.
+ * Determines whether the viewport result contains a time-limit warning.
+ *
+ * @param result Final result including measured timing grades and timeout status.
+ * @return True when at least one measurement exceeds a configured threshold or the test timed out.
+ */
+const isSlow = (result: VisualResult): boolean => result.status === 'timedOut' || (result.loadMeasurements || []).some(m => m.grade !== 'pass');
+
+/**
+ * Counts timing and diagnostic warning items without counting a recorded test timeout twice.
+ *
+ * @param result Final viewport evidence.
+ * @return Over-budget measurement count, diagnostic line count, and unrepresented timeout count.
+ */
+const warningCount = (result: VisualResult): number => {
+	const measurements = loadGradeCounts(result.loadMeasurements || []);
+	return measurements.warning + measurements.fail + diagnosticCount(result.browserErrors) + diagnosticCount(result.terminalErrors)
+		+ Number(result.status === 'timedOut' && !(result.loadMeasurements || []).some(m => m.kind === 'test' && m.grade !== 'pass'));
+};
+/**
+ * Builds the review copy and diagnostics retained in speaker notes.
  *
  * @param r Result metadata and diagnostics to describe.
  * @param review Screenshot review cues to include.
  *
- * @return Text shown beside the screenshot and in speaker notes.
+ * @return Text retained exclusively in speaker notes.
  */
 const slideCopy = (r: VisualResult, review: ImgReview): string => {
 	const grade = resultLoadGrade(r);
 	const lines = [
 		`${r.project} · ${r.viewport} · ${r.viewportSize}`,
 		r.groups || r.file,
+		...(r.description ? [`Description: ${r.description}`] : []),
 		`Status: ${r.status} · ${timingCaption(r)}${grade ? ` · Load: ${grade}` : ''}`,
 		...(r.loadMeasurements || []).map(i => `Load ${i.kind}: ${i.name} — ${secondsLabel(i.durationMs)} (${i.grade}; warn ${secondsLabel(i.budget.warnMs)} / fail ${secondsLabel(i.budget.failMs)})`),
 		'',
@@ -350,40 +380,56 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 	const first = group[0];
 	if (!first) return;
 	const slide = presentation.addSlide();
-	slide.background = { color: colors.surface };
-	addReportTitle(slide, `${String(slideNum).padStart(3, '0')}  ${first.title}`, colors);
-	slide.addText(`${first.project} · responsive comparison · ${first.groups || first.file}`, {
-		color: colors.muted,
-		fontFace: 'Authentic Sans',
-		fontSize: 9,
-		margin: 0,
-		x: 0.55,
-		y: 0.91,
-		w: 12.2,
-		h: 0.2,
+	// The slide carries status; every viewport card remains a neutral evidence surface.
+	const failures = group.filter(r => r.status === 'failed' || r.status === 'timedOut' || resultLoadGrade(r) === 'fail').length;
+	const warnings = group.reduce((count, r) => count + warningCount(r), 0);
+	const interrupted = group.filter(r => r.status === 'interrupted').length;
+	const skipped = group.filter(r => r.status === 'skipped').length;
+	const tone = failures ? STATUS_TONES.failure : warnings || interrupted ? STATUS_TONES.caution : { fill: colors.surface, border: colors.line, text: colors.accent };
+	slide.background = { color: tone.fill };
+	addReportTitle(slide, `${String(slideNum).padStart(3, '0')}  ${first.title}`, colors, 24);
+	slide.addText(`${first.project} · ${first.file} · responsive evidence`, {
+		color: colors.muted, fontFace: 'Authentic Sans', fontSize: 10, fit: 'shrink', margin: 0,
+		x: 0.55, y: 0.93, w: 7.7, h: 0.24,
 	});
-	slide.addShape(presentation.ShapeType.line, { line: { color: colors.line, width: 0.8 }, x: 0.55, y: 1.15, w: 12.2, h: 0 });
-	const notes: string[] = [];
+	slide.addText(`${failures ? `${failures}/${group.length} failed` : 'No failures'} · ${warnings} warning${warnings === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}${interrupted ? ` · ${interrupted} interrupted` : ''}`, {
+		align: 'right', bold: true, color: tone.text, fontFace: 'Authentic Sans', fontSize: 10, fit: 'shrink', margin: 0,
+		x: 8.12, y: 0.93, w: 4.63, h: 0.24,
+	});
+	// Legacy reports have no description annotation; display recorded test hierarchy, not invented copy.
+	slide.addText(group.find(r => r.description?.trim())?.description || first.groups || first.file, {
+		color: colors.ink, fontFace: 'Authentic Sans', fontSize: 11, fit: 'shrink', margin: 0,
+		x: 0.55, y: 1.22, w: 12.2, h: 0.32,
+	});
+	slide.addShape(presentation.ShapeType.line, { line: { color: tone.border, width: failures || warnings || interrupted ? 2 : 0.8 }, x: 0.55, y: 1.64, w: 12.2, h: 0 });
+	const notes: string[] = [
+		`Slide summary: ${failures}/${group.length} viewport results failed or exceeded a hard load budget; ${warnings} warning items; ${skipped} skipped; ${interrupted} interrupted.`,
+		'Warnings count over-budget timing measurements (including hard failures), browser and terminal diagnostic lines, plus timeouts without an over-budget test-duration measurement. Counts are final recorded retries, not distinct root causes.',
+	];
 	const gap = 0.12;
 	const cols = Math.min(3, group.length);
 	const rows = Math.ceil(group.length / cols);
 	const width = (12.55 - gap * (cols - 1)) / cols;
-	const height = (5.86 - gap * (rows - 1)) / rows;
+	const height = (5.36 - gap * (rows - 1)) / rows;
 	for (const [idx, r] of group.entries()) {
 		const x = 0.38 + (idx % cols) * (width + gap);
-		const y = 1.22 + Math.floor(idx / cols) * (height + gap);
+		const y = 1.72 + Math.floor(idx / cols) * (height + gap);
 		slide.addShape(presentation.ShapeType.roundRect, { fill: { color: colors.surface }, line: { color: colors.line, width: 1 }, x, y, w: width, h: height, rectRadius: 0.04 });
-		const loadGrade = resultLoadGrade(r);
-		slide.addText(`${r.viewport} · ${r.viewportSize} · ${r.status}${loadGrade ? ` · Load ${loadGrade}` : ''}`, {
+		slide.addText(`${r.viewport} · ${r.viewportSize}`, {
 			color: colors.accent,
 			fontFace: 'Authentic Sans',
-			fontSize: 8,
+			fontSize: 9,
+			bold: true,
 			margin: 0,
 			x: x + 0.12,
 			y: y + 0.1,
-			w: width - 0.24,
+			w: width - 1.0,
 			h: 0.2,
 		});
+		if (isSlow(r)) {
+			slide.addText('⚠️', { color: STATUS_TONES.caution.text, fontFace: 'Segoe UI Emoji', fontSize: 10, margin: 0, x: x + width - 0.83, y: y + 0.09, w: 0.25, h: 0.23 });
+			slide.addText('Slow', { color: STATUS_TONES.caution.text, fontFace: 'Authentic Sans', fontSize: 9, bold: true, margin: 0, x: x + width - 0.58, y: y + 0.1, w: 0.46, h: 0.2 });
+		}
 		slide.addText(timingCaption(r), {
 			color: colors.ink,
 			fontFace: 'Authentic Sans',
@@ -509,51 +555,12 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
 		h: 0.35,
 	});
 	slide.addText(
-		slowest.length
-			? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${secondsLabel(m.durationMs)}  ${r.file} · ${r.title} · ${m.name}`).join('\n')}`
+		measurements.length
+			? 'Each test slide shows its recorded duration and maximum measured page/operation load. Amber indicates timing or diagnostic warnings; rose indicates test failure or a hard timing-budget breach. View individual measurements, thresholds, and failure details in speaker notes.'
 			: 'Load timings: -- (no measurements collected).',
-		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
+		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 16, fit: 'shrink', margin: 0, x: 0.58, y: 2.05, w: 11.7, h: 1.2 },
 	);
-};
-// hygiene-ignore single-use -- Keep the documented addLoadDetailSlides declaration so its parameter and return contract remains attached.
-/**
- * Adds paginated slides containing every individual test, page, and operation measurement.
- *
- * @param presentation Presentation receiving the detail slides.
- * @param results Results whose individual load measurements are listed.
- * @param colors Palette used for the detail slides' background and text.
- *
- * @return Number of detail slides added.
- */
-const addLoadDetailSlides = (presentation: Presentation, results: readonly VisualResult[], colors: ReportColors): number => {
-	const measurements: LoadRow[] = results.flatMap(r => (r.loadMeasurements || []).map(m => ({ result: r, measurement: m })));
-	const pageSize = 12;
-	const pages = Math.max(1, Math.ceil(measurements.length / pageSize));
-	for (let page = 0; page < pages; page += 1) {
-		// hygiene-ignore single-use -- Render measurement text before adding a slide so formatting errors leave the deck unchanged.
-		const lines = measurements
-			.slice(page * pageSize, (page + 1) * pageSize)
-			.map(
-				({ result: r, measurement: m }) =>
-					`${m.grade.toUpperCase().padEnd(7)} ${secondsLabel(m.durationMs).padStart(9)}  ${m.kind.padEnd(9)} ${r.file} · ${r.title} · ${m.name}  [warn ${secondsLabel(m.budget.warnMs)} / fail ${secondsLabel(m.budget.failMs)}]`,
-			);
-		const slide = presentation.addSlide();
-		slide.background = { color: colors.surface };
-		addReportTitle(slide, `Load timing details ${page + 1}/${pages}`, colors);
-		slide.addText(lines.join('\n') || 'Load timings: -- (no measurements collected).', {
-			color: colors.ink,
-			fontFace: 'Authentic Sans',
-			fontSize: 11,
-			fit: 'shrink',
-			margin: 0.08,
-			valign: 'mid',
-			x: 0.55,
-			y: 1.1,
-			w: 12.2,
-			h: 5.95,
-		});
-	}
-	return pages;
+	slide.addNotes(slowest.length ? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${secondsLabel(m.durationMs)}  ${r.file} · ${r.title} · ${m.name}`).join('\n')}` : 'No measurements collected.');
 };
 /**
  * Writes screenshot-backed results as single-viewport or responsive review slides.
@@ -609,8 +616,7 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 		slide.addText('No browser test results were collected in this run.', { color: colors.ink, fontFace: 'Authentic Sans', fontSize: 16, x: 0.55, y: 1.05, w: 12.2, h: 0.5 });
 	}
 
-	// APPEND TIMING DETAILS AND WRITE THE DECK
-	if (loadEnabled) addLoadDetailSlides(presentation, results, colors);
+	// WRITE THE DECK WITHOUT SEPARATE TIMING DETAILS; THEY REMAIN IN THE TEST NOTES.
 	await presentation.writeFile({ fileName: file });
 	await neutralizeApplicationMetadata(file);
 };

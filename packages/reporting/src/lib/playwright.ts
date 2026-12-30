@@ -555,7 +555,7 @@ const addLoadMeasurements = (
  * @return Framework-neutral identity fields for a visual result.
  */
 const testIdentity = (
-	test: { location: { file: string }; title: string; titlePath: () => string[] },
+	test: { location: { file: string }; title: string; titlePath: () => string[]; annotations?: readonly { type: string; description?: string }[] },
 	cfgdProject: string,
 	viewportCatalog: ViewportCatalog,
 ): Omit<VisualResult, 'status' | 'duration' | 'retry' | 'error' | 'browserErrors' | 'terminalErrors' | 'screenshot' | 'visual'> => {
@@ -565,6 +565,7 @@ const testIdentity = (
 	const titlePath = fullTitlePath.slice(fileIdx >= 0 ? fileIdx + 1 : 0);
 	const viewport = projectViewportName(cfgdProject, viewportCatalog);
 	return {
+		description: redactEvidence((test.annotations || []).filter(annotation => annotation.type === 'description').map(annotation => annotation.description?.trim()).filter(Boolean).join('\n')) || undefined,
 		file: redactEvidence(file),
 		groups: redactEvidence(titlePath.join(' › ')),
 		project: redactEvidence(baseVisualProjectName(cfgdProject, viewportCatalog)),
@@ -635,7 +636,7 @@ export default class ProgressReporter {
 	private readonly screenshotCaptures: ScreenshotCapture[] = [];
 	private readonly terminalDiagnostics = new Map<object, string[]>();
 	private readonly runDiagnostics: string[] = [];
-	private readonly expectedTests = new Map<string, { location: { file: string }; title: string; titlePath: () => string[]; parent: { project: () => { name: string } | undefined } }>();
+	private readonly expectedTests = new Map<string, { location: { file: string }; title: string; titlePath: () => string[]; annotations?: readonly { type: string; description?: string }[]; parent: { project: () => { name: string } | undefined } }>();
 	private readonly completedTests = new Set<string>();
 	private readonly expectedCaptureGroups = new Map<string, Set<string>>();
 	private readonly workspaceStage?: string;
@@ -1041,6 +1042,7 @@ export default class ProgressReporter {
 						const rawDuration = Number(row.duration ?? row.duration_ms ?? 0);
 						const result: VisualResult = {
 							browserErrors: '',
+							description: typeof row.description === 'string' ? redactEvidence(row.description) || undefined : undefined,
 							duration: Number.isFinite(rawDuration) && rawDuration >= 0 ? rawDuration : 0,
 							error: redactEvidence(row.error),
 							file: redactEvidence(row.file || path.basename(supplementalFile)),

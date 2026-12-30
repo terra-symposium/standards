@@ -65,15 +65,16 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 		const budget = { warnMs: 2000, failMs: 5000 };
 		const viewports = ['xs', 'sm', 'md', 'lg', 'xl', '2xl'];
 		const results = viewports.map((viewport, index) => ({
-			file: 'test.spec.ts', groups: 'test group', title: 'rendered test', project: 'browser',
-			status: index === 2 ? 'skipped' : 'passed', retry: 0, screenshot: '', duration: index === 2 ? 0 : 1234,
+			file: 'test.spec.ts', groups: 'test group', title: 'rendered test', project: 'browser', description: 'Verify the real dashboard contents.',
+			status: index === 2 ? 'skipped' : index === 1 ? 'failed' : 'passed', retry: 0, screenshot: '', duration: index === 2 ? 0 : 1234,
 			viewport, viewportSize: [390,640,768,1024,1280,1536][index] + '×900',
-			visual: 'No visual surface', browserErrors: '', terminalErrors: '', error: '',
+			visual: 'No visual surface', browserErrors: index === 1 ? 'Browser diagnostic A\nBrowser diagnostic B' : '',
+			terminalErrors: index === 1 ? 'Private terminal diagnostic' : '', error: index === 1 ? 'Detailed failure message' : '',
 			loadMeasurements: index === 0 ? [
 				{ name: 'test duration', kind: 'test', durationMs: 1234, grade: 'pass', budget },
 				{ name: 'page load', kind: 'page', durationMs: 678, grade: 'pass', budget },
 				{ name: 'operation', kind: 'operation', durationMs: 321, grade: 'pass', budget },
-			] : [],
+			] : index === 3 ? [{ name: 'slow operation', kind: 'operation', durationMs: 6200, grade: 'fail', budget }] : [],
 		}));
 		await writeSlideshow(file, results, { loadTestingEnabled: true });
 		const archive = await JSZip.loadAsync(await fs.readFile(file));
@@ -82,6 +83,19 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 		assert.match(xml, /Load \(max\): 0\.68 s/);
 		assert.match(xml, /Test: --/);
 		assert.match(xml, /Load \(max\): --/);
+		assert.match(xml, /Verify the real dashboard contents/);
+		assert.match(xml, /2\/6 failed · 4 warnings · 1 skipped/);
+		assert.match(xml, /FFF1F2/);
+		assert.match(xml, /⚠️/);
+		assert.match(xml, /Slow/);
+		assert.doesNotMatch(xml, /Detailed failure message|Private terminal diagnostic|Browser diagnostic|Load fail|sm · 640×900 · failed/);
+		assert.equal(archive.file('ppt/slides/slide3.xml'), null);
+		const notes = await archive.file('ppt/notesSlides/notesSlide2.xml').async('string');
+		assert.match(notes, /Detailed failure message/);
+		assert.match(notes, /Private terminal diagnostic/);
+		assert.match(notes, /Browser diagnostic A/);
+		assert.match(notes, /slow operation/);
+		assert.match(notes, /4 warning items/);
 		assert.equal((xml.match(/SCREENSHOT MISSING/g) || []).length, 6);
 		let position = -1;
 		for (const viewport of viewports) {
@@ -89,6 +103,37 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 			assert.ok(next > position, viewport + ' must appear in ascending viewport order');
 			position = next;
 		}
+	} finally {
+		await fs.rm(root, { recursive: true, force: true });
+	}
+});
+
+// @terra-test-id reporting.core.slideshow.warning-tone-and-retries
+test('reporting.core.slideshow uses caution for warning-only final retries and retains legacy hierarchy', async () => {
+	const [{ default: fs }, { default: os }, { default: path }, { default: JSZip }, { writeSlideshow }] = await Promise.all([
+		import('node:fs/promises'), import('node:os'), import('node:path'), import('jszip'), import('../dist/lib/slideshow.js'),
+	]);
+	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-warning-tone-'));
+	try {
+		const file = path.join(root, 'report.pptx');
+		const result = {
+			file: 'warning.spec.ts', groups: 'Existing test hierarchy', title: 'warn only', project: 'browser',
+			status: 'passed', retry: 1, screenshot: '', duration: 2800, viewport: 'xs', viewportSize: '390×900',
+			visual: 'No visual surface', browserErrors: '', terminalErrors: '', error: '',
+			loadMeasurements: [{ name: 'test duration', kind: 'test', durationMs: 2800, grade: 'warning', budget: { warnMs: 2000, failMs: 5000 } }],
+		};
+		await writeSlideshow(file, [result, { ...result, status: 'failed', retry: 0, error: 'Earlier retry error' }], { loadTestingEnabled: false });
+		const archive = await JSZip.loadAsync(await fs.readFile(file));
+		const xml = await archive.file('ppt/slides/slide1.xml').async('string');
+		assert.match(xml, /FFFBEB/);
+		assert.doesNotMatch(xml, /FFF1F2/);
+		assert.match(xml, /No failures · 1 warning/);
+		assert.match(xml, /Existing test hierarchy/);
+		assert.match(xml, /⚠️/);
+		assert.match(xml, /Test: 2\.80 s/);
+		const notes = await archive.file('ppt/notesSlides/notesSlide1.xml').async('string');
+		assert.doesNotMatch(notes, /Earlier retry error/);
+		assert.equal(archive.file('ppt/slides/slide2.xml'), null);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 	}

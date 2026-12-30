@@ -1359,16 +1359,22 @@ test('reports load timing details and fails only when enabled budgets are exceed
 	assert.equal(workbook.getWorksheet('Load timings').getCell('F5').value, 'disk staging');
 	const { stdout: slide1 } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide1.xml']);
 	const { stdout: slide2 } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide2.xml']);
-	const { stdout: slide4 } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/slides/slide4.xml']);
+	const { stdout: evidenceSlides } = await execFileAsync('unzip', ['-l', slideshow]);
+	const { stdout: browserNotes } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/notesSlides/notesSlide2.xml']);
+	const { stdout: supplementalNotes } = await execFileAsync('unzip', ['-p', slideshow, 'ppt/notesSlides/notesSlide3.xml']);
 	assert.match(slide1, LOAD_TIMING_SUMMARY_REGEX);
 	assert.match(slide1, /2 pass/);
 	assert.match(slide1, /1 warning/);
 	assert.match(slide1, /1 fail/);
-	assert.match(slide2, /Load fail/);
+	assert.match(slide2, /1\/1 failed · 2 warnings/);
+	assert.match(slide2, /FFF1F2/);
+	assert.match(slide2, /⚠️/);
+	assert.doesNotMatch(slide2, /Load fail|bulk import/);
 	assert.match(slide2, /Test: [0-9]+\.[0-9]{2} s/);
 	assert.match(slide2, /Load \(max\): [0-9]+\.[0-9]{2} s/);
-	assert.match(slide4, /bulk import/);
-	assert.match(slide4, /disk staging/);
+	assert.doesNotMatch(evidenceSlides, /ppt\/slides\/slide4\.xml/);
+	assert.match(browserNotes, /bulk import/);
+	assert.match(supplementalNotes, /disk staging/);
 	const reporter = new ProgressReporter({
 		outputRoot: path.join(root, 'enforced'),
 		loadTesting: { defaultBudget: { warnMs: 1000, failMs: 2000 } },
@@ -1378,6 +1384,7 @@ test('reports load timing details and fails only when enabled budgets are exceed
 		id: 'slow-test',
 		location: { file: path.join(root, 'tests', 'slow.spec.ts') },
 		title: 'takes too long',
+		annotations: [{ type: 'description', description: 'Checks realistic measured latency.' }, { type: 'issue', description: 'unrelated annotation' }],
 		titlePath: () => ['slow.spec.ts', 'takes too long'],
 		parent: { project: () => ({ name: 'root-example' }) },
 	};
@@ -1389,6 +1396,10 @@ test('reports load timing details and fails only when enabled budgets are exceed
 		status: 'passed',
 	});
 	assert.equal(await reporter.onEnd(), 'failed');
+	const enforcedRun = (await fs.readdir(path.join(root, 'enforced'))).find(name => /^\d{4}-/.test(name));
+	const { stdout: enforcedSlide } = await execFileAsync('unzip', ['-p', path.join(root, 'enforced', enforcedRun, 'report.pptx'), 'ppt/slides/slide2.xml']);
+	assert.match(enforcedSlide, /Checks realistic measured latency/);
+	assert.doesNotMatch(enforcedSlide, /unrelated annotation/);
 	const warningOnly = new ProgressReporter({
 		outputRoot: path.join(root, 'warning-only'),
 		loadTesting: { defaultBudget: { warnMs: 1000, failMs: 3000 } },

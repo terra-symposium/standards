@@ -53,6 +53,10 @@ export type LoadTestingCfg = { enabled?: boolean; defaultBudget?: LoadBudgetOver
  */
 export type VisualResult = {
 	browserErrors: string;
+	/**
+	 * Optional scenario description supplied by the test or runner, not inferred from the outcome.
+	 */
+	description?: string;
 	duration: number;
 	error: string;
 	file: string;
