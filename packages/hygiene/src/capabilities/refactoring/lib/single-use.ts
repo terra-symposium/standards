@@ -1570,15 +1570,15 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 					const importBinding = checker.getSymbolAtLocation(binding)?.declarations?.[0];
 					if (importBinding && (ts.isImportSpecifier(importBinding) || ts.isNamespaceImport(importBinding) || ts.isImportClause(importBinding))) {
 						const clause = ts.isImportSpecifier(importBinding) ? importBinding.parent.parent : ts.isNamespaceImport(importBinding) ? importBinding.parent : importBinding;
-						const source = clause.parent.moduleSpecifier;
-						if (!clause.isTypeOnly && ts.isStringLiteral(source) && (source.text === 'node:test' || source.text === '@playwright/test')) {
-							const imported = ts.isImportSpecifier(importBinding) ? importBinding.propertyName?.text ?? importBinding.name.text : undefined;
+						const src = clause.parent.moduleSpecifier;
+						if (!clause.isTypeOnly && ts.isStringLiteral(src) && (src.text === 'node:test' || src.text === '@playwright/test')) {
+							const imported = ts.isImportSpecifier(importBinding) ? (importBinding.propertyName?.text ?? importBinding.name.text) : undefined;
 							if (
-								(ts.isNamespaceImport(importBinding) && (member === 'test' || (member === 'describe' && source.text === 'node:test'))) ||
-								(ts.isImportClause(importBinding) && source.text === 'node:test' && (member === undefined || member === 'describe')) ||
+								(ts.isNamespaceImport(importBinding) && (member === 'test' || (member === 'describe' && src.text === 'node:test'))) ||
+								(ts.isImportClause(importBinding) && src.text === 'node:test' && (member === undefined || member === 'describe')) ||
 								(ts.isImportSpecifier(importBinding) &&
 									!importBinding.isTypeOnly &&
-									(imported === 'test' ? member === undefined || member === 'describe' : imported === 'describe' && source.text === 'node:test' && member === undefined))
+									(imported === 'test' ? member === undefined || member === 'describe' : imported === 'describe' && src.text === 'node:test' && member === undefined))
 							)
 								continue;
 						}

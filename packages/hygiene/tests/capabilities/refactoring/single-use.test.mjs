@@ -117,12 +117,33 @@ test('not a test runner', unrelatedTest);
 		extensions: ['.ts'],
 	});
 	const protectedNames = ['nodeDefault', 'nodeNamed', 'nodeSuite', 'nodeDefaultSuite', 'nodeNamespace', 'nodeNamespaceSuite', 'browserCase', 'browserSuite', 'browserNamespace'];
-	const ordinaryNames = ['nodeWrongArgument', 'nodeHook', 'ordinary', 'wrapper', 'stepCallback', 'browserHook', 'unrelatedMember', 'otherImport', 'expressionFactory', 'assigned', 'callbackVariable', 'unrelatedTest'];
+	const ordinaryNames = [
+		'nodeWrongArgument',
+		'nodeHook',
+		'ordinary',
+		'wrapper',
+		'stepCallback',
+		'browserHook',
+		'unrelatedMember',
+		'otherImport',
+		'expressionFactory',
+		'assigned',
+		'callbackVariable',
+		'unrelatedTest',
+	];
 	const defaultFindings = singleUseFindings(cfg);
 	const strictFindings = singleUseFindings({ ...cfg, documentation: { required: { noInlineFunctions: true } } });
-	for (const name of [...protectedNames, ...ordinaryNames]) assert.ok(defaultFindings.some(f => f.name === name), `default: ${name}`);
+	for (const name of [...protectedNames, ...ordinaryNames])
+		assert.ok(
+			defaultFindings.some(f => f.name === name),
+			`default: ${name}`,
+		);
 	for (const name of protectedNames) assert.ok(!strictFindings.some(f => f.name === name), `protected: ${name}`);
-	for (const name of ordinaryNames) assert.ok(strictFindings.some(f => f.name === name), `ordinary: ${name}`);
+	for (const name of ordinaryNames)
+		assert.ok(
+			strictFindings.some(f => f.name === name),
+			`ordinary: ${name}`,
+		);
 });
 
 test('single-use fixing inlines typed DOM closest as the final returned record field', () => {
