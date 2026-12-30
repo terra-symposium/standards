@@ -1419,6 +1419,40 @@ test('unused Astro import syntax is not a framework consumer', () => {
 	);
 });
 
+test('single-use counts real runtime imports resolved to adjacent .d.mts declarations, not unrelated names', () => {
+	const root = fixtureRoot('hygiene-single-use-runtime-declaration-');
+	fixtureFile(root, 'src/main.mjs', 'export function shared() { return 1; }\nexport function unrelated() { return 2; }\nvoid shared(); void unrelated();\n');
+	fixtureFile(root, 'src/main.d.mts', 'export function shared(): number;\nexport function unrelated(): number;\n');
+	fixtureFile(root, 'other/main.d.mts', 'export function unrelated(): number;\n');
+	fixtureFile(root, 'tests/consumer.mjs', "import { shared as runtime } from '../src/main.mjs';\nimport { unrelated } from '../other/main.mjs';\nvoid runtime(); void unrelated();\n");
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src', 'tests'], extensions: ['.mjs', '.mts'] });
+	assert.deepEqual(
+		singleUseFindings(cfg).map(({ name: n }) => n),
+		['unrelated'],
+	);
+	assert.equal(fixSingleUse(cfg), 0);
+});
+
+test('single-use counts compiled module consumers only when an actual declaration map identifies the source', () => {
+	const root = fixtureRoot('hygiene-single-use-compiled-declaration-');
+	fixtureFile(root, 'src/main.ts', 'export function shared() { return 1; }\nvoid shared();\n');
+	fixtureFile(root, 'dist/main.js', 'export function shared() { return 1; }\n');
+	fixtureFile(root, 'dist/main.d.ts', 'export function shared(): number;\n');
+	fixtureFile(root, 'tests/consumer.mjs', "import { shared } from '../dist/main.js';\nvoid shared();\n");
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src', 'tests'], extensions: ['.ts', '.mjs'] });
+	assert.ok(singleUseFindings(cfg).some(f => f.name === 'shared'));
+	fixtureFile(root, 'dist/main.d.ts.map', JSON.stringify({ version: 3, file: 'main.d.ts', sourceRoot: '', sources: ['../src/main.ts'], names: [], mappings: 'AAAA' }));
+	assert.ok(!singleUseFindings(cfg).some(f => f.name === 'shared'));
+	assert.equal(fixSingleUse(cfg), 0);
+	fixtureFile(root, 'dist/main.d.ts.map', JSON.stringify({ version: 3, file: 'other.d.ts', sources: ['../src/main.ts'] }));
+	assert.ok(singleUseFindings(cfg).some(f => f.name === 'shared'));
+	fixtureFile(root, 'src/missing.ts', 'export function missingRuntime() { return 2; }\nvoid missingRuntime();\n');
+	fixtureFile(root, 'dist/missing.d.ts', 'export function missingRuntime(): number;\n');
+	fixtureFile(root, 'dist/missing.d.ts.map', JSON.stringify({ version: 3, file: 'missing.d.ts', sources: ['../src/missing.ts'], mappings: 'AAAA' }));
+	fixtureFile(root, 'tests/missing.mjs', "import { missingRuntime } from '../dist/missing.js';\nvoid missingRuntime();\n");
+	assert.ok(singleUseFindings(cfg).some(f => f.name === 'missingRuntime'));
+});
+
 test('single-use analysis includes exports unless an external framework consumer is configured', () => {
 	const root = fixtureRoot('hygiene-single-use-public-export-');
 	fixtureFile(root, 'src/main.ts', `export function parseReport() { return { ok: true }; }\nwrite(parseReport());\n`);

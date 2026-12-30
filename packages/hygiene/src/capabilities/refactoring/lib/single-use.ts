@@ -282,6 +282,61 @@ function inSingleUseScope(cfg: HygieneCfg, file: string): boolean {
 }
 
 /**
+ * Maps external declaration symbols to their exact authored runtime exports.
+ * TypeScript resolves imports of JavaScript to adjacent declaration files and
+ * emitted modules to declarations in the build directory. Their symbols are
+ * distinct from the authored implementation even when the consumers are real.
+ * An adjacent JavaScript module or an existing single-source declaration map
+ * must identify the authored module. Names alone never establish a match.
+ *
+ * @param program TypeScript program containing the authored and resolved modules.
+ * @param checker TypeScript checker used to resolve exports and aliases.
+ * @param symbols Symbols from eligible authored source declarations.
+ *
+ * @return Resolved declaration symbols keyed to unambiguous authored exports.
+ */
+function decExportAliases(program: ts.Program, checker: ts.TypeChecker, symbols: Set<ts.Symbol>): Map<ts.Symbol, ts.Symbol | null> {
+	const aliases = new Map<ts.Symbol, ts.Symbol | null>();
+	for (const dec of program.getSourceFiles()) {
+		if (!dec.isDeclarationFile || dec.fileName.split(sep).some(p => p === 'node_modules' || p === '.pnpm')) continue;
+		const sibling = dec.fileName.replace(/\.d\.(mts|cts|ts)$/u, (_, ext: string) => (ext === 'mts' ? '.mjs' : ext === 'cts' ? '.cjs' : '.js'));
+		if (sibling === dec.fileName) continue;
+		let src = program.getSourceFile(sibling);
+		try {
+			if (!statSync(sibling, { throwIfNoEntry: false })?.isFile()) continue;
+			const map = JSON.parse(readFileSync(`${dec.fileName}.map`, 'utf8')) as { version?: number; file?: string; sourceRoot?: string; sources?: string[]; mappings?: string };
+			if (
+				map.version === 3 &&
+				map.file === basename(dec.fileName) &&
+				typeof map.mappings === 'string' &&
+				Boolean(map.mappings) &&
+				Array.isArray(map.sources) &&
+				map.sources.length === 1 &&
+				typeof map.sources[0] === 'string' &&
+				(typeof map.sourceRoot === 'undefined' || typeof map.sourceRoot === 'string') &&
+				!(/^[a-z][a-z\d+.-]*:/iu.test(map.sourceRoot ?? '') || /^[a-z][a-z\d+.-]*:/iu.test(map.sources[0]))
+			)
+				src = program.getSourceFile(resolve(dirname(dec.fileName), map.sourceRoot ?? '', map.sources[0])) ?? src;
+		} catch {
+			// Hand-authored declarations need no source map; keep only the exact adjacent runtime module.
+		}
+		if (!src || src.isDeclarationFile || src === dec) continue;
+		const runtimeModule = checker.getSymbolAtLocation(src);
+		const decModule = checker.getSymbolAtLocation(dec);
+		if (!runtimeModule || !decModule) continue;
+		const runtimeExports = new Map(checker.getExportsOfModule(runtimeModule).map(e => [e.name, canonical(checker, e)]));
+		for (const contract of checker.getExportsOfModule(decModule)) {
+			const implementation = runtimeExports.get(contract.name);
+			const contractSymbol = canonical(checker, contract);
+			if (!implementation || !symbols.has(implementation) || !contractSymbol || symbols.has(contractSymbol)) continue;
+			if (aliases.has(contractSymbol) && aliases.get(contractSymbol) !== implementation) aliases.set(contractSymbol, null);
+			else aliases.set(contractSymbol, implementation);
+		}
+	}
+	return aliases;
+}
+
+/**
  * Collects eligible declarations and all non-import references to their symbols.
  *
  * @param cfg hygiene configuration defining which source roots are in scope.
@@ -352,6 +407,7 @@ function collect(cfg: HygieneCfg, program: ts.Program, checker: ts.TypeChecker):
 		visitCandidates(source);
 	}
 	const candidateSymbols = new Set(candidates.map(c => c.symbol));
+	const decAliases = decExportAliases(program, checker, candidateSymbols);
 	const refSrcs = program.getSourceFiles().filter(s => !s.isDeclarationFile && inSingleUseScope(cfg, s.fileName) && C_M_JS_JSX_TS_TSX_REGEX.test(s.fileName));
 	const requiredExports = new Map<ts.Symbol, ts.Symbol>();
 	for (const src of refSrcs) {
@@ -378,7 +434,10 @@ function collect(cfg: HygieneCfg, program: ts.Program, checker: ts.TypeChecker):
 								.getExportsOfModule(moduleSymbol)
 								.find(i => i.name === (el.propertyName && ts.isIdentifier(el.propertyName) ? el.propertyName.text : ts.isIdentifier(el.name) ? el.name.text : '')),
 						);
-						if (localSymbol && exportSymbol && candidateSymbols.has(exportSymbol)) requiredExports.set(localSymbol, exportSymbol);
+						if (localSymbol && exportSymbol) {
+							const implementation = candidateSymbols.has(exportSymbol) ? exportSymbol : decAliases.get(exportSymbol);
+							if (implementation) requiredExports.set(localSymbol, implementation);
+						}
 					}
 				}
 			}
@@ -409,7 +468,7 @@ function collect(cfg: HygieneCfg, program: ts.Program, checker: ts.TypeChecker):
 						checker.getSymbolAtLocation(node) ??
 						(ts.isTypeQueryNode(node.parent) ? checker.getSymbolAtLocation(node.parent) : undefined),
 				);
-				const candidateSymbol = symbol && (candidateSymbols.has(symbol) ? symbol : requiredExports.get(symbol));
+				const candidateSymbol = symbol && (candidateSymbols.has(symbol) ? symbol : (decAliases.get(symbol) ?? requiredExports.get(symbol)));
 				if (!importUse && candidateSymbol) {
 					if (!decByLocation.has(`${src.fileName}:${node.getStart(src)}`)) refs.set(candidateSymbol, [...(refs.get(candidateSymbol) ?? []), { file: src.fileName, source: src, node }]);
 				}
