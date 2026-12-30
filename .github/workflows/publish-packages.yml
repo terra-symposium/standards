@@ -3,9 +3,15 @@ name: Publish shared packages
 on:
   workflow_dispatch:
     inputs:
-      docs_ref:
-        description: Immutable 40-character Docs commit SHA to publish
+      publish_scope:
+        description: Shared package release scope
+        type: choice
         required: true
+        default: all
+        options: [all, reporting]
+      docs_ref:
+        description: Immutable 40-character Docs commit SHA to publish (all scope only)
+        required: false
         default: 53cafba3828c8b241dc2d0e4d271164785d5544d
         type: string
 
@@ -28,9 +34,18 @@ jobs:
         run: npm whoami
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
+      - name: Install and build the shared workspace
+        if: inputs.publish_scope == 'all'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Install and verify Reporting only
+        if: inputs.publish_scope == 'reporting'
+        run: |
+          pnpm --filter @terra-symposium/reporting install --frozen-lockfile
+          pnpm --filter @terra-symposium/reporting test
       - name: Publish Hygiene when missing
+        if: inputs.publish_scope == 'all'
         working-directory: packages/hygiene
         run: |
           version=$(node -p "require('./package.json').version")
@@ -38,6 +53,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
       - name: Publish error boundaries when missing
+        if: inputs.publish_scope == 'all'
         working-directory: packages/error-boundaries
         run: |
           version=$(node -p "require('./package.json').version")
@@ -52,6 +68,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
       - name: Publish testing when missing
+        if: inputs.publish_scope == 'all'
         working-directory: packages/testing
         run: |
           version=$(node -p "require('./package.json').version")
@@ -59,6 +76,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
       - name: Publish Cloud runtime when missing
+        if: inputs.publish_scope == 'all'
         working-directory: packages/cloud-runtime
         run: |
           version=$(node -p "require('./package.json').version")
@@ -66,27 +84,32 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
       - name: Validate Docs source ref
+        if: inputs.publish_scope == 'all'
         run: |
           [[ "$DOCS_REF" =~ ^[0-9a-f]{40}$ ]]
         env:
           DOCS_REF: ${{ inputs.docs_ref }}
       - uses: actions/checkout@v7
+        if: inputs.publish_scope == 'all'
         with:
           repository: Terra-Symposium/docs
           ref: ${{ inputs.docs_ref }}
           path: docs-source
       - uses: actions/setup-node@v7
+        if: inputs.publish_scope == 'all'
         with:
           node-version: 24.12.0
           registry-url: https://registry.npmjs.org
           cache: pnpm
           cache-dependency-path: docs-source/config/pnpm-lock.yaml
       - name: Build Docs package
+        if: inputs.publish_scope == 'all'
         working-directory: docs-source
         run: |
           pnpm install --frozen-lockfile --lockfile-dir=config
           pnpm build
       - name: Verify Docs package identity
+        if: inputs.publish_scope == 'all'
         working-directory: docs-source
         id: docs-package
         run: |
@@ -94,6 +117,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Publish Docs when missing
+        if: inputs.publish_scope == 'all'
         working-directory: docs-source
         run: |
           version="${{ steps.docs-package.outputs.version }}"

@@ -1,5 +1,11 @@
 # @terra-symposium/standards-reporting
 
+## 0.9.0
+
+### Minor Changes
+
+- Make full responsive evidence slides show test descriptions, actual viewport timings, semantic warning and failure tones, and clear nonvisual applicability. Keep screenshot-only mode unchanged unless consumers opt into full reports. Normalize native Playwright string reporters to valid tuples while preserving configured options and existing shared evidence reporting.
+
 ## 0.8.2
 
 ### Patch Changes
