@@ -89,6 +89,7 @@ const REPEATED_CALLBACK_METHODS = new Set(['every', 'filter', 'find', 'findIndex
 REGEX
 //////////////////////////////////////////////////*/
 
+const ABSOLUTE_URI_SCHEME_REGEX = /^[a-z][a-z\d+.-]*:/iu;
 const S_REGEX = /^\s*$/;
 const C_M_JS_JSX_TS_TSX_REGEX = /\.(?:c|m)?(?:js|jsx|ts|tsx)$/;
 
@@ -314,7 +315,7 @@ function decExportAliases(program: ts.Program, checker: ts.TypeChecker, symbols:
 				map.sources.length === 1 &&
 				typeof map.sources[0] === 'string' &&
 				(typeof map.sourceRoot === 'undefined' || typeof map.sourceRoot === 'string') &&
-				!(/^[a-z][a-z\d+.-]*:/iu.test(map.sourceRoot ?? '') || /^[a-z][a-z\d+.-]*:/iu.test(map.sources[0]))
+				!(ABSOLUTE_URI_SCHEME_REGEX.test(map.sourceRoot ?? '') || ABSOLUTE_URI_SCHEME_REGEX.test(map.sources[0]))
 			)
 				src = program.getSourceFile(resolve(dirname(dec.fileName), map.sourceRoot ?? '', map.sources[0])) ?? src;
 		} catch {
@@ -1598,6 +1599,29 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		// named registration body only when the runner binding resolves to its import.
 		if (cfg.documentation?.required?.noInlineFunctions === true && c.kind === 'function' && c.file === use.file) {
 			const call = use.node.parent;
+			// Effect bodies are framework lifecycle registrations, not ordinary
+			// function calls. Keep only the first argument of an actual React effect.
+			if (ts.isCallExpression(call) && call.arguments.length >= 1 && call.arguments.length <= 2 && call.arguments[0] === use.node) {
+				const effectMember = ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : undefined;
+				const effectBinding = ts.isPropertyAccessExpression(call.expression) ? call.expression.expression : call.expression;
+				if (ts.isIdentifier(effectBinding)) {
+					const effectImport = checker.getSymbolAtLocation(effectBinding)?.declarations?.[0];
+					if (effectImport && (ts.isImportSpecifier(effectImport) || ts.isNamespaceImport(effectImport) || ts.isImportClause(effectImport))) {
+						const clause = ts.isImportSpecifier(effectImport) ? effectImport.parent.parent : ts.isNamespaceImport(effectImport) ? effectImport.parent : effectImport;
+						const src = clause.parent.moduleSpecifier;
+						const effectName =
+							ts.isImportSpecifier(effectImport) && !effectImport.isTypeOnly && effectMember === undefined ? (effectImport.propertyName?.text ?? effectImport.name.text) : effectMember;
+						if (
+							!clause.isTypeOnly &&
+							ts.isStringLiteral(src) &&
+							src.text === 'react' &&
+							(effectName === 'useEffect' || effectName === 'useLayoutEffect' || effectName === 'useInsertionEffect') &&
+							(ts.isImportSpecifier(effectImport) ? !effectImport.isTypeOnly && effectMember === undefined : effectMember !== undefined)
+						)
+							continue;
+					}
+				}
+			}
 			if (ts.isCallExpression(call) && call.arguments.length >= 2 && call.arguments.length <= 3 && call.arguments[call.arguments.length - 1] === use.node) {
 				const member = ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : undefined;
 				const binding = ts.isPropertyAccessExpression(call.expression) ? call.expression.expression : call.expression;

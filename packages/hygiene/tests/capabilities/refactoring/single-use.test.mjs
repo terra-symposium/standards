@@ -215,6 +215,57 @@ manufactured('wrapping', arbitraryWrapper);
 		);
 });
 
+test('single-use preserves directly imported React lifecycle registrations only when inline functions are forbidden', () => {
+	const root = fixtureRoot('hygiene-single-use-react-effects-');
+	fixtureFile(
+		root,
+		'src/effects.ts',
+		`
+import React, { useEffect as effect, useLayoutEffect, useInsertionEffect, useMemo as memo } from 'react';
+import * as namespaceReact from 'react';
+import { useEffect as unrelatedEffect } from './unrelated';
+function direct() {}
+function layout() {}
+function insertion() {}
+function defaultMember() {}
+function namespaceMember() {}
+function unrelated() {}
+function shadowed() {}
+function dependency() {}
+function ordinaryMemo() {}
+function wrongMember() {}
+effect(direct, []);
+useLayoutEffect(layout, []);
+useInsertionEffect(insertion);
+React.useEffect(defaultMember, []);
+namespaceReact.useLayoutEffect(namespaceMember, []);
+unrelatedEffect(unrelated, []);
+function component(effect: (cb: () => void, deps: unknown[]) => void) { effect(shadowed, []); }
+component(effect);
+effect([], dependency);
+memo(ordinaryMemo, []);
+React.someOtherMethod(wrongMember, []);
+`,
+	);
+	fixtureFile(root, 'src/unrelated.ts', `export function useEffect(fn: () => void) { fn(); }`);
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	const required = ['direct', 'layout', 'insertion', 'defaultMember', 'namespaceMember'];
+	const ordinary = ['unrelated', 'shadowed', 'dependency', 'ordinaryMemo', 'wrongMember'];
+	const defaults = singleUseFindings(cfg);
+	const strict = singleUseFindings({ ...cfg, documentation: { required: { noInlineFunctions: true } } });
+	for (const name of [...required, ...ordinary])
+		assert.ok(
+			defaults.some(f => f.name === name),
+			`default: ${name}`,
+		);
+	for (const name of required) assert.ok(!strict.some(f => f.name === name), `registration: ${name}`);
+	for (const name of ordinary)
+		assert.ok(
+			strict.some(f => f.name === name),
+			`ordinary: ${name}`,
+		);
+});
+
 test('single-use fixing inlines typed DOM closest as the final returned record field', () => {
 	const root = fixtureRoot('hygiene-single-use-dom-closest-record-');
 	fixtureFile(

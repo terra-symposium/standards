@@ -360,8 +360,8 @@ export function validCoveragePlan(val, root) {
 	}
 	const inventoriedFns = new Map();
 	for (const file of scopedFiles) {
-		const source = read(file, `Coverage source scope`);
-		for (const dec of discoverFnMarkers(file, source)) {
+		const src = read(file, `Coverage source scope`);
+		for (const dec of discoverFnMarkers(file, src)) {
 			if (!dec.marker) throw new Error(`Unaccounted function ${dec.name} at ${file}:${dec.line}; add a @terra-test-source marker and coverage item.`);
 			if (!ids.has(dec.marker)) throw new Error(`Unaccounted source marker ${dec.marker} at ${file}:${dec.line}; add a coverage item.`);
 			if (inventoriedFns.has(dec.marker)) throw new Error(`Source marker ${dec.marker} is attached to multiple functions: ${inventoriedFns.get(dec.marker)} and ${file}:${dec.line}.`);
