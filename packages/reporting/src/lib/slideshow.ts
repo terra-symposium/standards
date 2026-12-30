@@ -383,11 +383,12 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 	if (!first) return;
 	const slide = presentation.addSlide();
 	// The slide carries status; every viewport card remains a neutral evidence surface.
-	const fails = group.filter(r => r.status === 'failed' || r.status === 'timedOut' || resultLoadGrade(r) === 'fail').length;
+	const testFails = group.filter(r => r.status === 'failed' || r.status === 'timedOut').length;
+	const timingFails = group.filter(r => resultLoadGrade(r) === 'fail').length;
 	const warnings = group.reduce((c, r) => c + warningCount(r), 0);
 	const interrupted = group.filter(r => r.status === 'interrupted').length;
 	const skipped = group.filter(r => r.status === 'skipped').length;
-	const tone = fails ? STATUS_TONES.failure : warnings || interrupted ? STATUS_TONES.caution : { fill: colors.surface, border: colors.line, text: colors.accent };
+	const tone = testFails ? STATUS_TONES.failure : timingFails || warnings || interrupted ? STATUS_TONES.caution : { fill: colors.surface, border: colors.line, text: colors.accent };
 	slide.background = { color: tone.fill };
 	addReportTitle(slide, `${String(slideNum).padStart(3, '0')}  ${first.title}`, colors, 24);
 	slide.addText(`${first.project} · ${first.file} · responsive evidence`, {
@@ -398,11 +399,11 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 		margin: 0,
 		x: 0.55,
 		y: 0.93,
-		w: 7.7,
+		w: 6.55,
 		h: 0.24,
 	});
 	slide.addText(
-		`${fails ? `${fails}/${group.length} failed` : 'No failures'} · ${warnings} warning${warnings === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}${interrupted ? ` · ${interrupted} interrupted` : ''}`,
+		`${testFails} test failure${testFails === 1 ? '' : 's'} · ${timingFails} timing failure${timingFails === 1 ? '' : 's'} · ${warnings} warning${warnings === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}${interrupted ? ` · ${interrupted} interrupted` : ''}`,
 		{
 			align: 'right',
 			bold: true,
@@ -411,9 +412,9 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 			fontSize: 10,
 			fit: 'shrink',
 			margin: 0,
-			x: 8.12,
+			x: 7.05,
 			y: 0.93,
-			w: 4.63,
+			w: 5.7,
 			h: 0.24,
 		},
 	);
@@ -429,10 +430,10 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 		w: 12.2,
 		h: 0.32,
 	});
-	slide.addShape(presentation.ShapeType.line, { line: { color: tone.border, width: fails || warnings || interrupted ? 2 : 0.8 }, x: 0.55, y: 1.64, w: 12.2, h: 0 });
+	slide.addShape(presentation.ShapeType.line, { line: { color: tone.border, width: testFails || timingFails || warnings || interrupted ? 2 : 0.8 }, x: 0.55, y: 1.64, w: 12.2, h: 0 });
 	const notes: string[] = [
-		`Slide summary: ${fails}/${group.length} viewport results failed or exceeded a hard load budget; ${warnings} warning items; ${skipped} skipped; ${interrupted} interrupted.`,
-		'Warnings count over-budget timing measurements (including hard failures), browser and terminal diagnostic lines, plus timeouts without an over-budget test-duration measurement. Counts are final recorded retries, not distinct root causes.',
+		`Slide summary: ${testFails}/${group.length} viewport test failures; ${timingFails}/${group.length} viewport timing failures (hard load budget); ${warnings} warning items; ${skipped} skipped; ${interrupted} interrupted.`,
+		'Test failures include failed and timed-out test outcomes. Timing failures count viewports with at least one hard-budget breach, even when the test passed; the two counts can overlap. Warnings count over-budget timing measurements (including hard timing failures), browser and terminal diagnostic lines, plus timeouts without an over-budget test-duration measurement. Counts are final recorded retries, not distinct root causes.',
 	];
 	const gap = 0.12;
 	const cols = Math.min(3, group.length);
@@ -596,7 +597,7 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
 	});
 	slide.addText(
 		measurements.length
-			? 'Each test slide shows its recorded duration and maximum measured page/operation load. Amber indicates timing or diagnostic warnings; rose indicates test failure or a hard timing-budget breach. View individual measurements, thresholds, and failure details in speaker notes.'
+			? 'Each test slide shows its recorded duration and maximum measured page/operation load. Amber indicates timing-budget breaches or diagnostic warnings; rose indicates failed or timed-out tests. Hard timing-budget breaches still fail the timing gate independently of test outcomes. View individual measurements, thresholds, and failure details in speaker notes.'
 			: 'Load timings: -- (no measurements collected).',
 		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 16, fit: 'shrink', margin: 0, x: 0.58, y: 2.05, w: 11.7, h: 1.2 },
 	);

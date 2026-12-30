@@ -1375,6 +1375,7 @@ test('reports load timing details and fails only when enabled budgets are exceed
 	// hygiene-ignore single-use -- Keep the browser result object distinct from the supplemental result.
 	const browserResult = result({
 		title: 'dashboard loads',
+		status: 'passed',
 		loadTestId: 'tests/dashboard.spec.ts::Dashboard loads',
 		loadMeasurements: [
 			{
@@ -1449,13 +1450,16 @@ test('reports load timing details and fails only when enabled budgets are exceed
 	assert.match(slide1, /2 pass/);
 	assert.match(slide1, /1 warning/);
 	assert.match(slide1, /1 fail/);
-	assert.match(slide2, /1\/1 failed · 2 warnings/);
-	assert.match(slide2, /FFF1F2/);
+	assert.match(slide2, /0 test failures · 1 timing failure · 2 warnings/);
+	assert.match(slide2, /FFFBEB/);
+	assert.doesNotMatch(slide2, /FFF1F2|1\/1 failed/);
 	assert.match(slide2, /⚠️/);
 	assert.doesNotMatch(slide2, /Load fail|bulk import/);
 	assert.match(slide2, /Test: [0-9]+\.[0-9]{2} s/);
 	assert.match(slide2, /Load \(max\): [0-9]+\.[0-9]{2} s/);
 	assert.doesNotMatch(evidenceSlides, /ppt\/slides\/slide4\.xml/);
+	assert.match(browserNotes, /0\/1 viewport test failures; 1\/1 viewport timing failures/);
+	assert.match(browserNotes, /Status: passed/);
 	assert.match(browserNotes, /bulk import/);
 	assert.match(supplementalNotes, /disk staging/);
 	const reporter = new ProgressReporter({

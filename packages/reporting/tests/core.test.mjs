@@ -120,7 +120,7 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 		assert.match(xml, /Test: --/);
 		assert.match(xml, /Load \(max\): --/);
 		assert.match(xml, /Verify the real dashboard contents/);
-		assert.match(xml, /2\/6 failed · 4 warnings · 1 skipped/);
+		assert.match(xml, /1 test failure · 1 timing failure · 4 warnings · 1 skipped/);
 		assert.match(xml, /FFF1F2/);
 		assert.match(xml, /⚠️/);
 		assert.match(xml, /Slow/);
@@ -131,6 +131,7 @@ test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows 
 		assert.match(notes, /Private terminal diagnostic/);
 		assert.match(notes, /Browser diagnostic A/);
 		assert.match(notes, /slow operation/);
+		assert.match(notes, /1\/6 viewport test failures; 1\/6 viewport timing failures/);
 		assert.match(notes, /4 warning items/);
 		assert.equal((xml.match(/SCREENSHOT MISSING/g) || []).length, 6);
 		let position = -1;
@@ -178,7 +179,7 @@ test('reporting.core.slideshow uses caution for warning-only final retries and r
 		const xml = await archive.file('ppt/slides/slide1.xml').async('string');
 		assert.match(xml, /FFFBEB/);
 		assert.doesNotMatch(xml, /FFF1F2/);
-		assert.match(xml, /No failures · 1 warning/);
+		assert.match(xml, /0 test failures · 0 timing failures · 1 warning/);
 		assert.match(xml, /Existing test hierarchy/);
 		assert.match(xml, /⚠️/);
 		assert.match(xml, /Test: 2\.80 s/);
