@@ -238,6 +238,7 @@ export async function parseJUnit(xml, report, packageName, root = scriptRoot) {
 				: report.replace(/\/tests\/results\/junit\.xml$/u, '/tests/unknown.test');
 		const testcaseName = body.match(/<(failure|error|skipped)\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/\1>)/u);
 		const tag = testcaseName?.[1];
+		// hygiene-ignore single-use -- Decode failure attributes even when an error body exists; a malformed XML entity must still reject the JUnit report before choosing the displayed diagnostic.
 		const detailAttrs = testcaseName ? xmlAttrs(testcaseName[2]) : {};
 		const rawErr = testcaseName?.[3] || detailAttrs.message || '';
 		const domain = domainForTest(file, packageRoot);
@@ -289,8 +290,7 @@ export function mergeResults(prev, incoming) {
 				if (updates.has(resultIdentity(r))) return false;
 				const movedTo = movedTestFiles[r.file];
 				if (movedTo && completedFiles.has(movedTo)) return false;
-				const suiteFile = path.posix.relative(r.file.split('/').slice(0, 2).join('/'), r.file);
-				return !(r.status === 'failed' && r.title === suiteFile && completedFiles.has(r.file));
+				return !(r.title === path.posix.relative(r.file.split('/').slice(0, 2).join('/'), r.file) && r.status === 'failed' && completedFiles.has(r.file));
 			},
 		),
 		...updates.values(),
@@ -361,29 +361,6 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 			),
 		),
 	].sort();
-	const projects = [
-		...new Set(
-			results.map(
-				// @terra-test-source reporting.workspace.aggregate-results.project-names
-				r => r.project,
-			),
-		),
-	]
-		.sort()
-		.map(
-			// @terra-test-source reporting.workspace.aggregate-results.projects
-			n => ({
-				name: n,
-				configuredFiles: files.filter(
-					// @terra-test-source reporting.workspace.aggregate-results.project-files
-					f =>
-						results.some(
-							// @terra-test-source reporting.workspace.aggregate-results.project-matches
-							r => r.project === n && r.file === f,
-						),
-				),
-			}),
-		);
 	const nonce = `${process.pid}-${Date.now()}`;
 	const workbookTemp = path.join(outputDir, `.report-${nonce}.xlsx`);
 	const slideshowTemp = path.join(outputDir, `.report-${nonce}.pptx`);
@@ -392,7 +369,29 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 			results,
 			runDiagnostics: fullDiagnostics,
 			featureFiles: files,
-			projects,
+			projects: [
+				...new Set(
+					results.map(
+						// @terra-test-source reporting.workspace.aggregate-results.project-names
+						r => r.project,
+					),
+				),
+			]
+				.sort()
+				.map(
+					// @terra-test-source reporting.workspace.aggregate-results.projects
+					n => ({
+						name: n,
+						configuredFiles: files.filter(
+							// @terra-test-source reporting.workspace.aggregate-results.project-files
+							f =>
+								results.some(
+									// @terra-test-source reporting.workspace.aggregate-results.project-matches
+									r => r.project === n && r.file === f,
+								),
+						),
+					}),
+				),
 			workspaceState: { version: 1, results, runDiagnostics: fullDiagnostics },
 		});
 		await writeSlideshow(slideshowTemp, [], {

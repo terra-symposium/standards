@@ -95,6 +95,7 @@ function globRegex(pattern) {
 	return new RegExp(`${src}$`, 'u');
 }
 
+// hygiene-ignore single-use -- Keep skip/fail returns local to the shared history check so they cannot terminate the enclosing suite runner before outcomes are recorded and selected suites execute.
 /**
  * Checks the current GitHub event range against the shared linear-history policy.
  *

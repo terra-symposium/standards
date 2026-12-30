@@ -179,6 +179,7 @@ function assertionTestIds(file, src) {
 	};
 	findInvokedCallbacks(syntax);
 	// @terra-test-source testing.coverage.assertion-test-ids.non-case
+	// hygiene-ignore single-use -- The traversal returns early for excluded wrapper members without aborting the enclosing AST visitor; retained skipped/group calls must not count as assertion-bearing cases.
 	const isNonCaseCall = expr => {
 		let curr = expr;
 		while (curr) {

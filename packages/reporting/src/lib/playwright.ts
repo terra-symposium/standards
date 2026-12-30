@@ -890,6 +890,7 @@ export default class ProgressReporter {
 	private async updateWorkspace(stage: string): Promise<void> {
 		const root = path.resolve(this.options.outputRoot);
 		const workbook = path.join(root, this.options.reportFile);
+		// hygiene-ignore single-use -- Resolve the final deck target before awaiting previous workspace state or staging any artifact; invalid output paths must fail before workbook/image writes.
 		const deck = path.join(root, this.options.slideshowFile);
 		const prev = fs.existsSync(workbook) ? await readWorkspaceState(workbook) : undefined;
 		if (!prev && fs.existsSync(workbook)) throw new Error('Cannot merge an unversioned report workbook.');
@@ -913,12 +914,11 @@ export default class ProgressReporter {
 		});
 		const runDiagnostics = this.runDiagnostics.map(redactEvidence);
 		const featureFiles = [...new Set(results.map(r => r.file))];
-		const projects = [...new Set(results.map(r => r.project))].map(n => ({ name: n, configuredFiles: featureFiles.filter(f => results.some(r => r.project === n && r.file === f)) }));
 		await writeSpreadsheet(path.join(stage, 'report.xlsx'), {
 			results: visible,
 			runDiagnostics,
 			featureFiles,
-			projects,
+			projects: [...new Set(results.map(r => r.project))].map(n => ({ name: n, configuredFiles: featureFiles.filter(f => results.some(r => r.project === n && r.file === f)) })),
 			loadTestingEnabled: this.options.loadTesting.enabled,
 			workspaceState: { version: 1, results, runDiagnostics, captures: Object.keys(imgs), screenshotData: imgs },
 		});

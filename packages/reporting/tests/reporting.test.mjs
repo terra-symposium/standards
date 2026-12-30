@@ -1278,6 +1278,7 @@ test('records missing visual attachments in workbook diagnostics', async () => {
 		});
 		await reporter.onEnd();
 
+		// hygiene-ignore single-use -- Select the exact finished run before checking the shared screenshot directory and awaiting the workbook-reader import; later archive discovery could select another run.
 		const runDir = await latestRunDir(outputRoot);
 		assert.equal(readScreenshotCapturesFromDir(path.join(outputRoot, 'screenshots')).length, 0);
 
@@ -1608,6 +1609,16 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-junit-'));
 	try {
 		const file = path.join(root, 'packages/hygiene/tests/runner/hygiene.test.mjs');
+		await assert.rejects(
+			parseJUnit(
+				`<testsuites><testcase name="invalid entity" file="${file}"><failure message="&#x110000;">failure body</failure></testcase></testsuites>`,
+				'packages/hygiene/tests/results/junit.xml',
+				'@terra-symposium/hygiene',
+				root,
+			),
+			RangeError,
+			'Decode the failure attributes even when the error body is present',
+		);
 		const cases = await parseJUnit(
 			`<testsuites><testcase name="passes" time="0.125" file="${file}"></testcase><testcase name="fails &amp; reports" time="0.25" file="${file}"><failure message="assertion &amp; output">expected &lt;1&gt;</failure></testcase><testcase name="skips" time="0" file="${file}"><skipped message="no CI range"/></testcase></testsuites>`,
 			'packages/hygiene/tests/results/junit.xml',

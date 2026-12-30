@@ -101,9 +101,24 @@ test('does not count a callback the helper ignores', async () => {
 test('counts a synchronously invoked callback', () => {
   runSynchronously(() => assert.equal(createAccount(), true));
 });
+// @terra-test-id account.create.excluded
+test.skip('excluded wrapper cannot prove behavior', () => {
+  assert.equal(createAccount(), true);
+});
 `,
 		);
 		assert.doesNotThrow(() => validateCoveragePlan(planFor('tests/account.test.ts'), root));
+		assert.throws(
+			() =>
+				validateCoveragePlan(
+					{
+						...planFor('tests/account.test.ts'),
+						items: [{ ...planFor('tests/account.test.ts').items[0], tests: [{ id: 'account.create.excluded', file: 'tests/account.test.ts' }] }],
+					},
+					root,
+				),
+			/must mark a test\(\) or it\(\) case with an assertion/u,
+		);
 		assert.throws(
 			() =>
 				validateCoveragePlan(

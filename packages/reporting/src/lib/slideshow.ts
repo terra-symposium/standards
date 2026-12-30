@@ -471,6 +471,7 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 		});
 		const preview = r.screenshot && fs.existsSync(r.screenshot) ? await previewImg(r.screenshot, r.viewportSize).catch(() => undefined) : undefined;
 		if (preview) {
+			// hygiene-ignore single-use -- Read review metadata before adding the image; a rejected metadata read must not mutate the selected slide before the report writer handles failure.
 			const review = await reviewImg(r.screenshot, r);
 			slide.addImage({ data: preview.data, ...fitImg(preview.width, preview.height, x + 0.08, y + 0.55, width - 0.16, height - 0.63) });
 			notes.push(`${r.viewport}: browser screenshot images/${path.basename(r.screenshot)}\n${slideCopy(r, review)}`);
@@ -540,9 +541,6 @@ export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | 
 				return [];
 			const group = capture.group;
 			const viewport = capture.viewport;
-			const screenshot = path.isAbsolute(capture.screenshot)
-				? capture.screenshot
-				: ([path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c)) ?? path.resolve(dir, capture.screenshot));
 			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
 			const currTest =
 				currCaptureGroups?.size && captureRunId === markerRunId
@@ -557,7 +555,9 @@ export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | 
 					title: capture.title,
 					viewport: capture.viewport,
 					viewportSize: capture.viewportSize,
-					screenshot,
+					screenshot: path.isAbsolute(capture.screenshot)
+						? capture.screenshot
+						: ([path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c)) ?? path.resolve(dir, capture.screenshot)),
 					retry: typeof capture.retry === 'number' ? capture.retry : 0,
 					runId: typeof capture.runId === 'string' ? capture.runId : undefined,
 					capturedAt: typeof capture.capturedAt === 'string' ? capture.capturedAt : undefined,
@@ -617,7 +617,6 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
  * @return A promise that resolves after the slideshow has been written.
  */
 export const writeSlideshow = async (file: string, results: readonly VisualResult[], opts: SlideshowOpts = {}): Promise<void> => {
-	const loadEnabled = opts.loadTestingEnabled ?? results.some(r => !!r.loadMeasurements?.length);
 	const brand = createDocBrand();
 	const colors = reportColors(brand);
 	const presentation = new /* The runtime package is CommonJS while NodeNext exposes its constructor through a namespace type. */ (require('pptxgenjs') as new () => Presentation)();
@@ -628,7 +627,7 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 	presentation.subject = opts.subject || 'Screenshot evidence and UI review prompts';
 	presentation.title = opts.title || 'Test evidence slideshow';
 	let slideNum = 0;
-	if (loadEnabled) {
+	if (opts.loadTestingEnabled ?? results.some(r => !!r.loadMeasurements?.length)) {
 		addLoadSummarySlide(presentation, results, colors);
 		slideNum += 1;
 	}
@@ -739,8 +738,15 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 				.toBuffer({ resolveWithObject: true })
 				.catch(() => undefined);
 			if (!preview) {
-				const reason = fs.existsSync(capture.screenshot) ? 'Screenshot could not be read' : 'Screenshot file is missing';
-				slide.addText(`CAPTURE UNAVAILABLE · ${capture.viewport} · ${reason}`, { color: colors.ink, align: 'center', fontSize: 12, x, y, w: cellWidth, h: cellHeight });
+				slide.addText(`CAPTURE UNAVAILABLE · ${capture.viewport} · ${fs.existsSync(capture.screenshot) ? 'Screenshot could not be read' : 'Screenshot file is missing'}`, {
+					color: colors.ink,
+					align: 'center',
+					fontSize: 12,
+					x,
+					y,
+					w: cellWidth,
+					h: cellHeight,
+				});
 				continue;
 			}
 			slide.addImage({

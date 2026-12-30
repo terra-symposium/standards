@@ -282,6 +282,7 @@ function inSingleUseScope(cfg: HygieneCfg, file: string): boolean {
 	return [...cfg.sourceRoots, ...(cfg.includeRoots ?? [])].some(r => file === r || file.startsWith(`${r}${sep}`));
 }
 
+// hygiene-ignore single-use -- Resolve complete authored/declaration symbol provenance in its own map before reference collection; keep map-read failures and ambiguous null mappings confined to this pass.
 /**
  * Maps external declaration symbols to their exact authored runtime exports.
  * TypeScript resolves imports of JavaScript to adjacent declaration files and
