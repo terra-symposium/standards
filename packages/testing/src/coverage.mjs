@@ -109,25 +109,23 @@ function discoverFnMarkers(file, src) {
 					markerOwner = ts.isVariableDeclaration(parent) ? parent.parent.parent : parent;
 				}
 			}
-			const marker = (
-				src.slice(markerOwner.getFullStart(), markerOwner.getStart()) +
-				(ts.getLeadingCommentRanges(src, markerOwner.getFullStart()) ?? [])
-					.map(
-						// @terra-test-source testing.coverage.discover-functions.comments
-
-						c => src.slice(c.pos, c.end),
-					)
-					.join('\n')
-			).match(/@terra-test-source\s+([a-z0-9][a-z0-9._/-]*)/u)?.[1];
-			const name =
-				node.name && ts.isIdentifier(node.name)
-					? node.name.text
-					: markerOwner !== node && 'name' in markerOwner && markerOwner.name && ts.isIdentifier(markerOwner.name)
-						? markerOwner.name.text
-						: '<anonymous>';
 			decs.push({
-				marker,
-				name,
+				marker: (
+					src.slice(markerOwner.getFullStart(), markerOwner.getStart()) +
+					(ts.getLeadingCommentRanges(src, markerOwner.getFullStart()) ?? [])
+						.map(
+							// @terra-test-source testing.coverage.discover-functions.comments
+
+							c => src.slice(c.pos, c.end),
+						)
+						.join('\n')
+				).match(/@terra-test-source\s+([a-z0-9][a-z0-9._/-]*)/u)?.[1],
+				name:
+					node.name && ts.isIdentifier(node.name)
+						? node.name.text
+						: markerOwner !== node && 'name' in markerOwner && markerOwner.name && ts.isIdentifier(markerOwner.name)
+							? markerOwner.name.text
+							: '<anonymous>',
 				line: syntax.getLineAndCharacterOfPosition(node.getStart()).line + 1,
 			});
 		}
@@ -230,17 +228,18 @@ function assertionTestIds(file, src) {
 		if (ts.isCallExpression(node)) {
 			const callee = node.expression;
 			const testName = rootName(callee);
-			const isTestCall = (testName === 'test' || testName === 'it') && !isNonCaseCall(callee);
-			const callbacks = node.arguments.filter(
-				// @terra-test-source testing.coverage.assertion-test-ids.callbacks
-				a => ts.isArrowFunction(a) || ts.isFunctionExpression(a),
-			);
 			if (
-				isTestCall &&
-				callbacks.some(
-					// @terra-test-source testing.coverage.assertion-test-ids.callback-check
-					c => hasAssertion(c, c),
-				)
+				(testName === 'test' || testName === 'it') &&
+				!isNonCaseCall(callee) &&
+				node.arguments
+					.filter(
+						// @terra-test-source testing.coverage.assertion-test-ids.callbacks
+						a => ts.isArrowFunction(a) || ts.isFunctionExpression(a),
+					)
+					.some(
+						// @terra-test-source testing.coverage.assertion-test-ids.callback-check
+						c => hasAssertion(c, c),
+					)
 			) {
 				const comments = ts.getLeadingCommentRanges(src, node.getFullStart()) ?? [];
 				for (const comment of comments) {
@@ -341,9 +340,8 @@ export function validCoveragePlan(val, root) {
 		if (typeof item.source !== 'string' || !item.source.trim()) throw new Error(`Coverage item ${item.id} needs a source path.`);
 		const normSrcPath = item.source.replaceAll('\\', '/');
 		if (!scopedFiles.includes(normSrcPath)) throw new Error(`Coverage item ${item.id} source is outside declared source scopes: ${item.source}`);
-		const source = read(normSrcPath, `Coverage source ${item.id}`);
 		const srcMarker = `@terra-test-source ${item.id}`;
-		if (!source.includes(srcMarker)) throw new Error(`Stale source reference ${item.id}: expected marker "${srcMarker}" in ${item.source}.`);
+		if (!read(normSrcPath, `Coverage source ${item.id}`).includes(srcMarker)) throw new Error(`Stale source reference ${item.id}: expected marker "${srcMarker}" in ${item.source}.`);
 		if (srcIds.has(srcMarker)) throw new Error(`Duplicate source marker: ${srcMarker}`);
 		srcIds.add(srcMarker);
 		if (item.kind === 'behavior') {
