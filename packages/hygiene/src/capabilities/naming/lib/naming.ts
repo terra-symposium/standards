@@ -125,6 +125,7 @@ export const REPLACEMENTS = replacementMap([
 	['operator', 'op'],
 	['value', 'val'],
 ]);
+// hygiene-ignore single-use -- Precompute configured replacement targets once for every callback parameter scan; inlining would allocate a new Set on each candidate.
 const REPLACEMENT_TGTS = new Set(Object.values(REPLACEMENTS));
 const CALLBACK_REPLACEMENTS = replacementMap([
 	['event', 'e'],

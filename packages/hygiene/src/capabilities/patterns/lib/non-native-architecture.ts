@@ -29,8 +29,6 @@ export type NonNativeArchitectureFinding = { file: string; line: number; message
 CONSTANTS
 //////////////////////////////////////////////////*/
 
-const DEFAULT_SRC_EXTS = new Set(['.astro', '.html', '.htm', '.jsx', '.mdx', '.tsx']);
-const DEFAULT_STYLESHEET_EXTS = new Set(['.css', '.less', '.sass', '.scss', '.styl']);
 const PRUNED_DIR_NAMES = new Set([
 	'.astro',
 	'.cache',
@@ -117,8 +115,8 @@ export function nonNativeArchitectureFindings(cfg: HygieneCfg): NonNativeArchite
 	const root = resolve(cfg.root);
 	const stylesDir = resolve(root, settings.stylesDirectory ?? 'src/styles');
 	const stylesPath = relative(root, stylesDir).split(sep).join('/');
-	const srcExts = new Set(settings.sourceExtensions ?? DEFAULT_SRC_EXTS);
-	const stylesheetExts = new Set(settings.stylesheetExtensions ?? DEFAULT_STYLESHEET_EXTS);
+	const srcExts = new Set(settings.sourceExtensions ?? ['.astro', '.html', '.htm', '.jsx', '.mdx', '.tsx']);
+	const stylesheetExts = new Set(settings.stylesheetExtensions ?? ['.css', '.less', '.sass', '.scss', '.styl']);
 	const skipped = [...(cfg.skippedDirectories ?? []), ...(settings.ignoredDirectories ?? [])];
 	const skippedFiles = new Set([...(cfg.skippedFiles ?? []).map(f => resolve(f)), ...(settings.ignoredFiles ?? []).map(f => resolve(root, f))]);
 	const tagPatterns = [

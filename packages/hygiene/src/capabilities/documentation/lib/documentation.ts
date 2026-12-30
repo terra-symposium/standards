@@ -1396,11 +1396,12 @@ function sectionFindings(cfg: HygieneCfg, file: string, src: string, parsed: ts.
 			const firstType = types[0]!;
 			const typeIndexes = types.map(t => parsed.statements.indexOf(t));
 			const importEnd = imports.at(-1)?.getEnd() ?? importSection?.end ?? -1;
-			const contiguous = typeIndexes.at(-1)! - typeIndexes[0]! + 1 === typeIndexes.length;
 			const sectionsInOrder = sectionCommentRanges(src);
-			const domains = hasTypeDomainSections(src, sectionsInOrder, types, importEnd, parsed);
-			const legacyTypes = hasBannerBetween(src, sectionsInOrder, 'TYPES', firstType.getStart(parsed), importEnd);
-			if (!contiguous || (!legacyTypes && !domains)) report(firstType.getStart(parsed), 'TYPES', 'group top-level type declarations under populated TYPES or domain sections after imports');
+			if (
+				typeIndexes.at(-1)! - typeIndexes[0]! + 1 !== typeIndexes.length ||
+				(!hasBannerBetween(src, sectionsInOrder, 'TYPES', firstType.getStart(parsed), importEnd) && !hasTypeDomainSections(src, sectionsInOrder, types, importEnd, parsed))
+			)
+				report(firstType.getStart(parsed), 'TYPES', 'group top-level type declarations under populated TYPES or domain sections after imports');
 		}
 	}
 	if (extname(file) === '.astro') {

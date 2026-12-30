@@ -78,21 +78,26 @@ function globRegex(pattern) {
  * @return {{marker: string|undefined, name: string, line: number}[]} Function inventory.
  */
 function discoverFnMarkers(file, src) {
-	const kind = TSX_U_REGEX.test(file) ? ts.ScriptKind.TSX : JSX_U_REGEX.test(file) ? ts.ScriptKind.JSX : TS_MTS_CTS_U_REGEX.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-	const syntax = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, kind);
+	const syntax = ts.createSourceFile(
+		file,
+		src,
+		ts.ScriptTarget.Latest,
+		true,
+		TSX_U_REGEX.test(file) ? ts.ScriptKind.TSX : JSX_U_REGEX.test(file) ? ts.ScriptKind.JSX : TS_MTS_CTS_U_REGEX.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS,
+	);
 	const decs = [];
 	// @terra-test-source testing.coverage.discover-functions.visit
 	const visit = node => {
-		const fnLike =
-			ts.isFunctionDeclaration(node) ||
-			ts.isMethodDeclaration(node) ||
-			ts.isConstructorDeclaration(node) ||
-			ts.isGetAccessorDeclaration(node) ||
-			ts.isSetAccessorDeclaration(node) ||
-			ts.isArrowFunction(node) ||
-			ts.isFunctionExpression(node);
-		const runtimeDefinition = ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ('body' in node && Boolean(node.body));
-		if (fnLike && runtimeDefinition) {
+		if (
+			(ts.isFunctionDeclaration(node) ||
+				ts.isMethodDeclaration(node) ||
+				ts.isConstructorDeclaration(node) ||
+				ts.isGetAccessorDeclaration(node) ||
+				ts.isSetAccessorDeclaration(node) ||
+				ts.isArrowFunction(node) ||
+				ts.isFunctionExpression(node)) &&
+			(ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ('body' in node && Boolean(node.body)))
+		) {
 			let markerOwner = node;
 			if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
 				// Only a function that is itself the initializer belongs to the
@@ -143,8 +148,13 @@ function discoverFnMarkers(file, src) {
  * @return {Set<string>} IDs declared on assertion-bearing `test` or `it` calls.
  */
 function assertionTestIds(file, src) {
-	const kind = TSX_U_REGEX.test(file) ? ts.ScriptKind.TSX : JSX_U_REGEX.test(file) ? ts.ScriptKind.JSX : TS_MTS_CTS_U_REGEX.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-	const syntax = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, kind);
+	const syntax = ts.createSourceFile(
+		file,
+		src,
+		ts.ScriptTarget.Latest,
+		true,
+		TSX_U_REGEX.test(file) ? ts.ScriptKind.TSX : JSX_U_REGEX.test(file) ? ts.ScriptKind.JSX : TS_MTS_CTS_U_REGEX.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS,
+	);
 	const ids = new Set();
 	// @terra-test-source testing.coverage.assertion-test-ids.root-name
 	const rootName = expr => {

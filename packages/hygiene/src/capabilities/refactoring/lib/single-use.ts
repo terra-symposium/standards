@@ -1523,8 +1523,7 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		const directive = byCandidate.get(`${c.file}:${c.name.getStart(c.source)}`);
 		const publicContract = isCfgdPublicContract(cfg, c, checker) || isPackageEntryExport(cfg, c, checker, program);
 		const uses = c.kind === 'type' || c.kind === 'interface' ? typeRefs(c, refs) : (refs.get(c.symbol) ?? []).filter(r => !isImportNode(r.node) && !isExportSpecifierRef(r));
-		const astroDefaultUse = hasAstroDefaultConsumer(c, astroConsumers, checker);
-		if (uses.length === 0 && astroDefaultUse && c.kind === 'function' && !publicContract) {
+		if (uses.length === 0 && c.kind === 'function' && !publicContract && hasAstroDefaultConsumer(c, astroConsumers, checker)) {
 			if (directive?.reason) {
 				usedDirectives.add(directive);
 				continue;
