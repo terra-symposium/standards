@@ -1,3 +1,12 @@
+/**
+ * packages/reporting/tests/load-testing.test.mjs
+ * Verifies load budget normalization, timing grades, and per-operation reporting.
+ */
+
+/*//////////////////////////////////////////////////
+IMPORTS
+//////////////////////////////////////////////////*/
+
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -14,6 +23,10 @@ import {
 	timeLoadOp,
 	validLoadBudgetOverride,
 } from '../dist/lib/load-testing.js';
+
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
 
 // @terra-test-id reporting.load-testing.normalize-precedence
 test('normalization applies option precedence and merges named budgets', () => {

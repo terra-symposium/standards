@@ -44,6 +44,7 @@ Full-test slides group final recorded viewport results by test in ascending view
 - Amber indicates timing or diagnostic warnings, or an interrupted result. A warning symbol on the viewport card flags a time-limit warning.
 - The slide warning count includes over-budget timing measurements (warning and hard failure), non-empty browser and terminal diagnostic lines, and timeouts not already represented by an over-budget test-duration measurement.
 - The test duration and maximum measured page or operation load appear separately; `--` means no measurement was recorded.
+- A viewport shows `NO VISUAL SURFACE` only for explicitly non-visual tests. Declare a Playwright annotation such as `{ type: 'visual-not-applicable', description: 'Checks a pure validation rule.' }`, or supply `visualApplicability: 'not-applicable'` and optional `visualApplicabilityReason` in a normalized result. Unknown absence, failed captures, and unreadable images are not treated as non-visual; valid screenshot evidence always takes precedence.
 - Individual errors, measurement names, budgets, and review prompts live in speaker notes, not on the screenshot cards or trailing timing-detail slides. Screenshot-only legacy decks do not infer test outcomes.
 
 ## Review before sharing

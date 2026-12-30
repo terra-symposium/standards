@@ -83,7 +83,9 @@ export type ReportingOpts = {
 	projects?: readonly ProjectDefinition[];
 	viewportCatalog?: ViewportCatalog;
 	outputRoot?: string;
-	/** Opt in to merging partial runs into a canonical workspace workbook and deck. */
+	/**
+ * Opt in to merging partial runs into a canonical workspace workbook and deck.
+ */
 	incrementalWorkspace?: boolean;
 	/**
 	 * Folder for durable screenshot captures shared across partial and repeated test runs.
@@ -93,7 +95,9 @@ export type ReportingOpts = {
 	slideshowFile?: string;
 	supplementalResultsFile?: string;
 	qualityConfigFile?: string;
-	/** Optional current Hygiene configuration path; supersedes legacy Quality alias. */
+	/**
+ * Optional current Hygiene configuration path; supersedes legacy Quality alias.
+ */
 	hygieneConfigFile?: string;
 	loadTesting?: LoadTestingCfg;
 	/**
@@ -564,8 +568,10 @@ const testIdentity = (
 	const fileIdx = fullTitlePath.findIndex(v => v.endsWith(file));
 	const titlePath = fullTitlePath.slice(fileIdx >= 0 ? fileIdx + 1 : 0);
 	const viewport = projectViewportName(cfgdProject, viewportCatalog);
+	const nonVisual = test.annotations?.find(a => a.type === 'visual-not-applicable');
 	return {
-		description: redactEvidence((test.annotations || []).filter(annotation => annotation.type === 'description').map(annotation => annotation.description?.trim()).filter(Boolean).join('\n')) || undefined,
+		...(nonVisual ? { visualApplicability: 'not-applicable', visualApplicabilityReason: redactEvidence(nonVisual.description) || undefined } : {}),
+		description: redactEvidence((test.annotations || []).filter(a => a.type === 'description').map(a => a.description?.trim()).filter(Boolean).join('\n')) || undefined,
 		file: redactEvidence(file),
 		groups: redactEvidence(titlePath.join(' › ')),
 		project: redactEvidence(baseVisualProjectName(cfgdProject, viewportCatalog)),
@@ -783,7 +789,6 @@ export default class ProgressReporter {
 	onTestEnd(test: import('@playwright/test/reporter').TestCase, result: import('@playwright/test/reporter').TestResult): void {
 		this.completedTests.add(test.id);
 
-		// RESOLVE TEST IDENTITY AND DEFAULT SCREENSHOT
 		const attch = screenshotAttch(result.attachments);
 		let screenshot = attch?.path || '';
 		if (!screenshot && attch?.body) {
@@ -828,7 +833,6 @@ export default class ProgressReporter {
 				}),
 			);
 
-		// RESOLVE AND PERSIST EACH KEYED SCREENSHOT
 		for (const capture of visualCaptureManifest(result.attachments)) {
 			const img = result.attachments.find(i => i.name === capture.attachmentName && i.contentType === capture.contentType);
 			if (!img) {
@@ -876,27 +880,27 @@ export default class ProgressReporter {
 		const prev = fs.existsSync(workbook) ? await readWorkspaceState(workbook) : undefined;
 		if (!prev && fs.existsSync(workbook)) throw new Error('Cannot merge an unversioned report workbook.');
 		const cells = new Map<string, VisualResult>();
-		const images: Record<string, string> = {};
+		const imgs: Record<string, string> = {};
 		for (const row of [...(prev?.results ?? []), ...this.results]) {
 			const key = createHash('sha256').update(JSON.stringify([row.project, row.file, row.groups, row.title, row.viewport])).digest('hex');
 			const incoming = this.results.includes(row);
 			const data = incoming ? (row.screenshot ? fs.readFileSync(row.screenshot).toString('base64') : '') : prev?.screenshotData?.[key];
-			if (data) images[key] = data;
-			else delete images[key];
+			if (data) imgs[key] = data;
+			else delete imgs[key];
 			cells.set(key, { ...row, screenshot: data ? key : '', visual: incoming ? row.visual : 'Historical result' });
 		}
 		const results = [...cells.values()];
-		const visible = results.map(row => {
-			const screenshot = row.screenshot ? path.join(stage, row.screenshot + '.png') : '';
-			if (screenshot) fs.writeFileSync(screenshot, Buffer.from(images[row.screenshot], 'base64'));
-			return { ...row, screenshot, title: row.visual === 'Historical result' ? 'Historical · ' + row.title : row.title };
+		const visible = results.map(r => {
+			const screenshot = r.screenshot ? path.join(stage, r.screenshot + '.png') : '';
+			if (screenshot) fs.writeFileSync(screenshot, Buffer.from(imgs[r.screenshot], 'base64'));
+			return { ...r, screenshot, title: r.visual === 'Historical result' ? 'Historical · ' + r.title : r.title };
 		});
 		const runDiagnostics = this.runDiagnostics.map(redactEvidence);
-		const featureFiles = [...new Set(results.map(row => row.file))];
-		const projects = [...new Set(results.map(row => row.project))].map(name => ({ name, configuredFiles: featureFiles.filter(file => results.some(row => row.project === name && row.file === file)) }));
+		const featureFiles = [...new Set(results.map(r => r.file))];
+		const projects = [...new Set(results.map(r => r.project))].map(n => ({ name: n, configuredFiles: featureFiles.filter(f => results.some(r => r.project === n && r.file === f)) }));
 		await writeSpreadsheet(path.join(stage, 'report.xlsx'), {
 			results: visible, runDiagnostics, featureFiles, projects, loadTestingEnabled: this.options.loadTesting.enabled,
-			workspaceState: { version: 1, results, runDiagnostics, captures: Object.keys(images), screenshotData: images },
+			workspaceState: { version: 1, results, runDiagnostics, captures: Object.keys(imgs), screenshotData: imgs },
 		});
 		await writeSlideshow(path.join(stage, 'report.pptx'), visible, { loadTestingEnabled: this.options.loadTesting.enabled });
 		fs.mkdirSync(root, { recursive: true });
@@ -912,7 +916,6 @@ export default class ProgressReporter {
 	async onEnd(): Promise<'failed' | void> {
 		if (process.argv.includes('--list')) return;
 
-		// REPRESENT TESTS THAT NEVER REACHED A RESULT CALLBACK
 		for (const [id, test] of this.expectedTests) {
 			if (this.completedTests.has(id)) continue;
 			this.results.push({
@@ -942,7 +945,7 @@ export default class ProgressReporter {
 		if (this.workspaceStage) {
 			try {
 				await this.updateWorkspace(this.workspaceStage);
-				return loadGradeCounts(this.results.flatMap(row => row.loadMeasurements || [])).fail ? 'failed' : undefined;
+				return loadGradeCounts(this.results.flatMap(r => r.loadMeasurements || [])).fail ? 'failed' : undefined;
 			} finally {
 				fs.rmSync(this.workspaceStage, { recursive: true, force: true });
 			}
@@ -1043,6 +1046,8 @@ export default class ProgressReporter {
 						const result: VisualResult = {
 							browserErrors: '',
 							description: typeof row.description === 'string' ? redactEvidence(row.description) || undefined : undefined,
+							visualApplicability: row.visualApplicability === 'not-applicable' || row.visualApplicability === 'applicable' ? row.visualApplicability : undefined,
+							visualApplicabilityReason: typeof row.visualApplicabilityReason === 'string' ? redactEvidence(row.visualApplicabilityReason) || undefined : undefined,
 							duration: Number.isFinite(rawDuration) && rawDuration >= 0 ? rawDuration : 0,
 							error: redactEvidence(row.error),
 							file: redactEvidence(row.file || path.basename(supplementalFile)),

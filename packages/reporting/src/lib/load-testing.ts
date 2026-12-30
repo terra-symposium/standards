@@ -164,7 +164,7 @@ export const normLoadTestingCfg = (raw: LoadTestingCfg = {}, overrides: LoadTest
  * @return Validated and normalized settings.
  */
 export const readLoadTestingCfg = (file: string | undefined = undefined, overrides: LoadTestingOverrides = {}): NormLoadTestingCfg => {
-	const cfgFile = path.resolve(file ?? ['hygiene.json', 'config/hygiene.json', 'quality.json', 'config/quality.json'].find(candidate => fs.existsSync(path.resolve(candidate))) ?? 'config/hygiene.json');
+	const cfgFile = path.resolve(file ?? ['hygiene.json', 'config/hygiene.json', 'quality.json', 'config/quality.json'].find(c => fs.existsSync(path.resolve(c))) ?? 'config/hygiene.json');
 	if (!fs.existsSync(cfgFile)) return { ...normLoadTestingCfg({}, overrides), root: process.cwd() };
 	let parsed: unknown;
 	try {

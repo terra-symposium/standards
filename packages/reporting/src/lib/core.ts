@@ -68,6 +68,14 @@ export type VisualResult = {
 	terminalErrors: string;
 	title: string;
 	visual: string;
+	/**
+	 * Explicit test intent. Omit when applicability is unknown; missing evidence is not evidence of non-applicability.
+	 */
+	visualApplicability?: 'applicable' | 'not-applicable';
+	/**
+	 * Recorded explanation of the declared visual applicability.
+	 */
+	visualApplicabilityReason?: string;
 	viewport: string;
 	viewportSize: string;
 	/**
@@ -134,6 +142,16 @@ export const normVisualStatus = (val: string): VisualStatus => (VISUAL_STATUSES.
  * @return The human-readable artifact label.
  */
 export const statusLabel = (status: VisualStatus): string => (status === 'timedOut' ? 'timed out' : status);
+
+/**
+ * Marks an explicitly non-visual result without concealing an attempted but failed capture.
+ *
+ * @param result Recorded result with visual applicability and attachment state.
+ *
+ * @return Whether a visual surface was explicitly not applicable and no supplied screenshot was lost.
+ */
+export const isVisualNotApplicable = (result: VisualResult): boolean =>
+	result.visualApplicability === 'not-applicable' && !result.screenshot && result.visual !== 'Capture failed' && result.visual !== 'Embedded';
 
 /**
  * Counts newline-delimited diagnostic messages while treating an empty value as zero.

@@ -77,6 +77,10 @@ const result = (overrides = {}) => ({
 	...overrides,
 });
 
+/*//////////////////////////////////////////////////
+TESTS
+//////////////////////////////////////////////////*/
+
 // @terra-test-id standards.reporting.workspace.runner-diagnostic
 test('workspace runner diagnostics preserve the reported exit code', () => {
 	assert.deepEqual(runnerDiagnostic(['--runner-exit=7']), ['Workspace test runner exited with code 7.']);
@@ -109,6 +113,11 @@ const writeVariedScreenshot = async (sharp, file) =>
 		.png()
 		.toFile(file);
 
+/**
+ * Finds the latest timestamped report directory in an isolated test archive.
+ * @param root Report archive root.
+ * @returns The path to its latest run directory.
+ */
 const latestRunDir = async root => {
 	const dirs = (await fs.readdir(root, { withFileTypes: true }))
 		.filter(e => e.isDirectory() && /^\d{4}-/u.test(e.name))
@@ -117,9 +126,6 @@ const latestRunDir = async root => {
 	return path.join(root, dirs.at(-1));
 };
 
-/*//////////////////////////////////////////////////
-TESTS
-//////////////////////////////////////////////////*/
 
 // RESULT NORMALIZATION AND VIEWPORT IDENTITY
 // @terra-test-id standards.reporting.viewport-contracts
@@ -354,7 +360,7 @@ test('canonical Playwright reports merge partial runs and persist only the workb
 		const { default: sharp } = await import('sharp');
 		const screenshot = path.join(root, 'source.png');
 		await writeVariedScreenshot(sharp, screenshot);
-		const run = async (file, title, status) => {
+		const run = async (file, title, status, nonVisual = false) => {
 			const reporter = new ProgressReporter({
 				outputRoot,
 				incrementalWorkspace: true,
@@ -365,11 +371,12 @@ test('canonical Playwright reports merge partial runs and persist only the workb
 				location: { file: path.join(testsRoot, file) },
 				title,
 				titlePath: () => [file, title],
+				annotations: nonVisual ? [{ type: 'visual-not-applicable', description: 'Checks a service without a visual surface.' }] : [],
 				parent: { project: () => ({ name: 'browser-mobile' }) },
 			};
 			reporter.onBegin({}, { allTests: () => [selectedTest] });
 			reporter.onTestEnd(selectedTest, {
-				attachments: [{ name: 'screenshot', contentType: 'image/png', path: screenshot }],
+				attachments: nonVisual ? [] : [{ name: 'screenshot', contentType: 'image/png', path: screenshot }],
 				duration: 5,
 				error: status === 'failed' ? { message: 'expected failure' } : undefined,
 				retry: 0,
@@ -381,10 +388,13 @@ test('canonical Playwright reports merge partial runs and persist only the workb
 
 		await run('domain-a.spec.ts', 'keeps domain A', 'passed');
 		await run('domain-b.spec.ts', 'keeps domain B', 'passed');
+		await run('domain-c.spec.ts', 'keeps nonvisual domain C', 'passed', true);
 		await run('domain-a.spec.ts', 'keeps domain A', 'failed');
 
 		const state = await readWorkspaceState(path.join(outputRoot, 'report.xlsx'));
-		assert.equal(state.results.length, 2);
+		assert.equal(state.results.length, 3);
+		assert.equal(state.results.find(r => r.file === 'domain-c.spec.ts').visualApplicability, 'not-applicable');
+		assert.equal(state.results.find(r => r.file === 'domain-c.spec.ts').visualApplicabilityReason, 'Checks a service without a visual surface.');
 		assert.equal(state.results.find(r => r.file === 'domain-a.spec.ts').status, 'failed');
 		assert.equal(state.results.find(r => r.file === 'domain-b.spec.ts').status, 'passed');
 		assert.equal(Object.keys(state.screenshotData).length, 2);
@@ -986,6 +996,55 @@ test('writes neutral spreadsheet and slideshow artifacts', async () => {
 	assert.match(emptyNotes, /No browser test results were collected in this run/);
 });
 
+// @terra-test-id standards.reporting.visual-applicability
+test('distinguishes declared nonvisual results from missing, failed, unreadable and real screenshots', async () => {
+	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-applicability-'));
+	try {
+		const { default: sharp } = await import('sharp');
+		const { default: ExcelJS } = await import('exceljs');
+		const { default: JSZip } = await import('jszip');
+		const screenshot = path.join(root, 'real.png');
+		const corrupt = path.join(root, 'corrupt.png');
+		await writeVariedScreenshot(sharp, screenshot);
+		await fs.writeFile(corrupt, 'invalid image evidence');
+		const declared = { visualApplicability: 'not-applicable', visualApplicabilityReason: 'Checks a pure rule without a browser surface.' };
+		const results = [
+			result({ viewport: 'xs', viewportSize: '390×844', ...declared }),
+			result({ viewport: 'sm', viewportSize: '640×800' }),
+			result({ viewport: 'md', viewportSize: '768×900', ...declared, visual: 'Capture failed' }),
+			result({ viewport: 'lg', viewportSize: '1024×768', ...declared, screenshot: corrupt, visual: 'Embedded' }),
+			result({ viewport: 'xl', viewportSize: '1280×720', ...declared, screenshot, visual: 'Embedded' }),
+			result({ viewport: '2xl', viewportSize: '1536×864', ...declared, screenshot: path.join(root, 'absent.png'), visual: 'Embedded' }),
+		];
+		const spreadsheet = path.join(root, 'report.xlsx');
+		const deck = path.join(root, 'report.pptx');
+		await writeSlideshow(deck, results);
+		await writeSpreadsheet(spreadsheet, {
+			results, projects: [], featureFiles: ['example.spec.ts'], runDiagnostics: [],
+			workspaceState: { version: 1, results, runDiagnostics: [] },
+		});
+		const archive = await JSZip.loadAsync(await fs.readFile(deck));
+		const xml = await archive.file('ppt/slides/slide1.xml').async('string');
+		assert.equal((xml.match(/NO VISUAL SURFACE/g) || []).length, 1);
+		assert.equal((xml.match(/SCREENSHOT MISSING/g) || []).length, 3);
+		assert.equal((xml.match(/SCREENSHOT UNREADABLE/g) || []).length, 1);
+		assert.equal((xml.match(P_PIC_G_REGEX()) || []).length, 1);
+		assert.doesNotMatch(xml, /Checks a pure rule|Capture failed/);
+		const notes = await archive.file('ppt/notesSlides/notesSlide1.xml').async('string');
+		assert.match(notes, /Checks a pure rule/);
+		assert.match(notes, /Recorded evidence: Capture failed/);
+		assert.match(notes, /screenshot unreadable/);
+		const book = new ExcelJS.Workbook();
+		await book.xlsx.readFile(spreadsheet);
+		const sheet = book.getWorksheet('example.spec.ts');
+		assert.deepEqual([2, 3, 4, 5, 6, 7].map(i => sheet.getCell(i, 12).value), ['Not applicable', 'Screenshot missing', 'Capture failed', 'Screenshot unreadable', '', 'Screenshot missing']);
+		assert.match(JSON.stringify(sheet.getCell(2, 12).note), /Checks a pure rule/);
+		assert.deepEqual((await readWorkspaceState(spreadsheet)).results, results);
+	} finally {
+		await fs.rm(root, { recursive: true, force: true });
+	}
+});
+
 // @terra-test-id standards.reporting.neutralize-application-metadata.missing-app-properties
 test('leaves an Open XML archive byte-for-byte unchanged when app properties are absent', async () => {
 	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-metadata-'));
@@ -1396,7 +1455,7 @@ test('reports load timing details and fails only when enabled budgets are exceed
 		status: 'passed',
 	});
 	assert.equal(await reporter.onEnd(), 'failed');
-	const enforcedRun = (await fs.readdir(path.join(root, 'enforced'))).find(name => /^\d{4}-/.test(name));
+	const enforcedRun = (await fs.readdir(path.join(root, 'enforced'))).find(n => /^\d{4}-/.test(n));
 	const { stdout: enforcedSlide } = await execFileAsync('unzip', ['-p', path.join(root, 'enforced', enforcedRun, 'report.pptx'), 'ppt/slides/slide2.xml']);
 	assert.match(enforcedSlide, /Checks realistic measured latency/);
 	assert.doesNotMatch(enforcedSlide, /unrelated annotation/);
@@ -1529,7 +1588,7 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 		assert.equal(merged.find(i => i.title === 'fails & reports').status, 'passed');
 		assert.equal(merged.find(i => i.title === 'untouched case').status, 'passed');
 
-		const suiteFailure = (
+		const suiteFail = (
 			await parseJUnit(
 				`<testsuites><testcase name="tests/runner/hygiene.test.mjs" time="0" file="${file}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
 				'packages/hygiene/tests/results/junit.xml',
@@ -1538,7 +1597,7 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 			)
 		)[0];
 		const unexecutedFile = path.join(root, 'apps/console/tests/api.test.mjs');
-		const unexecutedFailure = (
+		const unexecutedFail = (
 			await parseJUnit(
 				`<testsuites><testcase name="tests/api.test.mjs" time="0" file="${unexecutedFile}"><failure message="test failed">Error: test failed</failure></testcase></testsuites>`,
 				'apps/console/tests/results/junit.xml',
@@ -1565,7 +1624,7 @@ test('workspace JUnit conversion derives package domains and normalizes failed a
 			file: 'packages/hygiene/tests/checks/imports.test.mjs',
 			title: 'uncompleted import identity',
 		};
-		const reconciled = mergeResults([suiteFailure, cases[1], unexecutedFailure, movedOld, uncompletedOld], [cases[0], cases[2], migratedCase]);
+		const reconciled = mergeResults([suiteFail, cases[1], unexecutedFail, movedOld, uncompletedOld], [cases[0], cases[2], migratedCase]);
 		assert.equal(
 			reconciled.some(i => i.file === file && i.title === 'tests/runner/hygiene.test.mjs'),
 			false,

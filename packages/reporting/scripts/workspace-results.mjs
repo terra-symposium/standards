@@ -272,6 +272,8 @@ export async function parseJUnit(xml, report, packageName, root = scriptRoot) {
 			terminalErrors: '',
 			title: decodeXml(attrs.name || 'unnamed testcase'),
 			visual: 'No visual surface',
+			visualApplicability: 'not-applicable',
+			visualApplicabilityReason: 'Node test-runner JUnit logic and contract evidence has no screenshot-backed browser surface.',
 			viewport: 'unit',
 			viewportSize: 'N/A',
 		});

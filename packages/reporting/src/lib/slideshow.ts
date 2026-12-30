@@ -14,7 +14,7 @@ import sharp from 'sharp';
 import { colors as terraColors, invert } from '@terra-symposium/styling';
 import { createRequire } from 'node:module';
 import { loadGradeCounts } from './load-testing.js';
-import { diagnosticCount } from './core.js';
+import { diagnosticCount, isVisualNotApplicable } from './core.js';
 import { neutralizeApplicationMetadata } from './metadata.js';
 
 // DATA
@@ -356,6 +356,8 @@ const slideCopy = (r: VisualResult, review: ImgReview): string => {
 		`${r.project} · ${r.viewport} · ${r.viewportSize}`,
 		r.groups || r.file,
 		...(r.description ? [`Description: ${r.description}`] : []),
+		...(r.visualApplicability ? [`Visual applicability: ${r.visualApplicability}${r.visualApplicabilityReason ? ` — ${r.visualApplicabilityReason}` : ''}`] : []),
+		`Recorded evidence: ${r.visual}`,
 		`Status: ${r.status} · ${timingCaption(r)}${grade ? ` · Load: ${grade}` : ''}`,
 		...(r.loadMeasurements || []).map(i => `Load ${i.kind}: ${i.name} — ${secondsLabel(i.durationMs)} (${i.grade}; warn ${secondsLabel(i.budget.warnMs)} / fail ${secondsLabel(i.budget.failMs)})`),
 		'',
@@ -381,18 +383,18 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 	if (!first) return;
 	const slide = presentation.addSlide();
 	// The slide carries status; every viewport card remains a neutral evidence surface.
-	const failures = group.filter(r => r.status === 'failed' || r.status === 'timedOut' || resultLoadGrade(r) === 'fail').length;
-	const warnings = group.reduce((count, r) => count + warningCount(r), 0);
+	const fails = group.filter(r => r.status === 'failed' || r.status === 'timedOut' || resultLoadGrade(r) === 'fail').length;
+	const warnings = group.reduce((c, r) => c + warningCount(r), 0);
 	const interrupted = group.filter(r => r.status === 'interrupted').length;
 	const skipped = group.filter(r => r.status === 'skipped').length;
-	const tone = failures ? STATUS_TONES.failure : warnings || interrupted ? STATUS_TONES.caution : { fill: colors.surface, border: colors.line, text: colors.accent };
+	const tone = fails ? STATUS_TONES.failure : warnings || interrupted ? STATUS_TONES.caution : { fill: colors.surface, border: colors.line, text: colors.accent };
 	slide.background = { color: tone.fill };
 	addReportTitle(slide, `${String(slideNum).padStart(3, '0')}  ${first.title}`, colors, 24);
 	slide.addText(`${first.project} · ${first.file} · responsive evidence`, {
 		color: colors.muted, fontFace: 'Authentic Sans', fontSize: 10, fit: 'shrink', margin: 0,
 		x: 0.55, y: 0.93, w: 7.7, h: 0.24,
 	});
-	slide.addText(`${failures ? `${failures}/${group.length} failed` : 'No failures'} · ${warnings} warning${warnings === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}${interrupted ? ` · ${interrupted} interrupted` : ''}`, {
+	slide.addText(`${fails ? `${fails}/${group.length} failed` : 'No failures'} · ${warnings} warning${warnings === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}${interrupted ? ` · ${interrupted} interrupted` : ''}`, {
 		align: 'right', bold: true, color: tone.text, fontFace: 'Authentic Sans', fontSize: 10, fit: 'shrink', margin: 0,
 		x: 8.12, y: 0.93, w: 4.63, h: 0.24,
 	});
@@ -401,9 +403,9 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 		color: colors.ink, fontFace: 'Authentic Sans', fontSize: 11, fit: 'shrink', margin: 0,
 		x: 0.55, y: 1.22, w: 12.2, h: 0.32,
 	});
-	slide.addShape(presentation.ShapeType.line, { line: { color: tone.border, width: failures || warnings || interrupted ? 2 : 0.8 }, x: 0.55, y: 1.64, w: 12.2, h: 0 });
+	slide.addShape(presentation.ShapeType.line, { line: { color: tone.border, width: fails || warnings || interrupted ? 2 : 0.8 }, x: 0.55, y: 1.64, w: 12.2, h: 0 });
 	const notes: string[] = [
-		`Slide summary: ${failures}/${group.length} viewport results failed or exceeded a hard load budget; ${warnings} warning items; ${skipped} skipped; ${interrupted} interrupted.`,
+		`Slide summary: ${fails}/${group.length} viewport results failed or exceeded a hard load budget; ${warnings} warning items; ${skipped} skipped; ${interrupted} interrupted.`,
 		'Warnings count over-budget timing measurements (including hard failures), browser and terminal diagnostic lines, plus timeouts without an over-budget test-duration measurement. Counts are final recorded retries, not distinct root causes.',
 	];
 	const gap = 0.12;
@@ -446,8 +448,9 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 			slide.addImage({ data: preview.data, ...fitImg(preview.width, preview.height, x + 0.08, y + 0.55, width - 0.16, height - 0.63) });
 			notes.push(`${r.viewport}: full-page screenshot images/${path.basename(r.screenshot)}\n${slideCopy(r, review)}`);
 		} else {
-			slide.addText('SCREENSHOT MISSING', { align: 'center', color: colors.secondary, fontFace: 'Authentic Sans', fontSize: 12, x: x + 0.2, y: y + height / 2 - 0.14, w: width - 0.4, h: 0.28 });
-			notes.push(`${r.viewport}: no screenshot captured\n${slideCopy(r, {cues: [], height: 0, width: 0})}`);
+			const evidence = isVisualNotApplicable(r) ? 'NO VISUAL SURFACE' : r.screenshot && fs.existsSync(r.screenshot) ? 'SCREENSHOT UNREADABLE' : 'SCREENSHOT MISSING';
+			slide.addText(evidence, { align: 'center', color: isVisualNotApplicable(r) ? colors.muted : colors.secondary, fontFace: 'Authentic Sans', fontSize: 12, x: x + 0.2, y: y + height / 2 - 0.14, w: width - 0.4, h: 0.28 });
+			notes.push(`${r.viewport}: ${evidence.toLowerCase()}\n${slideCopy(r, { cues: [], height: 0, width: 0 })}`);
 		}
 	}
 	slide.addNotes(notes.join('\n\n'));

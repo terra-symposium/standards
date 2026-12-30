@@ -9,7 +9,8 @@ IMPORTS
 
 // API
 import fs from 'node:fs';
-import { diagnosticCount, orderedFiles, resultsForFile, statusCounts, statusLabel } from './core.js';
+import sharp from 'sharp';
+import { diagnosticCount, isVisualNotApplicable, orderedFiles, resultsForFile, statusCounts, statusLabel } from './core.js';
 import { loadGradeCounts } from './load-testing.js';
 import { neutralizeApplicationMetadata } from './metadata.js';
 
@@ -31,9 +32,14 @@ TYPES
  */
 export type SpreadsheetSrc = { label: string; file: string };
 
-/*//////////////////////////////////////////////////
-CONFIG
-//////////////////////////////////////////////////*/
+/**
+ * Optional state persisted only by the explicit workspace aggregation command.
+ */
+type WorkspaceState = { version: 1; results: VisualResult[]; runDiagnostics: string[]; captures?: string[]; screenshotData?: Record<string, string> };
+
+
+
+
 
 // STATUS AND TIMING STYLES
 const STATUS_STYLES: Record<string, { fill: string; font: string }> = {
@@ -187,7 +193,7 @@ export const writeSpreadsheet = async (file: string, run: ReportRun & { workspac
 				val.error,
 				diagnosticCount(val.browserErrors),
 				diagnosticCount(val.terminalErrors),
-				val.visual === 'Embedded' ? '' : val.visual,
+				isVisualNotApplicable(val) ? 'Not applicable' : val.visual === 'Embedded' ? '' : val.visual,
 			]);
 			row.alignment = { vertical: 'top' };
 			row.getCell(loadEnabled ? 8 : 7).numFmt = '0';
@@ -208,14 +214,30 @@ export const writeSpreadsheet = async (file: string, run: ReportRun & { workspac
 			if (loadEnabled && resultLoadGrade(val)) styleLoadGrade(row.getCell(7), resultLoadGrade(val));
 			if (val.browserErrors) row.getCell(loadEnabled ? 11 : 10).note = val.browserErrors;
 			if (val.terminalErrors) row.getCell(loadEnabled ? 12 : 11).note = val.terminalErrors;
-			if (!val.screenshot || !fs.existsSync(val.screenshot)) continue;
-			const img = fs.readFileSync(val.screenshot);
-			const width = img.readUInt32BE(16);
-			const height = img.readUInt32BE(20);
-			const scale = Math.min(180 / width, 135 / height);
-			const size = { height: Math.round(height * scale), width: Math.round(width * scale) };
-			row.height = Math.ceil(size.height * 0.75) + 6;
-			sheet.addImage(book.addImage({ buffer: img as unknown as ExcelJS.Image['buffer'], extension: 'png' }), { editAs: 'oneCell', ext: size, tl: { col: loadEnabled ? 12 : 11, row: row.number - 1 } });
+			const evidenceCell = row.getCell(loadEnabled ? 13 : 12);
+			if (isVisualNotApplicable(val)) {
+				evidenceCell.note = [val.visualApplicabilityReason, `Recorded evidence: ${val.visual}`].filter(Boolean).join('\n');
+				continue;
+			}
+			if (!val.screenshot || !fs.existsSync(val.screenshot)) {
+				if (val.screenshot || val.visual === 'Embedded' || val.visual === 'No visual surface') {
+					evidenceCell.value = 'Screenshot missing';
+					evidenceCell.note = `Recorded evidence: ${val.visual}`;
+				}
+				continue;
+			}
+			try {
+				const img = fs.readFileSync(val.screenshot);
+				const { width, height, format } = await sharp(img).metadata();
+				if (!width || !height || (format !== 'png' && format !== 'jpeg')) throw new Error('Unsupported or dimensionless screenshot');
+				const scale = Math.min(180 / width, 135 / height);
+				const size = { height: Math.round(height * scale), width: Math.round(width * scale) };
+				row.height = Math.ceil(size.height * 0.75) + 6;
+				sheet.addImage(book.addImage({ buffer: img as unknown as ExcelJS.Image['buffer'], extension: format }), { editAs: 'oneCell', ext: size, tl: { col: loadEnabled ? 12 : 11, row: row.number - 1 } });
+			} catch {
+				evidenceCell.value = 'Screenshot unreadable';
+				evidenceCell.note = `Recorded evidence: ${val.visual}`;
+			}
 		}
 	}
 	if (loadEnabled) {
@@ -378,10 +400,6 @@ export const mergeSpreadsheets = async (file: string, srcs: readonly Spreadsheet
 };
 
 
-/**
- * Optional state persisted only by the explicit workspace aggregation command.
- */
-type WorkspaceState = { version: 1; results: VisualResult[]; runDiagnostics: string[]; captures?: string[]; screenshotData?: Record<string, string> };
 
 /**
  * Recovers the versioned workspace result inventory from an aggregation workbook.
