@@ -33,6 +33,8 @@ import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
 export default withResponsivePlaywright(defineConfig({ projects: [{ name: 'chromium' }] }));
 ```
 
+Automatic screenshots are full-page by default. Pass `{ fullPageScreenshots: false }` as the second argument to capture the actual viewport in all six responsive projects instead; explicit screenshot attachments are unaffected.
+
 The package exports `/playwright`, `/load-testing`, `/spreadsheet`, `/slideshow`, and `/core`. See the [reporting guide](../../docs/4-reporting/0-test-evidence/overview.mdx) for options and examples.
 
 `loadTest` reads `loadTesting` from `hygiene.json` by default. Configure Playwright authentication and storage in the consuming repository. Review screenshots and diagnostics before sharing them because they may contain application data.

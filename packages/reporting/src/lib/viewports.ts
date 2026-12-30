@@ -84,6 +84,11 @@ export type ResponsivePlaywrightOpts = {
 	 */
 	loadTesting?: LoadTestingCfg;
 	/**
+	 * Capture full-page automatic screenshots (default); false captures the actual viewport.
+	 * Explicit test screenshot attachments remain unchanged.
+	 */
+	fullPageScreenshots?: boolean;
+	/**
 	 * Write the shared PowerPoint from keyed screenshots only, with no text slides.
 	 */
 	screenshotOnlySlideshow?: boolean;
@@ -203,7 +208,7 @@ export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = V
  *
  * Setup projects (projects referenced as dependencies, setup-named projects, or projects
  * matching a `.setup.*` file) run once. Manual browser capture projects can be listed in
- * `singleRunProjects`. The helper adds full-page automatic screenshots and the shared
+ * `singleRunProjects`. The helper adds automatic screenshots (full-page by default) and the shared
  * evidence reporter while preserving any other configured reporters.
  *
  * @param cfg Existing Playwright configuration to extend.
@@ -259,7 +264,7 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 							: new RegExp(`(?:^|\\s)@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$)`),
 					}
 				: {}),
-			use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
+			use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: opts.fullPageScreenshots ?? true, caret: 'initial' } },
 		}));
 	});
 	// hygiene-ignore single-use -- Capture reporting options before filtering configured reporters.
@@ -287,6 +292,6 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 		outputDir: opts.outputDir || path.resolve(process.cwd(), 'tests/.staging/playwright-output'),
 		projects: responsiveProjects,
 		reporter: reporters,
-		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },
+		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: opts.fullPageScreenshots ?? true, caret: 'initial' } },
 	} as T;
 };

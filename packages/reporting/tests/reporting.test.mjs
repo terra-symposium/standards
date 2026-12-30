@@ -337,6 +337,25 @@ test('expands regular Playwright projects and preserves single-run setup/capture
 	else process.env.PW_VIEWPORTS = orig;
 });
 
+// @terra-test-id standards.reporting.viewport-screenshots
+test('opts into genuine viewport screenshots across all six responsive projects', () => {
+	const orig = process.env.PW_VIEWPORTS;
+	delete process.env.PW_VIEWPORTS;
+	try {
+		const cfg = withResponsivePlaywright({ projects: [{ name: 'browser' }, { name: 'manual', use: { screenshot: 'off' } }] }, { fullPageScreenshots: false, singleRunProjects: ['manual'] });
+		assert.deepEqual(cfg.use.screenshot, { mode: 'on', fullPage: false, caret: 'initial' });
+		assert.deepEqual(
+			cfg.projects.slice(0, 6).map(p => [p.name, p.use.viewport, p.use.screenshot]),
+			resVisualViewports().map(v => [`browser-${v.name}`, { width: v.width, height: v.height }, cfg.use.screenshot]),
+		);
+		assert.equal(cfg.projects[6].use.screenshot, 'off');
+		assert.equal(withResponsivePlaywright({ projects: [{ name: 'browser' }] }).use.screenshot.fullPage, true);
+	} finally {
+		if (orig === undefined) delete process.env.PW_VIEWPORTS;
+		else process.env.PW_VIEWPORTS = orig;
+	}
+});
+
 test('normalizes native and configured reporters to Playwright reporter tuples', () => {
 	const stringReporter = withResponsivePlaywright({ reporter: 'list' }, { screenshotOnlySlideshow: false });
 	assert.deepEqual(stringReporter.reporter[0], ['list']);
