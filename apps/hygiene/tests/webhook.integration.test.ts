@@ -55,6 +55,7 @@ async function createWebhookDatabase() {
 	const prevSecret = process.env.GITHUB_WEBHOOK_SECRET;
 	process.env.GITHUB_WEBHOOK_SECRET = secret;
 	await database.exec(await readFile(join(root, 'migrations/001_initial.sql'), 'utf8'));
+	// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 	const sql = async (strings: TemplateStringsArray, ...vals: unknown[]) => {
 		const query = strings.reduce((t, p, i) => t + p + (i < vals.length ? `$${i + 1}` : ''), '');
 		return (await database.query(query, vals)).rows;
@@ -114,11 +115,7 @@ test('delivery is claimable again after the SQL fifteen-minute window', async ()
 		};
 		await handler(signedReq('delivery-expired', original));
 		await database.exec("UPDATE deliveries SET received_at = now() - INTERVAL '16 minutes' WHERE id = 'delivery-expired'");
-		const retry = {
-			...original,
-			repositories: [{ id: 7102, name: 'renamed', full_name: 'terra/renamed', private: true }],
-		};
-		await handler(signedReq('delivery-expired', retry));
+		await handler(signedReq('delivery-expired', { ...original, repositories: [{ id: 7102, name: 'renamed', full_name: 'terra/renamed', private: true }] }));
 		assert.deepEqual((await database.query('SELECT name, private FROM repositories WHERE id = 7102')).rows, [{ name: 'renamed', private: true }]);
 		assert.deepEqual((await database.query("SELECT received_at > now() - INTERVAL '1 minute' AS refreshed FROM deliveries WHERE id = 'delivery-expired'")).rows, [{ refreshed: true }]);
 	} finally {
@@ -138,11 +135,7 @@ test('failed repository processing removes the persisted claim so the delivery c
 		await assert.rejects(handler(signedReq('delivery-retry', invalid)), /missing an owner/);
 		assert.deepEqual((await database.query('SELECT id FROM deliveries')).rows, []);
 
-		const corrected = {
-			...invalid,
-			repositories: [{ id: 7103, name: 'recovered', full_name: 'terra/recovered', private: false }],
-		};
-		assert.equal((await handler(signedReq('delivery-retry', corrected))).status, 202);
+		assert.equal((await handler(signedReq('delivery-retry', { ...invalid, repositories: [{ id: 7103, name: 'recovered', full_name: 'terra/recovered', private: false }] }))).status, 202);
 		assert.deepEqual((await database.query('SELECT name FROM repositories WHERE id = 7103')).rows, [{ name: 'recovered' }]);
 	} finally {
 		await close();

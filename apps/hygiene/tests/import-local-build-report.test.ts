@@ -54,6 +54,7 @@ test('local build report import validates the checkout, records parsed outputs, 
 		const logs: string[] = [];
 		// hygiene-ignore single-use -- Keep one mutable status queue shared across both synthetic subprocess calls; allocating inside the callback would reset it.
 		const statuses = [0, 0];
+		// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 		const sql = async (parts: TemplateStringsArray, ...vals: unknown[]) => {
 			const statement = parts.join('?');
 			statements.push(statement);
@@ -109,6 +110,7 @@ test('local build report import validates the checkout, records parsed outputs, 
 test('local build report stores a failure conclusion when the test command exits unsuccessfully', async () => {
 	const checkout = createCheckout();
 	try {
+		// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 		const sql = async (parts: TemplateStringsArray) => (parts.join('?').includes('FROM repositories') ? [{ id: 9 }] : [{ name: 'main' }]);
 		const ingested: unknown[][] = [];
 		await main(argsFor(checkout), {
@@ -142,6 +144,7 @@ test('local build report stores a failure conclusion when the test command exits
 test('local build report removes its detached worktree when a child command throws', async () => {
 	const checkout = createCheckout();
 	try {
+		// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 		const sql = async (parts: TemplateStringsArray) => (parts.join('?').includes('FROM repositories') ? [{ id: 9 }] : [{ name: 'main' }]);
 		await assert.rejects(
 			main(argsFor(checkout), {

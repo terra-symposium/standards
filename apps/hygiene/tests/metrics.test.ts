@@ -35,15 +35,17 @@ type SqlQuery = { statement: string; values: unknown[] };
  */
 function captureSql(respond: (query: SqlQuery) => Promise<unknown[]> | unknown[] = () => []) {
 	const queries: SqlQuery[] = [];
-	const tag = async (strings: TemplateStringsArray, ...vals: unknown[]): Promise<unknown[]> => {
-		const query = {
-			statement: strings.join(' ').replace(/\s+/gu, ' ').trim(),
-			values: vals,
-		};
-		queries.push(query);
-		return respond(query);
+	return {
+		queries,
+		tag: async (strings: TemplateStringsArray, ...vals: unknown[]): Promise<unknown[]> => {
+			const query = {
+				statement: strings.join(' ').replace(/\s+/gu, ' ').trim(),
+				values: vals,
+			};
+			queries.push(query);
+			return respond(query);
+		},
 	};
-	return { queries, tag };
 }
 
 /**

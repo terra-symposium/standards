@@ -27,6 +27,7 @@ const user = { github_user_id: 7, github_login: 'kai', access_token: 'access' };
  */
 function database(respond: (query: string, vals: unknown[]) => unknown[]) {
 	const calls: { query: string; values: unknown[] }[] = [];
+	// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 	const sql = (strings: TemplateStringsArray, ...vals: unknown[]) => {
 		const query = strings.join('?');
 		calls.push({ query, values: vals });

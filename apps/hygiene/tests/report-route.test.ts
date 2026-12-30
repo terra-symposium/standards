@@ -27,6 +27,7 @@ const auth = { authorization: 'Bearer report-token' };
  */
 function database(respond: (query: string, vals: unknown[]) => unknown[]) {
 	const calls: { query: string; values: unknown[] }[] = [];
+	// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 	const sql = (strings: TemplateStringsArray, ...vals: unknown[]) => {
 		const query = strings.join('?');
 		calls.push({ query, values: vals });
@@ -50,8 +51,7 @@ test('report endpoint enforces declared and actual body size limits', async () =
 	assert.equal(declared.status, 413);
 	assert.equal(await declared.text(), 'Report too large');
 
-	const body = ' '.repeat(5_500_001);
-	assert.equal((await handler(new Request('https://app.test/api/report', { method: 'POST', headers: auth, body }))).status, 413);
+	assert.equal((await handler(new Request('https://app.test/api/report', { method: 'POST', headers: auth, body: ' '.repeat(5_500_001) }))).status, 413);
 });
 
 test('report endpoint rejects malformed reports before database access and sanitizes storage failures', async () => {
@@ -97,6 +97,7 @@ test('report endpoint rejects malformed reports before database access and sanit
 
 // @terra-test-id hygiene.report-route.status
 test('authorized report status returns snapshot state without caching', async () => {
+	// hygiene-ignore single-use -- Compute the fixture token digest once and return the same repository record on each synthetic query.
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const headSha = 'a'.repeat(40);
 	const state = database(query => (query.includes('FROM repositories') ? [repo] : [{ history_status: 'complete', history_head: headSha, snapshot_at: new Date().toISOString() }]));
@@ -135,6 +136,7 @@ test('report status hides repositories with a mismatched token and rejects disab
 
 // @terra-test-id hygiene.report-route.ingestion-success
 test('authenticated report ingestion stores the parsed report and returns no content', async () => {
+	// hygiene-ignore single-use -- Compute the fixture token digest once and return the same repository record on each synthetic query.
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
 	const ingested: { repositoryId: number; report: unknown }[] = [];
@@ -173,6 +175,7 @@ test('authenticated report ingestion stores the parsed report and returns no con
 
 // @terra-test-id hygiene.report-route.ingestion-disabled
 test('report ingestion maps a disabled-branch error to not found', async () => {
+	// hygiene-ignore single-use -- Compute the fixture token digest once and return the same repository record on each synthetic query.
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
 	const res = await createHandler({
@@ -205,6 +208,7 @@ test('report ingestion maps a disabled-branch error to not found', async () => {
 
 // @terra-test-id hygiene.report-route.ingestion-failure
 test('report ingestion hides unexpected persistence errors', async () => {
+	// hygiene-ignore single-use -- Compute the fixture token digest once and return the same repository record on each synthetic query.
 	const repo = { id: 9, owner: 'terra', name: 'docs', report_token_hash: hashReportToken('report-token') };
 	const state = database(() => [repo]);
 	const res = await createHandler({

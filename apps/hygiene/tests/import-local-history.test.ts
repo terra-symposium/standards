@@ -68,6 +68,7 @@ test('local history import ingests a validated snapshot from a detached worktree
 		const ingested: unknown[][] = [];
 		const statements: string[] = [];
 		const logs: string[] = [];
+		// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 		const sql = async (parts: TemplateStringsArray, ...vals: unknown[]) => {
 			const statement = parts.join('?');
 			statements.push(statement);
@@ -113,6 +114,7 @@ test('local history import ingests a validated snapshot from a detached worktree
 test('local history import removes its temporary worktree when report generation fails', async () => {
 	const checkout = createCheckout();
 	try {
+		// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 		const sql = async (parts: TemplateStringsArray) => (parts.join('?').includes('FROM repositories') ? [{ id: 12 }] : [{ name: 'main' }]);
 		await assert.rejects(
 			main(argsFor(checkout.root), {

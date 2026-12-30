@@ -43,6 +43,7 @@ async function withOrigin(run: () => Promise<void>) {
  */
 function database(respond: (query: string, vals: unknown[]) => unknown[]) {
 	const calls: { query: string; values: unknown[] }[] = [];
+	// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 	const sql = (strings: TemplateStringsArray, ...vals: unknown[]) => {
 		const query = strings.join('?');
 		calls.push({ query, values: vals });
@@ -61,6 +62,7 @@ test('repository list requires a session and returns only readable active reposi
 	assert.equal((await createReposHandler({ session: async () => null, db: empty.db, canReadRepo: async () => true })(new Request('https://app.test/api/repos'))).status, 401);
 	assert.equal(empty.calls.length, 0);
 
+	// hygiene-ignore single-use -- Keep one synthetic repository result inventory shared by all database reads so the callback cannot allocate fresh rows per query.
 	const rows = [
 		{ id: 1, owner: 'terra', name: 'docs', private: false, installation_id: 10 },
 		{ id: 2, owner: 'terra', name: 'internal', private: true, installation_id: 10 },

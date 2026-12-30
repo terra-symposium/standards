@@ -35,6 +35,7 @@ type Query = { statement: string; values: unknown[] };
 function recordingDatabase(respond: (query: Query) => unknown[] = () => []) {
 	const calls: Query[] = [];
 	let connections = 0;
+	// hygiene-ignore single-use -- The injected database factory must return the same SQL adapter across repeated calls, preserving its recorder and connection identity.
 	const sql = ((strings: TemplateStringsArray, ...vals: unknown[]) => {
 		const query = { statement: strings.join(' ').replace(/\s+/gu, ' ').trim(), values: vals };
 		calls.push(query);
