@@ -59,8 +59,7 @@ test('the package executable dispatches the focused architecture check from cons
 	fixtureFile(root, 'hygiene.json', JSON.stringify({ sourceRoots: ['src'], extensions: ['.astro'], nonNativeArchitecture: { stylesDirectory: 'src/styles' } }));
 	fixtureFile(root, 'src/pages/home.astro', '<style>p { color: red; }</style>\n');
 	fixtureFile(root, 'src/pages/home.module.css', '.home { display: grid; }\n');
-	const runner = fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url));
-	const result = spawnSync(process.execPath, [runner, 'non-native-architecture', '--all'], { cwd: root, encoding: 'utf8' });
+	const result = spawnSync(process.execPath, [fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url)), 'non-native-architecture', '--all'], { cwd: root, encoding: 'utf8' });
 
 	assert.equal(result.status, 1);
 	const output = `${result.stdout}\n${result.stderr}`;

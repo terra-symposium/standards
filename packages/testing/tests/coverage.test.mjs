@@ -16,14 +16,12 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { readCoveragePlan, validateCoveragePlan, validTestPlan } from '../src/index.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-
 /*//////////////////////////////////////////////////
 TESTS
 //////////////////////////////////////////////////*/
 
 test('Braces coverage maps every runtime declaration to assertion-bearing cases', () => {
-	const plan = readCoveragePlan(root);
+	const plan = readCoveragePlan(resolve(dirname(fileURLToPath(import.meta.url)), '../../..'));
 	assert.equal(plan.sources.includes('packages/braces/scripts/build.mjs'), true);
 	assert.equal(plan.sources.includes('packages/braces/lib/constants.js'), true);
 	assert.equal(

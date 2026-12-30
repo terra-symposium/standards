@@ -109,10 +109,9 @@ function discoverFnMarkers(file, src) {
 					markerOwner = ts.isVariableDeclaration(parent) ? parent.parent.parent : parent;
 				}
 			}
-			const comments = ts.getLeadingCommentRanges(src, markerOwner.getFullStart()) ?? [];
 			const marker = (
 				src.slice(markerOwner.getFullStart(), markerOwner.getStart()) +
-				comments
+				(ts.getLeadingCommentRanges(src, markerOwner.getFullStart()) ?? [])
 					.map(
 						// @terra-test-source testing.coverage.discover-functions.comments
 
@@ -318,9 +317,10 @@ export function validCoveragePlan(val, root) {
 			if (testsDirIndex < 0 || testsDirIndex === testPathParts.length - 1 || testPathParts.includes('..')) throw new Error(`Behavior test ${ref.id} must reference a file under tests/: ${ref.file}.`);
 			const absoluteTestPath = resolve(rootPath, normTestPath);
 			if (!existsSync(absoluteTestPath)) throw new Error(`Behavior test ${ref.id} file does not exist inside the repository: ${ref.file}`);
+			// hygiene-ignore single-use -- Resolve the repository root before the declared test directory and leaf to preserve filesystem validation order.
 			const realRootPath = realpathSync(rootPath);
-			const declaredTestsPath = resolve(rootPath, ...testPathParts.slice(0, testsDirIndex + 1));
-			const realTestsPath = realpathSync(declaredTestsPath);
+			const realTestsPath = realpathSync(resolve(rootPath, ...testPathParts.slice(0, testsDirIndex + 1)));
+			// hygiene-ignore single-use -- Resolve the test leaf before the containment checks so a short-circuit cannot skip validation of the actual filesystem target.
 			const realTestPath = realpathSync(absoluteTestPath);
 			if (!inside(realTestsPath, realRootPath) || !inside(realTestPath, realTestsPath)) throw new Error(`Behavior test ${ref.id} must resolve to a file under tests/: ${ref.file}.`);
 			if (!read(normTestPath, `Behavior test ${ref.id}`).includes(testMarker)) throw new Error(`Stale test reference ${ref.id}: expected marker "${testMarker}" in ${ref.file}.`);

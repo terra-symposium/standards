@@ -84,9 +84,8 @@ test('run command exposes the CLI to child processes', t => {
 	const root = mkdtempSync(join(tmpdir(), 'terra-cloud-runtime-run-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const bin = join(root, 'bin');
-	const cli = join(bin, 'infisical');
 	mkdirSync(bin);
-	executable(cli, `#!/bin/sh\nprintf 'infisical version ${INFISICAL_VER}\\n'\n`);
+	executable(join(bin, 'infisical'), `#!/bin/sh\nprintf 'infisical version ${INFISICAL_VER}\\n'\n`);
 	const result = spawnSync(
 		process.execPath,
 		[

@@ -110,8 +110,18 @@ export function installInfisical(toolsDir = process.env.TERRA_CLOUD_TOOLS_DIR ||
 	const archive = join(tempDir, 'infisical.deb');
 	const extracted = join(tempDir, 'extracted');
 	try {
-		const artifactUrl = `https://artifacts-cli.infisical.com/deb/pool/stable/i/in/infisical_${INFISICAL_VER}_linux_amd64.deb`;
-		const download = run('curl', ['-fSL', '--connect-timeout', '4', '--max-time', '60', '--retry', '0', '-o', archive, artifactUrl]);
+		const download = run('curl', [
+			'-fSL',
+			'--connect-timeout',
+			'4',
+			'--max-time',
+			'60',
+			'--retry',
+			'0',
+			'-o',
+			archive,
+			`https://artifacts-cli.infisical.com/deb/pool/stable/i/in/infisical_${INFISICAL_VER}_linux_amd64.deb`,
+		]);
 		if (download.status !== 0) fail(`Infisical artifact download failed (curl exit ${download.status ?? 'unknown'}).`);
 
 		if (
@@ -146,8 +156,11 @@ export function installInfisical(toolsDir = process.env.TERRA_CLOUD_TOOLS_DIR ||
  * @param modulePath Installed JavaScript module path.
  */
 function writeRunner(path, modulePath) {
-	const src = ['#!/usr/bin/env bash', 'set -euo pipefail', 'runner_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"', `exec node "$runner_dir/${modulePath.split('/').at(-1)}" "$@"`, ''].join('\n');
-	writeFileSync(path, src, { mode: 0o755 });
+	writeFileSync(
+		path,
+		['#!/usr/bin/env bash', 'set -euo pipefail', 'runner_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"', `exec node "$runner_dir/${modulePath.split('/').at(-1)}" "$@"`, ''].join('\n'),
+		{ mode: 0o755 },
+	);
 	chmodSync(path, 0o755);
 }
 
@@ -163,6 +176,7 @@ export function runtimeEnvironment(env = process.env, toolsDir = env.TERRA_CLOUD
 	const resolvedToolsDir = resolve(toolsDir);
 	const binDir = join(resolvedToolsDir, 'bin');
 	verifyCli(join(binDir, 'infisical'));
+	// hygiene-ignore single-use -- Read the caller-provided PATH before spreading its other properties so observable getter evaluation order remains stable.
 	const currPath = (env.PATH || '').split(':').filter(Boolean);
 	return {
 		...env,
@@ -171,6 +185,7 @@ export function runtimeEnvironment(env = process.env, toolsDir = env.TERRA_CLOUD
 	};
 }
 
+// hygiene-ignore single-use -- This exported runtime helper is included in the published package and owns child signal forwarding and cleanup as one callable boundary.
 /**
  * Runs an authorized child command with inherited IO and forwards process signals.
  *

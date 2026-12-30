@@ -78,9 +78,15 @@ test('--all dispatches the complete configured scope without changed-file discov
 
 // @terra-test-id hygiene.core.cli.help
 test('help prints capability usage without loading config or dispatching work', () => {
-	const moduleUrl = new URL('../../../dist/capabilities/core/index.js', import.meta.url).href;
-	const script = `import {runCapabilityCli} from ${JSON.stringify(moduleUrl)}; await runCapabilityCli('format', () => { throw new Error('unexpected dispatch'); }, ['--help']);`;
-	const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+	const result = spawnSync(
+		process.execPath,
+		[
+			'--input-type=module',
+			'-e',
+			`import {runCapabilityCli} from ${JSON.stringify(new URL('../../../dist/capabilities/core/index.js', import.meta.url).href)}; await runCapabilityCli('format', () => { throw new Error('unexpected dispatch'); }, ['--help']);`,
+		],
+		{ encoding: 'utf8' },
+	);
 	assert.equal(result.status, 0, result.stderr);
 	assert.equal(result.stdout, 'Usage: terra-format [--config PATH] [--all] [--warn] [files...]\n');
 });
@@ -103,10 +109,16 @@ test('finding arrays are serialized and set a failing process exit status', () =
 	mkdirSync(cfgRoot, { recursive: true });
 	const cfgPath = join(cfgRoot, 'hygiene.json');
 	writeFileSync(cfgPath, JSON.stringify({ sourceRoots: ['src'], extensions: ['.ts'] }));
-	const moduleUrl = new URL('../../../dist/capabilities/core/index.js', import.meta.url).href;
-	const script = `import {runCapabilityCli} from ${JSON.stringify(moduleUrl)}; await runCapabilityCli('format', () => [{file:'src/main.ts',message:'formatting needed'}], ['--config',${JSON.stringify(cfgPath)},'--all']);`;
 	try {
-		const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+		const result = spawnSync(
+			process.execPath,
+			[
+				'--input-type=module',
+				'-e',
+				`import {runCapabilityCli} from ${JSON.stringify(new URL('../../../dist/capabilities/core/index.js', import.meta.url).href)}; await runCapabilityCli('format', () => [{file:'src/main.ts',message:'formatting needed'}], ['--config',${JSON.stringify(cfgPath)},'--all']);`,
+			],
+			{ encoding: 'utf8' },
+		);
 		assert.equal(result.status, 1, result.stderr);
 		assert.equal(result.stdout, '{"file":"src/main.ts","message":"formatting needed"}\n');
 	} finally {

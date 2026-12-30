@@ -38,7 +38,7 @@ test('collapseTypesAndObjects preserves JSX-bearing objects and unsupported file
 
 // @terra-test-id hygiene.formatting.collapse.read-error
 test('collapseTypesAndObjects preserves file-system errors for missing input', () => {
+	// hygiene-ignore single-use -- Create the temporary fixture root before the expected-error assertion so fixture creation failure cannot satisfy the tested missing-file error.
 	const root = fixtureRoot('hygiene-collapse-missing-');
-	const missing = `${root}/missing.ts`;
-	assert.throws(() => collapseTypesAndObjects(missing), { code: 'ENOENT' });
+	assert.throws(() => collapseTypesAndObjects(`${root}/missing.ts`), { code: 'ENOENT' });
 });

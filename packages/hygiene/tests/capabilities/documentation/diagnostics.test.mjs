@@ -544,7 +544,7 @@ test('docSrcFile collects scattered top-level types under one TYPES section', ()
 
 test('docSrcFile preserves top-level types grouped under populated domain sections', () => {
 	const root = fixtureRoot('hygiene-types-domain-sections-');
-	const file = fixtureFile(
+	fixtureFile(
 		root,
 		'src/main.ts',
 		"/**\n * src/main.ts\n * Type fixture header.\n */\n\n/*//////////////////////////////////////////////////\nIMPORTS\n//////////////////////////////////////////////////*/\n\nimport { value } from './value';\n\n/*//////////////////////////////////////////////////\nACTIONS\n//////////////////////////////////////////////////*/\n\n/** Action shape. */\nexport type Action = { id: string };\n\n/*//////////////////////////////////////////////////\nDOCUMENTS\n//////////////////////////////////////////////////*/\n\n/** Document shape. */\nexport type Document = { title: string };\n",
@@ -559,7 +559,7 @@ test('docSrcFile preserves top-level types grouped under populated domain sectio
 		docFindings(cfg).filter(({ kind: k }) => k === 'section'),
 		[],
 	);
-	assert.equal(docSrcFile(cfg, file), false, 'domain sections are preserved without autofix');
+	assert.equal(docSrcFile(cfg, join(root, 'src/main.ts')), false, 'domain sections are preserved without autofix');
 	assert.match(fixtureText(root, 'src/main.ts'), /ACTIONS[\s\S]*type Action[\s\S]*DOCUMENTS[\s\S]*type Document/u);
 });
 

@@ -29,6 +29,7 @@ try {
 			break;
 		}
 		case 'verify': {
+			// hygiene-ignore single-use -- Verify the tool environment before attempting the CLI verification log; this retains the explicit fail-before-output boundary.
 			const env = runtimeEnvironment();
 			console.log(`Infisical CLI ${verifyCli(`${env.TERRA_CLOUD_TOOLS_DIR}/bin/infisical`)} is available on PATH.`);
 			break;

@@ -43,11 +43,12 @@ test('source discovery scans configured roots and include roots, handles direct 
 // @terra-test-id hygiene.files.skip-paths
 test('source discovery respects explicit skipped file and directory paths', () => {
 	const root = fixtureRoot('hygiene-skipped-paths-');
-	const src = fixtureFile(root, 'src/main.ts', 'export const main = true;\n');
+	fixtureFile(root, 'src/main.ts', 'export const main = true;\n');
 	fixtureFile(root, 'src/generated.ts', 'export const generated = true;\n');
 	fixtureFile(root, 'src/private/secret.ts', 'export const secret = true;\n');
-	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], skippedFiles: ['src/generated.ts'], skippedDirectories: ['src/private'] });
-	assert.deepEqual(srcFiles(cfg), [src]);
+	assert.deepEqual(srcFiles(createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'], skippedFiles: ['src/generated.ts'], skippedDirectories: ['src/private'] })), [
+		join(root, 'src/main.ts'),
+	]);
 });
 test('source discovery includes test and spec files under configured roots', () => {
 	const root = fixtureRoot('hygiene-exclude-tests-');
