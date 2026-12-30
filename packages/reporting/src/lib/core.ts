@@ -161,7 +161,7 @@ export const statusCounts = (results: readonly VisualResult[]): Record<VisualSta
  * @return Unique feature-file names in report order.
  */
 export const orderedFiles = (run: ReportRun): string[] => [
-	...run.featureFiles.filter(f => run.results.some(r => r.file === f)),
+	...new Set(run.featureFiles.filter(f => run.results.some(r => r.file === f))),
 	...run.results
 		.map(r => r.file)
 		.filter(f => !run.featureFiles.includes(f))

@@ -155,17 +155,16 @@ export const normLoadTestingCfg = (raw: LoadTestingCfg = {}, overrides: LoadTest
 
 // REPOSITORY CONFIGURATION FILE
 /**
- * Reads load settings from a repository's root or config/quality.json and applies explicit overrides.
+ * Reads load settings from the repository Hygiene configuration, with legacy Quality fallback.
  * Missing quality configuration preserves the shared 2s/5s defaults.
  *
- * @param file Optional quality.json path; defaults to the root file, then config/quality.json.
+ * @param file Optional explicit configuration path; defaults to Hygiene then legacy Quality.
  * @param overrides Explicit settings with higher precedence than the file.
  *
  * @return Validated and normalized settings.
  */
 export const readLoadTestingCfg = (file: string | undefined = undefined, overrides: LoadTestingOverrides = {}): NormLoadTestingCfg => {
-	const rootCfg = path.resolve(process.cwd(), 'quality.json');
-	const cfgFile = path.resolve(file ?? (fs.existsSync(rootCfg) ? rootCfg : path.resolve(process.cwd(), 'config/quality.json')));
+	const cfgFile = path.resolve(file ?? ['hygiene.json', 'config/hygiene.json', 'quality.json', 'config/quality.json'].find(candidate => fs.existsSync(path.resolve(candidate))) ?? 'config/hygiene.json');
 	if (!fs.existsSync(cfgFile)) return { ...normLoadTestingCfg({}, overrides), root: process.cwd() };
 	let parsed: unknown;
 	try {
@@ -193,7 +192,7 @@ export const readLoadTestingCfg = (file: string | undefined = undefined, overrid
  * @return A stable `<file>::<title path>` identifier.
  */
 export const loadTestId = (file: string, titlePath: readonly string[], root = process.cwd()): string =>
-	`${path.relative(root, path.resolve(file)).split(path.sep).join('/')}::${titlePath.join(' › ')}`;
+	`${path.relative(root, path.resolve(root, file)).split(path.sep).join('/')}::${titlePath.join(' › ')}`;
 /**
  * Grades one duration against an ordered budget.
  *

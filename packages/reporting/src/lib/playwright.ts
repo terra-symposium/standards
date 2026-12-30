@@ -17,7 +17,7 @@ import { diagnosticCount, normVisualStatus } from './core.js';
 import { gradeLoadMeasurement, loadGradeCounts, loadTestId, readLoadTestingCfg, timeLoadOp, validLoadBudgetOverride } from './load-testing.js';
 import { test as base } from '@playwright/test';
 import { writeScreenshotSlideshowFromDir, writeSlideshow } from './slideshow.js';
-import { writeSpreadsheet } from './spreadsheet.js';
+import { readWorkspaceState, writeSpreadsheet } from './spreadsheet.js';
 
 // DATA
 import { VISUAL_VIEWPORTS } from './viewports.js';
@@ -83,6 +83,8 @@ export type ReportingOpts = {
 	projects?: readonly ProjectDefinition[];
 	viewportCatalog?: ViewportCatalog;
 	outputRoot?: string;
+	/** Opt in to merging partial runs into a canonical workspace workbook and deck. */
+	incrementalWorkspace?: boolean;
 	/**
 	 * Folder for durable screenshot captures shared across partial and repeated test runs.
 	 */
@@ -91,6 +93,8 @@ export type ReportingOpts = {
 	slideshowFile?: string;
 	supplementalResultsFile?: string;
 	qualityConfigFile?: string;
+	/** Optional current Hygiene configuration path; supersedes legacy Quality alias. */
+	hygieneConfigFile?: string;
 	loadTesting?: LoadTestingCfg;
 	/**
 	 * Write report.pptx using only keyed screenshots, with no text or diagnostic slides.
@@ -634,6 +638,7 @@ export default class ProgressReporter {
 	private readonly expectedTests = new Map<string, { location: { file: string }; title: string; titlePath: () => string[]; parent: { project: () => { name: string } | undefined } }>();
 	private readonly completedTests = new Set<string>();
 	private readonly expectedCaptureGroups = new Map<string, Set<string>>();
+	private readonly workspaceStage?: string;
 	private readonly screenshotRunId = process.env.TERRA_SCREENSHOT_RUN_ID?.trim() || randomUUID();
 	private readonly finalizeScreenshotRun = process.env.TERRA_SCREENSHOT_RUN_FINALIZE !== '0';
 	private readonly screenshotRunStartedAt = new Date().toISOString();
@@ -644,16 +649,23 @@ export default class ProgressReporter {
 	 * @param opts Application-specific reporter configuration.
 	 */
 	constructor(opts: ReportingOpts = {}) {
+		if (opts.incrementalWorkspace && !process.argv.includes('--list')) {
+			if (process.env.TERRA_ACCEPTANCE_PHASE_DIR || !opts.outputRoot || opts.supplementalResultsFile || opts.screenshotsDirectory || !this.finalizeScreenshotRun)
+				throw new Error('Incremental workspaces require a dedicated output root and an independent completed run.');
+			const staging = path.resolve(opts.outputRoot, '..', '.staging');
+			fs.mkdirSync(staging, { recursive: true });
+			this.workspaceStage = fs.mkdtempSync(path.join(staging, 'report-'));
+		}
 		this.options = {
 			featureFiles: opts.featureFiles || [],
 			projects: opts.projects || [],
 			viewportCatalog: opts.viewportCatalog || VISUAL_VIEWPORTS,
 			outputRoot: opts.outputRoot || 'tests/results/visual',
-			screenshotsDirectory: opts.screenshotsDirectory || path.join(opts.outputRoot || 'tests/results/visual', 'screenshots'),
+			screenshotsDirectory: this.workspaceStage || opts.screenshotsDirectory || path.join(opts.outputRoot || 'tests/results/visual', 'screenshots'),
 			reportFile: opts.reportFile || 'report.xlsx',
 			slideshowFile: opts.slideshowFile || 'report.pptx',
 			supplementalResultsFile: opts.supplementalResultsFile,
-			loadTesting: readLoadTestingCfg(opts.qualityConfigFile, opts.loadTesting),
+			loadTesting: readLoadTestingCfg(opts.hygieneConfigFile ?? opts.qualityConfigFile, opts.loadTesting),
 			screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
 		};
 	}
@@ -774,7 +786,7 @@ export default class ProgressReporter {
 		const attch = screenshotAttch(result.attachments);
 		let screenshot = attch?.path || '';
 		if (!screenshot && attch?.body) {
-			screenshot = path.resolve(`tests/results/playwright-output/${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-screenshot.png`);
+			screenshot = path.resolve(this.workspaceStage || this.options.outputRoot, 'attachments', `${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-${result.retry}-screenshot.png`);
 			fs.mkdirSync(path.dirname(screenshot), { recursive: true });
 			fs.writeFileSync(screenshot, attch.body);
 		}
@@ -824,7 +836,7 @@ export default class ProgressReporter {
 			}
 			let capturePath = img.path || '';
 			if (!capturePath && img.body) {
-				capturePath = path.resolve('tests/results/playwright-output', `${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-${capture.attachmentName}.${capture.contentType === 'image/png' ? 'png' : 'jpg'}`);
+				capturePath = path.resolve(this.workspaceStage || this.options.outputRoot, 'attachments', `${test.id.replace(A_Z0_9_GI_REGEX(), '-')}-${result.retry}-${path.basename(capture.attachmentName)}.${capture.contentType === 'image/png' ? 'png' : 'jpg'}`);
 				fs.mkdirSync(path.dirname(capturePath), { recursive: true });
 				fs.writeFileSync(capturePath, img.body);
 			}
@@ -847,6 +859,48 @@ export default class ProgressReporter {
 			);
 		}
 		this.terminalDiagnostics.delete(result);
+	}
+
+	/**
+	 * Replace rerun cells and mark retained workbook evidence as historical.
+	 *
+	 * @param stage Private scratch directory for this incremental update.
+	 *
+	 * @return Completion of the workbook and deck writes.
+	 */
+	private async updateWorkspace(stage: string): Promise<void> {
+		const root = path.resolve(this.options.outputRoot);
+		const workbook = path.join(root, this.options.reportFile);
+		const deck = path.join(root, this.options.slideshowFile);
+		const prev = fs.existsSync(workbook) ? await readWorkspaceState(workbook) : undefined;
+		if (!prev && fs.existsSync(workbook)) throw new Error('Cannot merge an unversioned report workbook.');
+		const cells = new Map<string, VisualResult>();
+		const images: Record<string, string> = {};
+		for (const row of [...(prev?.results ?? []), ...this.results]) {
+			const key = createHash('sha256').update(JSON.stringify([row.project, row.file, row.groups, row.title, row.viewport])).digest('hex');
+			const incoming = this.results.includes(row);
+			const data = incoming ? (row.screenshot ? fs.readFileSync(row.screenshot).toString('base64') : '') : prev?.screenshotData?.[key];
+			if (data) images[key] = data;
+			else delete images[key];
+			cells.set(key, { ...row, screenshot: data ? key : '', visual: incoming ? row.visual : 'Historical result' });
+		}
+		const results = [...cells.values()];
+		const visible = results.map(row => {
+			const screenshot = row.screenshot ? path.join(stage, row.screenshot + '.png') : '';
+			if (screenshot) fs.writeFileSync(screenshot, Buffer.from(images[row.screenshot], 'base64'));
+			return { ...row, screenshot, title: row.visual === 'Historical result' ? 'Historical · ' + row.title : row.title };
+		});
+		const runDiagnostics = this.runDiagnostics.map(redactEvidence);
+		const featureFiles = [...new Set(results.map(row => row.file))];
+		const projects = [...new Set(results.map(row => row.project))].map(name => ({ name, configuredFiles: featureFiles.filter(file => results.some(row => row.project === name && row.file === file)) }));
+		await writeSpreadsheet(path.join(stage, 'report.xlsx'), {
+			results: visible, runDiagnostics, featureFiles, projects, loadTestingEnabled: this.options.loadTesting.enabled,
+			workspaceState: { version: 1, results, runDiagnostics, captures: Object.keys(images), screenshotData: images },
+		});
+		await writeSlideshow(path.join(stage, 'report.pptx'), visible, { loadTestingEnabled: this.options.loadTesting.enabled });
+		fs.mkdirSync(root, { recursive: true });
+		fs.renameSync(path.join(stage, 'report.pptx'), deck);
+		fs.renameSync(path.join(stage, 'report.xlsx'), workbook);
 	}
 
 	/**
@@ -882,6 +936,14 @@ export default class ProgressReporter {
 				result.visual = 'Uniform screenshot omitted';
 			} catch (err) {
 				this.runDiagnostics.push(`Could not inspect screenshot for ${result.project} › ${result.title} (${result.viewport}): ${err instanceof Error ? err.message : String(err)}`);
+			}
+		}
+		if (this.workspaceStage) {
+			try {
+				await this.updateWorkspace(this.workspaceStage);
+				return loadGradeCounts(this.results.flatMap(row => row.loadMeasurements || [])).fail ? 'failed' : undefined;
+			} finally {
+				fs.rmSync(this.workspaceStage, { recursive: true, force: true });
 			}
 		}
 		const informativeCaptures: ScreenshotCapture[] = [];

@@ -357,6 +357,7 @@ test('canonical Playwright reports merge partial runs and persist only the workb
 		const run = async (file, title, status) => {
 			const reporter = new ProgressReporter({
 				outputRoot,
+				incrementalWorkspace: true,
 				loadTesting: { enabled: false },
 			});
 			const selectedTest = {
@@ -947,11 +948,13 @@ test('writes neutral spreadsheet and slideshow artifacts', async () => {
 	const responsive = path.join(root, 'responsive.pptx');
 	// hygiene-ignore single-use -- Keep responsive result objects in one inventory before generating the slideshow.
 	const responsiveResults = [
-		result({ viewport: 'mobile', viewportSize: '390×844', screenshot }),
+		result({ viewport: 'mobile', viewportSize: '390×844', screenshot, duration: 1234 }),
 		result({ viewport: 'sm', viewportSize: '640×800', screenshot }),
 		result({
 			viewport: 'md',
 			viewportSize: '768×900',
+			status: 'skipped',
+			duration: 0,
 			screenshot: '',
 			visual: 'No visual surface',
 		}),
@@ -971,6 +974,9 @@ test('writes neutral spreadsheet and slideshow artifacts', async () => {
 	assert.match(responsiveText, /xl/);
 	assert.match(responsiveText, /2xl/);
 	assert.match(responsiveText, /SCREENSHOT MISSING/);
+	assert.match(responsiveText, /Test: 1\.23 s/);
+	assert.match(responsiveText, /Test: --/);
+	assert.match(responsiveText, /Load \(max\): --/);
 	assert.equal((responsiveText.match(P_PIC_G_REGEX()) || []).length, 5);
 	const emptySlideshow = path.join(root, 'empty.pptx');
 	await writeSlideshow(emptySlideshow, [], {
@@ -1359,6 +1365,8 @@ test('reports load timing details and fails only when enabled budgets are exceed
 	assert.match(slide1, /1 warning/);
 	assert.match(slide1, /1 fail/);
 	assert.match(slide2, /Load fail/);
+	assert.match(slide2, /Test: [0-9]+\.[0-9]{2} s/);
+	assert.match(slide2, /Load \(max\): [0-9]+\.[0-9]{2} s/);
 	assert.match(slide4, /bulk import/);
 	assert.match(slide4, /disk staging/);
 	const reporter = new ProgressReporter({

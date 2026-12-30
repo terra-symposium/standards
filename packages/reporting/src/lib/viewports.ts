@@ -59,6 +59,8 @@ export type ResponsivePlaywrightOpts = {
 	 * Parent directory for timestamped reports and their shared images folder.
 	 */
 	outputRoot?: string;
+	/** Opt in to canonical merging of incremental workspace runs. */
+	incrementalWorkspace?: boolean;
 	/**
 	 * Persistent directory used to accumulate screenshot and metadata pairs across runs.
 	 */
@@ -71,6 +73,8 @@ export type ResponsivePlaywrightOpts = {
 	 * Optional path to the repository's quality.json; defaults to the current directory.
 	 */
 	qualityConfigFile?: string;
+	/** Optional current Hygiene configuration path; supersedes legacy Quality alias. */
+	hygieneConfigFile?: string;
 	/**
 	 * Explicit timing settings that override matching quality.json values.
 	 */
@@ -205,7 +209,7 @@ export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = V
  */
 export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOpts = {}): T => {
 	const viewports = resVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
-	const loadTesting = readLoadTestingCfg(opts.qualityConfigFile, opts.loadTesting);
+	const loadTesting = readLoadTestingCfg(opts.hygieneConfigFile ?? opts.qualityConfigFile, opts.loadTesting);
 	const sharedDistCandidates = [
 		path.resolve(process.cwd(), 'node_modules/@terra-symposium/reporting/dist'),
 		path.resolve(process.cwd(), 'dist'),
@@ -258,9 +262,10 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 	const reportingOpts = {
 		viewportCatalog: opts.viewportCatalog,
 		outputRoot: opts.outputRoot,
+		incrementalWorkspace: opts.incrementalWorkspace,
 		screenshotsDirectory: opts.screenshotsDirectory,
 		supplementalResultsFile: opts.supplementalResultsFile,
-		qualityConfigFile: opts.qualityConfigFile,
+		qualityConfigFile: opts.hygieneConfigFile ?? opts.qualityConfigFile,
 		loadTesting,
 		screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
 	};
@@ -276,7 +281,7 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 		...cfg,
 		metadata: { ...(cfg.metadata || {}), terraLoadTestingEnabled: loadTesting.enabled },
 		build: { ...(cfg.build || {}), external },
-		outputDir: opts.outputDir || 'tests/results/playwright-output',
+		outputDir: opts.outputDir || path.resolve(process.cwd(), 'tests/.staging/playwright-output'),
 		projects: responsiveProjects,
 		reporter: reporters,
 		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: true, caret: 'initial' } },

@@ -106,7 +106,7 @@ const resultLoadGrade = (val: VisualResult): string => {
  *
  * @return A promise that resolves after the workbook has been written.
  */
-export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<void> => {
+export const writeSpreadsheet = async (file: string, run: ReportRun & { workspaceState?: WorkspaceState }): Promise<void> => {
 	const loadEnabled = run.loadTestingEnabled ?? run.results.some(r => !!r.loadMeasurements?.length);
 	const book = new ExcelJS.Workbook();
 	book.creator = 'Test evidence reporter';
@@ -266,6 +266,11 @@ export const writeSpreadsheet = async (file: string, run: ReportRun): Promise<vo
 		for (const row of sheet.getRows(2, sheet.rowCount) || []) row.alignment = { vertical: 'top', wrapText: true };
 	}
 	book.views = [{ x: 0, y: 0, width: 19200, height: 10800, visibility: 'visible', activeTab: 0, firstSheet: 0 }];
+	if (run.workspaceState) {
+		const state = book.addWorksheet('Workspace state', { state: 'veryHidden' });
+		const data = Buffer.from(JSON.stringify(run.workspaceState)).toString('base64');
+		for (let offset = 0; offset < data.length; offset += 30000) state.addRow([data.slice(offset, offset + 30000)]);
+	}
 	await book.xlsx.writeFile(file);
 	await neutralizeApplicationMetadata(file);
 };
@@ -371,3 +376,28 @@ export const mergeSpreadsheets = async (file: string, srcs: readonly Spreadsheet
 	await aggregate.xlsx.writeFile(file);
 	await neutralizeApplicationMetadata(file);
 };
+
+
+/**
+ * Optional state persisted only by the explicit workspace aggregation command.
+ */
+type WorkspaceState = { version: 1; results: VisualResult[]; runDiagnostics: string[]; captures?: string[]; screenshotData?: Record<string, string> };
+
+/**
+ * Recovers the versioned workspace result inventory from an aggregation workbook.
+ *
+ * @param file Workbook from a preceding workspace aggregation.
+ * @return Previous structured results when the workbook carries a state sheet.
+ */
+export async function readWorkspaceState(file: string): Promise<WorkspaceState | undefined> {
+	const book = new ExcelJS.Workbook();
+	await fs.promises.access(file);
+	await book.xlsx.readFile(file);
+	const sheet = book.getWorksheet('Workspace state');
+	if (!sheet) return undefined;
+	const chunks: string[] = [];
+	for (let row = 1; row <= sheet.rowCount; row++) chunks.push(sheet.getCell(row, 1).text);
+	const state = JSON.parse(Buffer.from(chunks.join(''), 'base64').toString('utf8'));
+	if (state?.version !== 1 || !Array.isArray(state.results) || !Array.isArray(state.runDiagnostics)) throw new Error('Invalid workspace report state.');
+	return state;
+}

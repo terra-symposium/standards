@@ -297,6 +297,23 @@ const resultLoadGrade = (r: VisualResult): string => {
 	return counts.fail ? 'fail' : counts.warning ? 'warning' : counts.pass ? 'pass' : '';
 };
 /**
+ * Formats recorded milliseconds as seconds for visible, consistent evidence.
+ *
+ * @param durationMs Recorded duration; undefined when no measurement exists.
+ * @return A two-decimal seconds caption or an explicit missing placeholder.
+ */
+const secondsLabel = (durationMs?: number): string => durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? (durationMs / 1000).toFixed(2) + ' s' : '--';
+/**
+ * Describes test duration separately from the slowest actual page/operation load.
+ *
+ * @param result Test result containing measured duration and named load operations.
+ * @return A compact caption that never substitutes test duration for page load.
+ */
+const timingCaption = (result: VisualResult): string => {
+	const loads = (result.loadMeasurements || []).filter(m => m.kind !== 'test' && Number.isFinite(m.durationMs) && m.durationMs >= 0);
+	return `Test: ${secondsLabel(result.status === 'skipped' || (result.status === 'interrupted' && result.duration === 0) ? undefined : result.duration)}  ·  Load (max): ${secondsLabel(loads.length ? Math.max(...loads.map(m => m.durationMs)) : undefined)}`;
+};
+/**
  * Builds the visible review copy and diagnostics for one result.
  *
  * @param r Result metadata and diagnostics to describe.
@@ -309,8 +326,8 @@ const slideCopy = (r: VisualResult, review: ImgReview): string => {
 	const lines = [
 		`${r.project} · ${r.viewport} · ${r.viewportSize}`,
 		r.groups || r.file,
-		`Status: ${r.status}${r.duration ? ` · ${r.duration} ms` : ''}${grade ? ` · Load: ${grade}` : ''}`,
-		...(r.loadMeasurements || []).map(i => `Load ${i.kind}: ${i.name} — ${i.durationMs.toFixed(1)} ms (${i.grade}; warn ${i.budget.warnMs} / fail ${i.budget.failMs} ms)`),
+		`Status: ${r.status} · ${timingCaption(r)}${grade ? ` · Load: ${grade}` : ''}`,
+		...(r.loadMeasurements || []).map(i => `Load ${i.kind}: ${i.name} — ${secondsLabel(i.durationMs)} (${i.grade}; warn ${secondsLabel(i.budget.warnMs)} / fail ${secondsLabel(i.budget.failMs)})`),
 		'',
 		...review.cues.map(c => `• ${c}`),
 	];
@@ -367,15 +384,24 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 			w: width - 0.24,
 			h: 0.2,
 		});
-		if (r.screenshot && fs.existsSync(r.screenshot)) {
-			// hygiene-ignore single-use -- Finish screenshot review before loading the preview image.
+		slide.addText(timingCaption(r), {
+			color: colors.ink,
+			fontFace: 'Authentic Sans',
+			fontSize: 8,
+			margin: 0,
+			x: x + 0.12,
+			y: y + 0.31,
+			w: width - 0.24,
+			h: 0.2,
+		});
+		const preview = r.screenshot && fs.existsSync(r.screenshot) ? await previewImg(r.screenshot, r.viewportSize).catch(() => undefined) : undefined;
+		if (preview) {
 			const review = await reviewImg(r.screenshot, r);
-			const preview = await previewImg(r.screenshot, r.viewportSize);
-			slide.addImage({ data: preview.data, ...fitImg(preview.width, preview.height, x + 0.08, y + 0.38, width - 0.16, height - 0.46) });
+			slide.addImage({ data: preview.data, ...fitImg(preview.width, preview.height, x + 0.08, y + 0.55, width - 0.16, height - 0.63) });
 			notes.push(`${r.viewport}: full-page screenshot images/${path.basename(r.screenshot)}\n${slideCopy(r, review)}`);
 		} else {
 			slide.addText('SCREENSHOT MISSING', { align: 'center', color: colors.secondary, fontFace: 'Authentic Sans', fontSize: 12, x: x + 0.2, y: y + height / 2 - 0.14, w: width - 0.4, h: 0.28 });
-			notes.push(`${r.viewport}: no screenshot captured`);
+			notes.push(`${r.viewport}: no screenshot captured\n${slideCopy(r, {cues: [], height: 0, width: 0})}`);
 		}
 	}
 	slide.addNotes(notes.join('\n\n'));
@@ -429,8 +455,7 @@ export const readScreenshotCapturesFromDir = (dir: string, currRunId?: string | 
 				return [];
 			const group = capture.group;
 			const viewport = capture.viewport;
-			const screenshot = path.isAbsolute(capture.screenshot) ? capture.screenshot : [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c));
-			if (!screenshot || !fs.existsSync(screenshot)) return [];
+			const screenshot = path.isAbsolute(capture.screenshot) ? capture.screenshot : [path.resolve(dir, capture.screenshot), path.resolve(capture.screenshot)].find(c => fs.existsSync(c)) ?? path.resolve(dir, capture.screenshot);
 			const captureRunId = typeof capture.runId === 'string' ? capture.runId : undefined;
 			const currTest =
 				currCaptureGroups?.size && captureRunId === markerRunId
@@ -485,8 +510,8 @@ const addLoadSummarySlide = (presentation: Presentation, results: readonly Visua
 	});
 	slide.addText(
 		slowest.length
-			? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${m.durationMs.toFixed(1)} ms  ${r.file} · ${r.title} · ${m.name}`).join('\n')}`
-			: 'No load measurements were collected.',
+			? `Slowest measurements\n${slowest.map(({ result: r, measurement: m }) => `${m.grade.toUpperCase()}  ${secondsLabel(m.durationMs)}  ${r.file} · ${r.title} · ${m.name}`).join('\n')}`
+			: 'Load timings: -- (no measurements collected).',
 		{ color: colors.ink, fontFace: 'Authentic Sans', fontSize: 13, fit: 'shrink', margin: 0.08, valign: 'mid', x: 0.58, y: 2.05, w: 12.1, h: 4.3 },
 	);
 };
@@ -510,12 +535,12 @@ const addLoadDetailSlides = (presentation: Presentation, results: readonly Visua
 			.slice(page * pageSize, (page + 1) * pageSize)
 			.map(
 				({ result: r, measurement: m }) =>
-					`${m.grade.toUpperCase().padEnd(7)} ${m.durationMs.toFixed(1).padStart(9)} ms  ${m.kind.padEnd(9)} ${r.file} · ${r.title} · ${m.name}  [warn ${m.budget.warnMs} / fail ${m.budget.failMs} ms]`,
+					`${m.grade.toUpperCase().padEnd(7)} ${secondsLabel(m.durationMs).padStart(9)}  ${m.kind.padEnd(9)} ${r.file} · ${r.title} · ${m.name}  [warn ${secondsLabel(m.budget.warnMs)} / fail ${secondsLabel(m.budget.failMs)}]`,
 			);
 		const slide = presentation.addSlide();
 		slide.background = { color: colors.surface };
 		addReportTitle(slide, `Load timing details ${page + 1}/${pages}`, colors);
-		slide.addText(lines.join('\n') || 'No load measurements were collected.', {
+		slide.addText(lines.join('\n') || 'Load timings: -- (no measurements collected).', {
 			color: colors.ink,
 			fontFace: 'Authentic Sans',
 			fontSize: 11,
@@ -654,15 +679,21 @@ export const writeScreenshotSlideshow = async (file: string, captures: readonly 
 			h: 0.18,
 		});
 		for (const [index, capture] of ordered.entries()) {
-			if (!fs.existsSync(capture.screenshot)) throw new Error(`Screenshot is missing for ${capture.key} (${capture.viewport}): ${capture.screenshot}`);
-			const { data, info } = await sharp(capture.screenshot)
+			const x = margin + (index % cols) * (cellWidth + gap);
+			const y = margin + 0.22 + Math.floor(index / cols) * (cellHeight + gap);
+			const preview = await sharp(capture.screenshot)
 				.rotate()
 				.resize({ width: 720, height: 405, fit: 'inside', withoutEnlargement: true })
 				.jpeg({ quality: 62, mozjpeg: true })
-				.toBuffer({ resolveWithObject: true });
+				.toBuffer({ resolveWithObject: true }).catch(() => undefined);
+			if (!preview) {
+				const reason = fs.existsSync(capture.screenshot) ? 'Screenshot could not be read' : 'Screenshot file is missing';
+				slide.addText(`CAPTURE UNAVAILABLE · ${capture.viewport} · ${reason}`, { color: colors.ink, align: 'center', fontSize: 12, x, y, w: cellWidth, h: cellHeight });
+				continue;
+			}
 			slide.addImage({
-				data: `data:image/jpeg;base64,${data.toString('base64')}`,
-				...fitImg(info.width, info.height, margin + (index % cols) * (cellWidth + gap), margin + 0.22 + Math.floor(index / cols) * (cellHeight + gap), cellWidth, cellHeight),
+				data: `data:image/jpeg;base64,${preview.data.toString('base64')}`,
+				...fitImg(preview.info.width, preview.info.height, x, y, cellWidth, cellHeight),
 			});
 		}
 	}

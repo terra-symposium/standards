@@ -53,3 +53,43 @@ test('reporting.core.results-for-file selects only the requested feature file', 
 	assert.deepEqual(resultsForFile(run, 'a.spec.ts'), [first, run.results[2]]);
 	assert.deepEqual(resultsForFile(run, 'missing.spec.ts'), []);
 });
+
+// @terra-test-id reporting.core.full-slideshow-visible-seconds
+test('reporting.core.full-slideshow-visible-seconds preserves all viewport rows and labels test and actual load separately', async () => {
+	const [{ default: fs }, { default: os }, { default: path }, { default: JSZip }, { writeSlideshow }] = await Promise.all([
+		import('node:fs/promises'), import('node:os'), import('node:path'), import('jszip'), import('../dist/lib/slideshow.js'),
+	]);
+	const root = await fs.mkdtemp(path.join(os.tmpdir(), 'reporting-seconds-'));
+	try {
+		const file = path.join(root, 'report.pptx');
+		const budget = { warnMs: 2000, failMs: 5000 };
+		const viewports = ['xs', 'sm', 'md', 'lg', 'xl', '2xl'];
+		const results = viewports.map((viewport, index) => ({
+			file: 'test.spec.ts', groups: 'test group', title: 'rendered test', project: 'browser',
+			status: index === 2 ? 'skipped' : 'passed', retry: 0, screenshot: '', duration: index === 2 ? 0 : 1234,
+			viewport, viewportSize: [390,640,768,1024,1280,1536][index] + '×900',
+			visual: 'No visual surface', browserErrors: '', terminalErrors: '', error: '',
+			loadMeasurements: index === 0 ? [
+				{ name: 'test duration', kind: 'test', durationMs: 1234, grade: 'pass', budget },
+				{ name: 'page load', kind: 'page', durationMs: 678, grade: 'pass', budget },
+				{ name: 'operation', kind: 'operation', durationMs: 321, grade: 'pass', budget },
+			] : [],
+		}));
+		await writeSlideshow(file, results, { loadTestingEnabled: true });
+		const archive = await JSZip.loadAsync(await fs.readFile(file));
+		const xml = await archive.file('ppt/slides/slide2.xml').async('string');
+		assert.match(xml, /Test: 1\.23 s/);
+		assert.match(xml, /Load \(max\): 0\.68 s/);
+		assert.match(xml, /Test: --/);
+		assert.match(xml, /Load \(max\): --/);
+		assert.equal((xml.match(/SCREENSHOT MISSING/g) || []).length, 6);
+		let position = -1;
+		for (const viewport of viewports) {
+			const next = xml.indexOf(viewport + ' ·', position + 1);
+			assert.ok(next > position, viewport + ' must appear in ascending viewport order');
+			position = next;
+		}
+	} finally {
+		await fs.rm(root, { recursive: true, force: true });
+	}
+});
