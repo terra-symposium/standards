@@ -54,19 +54,20 @@ test('reporting.core.status-counts initializes every status and counts observed 
 
 // @terra-test-id reporting.core.ordered-files
 test('reporting.core.ordered-files retains order and emits each configured or observed file once', () => {
-	const run = {
-		featureFiles: ['configured-b.spec.ts', 'absent.spec.ts', 'configured-a.spec.ts', 'configured-b.spec.ts'],
-		results: [reportResult('configured-a.spec.ts', 'passed'), reportResult('extra.spec.ts', 'failed'), reportResult('configured-b.spec.ts', 'passed'), reportResult('extra.spec.ts', 'timedOut')],
-	};
-	assert.deepEqual(orderedFiles(run), ['configured-b.spec.ts', 'configured-a.spec.ts', 'extra.spec.ts']);
+	assert.deepEqual(
+		orderedFiles({
+			featureFiles: ['configured-b.spec.ts', 'absent.spec.ts', 'configured-a.spec.ts', 'configured-b.spec.ts'],
+			results: [reportResult('configured-a.spec.ts', 'passed'), reportResult('extra.spec.ts', 'failed'), reportResult('configured-b.spec.ts', 'passed'), reportResult('extra.spec.ts', 'timedOut')],
+		}),
+		['configured-b.spec.ts', 'configured-a.spec.ts', 'extra.spec.ts'],
+	);
 	assert.deepEqual(orderedFiles({ featureFiles: [], results: [] }), []);
 });
 
 // @terra-test-id reporting.core.results-for-file
 test('reporting.core.results-for-file selects only the requested feature file', () => {
 	const first = reportResult('a.spec.ts', 'passed');
-	const second = reportResult('b.spec.ts', 'failed');
-	const run = { results: [first, second, reportResult('a.spec.ts', 'skipped')] };
+	const run = { results: [first, reportResult('b.spec.ts', 'failed'), reportResult('a.spec.ts', 'skipped')] };
 	assert.deepEqual(resultsForFile(run, 'a.spec.ts'), [first, run.results[2]]);
 	assert.deepEqual(resultsForFile(run, 'missing.spec.ts'), []);
 });

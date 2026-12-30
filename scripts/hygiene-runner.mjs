@@ -106,7 +106,14 @@ try {
 		}
 	}
 	if (!modulePath) throw new Error('Install @terra-symposium/hygiene in this repository before running Hygiene.');
-	if (args[0] === 'hygiene' && !args.includes('--warn') && !args.includes('--fix') && !args.includes('--safe-fix') && readFileSync(modulePath, 'utf8').includes('Options: --all, --warn, --fix'))
+	if (
+		args[0] === 'hygiene' &&
+		!args.includes('--warn') &&
+		!args.includes('--strict') &&
+		!args.includes('--fix') &&
+		!args.includes('--safe-fix') &&
+		readFileSync(modulePath, 'utf8').includes('Options: --all, --warn, --fix')
+	)
 		args.push('--fix');
 	const { runHygieneFromCfg } = await import(pathToFileURL(modulePath).href);
 	await runHygieneFromCfg(cfgPath, args);

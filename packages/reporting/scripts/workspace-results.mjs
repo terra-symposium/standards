@@ -122,7 +122,6 @@ const domainForTest = (file, packageRoot) => {
  * @return {Promise<string[]>} JUnit report paths relative to the repository.
  */
 async function findJUnitFiles(root, area) {
-	const base = path.join(root, area);
 	const reports = [];
 	// @terra-test-source reporting.workspace.find-junit-files.visit
 	async function visit(dir) {
@@ -148,7 +147,7 @@ async function findJUnitFiles(root, area) {
 			}
 		}
 	}
-	await visit(base);
+	await visit(path.join(root, area));
 	return reports.sort();
 }
 
@@ -349,8 +348,7 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
 	if (!reports.length) missingPackages.push('No package JUnit reports were produced.');
 	let prev = [];
 	try {
-		const state = await readWorkspaceState(path.join(outputDir, 'report.xlsx'));
-		prev = state?.results || [];
+		prev = (await readWorkspaceState(path.join(outputDir, 'report.xlsx')))?.results || [];
 	} catch (err) {
 		if (err.code !== 'ENOENT') throw err;
 	}
@@ -449,8 +447,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	if (args[0] === '--prepare') {
 		await prepareWorkspaceResults();
 	} else {
-		const diagnostics = runnerDiagnostic(args);
-		const report = await aggregateWorkspaceResults(scriptRoot, diagnostics);
+		const report = await aggregateWorkspaceResults(scriptRoot, runnerDiagnostic(args));
 		console.log(`[REPORT] ${report.results.length} keyed test cases from ${report.reports.length} package JUnit files`);
 	}
 }
