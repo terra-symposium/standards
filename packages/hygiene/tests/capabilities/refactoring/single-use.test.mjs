@@ -266,6 +266,116 @@ React.someOtherMethod(wrongMember, []);
 		);
 });
 
+test('single-use preserves actual typed Playwright browser serialization callbacks, not lookalikes or other callback positions', () => {
+	const root = fixtureRoot('hygiene-single-use-browser-serialization-');
+	fixtureFile(root, 'node_modules/playwright-core/package.json', JSON.stringify({ name: 'playwright-core', types: 'types/types.d.ts' }));
+	fixtureFile(
+		root,
+		'node_modules/playwright-core/types/types.d.ts',
+		`
+export interface Page {
+ evaluate(cb: unknown, arg?: unknown): void;
+ waitForFunction(cb: unknown, arg?: unknown): void;
+ route(url: string, cb: unknown): void;
+ on(event: string, cb: unknown): void;
+}
+export interface Locator { evaluate(cb: unknown, arg?: unknown): void; evaluateAll(cb: unknown, arg?: unknown): void; }
+export interface Frame { evaluate(cb: unknown, arg?: unknown): void; }
+export interface ElementHandle { evaluate(cb: unknown, arg?: unknown): void; }
+export interface ArbitraryRunner { evaluate(cb: unknown, arg?: unknown): void; }
+`,
+	);
+	fixtureFile(root, 'src/fake.ts', `export interface Page { evaluate(cb: unknown, arg?: unknown): void; }`);
+	fixtureFile(
+		root,
+		'src/browser.ts',
+		`
+import type { Page, Locator, Frame, ElementHandle, ArbitraryRunner } from 'playwright-core';
+import type { Page as FakePage } from './fake';
+declare const fakePage: FakePage;
+declare const page: Page;
+declare const locator: Locator;
+declare const frame: Frame;
+declare const handle: ElementHandle;
+declare const arbitrary: ArbitraryRunner;
+declare const projected: Pick<Page, 'evaluate'>;
+declare const unresolved: any;
+interface LocalPage { evaluate(cb: unknown, arg?: unknown): void; }
+declare const local: LocalPage;
+function pageEval() {}
+function locatorEval() {}
+function locatorEvalAll() {}
+function frameEval() {}
+function handleEval() {}
+function waitFor() {}
+function indirectWrapper() {}
+function localLookalike() {}
+function sameNamedLocalInterface() {}
+function unrecognizedInterface() {}
+function projectedReceiver() {}
+function wrongPosition() {}
+function routeCallback() {}
+function eventCallback() {}
+function unresolvedCallback() {}
+function aliasedMethod() {}
+function evaluate(cb: unknown) { page.evaluate(cb); }
+const alias = page.evaluate;
+page.evaluate(pageEval);
+locator.evaluate(locatorEval);
+locator.evaluateAll(locatorEvalAll);
+frame.evaluate(frameEval);
+handle.evaluate(handleEval);
+page.waitForFunction(waitFor);
+evaluate(indirectWrapper);
+local.evaluate(localLookalike);
+fakePage.evaluate(sameNamedLocalInterface);
+arbitrary.evaluate(unrecognizedInterface);
+projected.evaluate(projectedReceiver);
+page.evaluate('expression', wrongPosition);
+page.route('**/*', routeCallback);
+page.on('request', eventCallback);
+unresolved.evaluate(unresolvedCallback);
+alias(aliasedMethod);
+`,
+	);
+	fixtureFile(
+		root,
+		'src/unresolved.js',
+		`
+function unresolvedJavaScriptCallback() {}
+unresolvedTab.evaluate(unresolvedJavaScriptCallback);
+`,
+	);
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts', '.js'] });
+	const required = ['pageEval', 'locatorEval', 'locatorEvalAll', 'frameEval', 'handleEval', 'waitFor'];
+	const ordinary = [
+		'indirectWrapper',
+		'localLookalike',
+		'sameNamedLocalInterface',
+		'unrecognizedInterface',
+		'projectedReceiver',
+		'wrongPosition',
+		'routeCallback',
+		'eventCallback',
+		'unresolvedCallback',
+		'aliasedMethod',
+		'unresolvedJavaScriptCallback',
+	];
+	const defaults = singleUseFindings(cfg);
+	const strict = singleUseFindings({ ...cfg, documentation: { required: { noInlineFunctions: true } } });
+	for (const name of [...required, ...ordinary])
+		assert.ok(
+			defaults.some(f => f.name === name),
+			`default: ${name}`,
+		);
+	for (const name of required) assert.ok(!strict.some(f => f.name === name), `serialized: ${name}`);
+	for (const name of ordinary)
+		assert.ok(
+			strict.some(f => f.name === name),
+			`ordinary: ${name}`,
+		);
+});
+
 test('single-use fixing inlines typed DOM closest as the final returned record field', () => {
 	const root = fixtureRoot('hygiene-single-use-dom-closest-record-');
 	fixtureFile(

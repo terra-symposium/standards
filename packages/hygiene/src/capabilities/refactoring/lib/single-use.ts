@@ -90,6 +90,7 @@ REGEX
 //////////////////////////////////////////////////*/
 
 const ABSOLUTE_URI_SCHEME_REGEX = /^[a-z][a-z\d+.-]*:/iu;
+const PLAYWRIGHT_CORE_DEC_REGEX = /(?:^|\/)node_modules\/playwright-core\/types\/types\.d\.ts$/u;
 const S_REGEX = /^\s*$/;
 const C_M_JS_JSX_TS_TSX_REGEX = /\.(?:c|m)?(?:js|jsx|ts|tsx)$/;
 
@@ -1600,6 +1601,29 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		// named registration body only when the runner binding resolves to its import.
 		if (cfg.documentation?.required?.noInlineFunctions === true && c.kind === 'function' && c.file === use.file) {
 			const call = use.node.parent;
+			// Browser serialization callbacks are an explicit execution boundary.
+			// Require the actual Playwright Core receiver AND method declarations,
+			// not a local evaluate-like method, a wrapper, or an unresolved callable.
+			if (ts.isCallExpression(call) && call.arguments[0] === use.node && ts.isPropertyAccessExpression(call.expression)) {
+				const method = call.expression.name.text;
+				if (method === 'evaluate' || method === 'evaluateAll' || method === 'waitForFunction') {
+					const signature = checker.getResolvedSignature(call)?.declaration;
+					const receiver = checker.getTypeAtLocation(call.expression.expression).getSymbol()?.declarations?.[0];
+					if (
+						signature &&
+						ts.isMethodSignature(signature) &&
+						ts.isIdentifier(signature.name) &&
+						signature.name.text === method &&
+						ts.isInterfaceDeclaration(signature.parent) &&
+						receiver &&
+						ts.isInterfaceDeclaration(receiver) &&
+						receiver === signature.parent &&
+						['Page', 'Locator', 'Frame', 'ElementHandle'].includes(receiver.name.text) &&
+						PLAYWRIGHT_CORE_DEC_REGEX.test(signature.getSourceFile().fileName.replaceAll('\\', '/'))
+					)
+						continue;
+				}
+			}
 			// Effect bodies are framework lifecycle registrations, not ordinary
 			// function calls. Keep only the first argument of an actual React effect.
 			if (ts.isCallExpression(call) && call.arguments.length >= 1 && call.arguments.length <= 2 && call.arguments[0] === use.node) {
