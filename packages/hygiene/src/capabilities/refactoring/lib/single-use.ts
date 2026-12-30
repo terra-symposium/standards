@@ -1502,6 +1502,41 @@ function isExportSpecifierRef(ref: Ref): boolean {
 }
 
 /**
+ * Proves that an immutable fixture binding is the real Playwright registration API.
+ * Trace only named imports, relative module aliases, immutable const initializers,
+ * conditional alternatives with the same provenance, and the framework's own extend method.
+ *
+ * @param checker Type checker resolving the actual imported and local bindings.
+ * @param expr Expression supplying the registration API.
+ * @param depth Bounded recursive import and initializer traversal.
+ *
+ * @return Whether the expression is a known Playwright registration binding.
+ */
+function hasPlaywrightTestOrigin(checker: ts.TypeChecker, expr: ts.Expression, depth = 0): boolean {
+	if (depth > 12) return false;
+	if (ts.isParenthesizedExpression(expr)) return hasPlaywrightTestOrigin(checker, expr.expression, depth + 1);
+	if (ts.isConditionalExpression(expr)) return hasPlaywrightTestOrigin(checker, expr.whenTrue, depth + 1) && hasPlaywrightTestOrigin(checker, expr.whenFalse, depth + 1);
+	if (ts.isCallExpression(expr) && ts.isPropertyAccessExpression(expr.expression) && expr.expression.name.text === 'extend' && expr.arguments.length === 1)
+		return hasPlaywrightTestOrigin(checker, expr.expression.expression, depth + 1);
+	if (!ts.isIdentifier(expr)) return false;
+	const symbol = checker.getSymbolAtLocation(expr);
+	let dec = symbol?.declarations?.[0];
+	if (dec && ts.isImportSpecifier(dec)) {
+		const clause = dec.parent.parent;
+		const src = clause.parent.moduleSpecifier;
+		if (dec.isTypeOnly || clause.isTypeOnly || !ts.isStringLiteral(src)) return false;
+		const imported = dec.propertyName?.text ?? dec.name.text;
+		if (src.text === '@playwright/test') return imported === 'test';
+		// The companion reporting package exports these exact fixture extensions
+		// of Playwright's TestType (packages/reporting/src/lib/playwright.ts).
+		if (src.text === '@terra-symposium/reporting/playwright') return imported === 'diagnosticsTest' || imported === 'loadTest' || imported === 'visualTest';
+		if (!src.text.startsWith('.') || !symbol) return false;
+		dec = checker.getAliasedSymbol(symbol).declarations?.[0];
+	}
+	return Boolean(dec && ts.isVariableDeclaration(dec) && dec.parent.flags & ts.NodeFlags.Const && dec.initializer && hasPlaywrightTestOrigin(checker, dec.initializer, depth + 1));
+}
+
+/**
  * Classifies single-use declarations using an existing TypeScript analysis.
  *
  * @param cfg hygiene configuration defining the source scope.
@@ -1566,6 +1601,7 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 			if (ts.isCallExpression(call) && call.arguments.length >= 2 && call.arguments.length <= 3 && call.arguments[call.arguments.length - 1] === use.node) {
 				const member = ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : undefined;
 				const binding = ts.isPropertyAccessExpression(call.expression) ? call.expression.expression : call.expression;
+				if ((member === undefined || member === 'describe') && hasPlaywrightTestOrigin(checker, binding)) continue;
 				if (ts.isIdentifier(binding)) {
 					const importBinding = checker.getSymbolAtLocation(binding)?.declarations?.[0];
 					if (importBinding && (ts.isImportSpecifier(importBinding) || ts.isNamespaceImport(importBinding) || ts.isImportClause(importBinding))) {

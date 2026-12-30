@@ -146,6 +146,75 @@ test('not a test runner', unrelatedTest);
 		);
 });
 
+test('single-use proves extended Playwright fixture identity across relative module bindings', () => {
+	const root = fixtureRoot('hygiene-single-use-playwright-fixtures-');
+	fixtureFile(
+		root,
+		'src/diagnostics.ts',
+		`
+import { test as base } from '@playwright/test';
+import { loadTest } from '@terra-symposium/reporting/playwright';
+import { test as fake } from './unrelated';
+declare const profile: boolean;
+export const test = profile ? loadTest.extend({}) : loadTest;
+export const second = base.extend({});
+export const mixed = profile ? second : fake;
+export const converted = fake.extend({});
+export let mutable = base;
+export const manufactured = getTest(base);
+function getTest(v: unknown) { return v; }
+`,
+	);
+	fixtureFile(root, 'src/reexport.ts', `export { test as aliased } from './diagnostics';`);
+	fixtureFile(root, 'src/unrelated.ts', `export const test = { extend() { return test; } };`);
+	fixtureFile(
+		root,
+		'src/suite.ts',
+		`
+import { test, second, mixed, converted, mutable, manufactured } from './diagnostics';
+import { aliased } from './reexport';
+function fixtureCase() {}
+function fixtureSuite() {}
+function extendedCase() {}
+function reexportedCase() {}
+function fixtureHook() {}
+function fixtureStep() {}
+function incidentalCall() {}
+function mixedCase() {}
+function fakeExtension() {}
+function mutableCase() {}
+function arbitraryWrapper() {}
+test('fixture', fixtureCase);
+test.describe('suite', fixtureSuite);
+second('extended', extendedCase);
+aliased('reexported', reexportedCase);
+test.beforeEach(fixtureHook);
+test.step('step', fixtureStep);
+test('wrong argument', incidentalCall, {});
+mixed('mixed', mixedCase);
+converted('fake', fakeExtension);
+mutable('mutable', mutableCase);
+manufactured('wrapping', arbitraryWrapper);
+`,
+	);
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.ts'] });
+	const retained = ['fixtureCase', 'fixtureSuite', 'extendedCase', 'reexportedCase'];
+	const ordinary = ['fixtureHook', 'fixtureStep', 'incidentalCall', 'mixedCase', 'fakeExtension', 'mutableCase', 'arbitraryWrapper'];
+	const defaults = singleUseFindings(cfg);
+	const strict = singleUseFindings({ ...cfg, documentation: { required: { noInlineFunctions: true } } });
+	for (const name of [...retained, ...ordinary])
+		assert.ok(
+			defaults.some(f => f.name === name),
+			`default: ${name}`,
+		);
+	for (const name of retained) assert.ok(!strict.some(f => f.name === name), `retained: ${name}`);
+	for (const name of ordinary)
+		assert.ok(
+			strict.some(f => f.name === name),
+			`ordinary: ${name}`,
+		);
+});
+
 test('single-use fixing inlines typed DOM closest as the final returned record field', () => {
 	const root = fixtureRoot('hygiene-single-use-dom-closest-record-');
 	fixtureFile(
