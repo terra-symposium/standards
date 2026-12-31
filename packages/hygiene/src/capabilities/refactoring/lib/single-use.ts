@@ -1886,6 +1886,65 @@ const astroActionNamespaceContract = {
 };
 
 /**
+ * Restricts registrations to typed parameters and native context creation.
+ *
+ * @param checker Checker resolving the receiver and factory.
+ * @param node Direct registration receiver.
+ * @param lib Verified Playwright Core declaration file.
+ * @param allowFactory Permit one direct Browser.newContext call.
+ * @return Whether the receiver has a supported origin and no observed writes.
+ */
+function isPlaywrightRegistrationReceiver(checker: ts.TypeChecker, node: ts.Identifier, lib: ts.SourceFile, allowFactory = true): boolean {
+	const binding = checker.getSymbolAtLocation(node);
+	if (!binding || binding.declarations?.length !== 1) return false;
+	const dec = binding.valueDeclaration;
+	if (!dec) return false;
+	const src = node.getSourceFile();
+	/**
+	 * Detects writes to the binding or its members throughout this source.
+	 *
+	 * @param part Subtree to inspect.
+	 * @return Whether a matching write exists.
+	 */
+	function written(part: ts.Node): boolean {
+		if (ts.isIdentifier(part) && part.text === node.text && checker.getSymbolAtLocation(part) === binding && isWriteRef({ node: part, file: src.fileName, source: src })) return true;
+		return ts.forEachChild(part, written) === true;
+	}
+	if (written(src)) return false;
+	if (ts.isParameter(dec)) return !!dec.type && !dec.initializer;
+	if (ts.isBindingElement(dec)) return !dec.initializer && ts.isObjectBindingPattern(dec.parent) && ts.isParameter(dec.parent.parent) && !!dec.parent.parent.type && !dec.parent.parent.initializer;
+	if (
+		!allowFactory ||
+		!ts.isVariableDeclaration(dec) ||
+		!ts.isVariableDeclarationList(dec.parent) ||
+		!(dec.parent.flags & ts.NodeFlags.Const) ||
+		!dec.initializer ||
+		!ts.isAwaitExpression(dec.initializer)
+	)
+		return false;
+	const factory = dec.initializer.expression;
+	if (
+		!ts.isCallExpression(factory) ||
+		factory.questionDotToken ||
+		!ts.isPropertyAccessExpression(factory.expression) ||
+		factory.expression.questionDotToken ||
+		factory.expression.name.text !== 'newContext' ||
+		!ts.isIdentifier(factory.expression.expression)
+	)
+		return false;
+	const signature = checker.getResolvedSignature(factory)?.declaration;
+	return (
+		!!signature &&
+		ts.isMethodSignature(signature) &&
+		signature.getSourceFile() === lib &&
+		ts.isInterfaceDeclaration(signature.parent) &&
+		signature.parent.name.text === 'Browser' &&
+		checker.getTypeAtLocation(factory.expression.expression).getSymbol()?.declarations?.[0] === signature.parent &&
+		isPlaywrightRegistrationReceiver(checker, factory.expression.expression, lib, false)
+	);
+}
+
+/**
  * Checks direct callback slots against both the global value and the selected DOM overload.
  *
  * @param program Program owning the default libraries.
@@ -1995,6 +2054,67 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		if (cfg.documentation?.required?.noInlineFunctions === true && c.kind === 'function' && c.file === use.file) {
 			const call = use.node.parent;
 			if (c.symbol.declarations?.length === 1 && checker.getSymbolAtLocation(use.node) === c.symbol && hasMeaningfulLeadingTSDoc(c) && isNativeDomRegistration(program, checker, use)) continue;
+			// Playwright owns listener and route lifetimes. Require the actual exported
+			// interface, its selected overload and the exact second argument.
+			if (
+				ts.isCallExpression(call) &&
+				!call.questionDotToken &&
+				call.arguments.length === 2 &&
+				call.arguments[1] === use.node &&
+				ts.isPropertyAccessExpression(call.expression) &&
+				!call.expression.questionDotToken &&
+				ts.isIdentifier(call.expression.expression) &&
+				(call.expression.name.text === 'on' || call.expression.name.text === 'route') &&
+				c.symbol.declarations?.length === 1 &&
+				checker.getSymbolAtLocation(use.node) === c.symbol &&
+				hasMeaningfulLeadingTSDoc(c)
+			) {
+				const signature = checker.getResolvedSignature(call)?.declaration;
+				const receiver = checker.getTypeAtLocation(call.expression.expression).getSymbol();
+				if (
+					signature &&
+					ts.isMethodSignature(signature) &&
+					ts.isIdentifier(signature.name) &&
+					signature.name.text === call.expression.name.text &&
+					ts.isInterfaceDeclaration(signature.parent) &&
+					receiver?.declarations?.length === 1 &&
+					receiver.declarations[0] === signature.parent &&
+					(receiver.name === 'Page' || receiver.name === 'BrowserContext') &&
+					signature.parameters.length >= 2
+				) {
+					const lib = signature.getSourceFile();
+					const first = call.arguments[0]!;
+					const eventType = signature.parameters[0]?.type;
+					const callbackType = signature.parameters[1]?.type;
+					if (
+						program.isSourceFileFromExternalLibrary(lib) &&
+						PLAYWRIGHT_CORE_DEC_REGEX.test(lib.fileName.replaceAll('\\', '/')) &&
+						!ts.isSpreadElement(first) &&
+						callbackType &&
+						checker.isTypeAssignableTo(checker.getTypeAtLocation(use.node), checker.getTypeFromTypeNode(callbackType)) &&
+						(signature.name.text === 'route'
+							? ts.isStringLiteral(first)
+							: eventType && ts.isLiteralTypeNode(eventType) && ts.isStringLiteral(eventType.literal) && ts.isStringLiteral(first) && first.text === eventType.literal.text)
+					) {
+						const pkg = dirname(dirname(lib.fileName));
+						const entry = program.getSourceFile(join(pkg, 'index.d.ts'));
+						const api = entry && checker.getSymbolAtLocation(entry);
+						if (
+							api &&
+							checker.getExportsOfModule(api).includes(receiver) &&
+							isPlaywrightRegistrationReceiver(checker, call.expression.expression, lib) &&
+							statSync(join(pkg, 'index.js'), { throwIfNoEntry: false })?.isFile()
+						) {
+							try {
+								const meta = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+								if (meta.name === 'playwright-core' && meta.exports?.['.']?.types === './index.d.ts') continue;
+							} catch {
+								// Missing or invalid package metadata cannot establish ownership.
+							}
+						}
+					}
+				}
+			}
 			// Browser serialization callbacks are an explicit execution boundary.
 			// Require the actual Playwright Core receiver AND method declarations,
 			// not a local evaluate-like method, a wrapper, or an unresolved callable.
