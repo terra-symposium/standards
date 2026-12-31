@@ -45,6 +45,7 @@ import {
 	fixRegexDedup,
 	fixRepeatedClasses,
 	nonNativeArchitectureFindings,
+	cssArchitectureFindings,
 	performancePatternFindings,
 	regexFindings,
 	repeatedClassFindings,
@@ -233,6 +234,7 @@ const CLI_CMDS = new Set([
 	'ui-recommendations',
 	'mapped-form-fields',
 	'non-native-architecture',
+	'css-architecture',
 	'error-boundaries',
 	'imports',
 	'aliases',
@@ -439,6 +441,7 @@ export function createHygieneCfg(cfg: HygieneCfg): HygieneCfg {
 	if (new Set(langProfiles).size !== langProfiles.length) throw new Error('languageProfiles must not contain duplicate profile names.');
 	return {
 		...cfg,
+		extensions: cfg.cssArchitecture && cfg.enabledChecks?.['css-architecture'] !== false ? [...new Set([...cfg.extensions, '.css'])] : cfg.extensions,
 		languageProfiles: langProfiles,
 		renameExports: cfg.renameExports ?? false,
 		root,
@@ -518,6 +521,7 @@ function hygieneLabel(name: string): string {
 		'ui-patterns': 'UI Patterns',
 		'ui-recommendations': 'UI Recommendations',
 		'non-native-architecture': 'Non-native Architecture',
+		'css-architecture': 'CSS Architecture',
 		'error-boundaries': 'React Error Boundaries',
 	};
 	if (labels[key]) return labels[key];
@@ -3369,6 +3373,7 @@ function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 	if (cfg.repeatedClasses && hygieneCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
 	if (cfg.regexDedup && hygieneCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
 	if (cfg.uiPatterns && hygieneCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
+	if (cfg.cssArchitecture && hygieneCheckEnabled(cfg, 'css-architecture')) checks.push(['css-architecture', () => cssArchitectureFindings(cfg)]);
 	if (cfg.nonNativeArchitecture && hygieneCheckEnabled(cfg, 'non-native-architecture')) checks.push(['non-native-architecture', () => nonNativeArchitectureFindings(cfg)]);
 	if (hygieneCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
 	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
@@ -3968,6 +3973,7 @@ export function runHygieneCli(cfg: HygieneCfg, args = process.argv.slice(2)): vo
 			if (s.name === 'security' && !cfg.security) return false;
 			if (s.name === 'repeated-classes' && !cfg.repeatedClasses) return false;
 			if (s.name === 'tailwind-canonical' && !cfg.tailwindCanonical) return false;
+			if (s.name === 'css-architecture' && !cfg.cssArchitecture) return false;
 			if (s.name === 'regex-dedup' && !cfg.regexDedup) return false;
 			if (s.name === 'ui-patterns' && !cfg.uiPatterns) return false;
 			return true;
@@ -4010,6 +4016,7 @@ export function runHygieneCli(cfg: HygieneCfg, args = process.argv.slice(2)): vo
 							'security',
 							'repeated-classes',
 							'tailwind-canonical',
+							'css-architecture',
 							'regex-dedup',
 							'ui-patterns',
 							'github',
@@ -4261,7 +4268,7 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 	if (args.includes('--help') || args.includes('-h')) {
 		console.info('Usage: hygiene <command> [options]');
 		console.info(
-			'Commands include hygiene, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, mapped-form-fields, non-native-architecture, and domain.',
+			'Commands include hygiene, history, github, document, format, lint, knip, types, single-use, dead-code, tailwind-canonical, security, error-boundaries, ui-recommendations, mapped-form-fields, non-native-architecture, css-architecture, and domain.',
 		);
 		console.info(
 			'Options: --all, --warn, --fix, --safe-fix, --strict, --skip-commands, --skip-recommendations, --report-json <path>, --repository owner/name; history also accepts --branch <name> and --base-sha <sha>.',
@@ -4342,6 +4349,15 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 	if (cmd === 'tailwind-canonical') {
 		if (!hygieneCheckEnabled(cfg, 'tailwind-canonical') || !cfg.tailwindCanonical) return;
 		return runTailwindCanonicalCheck(cfg, fix('tailwindCanonical'));
+	}
+	if (cmd === 'css-architecture') {
+		if (!cfg.cssArchitecture || !hygieneCheckEnabled(cfg, 'css-architecture')) return;
+		const findings = cssArchitectureFindings(scopedCfg(cfg, opts.all));
+		hygieneHeader(cmd, 'Checking component-owned Tailwind and global CSS policy');
+		printFindings(findings, finding => finding.file + ':' + finding.line + ':' + finding.column + ' ' + finding.message);
+		printCheckStatus(cmd, findings.length);
+		if (findings.length) process.exitCode = 1;
+		return;
 	}
 	if (cmd === 'non-native-architecture') {
 		if (!cfg.nonNativeArchitecture || !hygieneCheckEnabled(cfg, 'non-native-architecture')) return;

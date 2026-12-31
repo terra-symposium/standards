@@ -46,7 +46,7 @@ export function loadHygieneCfg(file?: string): HygieneCfg {
 		),
 		skippedDirectories: raw.skippedDirectories ?? [],
 		skippedFiles: raw.skippedFiles ?? [],
-		extensions: raw.extensions ?? [],
+		extensions: raw.cssArchitecture && raw.enabledChecks?.['css-architecture'] !== false ? [...new Set([...(raw.extensions ?? []), '.css'])] : (raw.extensions ?? []),
 	};
 }
 
@@ -58,7 +58,14 @@ export function loadHygieneCfg(file?: string): HygieneCfg {
  * @return The source root, include roots, skipped paths, and supported extensions.
  */
 export function hygieneScope(cfg: HygieneCfg): HygieneScope {
-	return { root: cfg.root, sourceRoots: cfg.sourceRoots, includeRoots: cfg.includeRoots, skippedDirectories: cfg.skippedDirectories, skippedFiles: cfg.skippedFiles, extensions: cfg.extensions };
+	return {
+		root: cfg.root,
+		sourceRoots: cfg.sourceRoots,
+		includeRoots: cfg.includeRoots,
+		skippedDirectories: cfg.skippedDirectories,
+		skippedFiles: cfg.skippedFiles,
+		extensions: cfg.extensions,
+	};
 }
 
 // @terra-test-source standards.hygiene.core.config.check-enabled
@@ -98,6 +105,7 @@ export function capabilityCheckEnabled(
 		| 'ui-recommendations'
 		| 'mapped-form-fields'
 		| 'non-native-architecture'
+		| 'css-architecture'
 		| 'error-boundaries'
 		| 'github',
 ): boolean {

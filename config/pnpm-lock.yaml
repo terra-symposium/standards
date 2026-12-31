@@ -155,6 +155,12 @@ importers:
       eslint:
         specifier: '>=9'
         version: 10.13.0(jiti@2.7.0)
+      postcss:
+        specifier: 8.5.35
+        version: 8.5.35
+      postcss-selector-parser:
+        specifier: 7.1.6
+        version: 7.1.6
       typescript:
         specifier: ^5.0.0
         version: 5.9.3

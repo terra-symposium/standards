@@ -107,6 +107,7 @@ export const HYGIENE_CAPABILITY_CHECKS: readonly HygieneCheckName[] = [
 	'ui-patterns',
 	'ui-recommendations',
 	'non-native-architecture',
+	'css-architecture',
 	'github',
 ];
 
@@ -163,6 +164,7 @@ const NOT_APPLICABLE_CHECK_REASONS: Partial<Record<HygieneCheckName, string>> = 
 	knip: 'Knip analyzes JavaScript and TypeScript package exports and dependency graphs.',
 	alias: 'Alias simplification follows JavaScript and TypeScript syntax.',
 	'repeated-classes': 'Repeated-class analysis scans JSX/TSX class attributes.',
+	'css-architecture': 'CSS architecture applies to UI projects with authored stylesheets.',
 	'tailwind-canonical': 'Canonical class checks require a Tailwind UI project and its configured stylesheets.',
 	'regex-dedup': 'Regex deduplication follows JavaScript and TypeScript regular-expression syntax.',
 	'ui-patterns': 'UI pattern analysis applies to JavaScript and TypeScript UI components.',

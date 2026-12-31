@@ -89,6 +89,7 @@ export type HygieneCfg = {
 	enabledCommands?: Record<string, boolean>;
 	recommendationCommands?: { name: string; command: string; args?: string[] }[];
 	enabledRecommendations?: Record<string, boolean>;
+	cssArchitecture?: { proseClass?: string; proseClasses?: string[] };
 	tailwindCanonical?: { stylesheet: string; sourceRoots?: string[] };
 	security?: { forbiddenTerms?: string[]; forbiddenImports?: string[]; clientRoots?: string[]; runtimeRoots?: string[]; allowProcessEnvRoots?: string[] };
 	repeatedClasses?: { minimumCount?: number; extensions?: string[] };
@@ -172,6 +173,7 @@ export const HYGIENE_CHECK_NAMES = [
 	'ui-recommendations',
 	'mapped-form-fields',
 	'non-native-architecture',
+	'css-architecture',
 	'error-boundaries',
 	'github',
 ] as const;
