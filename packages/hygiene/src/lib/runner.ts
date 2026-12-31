@@ -3375,7 +3375,8 @@ function runGenericChecks(cfg: HygieneCfg, fullCfg: HygieneCfg, analysis?: Hygie
 	if (cfg.regexDedup && hygieneCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
 	if (cfg.uiPatterns && hygieneCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
 	if (cfg.cssArchitecture && hygieneCheckEnabled(cfg, 'css-architecture')) checks.push(['css-architecture', () => cssArchitectureFindings(fullCfg)]);
-	if (cfg.nonNativeArchitecture && hygieneCheckEnabled(cfg, 'non-native-architecture')) checks.push(['non-native-architecture', () => nonNativeArchitectureFindings(cfg)]);
+	if (cfg.nonNativeArchitecture && hygieneCheckEnabled(cfg, 'non-native-architecture'))
+		checks.push(['non-native-architecture', () => nonNativeArchitectureFindings(fullCfg, Boolean(cfg.cssArchitecture && hygieneCheckEnabled(cfg, 'css-architecture')))]);
 	if (hygieneCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
 	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
 	for (const [name, check] of checks) {

@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createHygieneCfg, cssArchitectureFindings, inspectCssArchitecture } from '../../../dist/index.js';
+import { createHygieneCfg, cssArchitectureFindings, inspectCssArchitecture, nonNativeArchitectureFindings } from '../../../dist/index.js';
 import { fixtureFile, fixtureRoot } from '../../../support/fixtures.mjs';
 
 // DATA
@@ -322,6 +322,141 @@ test('changed and explicitly selected CLI scope still detects an unchanged secon
 	assert.deepEqual(
 		JSON.parse(readFileSync(root + '/result.json', 'utf8')).checks.find(e => e.name === 'css-architecture'),
 		{ name: 'css-architecture', status: 'findings', findings: 2 },
+	);
+});
+
+test('reports authored embedded style elements, preserving real template and JavaScript syntax boundaries', () => {
+	const root = fixtureRoot('hygiene-embedded-style-');
+	fixtureFile(root, 'src/globals.css', ':root { color: black; }');
+	fixtureFile(
+		root,
+		'src/component.tsx',
+		[
+			'const example = "<style>.sample{}</style>";',
+			'// <style>comment</style>',
+			'const view = <div style={{ color: "red" }} title="<style>attribute sample</style>">',
+			'  {/* <style>JSX comment</style> */}',
+			'  <Style /><style>{"body {color: blue}"}</style>',
+			'  {createPortal(<div style={{ color: "red" }} />, document.body)}',
+			'  {createPortal(<style>{css}</style>, document.head)}',
+			'</div>;',
+		].join('\n'),
+	);
+	fixtureFile(
+		root,
+		'src/page.astro',
+		[
+			'---',
+			'const example = "<style>frontmatter sample</style>";',
+			'---',
+			'<!-- <style>HTML comment</style> -->',
+			'<script>const sample = "</div><style>script sample</style>"; if (1 < 2) console.log(sample);</script>',
+			'<div title="<style>attribute example</style>" set:html={example}>{ok ? "<style>string sample</style>" : <style>{css}</style>}</div>',
+			'  <style is:global define:vars={tokens}>:root { color: var(--color); }</style>',
+			'<style>.second { display: grid; }</style>',
+		].join('\n'),
+	);
+	fixtureFile(
+		root,
+		'src/native.html',
+		[
+			'<!doctype html><html><head>',
+			'<!-- <style>comment</style> -->',
+			'<script>const sample = "<style>script sample</style>";</script>',
+			'<STYLE>.real{color:red}</STYLE>',
+			'</head><body><input title="<style>attribute</style>"><textarea><style>text only</style></textarea>',
+			'<svg><![CDATA[<style>text only</style>]]></svg><pre>&lt;style&gt;escaped example&lt;/style&gt;</pre>',
+			'<style>.second {color:blue}</style></body></html>',
+		].join('\n'),
+	);
+	fixtureFile(root, 'src/view.vue', '<template><div>{{ "<style>example</style>" }}</div></template><script setup>const x="<style>sample</style>"</script><style scoped>.real{color:red}</style>');
+	fixtureFile(root, 'src/view.svelte', '<script>const x="<style>sample</style>"</script>{#if ok}<div>Hi</div>{/if}<style>.real{color:red}</style>');
+	fixtureFile(
+		root,
+		'src/guide.mdx',
+		[
+			'export const example = "<style>quoted module sample</style>";',
+			'export const multiline =',
+			'  "<style>multiline module sample</style>";',
+			'export const actual = <style>{css}</style>;',
+			'Example: `<style>inline example</style>`',
+			'```tsx',
+			'<style>fenced example</style>',
+			'```',
+			'<!-- <style>comment</style> -->',
+			'<style>.real { color: blue; }</style>',
+		].join('\n'),
+	);
+	fixtureFile(root, 'src/dist/generated.astro', '<style>generated</style>');
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.css'], cssArchitecture: {} });
+	const findings = cssArchitectureFindings(cfg);
+	assert.ok(findings.every(f => f.property === '(embedded stylesheet)' && f.selector === '<style>'));
+	assert.deepEqual(
+		findings.map(f => [f.file, f.line]),
+		[
+			['src/component.tsx', 5],
+			['src/component.tsx', 7],
+			['src/guide.mdx', 4],
+			['src/guide.mdx', 10],
+			['src/native.html', 4],
+			['src/native.html', 7],
+			['src/page.astro', 6],
+			['src/page.astro', 7],
+			['src/page.astro', 8],
+			['src/view.svelte', 1],
+			['src/view.vue', 1],
+		],
+	);
+	assert.deepEqual(
+		findings.filter(f => f.file === 'src/component.tsx').map(f => f.column),
+		[12, 17],
+	);
+	assert.deepEqual(cssArchitectureFindings({ ...cfg, cssArchitecture: undefined }), []);
+});
+
+test('counts embedded CSS once when both architecture checks apply, without hiding files outside CSS authored scope', () => {
+	const root = fixtureRoot('hygiene-embedded-overlap-');
+	fixtureFile(root, 'src/owned.astro', '<!-- <style>example</style> --><style>.owned{color:red}</style><dialog>Other native control</dialog>');
+	fixtureFile(root, 'outside/other.astro', '<style>.other{color:red}</style>');
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], cssArchitecture: {}, nonNativeArchitecture: {} });
+	assert.equal(cssArchitectureFindings(cfg).length, 1);
+	assert.equal(nonNativeArchitectureFindings(cfg).filter(f => f.file === 'src/owned.astro' && f.message.includes('<style>')).length, 2);
+	fixtureFile(root, 'hygiene.json', JSON.stringify({ sourceRoots: ['src'], extensions: ['.astro'], cssArchitecture: {}, nonNativeArchitecture: {} }));
+	const direct = spawnSync(process.execPath, [fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url)), 'non-native-architecture', '--all'], { cwd: root, encoding: 'utf8' });
+	assert.equal(direct.status, 1, direct.stdout + direct.stderr);
+	assert.match(direct.stdout + direct.stderr, /src\/owned.astro.*<style>/u);
+	const native = nonNativeArchitectureFindings(cfg, true);
+	assert.equal(native.filter(f => f.file === 'src/owned.astro' && f.message.includes('<style>')).length, 0);
+	assert.equal(native.filter(f => f.file === 'src/owned.astro' && f.message.includes('<dialog>')).length, 1);
+	assert.equal(native.filter(f => f.file === 'outside/other.astro' && f.message.includes('<style>')).length, 1);
+	assert.equal(nonNativeArchitectureFindings({ ...cfg, enabledChecks: { 'css-architecture': false } }, true).filter(f => f.file === 'src/owned.astro' && f.message.includes('<style>')).length, 2);
+});
+
+test('changed-file and explicit capability runs still report an unchanged authored embedded stylesheet', () => {
+	const root = fixtureRoot('hygiene-embedded-changed-');
+	assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0);
+	fixtureFile(
+		root,
+		'hygiene.json',
+		JSON.stringify({ sourceRoots: ['src'], extensions: ['.tsx'], cssArchitecture: {}, enabledChecks: Object.fromEntries(HYGIENE_CHECK_NAMES.map(n => [n, n === 'css-architecture'])) }),
+	);
+	fixtureFile(root, 'src/old.astro', '<div/><style>.old { color: red; }</style>');
+	fixtureFile(root, 'src/current.tsx', 'export const View = () => <div/>;');
+	assert.equal(spawnSync('git', ['add', '.'], { cwd: root }).status, 0);
+	assert.equal(spawnSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Fixture'], { cwd: root }).status, 0);
+	fixtureFile(root, 'src/current.tsx', 'export const View = () => <main/>;');
+	const runner = fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url));
+	const direct = spawnSync(process.execPath, [runner, 'css-architecture'], { cwd: root, encoding: 'utf8' });
+	assert.equal(direct.status, 1, direct.stdout + direct.stderr);
+	assert.match(direct.stdout + direct.stderr, /src\/old.astro:1:7.*Authored <style>/u);
+	const capability = spawnSync(process.execPath, [fileURLToPath(new URL('../../../dist/capabilities/patterns/cli.js', import.meta.url)), '--warn', 'src/current.tsx'], { cwd: root, encoding: 'utf8' });
+	assert.equal(capability.status, 1, capability.stdout + capability.stderr);
+	assert.equal(JSON.parse(capability.stdout.trim()).property, '(embedded stylesheet)');
+	const aggregate = spawnSync(process.execPath, [runner, 'hygiene', '--strict', '--skip-commands', '--skip-recommendations', '--report-json', 'result.json'], { cwd: root, encoding: 'utf8' });
+	assert.equal(aggregate.status, 1, aggregate.stdout + aggregate.stderr);
+	assert.deepEqual(
+		JSON.parse(readFileSync(root + '/result.json', 'utf8')).checks.find(e => e.name === 'css-architecture'),
+		{ name: 'css-architecture', status: 'findings', findings: 1 },
 	);
 });
 

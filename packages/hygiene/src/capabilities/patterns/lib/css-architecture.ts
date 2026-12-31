@@ -13,6 +13,7 @@ import { basename, extname, resolve } from 'node:path';
 import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { parse } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
+import { embeddedStyleLocations } from './embedded-styles.js';
 
 // TYPES
 import type { AtRule, ChildNode, Declaration, Rule, Root, Document, Container } from 'postcss';
@@ -413,5 +414,12 @@ export function cssArchitectureFindings(cfg: HygieneCfg): CssArchitectureFinding
 		}
 		if (extname(file) === '.css') findings.push(...inspectCssArchitecture(display, readFileSync(file, 'utf8'), cfg.cssArchitecture.proseClasses ?? cfg.cssArchitecture.proseClass));
 	}
-	return findings;
+	for (const location of embeddedStyleLocations(cfg))
+		findings.push({
+			...location,
+			selector: '<style>',
+			property: '(embedded stylesheet)',
+			message: 'Authored <style> elements are prohibited. Move local styling into inline Tailwind on its rendering element, and retain only permitted global definitions in the single globals.css.',
+		});
+	return findings.sort((l, r) => l.file.localeCompare(r.file) || l.line - r.line || l.column - r.column);
 }

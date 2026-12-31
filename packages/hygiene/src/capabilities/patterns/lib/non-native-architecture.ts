@@ -10,6 +10,7 @@ IMPORTS
 // API
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, extname, relative, resolve, sep } from 'node:path';
+import { embeddedStyleSrcFiles } from './embedded-styles.js';
 
 // TYPES
 import type { HygieneCfg } from '@terra-symposium/hygiene/core';
@@ -106,10 +107,11 @@ function walkFiles(root: string, dir: string, skipped: readonly string[]): strin
  * Reports inline native tags and misplaced stylesheets under the configured repository root.
  *
  * @param cfg Repository scope and non-native architecture settings.
+ * @param delegateStyles CSS architecture is also executing in the same aggregate invocation.
  *
  * @return Findings requiring a Terra component, external stylesheet, or file move.
  */
-export function nonNativeArchitectureFindings(cfg: HygieneCfg): NonNativeArchitectureFinding[] {
+export function nonNativeArchitectureFindings(cfg: HygieneCfg, delegateStyles = false): NonNativeArchitectureFinding[] {
 	const settings = cfg.nonNativeArchitecture;
 	if (!settings) return [];
 	const root = resolve(cfg.root);
@@ -125,6 +127,7 @@ export function nonNativeArchitectureFindings(cfg: HygieneCfg): NonNativeArchite
 		{ name: 'dialog', expression: new RegExp('<' + 'dialog\\b', 'g') },
 	];
 	const findings: NonNativeArchitectureFinding[] = [];
+	const delegatedStyles = new Set(delegateStyles && cfg.cssArchitecture && cfg.enabledChecks?.['css-architecture'] !== false ? embeddedStyleSrcFiles(cfg) : []);
 
 	for (const file of walkFiles(root, root, skipped)) {
 		const absolute = resolve(root, file);
@@ -142,6 +145,8 @@ export function nonNativeArchitectureFindings(cfg: HygieneCfg): NonNativeArchite
 			findings.push({ file, line: 1, message: 'Native HTML page files are prohibited; implement this route with Astro or a component.' });
 		}
 		for (const { name, expression: expr } of tagPatterns) {
+			// The stricter syntax-aware CSS check owns style elements in these exact authored files.
+			if (name === 'style' && delegatedStyles.has(absolute)) continue;
 			for (const match of text.matchAll(expr)) {
 				if (hasNearbyIgnore(text, match.index)) continue;
 				findings.push({
