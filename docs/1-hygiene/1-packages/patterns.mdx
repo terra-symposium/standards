@@ -11,13 +11,14 @@ description: Analyze source patterns and enforce component-first UI and styleshe
 
 - Finds nested collection searches that may merit precomputation.
 - Finds repeated class strings and regular expressions.
-- Checks Tailwind classes against the installed design system and configured UI string policy.
-- `non-native-architecture` rejects inline native UI tags and requires stylesheets directly under one flat styles directory.
+- Checks Tailwind against installed design rules and UI string policy.
+- Checks native tags and flat CSS placement (`non-native-architecture`).
+- Requires one app stylesheet and component utilities (`css-architecture`).
 
 **Does not**
 
 - Performance suggestions are not benchmark results.
-- It does not rewrite loops or make cross-file design decisions automatically.
+- Leaves loop rewrites and cross-file design decisions to you.
 
 :::example[Before and after: Deduplicate a regular expression]
 
@@ -63,14 +64,17 @@ pnpm add -D @terra-symposium/hygiene
 | Regular expressions     | <code>regexDedup.minimumCount</code>, <code>extensions</code>, <code>skippedDirectories</code>, optional <code>sharedModule</code>.                                   |
 | Tailwind                | <code>tailwindCanonical.stylesheet</code> and optional <code>sourceRoots</code>.                                                                                      |
 | Non-native architecture | <code>nonNativeArchitecture.stylesDirectory</code>, defaulting to <code>src/styles</code>; optional source/style extensions and explicit generated/vendor exclusions. |
+| CSS architecture        | <code>cssArchitecture</code> opts in; optional <code>globalsPath</code>, <code>proseClass</code> or <code>proseClasses</code>.                                        |
 | Other patterns          | <code>performancePatterns</code> and <code>uiPatterns.forbidden</code>.                                                                                               |
 
 ```json
 {
 	"repeatedClasses": { "minimumCount": 2, "extensions": [".tsx"] },
 	"regexDedup": { "minimumCount": 2 },
-	"tailwindCanonical": { "stylesheet": "src/styles/global.css" },
-	"nonNativeArchitecture": { "stylesDirectory": "src/styles" }
+	"tailwindCanonical": { "stylesheet": "src/styles/globals.css" },
+	"nonNativeArchitecture": { "stylesDirectory": "src/styles" },
+	"cssArchitecture": { "globalsPath": "src/styles/globals.css" },
+	"enabledChecks": { "css-architecture": true }
 }
 ```
 
@@ -80,25 +84,26 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context              | Command                                                | Scope and effect                                                                                                    |
-| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| Local, changed files | pnpm exec patterns                                     | Uses changed and untracked files; supported fixes are enabled by default.                                           |
-| CI, full scope       | pnpm exec patterns --all --warn                        | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
-| Architecture gate    | pnpm exec hygiene non-native-architecture --all --warn | Checks native-tag use and flat stylesheet placement.                                                                |
-| Aggregate CI         | pnpm exec hygiene hygiene --all --warn                 | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context               | Command                                         | Scope and effect                                                                                                    |
+| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files  | pnpm exec patterns                              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope        | pnpm exec patterns --all --warn                 | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Architecture gate     | pnpm exec hygiene non-native-architecture --all | Checks native-tag use and flat stylesheet placement.                                                                |
+| CSS architecture gate | pnpm exec hygiene css-architecture --all        | Checks the single authored stylesheet, embedded style elements, and CSS declarations.                               |
+| Aggregate CI          | pnpm exec hygiene hygiene --all                 | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
 | Entry point | Representative exports |
 | --- | --- |
-| @terra-symposium/hygiene/patterns | <code>performancePatternFindings</code>, <code>repeatedClassFindings</code>, <code>fixRepeatedClasses</code>, <code>regexFindings</code>, <code>runTailwindCanonical</code>, <code>uiPatternFindings</code>, and <code>nonNativeArchitectureFindings</code>. |
+| @terra-symposium/hygiene/patterns | <code>performancePatternFindings</code>, <code>repeatedClassFindings</code>, <code>fixRepeatedClasses</code>, <code>regexFindings</code>, <code>runTailwindCanonical</code>, <code>uiPatternFindings</code>, <code>nonNativeArchitectureFindings</code>, <code>cssArchitectureFindings</code>, and <code>inspectCssArchitecture</code>. |
 | @terra-symposium/hygiene/patterns/cli | CLI export; installed command: <code>patterns</code>. |
 
 ```ts
-import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { loadHygieneCfg } from '@terra-symposium/hygiene/core';
 import { repeatedClassFindings } from '@terra-symposium/hygiene/patterns';
 
-const findings = repeatedClassFindings(loadHygieneConfig());
+const findings = repeatedClassFindings(loadHygieneCfg());
 ```
 
 ## Checks and fixes
@@ -109,10 +114,31 @@ const findings = repeatedClassFindings(loadHygieneConfig());
 | Repeated classes | <code>enabledChecks.repeated-classes</code>; <code>autofix.repeatedClasses</code>. | Repeated static class strings above threshold. | Extracts a file-local constant when safe. | Reports without writes. |
 | Regex deduplication | <code>enabledChecks.regex-dedup</code>; <code>autofix.regexDedup</code>. | Repeated regular expressions. | Extracts safe file-local or configured shared-module expressions. | Reports without writes. |
 | Tailwind canonical | <code>enabledChecks.tailwind-canonical</code>; <code>autofix.tailwindCanonical</code>. | Classes checked by installed design system. | Applies exact replacements when available. | Reports without writes. |
+| CSS architecture | <code>cssArchitecture</code>; <code>enabledChecks.css-architecture</code>. | Extra or wrongly named stylesheets, embedded styles, and CSS-owned ordinary component declarations. | No automatic fixer. | Blocking findings with source coordinates. |
 | UI patterns | <code>enabledChecks.ui-patterns</code>; <code>uiPatterns.forbidden</code>. | Advisory findings with a shared Terra Styling recommendation. | No fixer. | Read-only; non-blocking. |
 
-=== [Agent workflow: Hygiene skill]
+## Enforce CSS architecture
 
-Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
+The legacy flat-directory rule is not the single-file policy. Opt in to `cssArchitecture` for zero or one authored application stylesheet named `globals.css`. Additional route CSS, modules, preprocessor files, and native embedded style elements are violations. Genuine shared package imports and generated or vendor files follow the shared source boundary.
 
-===
+| Keep in the canonical global entry                                  | Keep with the component                                         |
+| ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Shared palette, theme tokens and font definitions                   | Ordinary sizing, spacing, layout and colours                    |
+| Semantic prose, typography and framework directives                 | Responsive variants, state, borders and transitions             |
+| Necessary global keyframes and narrowly justified CSS-only behavior | Animation application, native Tailwind and dynamic style values |
+
+Run the focused blocking check:
+
+```sh
+pnpm exec hygiene css-architecture --all
+```
+
+The scanner inventories the entire authored scope even during a changed-file run. It reports prohibited files at line 1, column 1, embedded style elements at their opening tag, and invalid declarations by selector and property.
+
+Quoted strings, escaped examples, comments, fenced MDX code, and dynamic element `style` props are not embedded stylesheets. When both architecture checks run, overlapping embedded style findings are reported once.
+
+Put any genuine declaration-level exception immediately before the affected declaration in `globals.css`. A reason must name one supported category and explain why the equivalent utility is unavailable. An exception cannot legalize extra files or embedded style elements.
+
+Follow the [CSS Compact skill](/1-hygiene/2-additional-skills/css-compact/) for the exact categories, configuration and responsive verification workflow.
+
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/) for agent-led work on this capability.

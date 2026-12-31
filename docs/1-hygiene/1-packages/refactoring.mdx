@@ -9,7 +9,7 @@ description: Analyze object forwarding, single-use declarations, and private dea
 
 **Provides**
 
-- Finds object literals that repeat at least three properties from one source.
+- Flags literals repeating three or more properties from one source.
 - Finds eligible single-use declarations and private unused functions.
 - Type-checks candidate declaration edits before writing.
 
@@ -17,7 +17,7 @@ Single-use analysis resolves named default-export functions imported by Astro th
 
 **Does not**
 
-- It does not infer equivalent persistence, authorization, redaction, schema, or API contracts.
+- Cannot infer storage, access, redaction, schema or API equivalence.
 - It never removes private unused functions automatically.
 
 :::example[Before and after: Remove properties already supplied by a spread]
@@ -77,24 +77,24 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context              | Command                                | Scope and effect                                                                                                    |
-| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Local, changed files | pnpm exec refactoring                  | Uses changed and untracked files; supported fixes are enabled by default.                                           |
-| CI, full scope       | pnpm exec refactoring --all --warn     | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
-| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                            | Scope and effect                                                                                                    |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec refactoring              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec refactoring --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Aggregate CI         | pnpm exec hygiene hygiene --all    | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
 | Entry point | Representative exports |
 | --- | --- |
-| @terra-symposium/hygiene/refactoring | <code>objectForwardingFindings</code>, <code>fixObjectForwarding</code>, <code>singleUseFindings</code>, <code>fixSingleUseDeclarations</code>, and TypeScript dead-code utilities. |
+| @terra-symposium/hygiene/refactoring | <code>objectForwardingFindings</code>, <code>fixObjectForwarding</code>, <code>singleUseFindings</code>, <code>fixSingleUseDecs</code>, and <code>deadCodeTypeProgram</code>. |
 | @terra-symposium/hygiene/refactoring/cli | CLI export; installed command: <code>refactoring</code>. |
 
 ```ts
-import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { loadHygieneCfg } from '@terra-symposium/hygiene/core';
 import { objectForwardingFindings } from '@terra-symposium/hygiene/refactoring';
 
-const findings = objectForwardingFindings(loadHygieneConfig());
+const findings = objectForwardingFindings(loadHygieneCfg());
 ```
 
 ## Checks and fixes
@@ -105,8 +105,4 @@ const findings = objectForwardingFindings(loadHygieneConfig());
 | Single-use declarations | <code>enabledChecks.dead-code</code>; <code>autofix.dead-code</code>. | Eligible declarations with one in-scope consumer. | May inline syntax-checked declarations and clean generated grouping comments. | Reports without writes. |
 | Private unused functions | <code>enabledChecks.dead-code</code>. | Private functions not found reachable by static analysis. | No automatic removal. | Reports without writes. |
 
-=== [Agent workflow: Hygiene skill]
-
-Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
-
-===
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/) for agent-led work on this capability.

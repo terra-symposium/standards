@@ -1,7 +1,9 @@
 ---
-title: Developer Practices
+title: Review code against Hygiene conventions
 description: Apply coding, naming, typing, validation, commenting, maintenance, and Git standards.
 ---
+
+Use this checklist before running [Hygiene](/1-hygiene/0-getting-started/get-started/). For worked examples, see [Developer practices](/0-foundations/developer-practices/).
 
 ## Design
 
@@ -37,7 +39,7 @@ Use filenames to show whether a module is a route, private helper, component, or
 - Use `camelCase` for variables and `PascalCase` for components and functions.
 - Use `UPPER_SNAKE_CASE` for explicit constant values.
 - Name booleans for their state, such as `editable` or `permitted`.
-- Use full words unless an established idiom such as `i` or `err` is clearer in context.
+- Use full words unless a familiar idiom like `i` or `err` is clearer.
 - Use `Data` for document-like values and `Id` for identifier strings.
 
 ## Types
@@ -50,19 +52,31 @@ Place a reusable type near the data it models. Use an inline annotation for a on
 
 Wrap asynchronous event work so a React handler still returns `void`. Prefer `event.currentTarget`, or narrow `event.target` before using it. When an asynchronous API contract has no asynchronous work, return a resolved promise rather than weakening the contract.
 
+:::example[Keep event handling synchronous]
+
+For a button handler, read the value from the typed button before starting the asynchronous save. Let the error handler report any rejection.
+
+```tsx
+function Save(event: React.MouseEvent<HTMLButtonElement>): void {
+	void saveValue(event.currentTarget.value).catch(reportError);
+}
+```
+
+:::
+
 ## Validation
 
 Treat validation as part of authoring:
 
 - Validate external inputs before they enter domain logic.
-- Keep formatter, lint, and type failures visible; do not hide them behind fallbacks.
-- Run focused checks for changed paths, then the broader checks required by the task and repository.
+- Keep formatter, lint and type failures visible.
+- Run focused checks first, then all required repository checks.
 
 ## Comments
 
 Comment on intent, constraints, compatibility, trade-offs, or ambiguous context that names and types cannot express. Use the smallest scope that explains the point: section, group, individual, inline, or TSDoc. Do not use a section heading when a short local comment is enough. Keep comments accurate as implementation changes; do not generate or rewrite explanatory prose mechanically.
 
-For comment placement, TSDoc contracts, and examples, follow the [Hygiene source conventions](/1-hygiene/2-additional-skills/hygiene/_SKILL/#comments-and-tsdoc).
+For comment placement, TSDoc contracts, and examples, follow the [Hygiene source conventions](/1-hygiene/2-additional-skills/hygiene/#comments-and-tsdoc).
 
 ## Maintenance
 
@@ -85,13 +99,17 @@ For a pull request targeting `development`, keep integration history linear:
 2. Rebase the pull-request branch onto it.
 3. Run the relevant validation and history checks.
 4. Push the rebased branch with `--force-with-lease` when required.
-5. Merge with **Rebase and merge**. Use **Squash and merge** only for one indivisible change.
+5. Rebase and merge. Squash only a single indivisible change.
 
 Promote `development` to `main` through its own reviewed pull request. Do not merge `main` back into `development` as a promotion step.
 
 ### Destructive operations
 
-Inspect the exact target and preserve wanted work before a destructive operation.
+:::caution[Preserve work before changing history]
+
+Inspect the exact target and save any work you want to keep before proceeding.
+
+:::
 
 | Operation                | Safer rule                                                                 |
 | ------------------------ | -------------------------------------------------------------------------- |

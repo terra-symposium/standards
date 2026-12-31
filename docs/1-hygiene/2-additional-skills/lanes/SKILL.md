@@ -1,7 +1,7 @@
 ---
 name: lanes
 title: Lanes
-description: Divide large repetitive repository maintenance into autonomous domain goals, integrate finished work directly into a shared branch, and optionally coordinate progress through Dot.
+description: Split maintenance by domain and integrate completed work on one branch.
 metadata:
   related-files:
     - docs/1-hygiene/2-additional-skills/hygiene/SKILL.md

@@ -32,8 +32,8 @@ const report = parseHistoryLines(history);
 **After**
 
 ```ts
-const report = createHistoryReport(process.cwd());
-writeHistoryReport(process.cwd(), 'dist/history.json');
+const report = createHistReport(process.cwd());
+writeHistReport(process.cwd(), 'dist/history.json');
 ```
 
 :::
@@ -43,6 +43,8 @@ writeHistoryReport(process.cwd(), 'dist/history.json');
 ```sh
 pnpm add -D @terra-symposium/hygiene
 ```
+
+The examples use the workspace package source (3.0.3). A consumer locked to registry version 3.0.2 has the earlier history export names; check the installed version before using the API. No registry upgrade is implied by the workspace source version.
 
 | Requirement    | Value                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
@@ -81,17 +83,23 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### API and exports
 
+In [workspace source 3.0.3](https://github.com/terra-symposium/standards/blob/main/packages/hygiene/src/capabilities/reports/lib/history-report.ts), use `createHistReport` and `writeHistReport`. In version 3.0.2, the equivalent exports are `createHistoryReport` and `writeHistoryReport`; use those names until the dependency is upgraded.
+
+The 3.0.2 reporter names are `qualityNodeReporter` and `QualityPlaywrightReporter`.
+
+Both versions expose the history module at `@terra-symposium/hygiene/reports/history`.
+
 | Entry point | Representative exports |
 | --- | --- |
-| @terra-symposium/hygiene/reports | <code>buildGitHubReport</code>, <code>createHistoryReport</code>, <code>writeHistoryReport</code>, <code>hygieneNodeReporter</code>, and <code>HygienePlaywrightReporter</code>. |
+| @terra-symposium/hygiene/reports | <code>buildGitHubReport</code>, <code>createHistReport</code>, <code>writeHistReport</code>, <code>hygieneNodeReporter</code>, and <code>HygienePlaywrightReporter</code>. |
 | Explicit subpaths | <code>/reports/github</code>, <code>/reports/history</code>, <code>/reports/node-reporter</code>, <code>/reports/playwright-reporter</code>, and <code>/reports/cli</code>. |
 | CLI | <code>hygiene-reports</code> with <code>github</code> and <code>history</code> commands. |
 
 ```ts
-import { createHistoryReport, writeHistoryReport } from '@terra-symposium/hygiene/reports';
+import { createHistReport, writeHistReport } from '@terra-symposium/hygiene/reports';
 
-const report = createHistoryReport(process.cwd());
-writeHistoryReport(process.cwd(), 'dist/history.json');
+const report = createHistReport(process.cwd());
+writeHistReport(process.cwd(), 'dist/history.json');
 ```
 
 ## Checks and fixes
@@ -102,8 +110,4 @@ writeHistoryReport(process.cwd(), 'dist/history.json');
 | History | Git checkout and optional <code>--report-json PATH</code>. | Repository change history. | Writes only the selected report path. | Read-only when no output path is supplied. |
 | Test reporters | Node or Playwright config. | Progress and test result summaries. | No source fixes. | Reporter output only. |
 
-=== [Agent workflow: Hygiene skill]
-
-Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
-
-===
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/) for agent-led work on this capability.

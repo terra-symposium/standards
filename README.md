@@ -56,7 +56,7 @@ pnpm exec hygiene hygiene --all
 pnpm exec hygiene hygiene --all --warn
 ```
 
-Consumers own their `hygiene.json`, native tool settings, application policy, credentials, and test services. Keep secrets in the consuming environment. See the [Hygiene setup guide](docs/1-hygiene/0-getting-started/get-started.md) and the [package migration guide](docs/1-hygiene/2-additional-skills/package/references/migration.md).
+Consumers own their `hygiene.json`, native tool settings, application policy, credentials, and test services. Keep secrets in the consuming environment. See the [Hygiene setup guide](docs/1-hygiene/0-getting-started/get-started.mdx) and the [package migration guide](docs/1-hygiene/2-additional-skills/package/references/migration.md).
 
 ### Checks
 
@@ -69,7 +69,7 @@ Consumers own their `hygiene.json`, native tool settings, application policy, cr
 | `pnpm run docs:build`  | Documentation site                                         |
 | `pnpm run verify`      | Hygiene, tests, build, and documentation build in sequence |
 
-Hygiene can apply supported safe fixes; inspect its diff before committing. `pnpm run verify` uses Hygiene's default fix behavior. See the [Hygiene workflow guide](docs/1-hygiene/0-getting-started/get-started.md) for scopes and skip controls. Consumers should also run their application builds and functional checks.
+Hygiene can apply supported safe fixes; inspect its diff before committing. `pnpm run verify` uses the local runner, which adds `--fix` by default. See the [Hygiene workflow guide](docs/1-hygiene/0-getting-started/get-started.mdx) for scopes and skip controls. Consumers should also run their application builds and functional checks.
 
 For documentation changes, edit the source under `docs/`, run `pnpm run docs:build`, and inspect the affected route in the built output.
 

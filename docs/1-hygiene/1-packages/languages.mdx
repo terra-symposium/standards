@@ -16,7 +16,7 @@ description: Resolve optional C, Java, and Python profiles and run native tools.
 **Does not**
 
 - JavaScript and TypeScript checks belong to other Hygiene capabilities.
-- It does not install toolchains, compile the application, or run functional tests.
+- Leaves toolchain installation, builds and functional tests to you.
 
 :::example[Before and after: Enable a language profile]
 
@@ -78,20 +78,20 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 | -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Local, changed files | pnpm exec language-checks              | Uses changed and untracked files; supported fixes are enabled by default.                                           |
 | CI, full scope       | pnpm exec language-checks --all --warn | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
-| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Aggregate CI         | pnpm exec hygiene hygiene --all        | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
-| Entry point | Representative exports |
-| --- | --- |
-| @terra-symposium/hygiene/languages | <code>runLanguageChecks</code>, <code>resolveLanguageProfiles</code>, <code>inspectLanguageProfileTool</code>, profile IDs, definitions, and capability maps. |
-| @terra-symposium/hygiene/languages/cli | CLI export; installed command: <code>language-checks</code>. |
+| Entry point                            | Representative exports                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| @terra-symposium/hygiene/languages     | <code>runLangChecks</code>, <code>resLangProfiles</code>, <code>inspectLangProfileTool</code>, profile IDs, definitions, and capability maps. |
+| @terra-symposium/hygiene/languages/cli | CLI export; installed command: <code>language-checks</code>.                                                                                  |
 
 ```ts
-import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
-import { runLanguageChecks } from '@terra-symposium/hygiene/languages';
+import { loadHygieneCfg } from '@terra-symposium/hygiene/core';
+import { runLangChecks } from '@terra-symposium/hygiene/languages';
 
-runLanguageChecks(loadHygieneConfig(), { fix: false });
+runLangChecks(loadHygieneCfg(), { fix: false });
 ```
 
 ## Checks and fixes
@@ -102,8 +102,4 @@ runLanguageChecks(loadHygieneConfig(), { fix: false });
 | Java | <code>languageProfiles</code> includes <code>java</code>. | Formatting, style, PMD, and SpotBugs findings. | Only fixes supported by configured native tools. | Runs without supported fixes. |
 | Python | <code>languageProfiles</code> includes <code>python</code>. | Lint, type, security, dead-code, and docs findings. | Only fixes supported by configured native tools. | Runs without supported fixes. |
 
-=== [Agent workflow: Hygiene skill]
-
-Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
-
-===
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/) for agent-led work on this capability.

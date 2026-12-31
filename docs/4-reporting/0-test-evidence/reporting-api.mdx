@@ -20,27 +20,48 @@ pnpm add -D @terra-symposium/reporting @playwright/test
 
 ### Responsive projects
 
-Wrap an existing Playwright config. The helper preserves its settings and reporters while adding viewport projects and evidence capture.
+Supply at least one regular browser project. The [responsive helper](https://github.com/terra-symposium/standards/blob/main/packages/reporting/src/lib/viewports.ts) expands each regular project across the selected widths, sets the output directory and screenshot options, and adds the evidence reporter.
+
+A full test report with actual viewport captures needs these explicit options:
 
 ```ts
 import { defineConfig } from '@playwright/test';
 import { withResponsivePlaywright } from '@terra-symposium/reporting/viewports';
 
-export default withResponsivePlaywright(defineConfig({ testDir: './tests' }));
+export default withResponsivePlaywright(
+	defineConfig({
+		testDir: './tests',
+		reporter: 'list',
+		projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+	}),
+	{
+		fullPageScreenshots: false,
+		screenshotOnlySlideshow: false,
+	},
+);
 ```
+
+:::tip[Check project discovery]
+
+Run `pnpm exec playwright test --list` with a matching test. With the default catalog and no viewport filter, expect six Chromium projects. An empty project list gives the helper nothing to expand.
+
+:::
 
 ### Load and artifact options
 
-| Option                               | Purpose                                              |
-| ------------------------------------ | ---------------------------------------------------- |
-| `singleRunProjects`                  | Keep selected named projects from viewport expansion |
-| `viewportPolicy`                     | Run every selected viewport or only tagged scenarios |
-| `viewportCatalog`                    | Supply the suite's named viewport sizes              |
-| `loadTesting`                        | Override timing settings from the repository config  |
-| `outputRoot`, `screenshotsDirectory` | Set report and persistent capture folders            |
-| `reportFile`, `slideshowFile`        | Set artifact filenames                               |
-| `supplementalResultsFile`            | Add structured results from another runner           |
-| `screenshotOnlySlideshow`            | Write a deck containing keyed screenshots only       |
+| Option                               | Purpose                                                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------- |
+| `singleRunProjects`                  | Keep selected named projects from viewport expansion                                    |
+| `viewportPolicy`                     | Run every selected viewport or only tagged scenarios                                    |
+| `viewportCatalog`                    | Supply the suite's named viewport sizes                                                 |
+| `loadTesting`                        | Override timing settings from the repository config                                     |
+| `outputRoot`, `screenshotsDirectory` | Set report and persistent capture folders                                               |
+| `fullPageScreenshots`                | Set false for actual viewport automatic screenshots (default true)                      |
+| `supplementalResultsFile`            | Add structured results from another runner                                              |
+| `screenshotOnlySlideshow`            | False enables the full test-evidence deck; default true produces keyed screenshots only |
+| `hygieneConfigFile`                  | Select timing configuration; takes precedence over legacy `qualityConfigFile`           |
+
+The table describes responsive-wrapper options. When configuring the reporter directly, `ReportingOpts` also accepts `reportFile` and `slideshowFile` for filenames; the responsive wrapper does not forward those filename fields.
 
 See [Playwright evidence](/4-reporting/0-test-evidence/playwright-evidence/), [Load testing](/4-reporting/0-test-evidence/load-testing/), and [Artifacts](/4-reporting/0-test-evidence/artifacts/) for complete usage guidance.
 
@@ -60,10 +81,14 @@ The package root and `/core` expose normalized result types and shared helpers, 
 
 ### Spreadsheets and slideshows
 
-`/spreadsheet` exposes `writeSpreadsheet()` for a normalized `ReportRun`. `/slideshow` exposes `writeSlideshow()` and screenshot-only slideshow writers.
+`/spreadsheet` exposes `writeSpreadsheet(file, run)` for a normalized `ReportRun`. `/slideshow` exposes `writeSlideshow(file, results, options?)` for normalized `VisualResult[]` and screenshot-only slideshow writers.
 
 ## Consumer responsibilities
 
-The package has no reporting CLI. It records evidence; the consumer owns test scenarios, authentication, server setup, secrets, CI upload permissions, and artifact retention. It does not publish or secure the consumer's artifacts.
+The package records evidence through your test runner. It has no reporting CLI. Before sharing results:
+
+- Configure the server, test scenarios and authentication.
+- Keep secrets out of artifacts.
+- Set CI upload permissions and retention, then publish the reviewed files.
 
 For repository health, history, and test-runner reports, use [`@terra-symposium/hygiene/reports`](/1-hygiene/1-packages/reports/).

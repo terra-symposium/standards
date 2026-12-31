@@ -1,6 +1,6 @@
 ---
 name: css-compact
-description: Audit CSS ownership, migrate component styles to inline Tailwind, retain shared theme typography and prose, and verify selector and visual parity with Hygiene.
+description: Move component CSS to Tailwind and verify shared styles and visual parity.
 metadata:
   related-files:
     - src/styles/globals.css

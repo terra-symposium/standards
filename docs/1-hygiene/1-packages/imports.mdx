@@ -9,9 +9,9 @@ description: Resolve imports, detect duplicates, and group bindings by kind.
 
 **Provides**
 
-- Resolves relative and aliased imports, including extensionless and index modules.
-- Reports duplicate bindings through the single Documentation-owned implementation.
-- Groups imports by local binding name: lowercase API, PascalCase components, uppercase data, and type-only bindings.
+- Resolves aliases, relative paths, omitted extensions and index modules.
+- Uses Documentation to flag duplicate bindings.
+- Groups lowercase APIs, PascalCase components, uppercase data and types.
 - Uses shared roots and exclusions.
 
 **Does not**
@@ -73,12 +73,12 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 
 ### Commands
 
-| Context              | Command                                | Scope and effect                                                                                                    |
-| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Local, changed files | pnpm exec imports                      | Uses changed and untracked files; supported fixes are enabled by default.                                           |
-| CI, full scope       | pnpm exec imports --all --warn         | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
-| Full repair          | pnpm exec imports --all                | Groups imports across configured source roots. Declarations with mixed bindings are split by kind.                  |
-| Aggregate CI         | pnpm exec hygiene hygiene --all --warn | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
+| Context              | Command                         | Scope and effect                                                                                                    |
+| -------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Local, changed files | pnpm exec imports               | Uses changed and untracked files; supported fixes are enabled by default.                                           |
+| CI, full scope       | pnpm exec imports --all --warn  | Scans configured roots without writes; remaining findings produce a nonzero exit.                                   |
+| Full repair          | pnpm exec imports --all         | Groups imports across configured source roots. Declarations with mixed bindings are split by kind.                  |
+| Aggregate CI         | pnpm exec hygiene hygiene --all | Scans configured roots with supported autofixes disabled; run build and functional tests in separate consumer jobs. |
 
 ### API and exports
 
@@ -88,10 +88,10 @@ See the [shared hygiene configuration guide](/1-hygiene/0-getting-started/get-st
 | @terra-symposium/hygiene/imports/cli | CLI export; installed command: <code>imports</code>. |
 
 ```ts
-import { loadHygieneConfig } from '@terra-symposium/hygiene/core';
+import { loadHygieneCfg } from '@terra-symposium/hygiene/core';
 import { checkImports } from '@terra-symposium/hygiene/imports';
 
-const findings = checkImports(loadHygieneConfig());
+const findings = checkImports(loadHygieneCfg());
 ```
 
 ## Checks and fixes
@@ -102,8 +102,4 @@ const findings = checkImports(loadHygieneConfig());
 | Duplicate bindings | <code>enabledChecks.import</code>; <code>autofix.duplicateImports</code> controls edits. | Duplicate bindings from one module. | Combines/removes bindings when unambiguous. | Reports without writes. |
 | Import groups | <code>enabledChecks.import</code> and shared source scope. | Imports outside the binding-name groups. | Adds API, COMPONENTS, DATA, and TYPES labels; splits mixed declarations and retains attached comments. | Reports without writes. |
 
-=== [Agent workflow: Hygiene skill]
-
-Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/_SKILL/) for agent-led work on this capability.
-
-===
+Use the [canonical Hygiene skill](/1-hygiene/2-additional-skills/hygiene/) for agent-led work on this capability.
