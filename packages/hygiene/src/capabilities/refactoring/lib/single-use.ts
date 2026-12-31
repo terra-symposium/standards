@@ -1886,6 +1886,53 @@ const astroActionNamespaceContract = {
 };
 
 /**
+ * Checks direct callback slots against both the global value and the selected DOM overload.
+ *
+ * @param program Program owning the default libraries.
+ * @param checker Checker for the registration site.
+ * @param use Sole reference to the documented function.
+ * @return Whether a native browser API owns this callback.
+ */
+function isNativeDomRegistration(program: ts.Program, checker: ts.TypeChecker, use: Ref): boolean {
+	const call = use.node.parent;
+	if (!ts.isNewExpression(call) && !ts.isCallExpression(call)) return false;
+	if ((ts.isCallExpression(call) && call.questionDotToken) || !call.arguments || call.arguments.some(ts.isSpreadElement)) return false;
+	const tgt = call.expression;
+	const receiver = ts.isPropertyAccessExpression(tgt) ? tgt.expression : tgt;
+	if (!ts.isIdentifier(receiver) || !['MutationObserver', 'window', 'document'].includes(receiver.text)) return false;
+	const symbol = checker.getSymbolAtLocation(receiver);
+	if (!symbol || symbol.flags & ts.SymbolFlags.Alias) return false;
+	const globals = symbol.declarations?.filter(ts.isVariableDeclaration);
+	if (globals?.length !== 1 || globals[0] !== symbol.valueDeclaration) return false;
+	const binding = globals[0]!;
+	const lib = binding.getSourceFile();
+	if (!program.isSourceFileDefaultLibrary(lib) || basename(lib.fileName) !== 'lib.dom.d.ts' || !ts.isSourceFile(binding.parent.parent.parent)) return false;
+	const signature = checker.getResolvedSignature(call)?.declaration;
+	if (!signature || signature.getSourceFile() !== lib) return false;
+	if (ts.isNewExpression(call))
+		return (
+			receiver.text === 'MutationObserver' &&
+			tgt === receiver &&
+			call.arguments.length === 1 &&
+			call.arguments[0] === use.node &&
+			ts.isConstructSignatureDeclaration(signature) &&
+			signature.parent === binding.type
+		);
+	if (
+		!ts.isPropertyAccessExpression(tgt) ||
+		tgt.questionDotToken ||
+		!ts.isMethodSignature(signature) ||
+		!ts.isInterfaceDeclaration(signature.parent) ||
+		!ts.isIdentifier(signature.name) ||
+		signature.name.text !== tgt.name.text
+	)
+		return false;
+	const owner = signature.parent.name.text;
+	if (receiver.text === 'window') return owner === 'WindowOrWorkerGlobalScope' && tgt.name.text === 'setTimeout' && call.arguments[0] === use.node;
+	return receiver.text === 'document' && (owner === 'Document' || owner === 'EventTarget') && tgt.name.text === 'addEventListener' && call.arguments.length <= 3 && call.arguments[1] === use.node;
+}
+
+/**
  * Classifies single-use declarations using an existing TypeScript analysis.
  *
  * @param cfg hygiene configuration defining the source scope.
@@ -1947,6 +1994,7 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		// named registration body only when the runner binding resolves to its import.
 		if (cfg.documentation?.required?.noInlineFunctions === true && c.kind === 'function' && c.file === use.file) {
 			const call = use.node.parent;
+			if (c.symbol.declarations?.length === 1 && checker.getSymbolAtLocation(use.node) === c.symbol && hasMeaningfulLeadingTSDoc(c) && isNativeDomRegistration(program, checker, use)) continue;
 			// Browser serialization callbacks are an explicit execution boundary.
 			// Require the actual Playwright Core receiver AND method declarations,
 			// not a local evaluate-like method, a wrapper, or an unresolved callable.
