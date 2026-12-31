@@ -17,14 +17,17 @@ export type TestSuite = {
 	cwd?: string;
 	owns: string[];
 };
+
 /**
  * A versioned list of repository-specific test suites.
  */
 export type TestPlan = { version: 1; suites: TestSuite[]; coverage?: string };
+
 /**
  * An assertion-bearing test file and its stable coverage identifier.
  */
 export type CoverageTestRef = { id: string; file: string };
+
 /**
  * A source behavior link or a reasoned exclusion from runtime coverage.
  */
@@ -46,6 +49,7 @@ export type CoverageItem =
 			reason: string;
 			tests?: CoverageTestRef[];
 	  };
+
 /**
  * Source scope and complete behavior or exclusion entries for a repository coverage plan.
  */
@@ -54,6 +58,7 @@ export type CoveragePlan = {
 	sources: string[];
 	items: CoverageItem[];
 };
+
 /**
  * Aggregate result returned after shared and repository-specific checks run.
  */
@@ -62,6 +67,19 @@ export type TestPlanResult = {
 	failed: number;
 	selected: string[];
 };
+
+/**
+ * The fixed six viewport names and dimensions required by responsive acceptance.
+ */
+export type StandardViewportCatalog = {
+	xs: { width: 390; height: 844 };
+	sm: { width: 640; height: 800 };
+	md: { width: 768; height: 900 };
+	lg: { width: 1024; height: 768 };
+	xl: { width: 1280; height: 720 };
+	'2xl': { width: 1536; height: 864 };
+};
+
 /**
  * Reads and validates one repository test plan.
  *
@@ -108,3 +126,51 @@ export const validateCoveragePlan: typeof validCoveragePlan;
  * @return Counts of passing and failing checks and the selected suite names.
  */
 export function runTestPlan(options: { root: string; manifest?: string; suites?: string[]; sharedOnly?: boolean }): TestPlanResult;
+
+/**
+ * Reserve a fresh output folder for each project phase using the fixed viewport catalog.
+ *
+ * @param parent Directory for unique run folders.
+ * @param phases Explicit phase names mapped to disjoint browser project names.
+ * @param catalog Named viewport dimensions at the tested revision.
+ * @param revision Source revision under test.
+ * @param options Native HTML report switch.
+ *
+ * @return Root and environment overrides for each phase.
+ */
+export declare function prepareAcceptanceRun(
+	parent: string,
+	phases: Record<string, string[]>,
+	catalog: StandardViewportCatalog,
+	revision: string,
+	options?: { htmlReport?: boolean },
+): { root: string; environments: Record<string, Record<string, string>> };
+/**
+ * Read the validated union of local phase reports.
+ *
+ * @param root Fresh output directory returned by prepareAcceptanceRun.
+ *
+ * @return Reconciled native test attempts and source revision.
+ */
+export declare function collectAcceptanceRun(root: string): {
+	runId: string;
+	revision: string;
+	results: Array<{
+		browserErrors: string;
+		duration: number;
+		error: string;
+		file: string;
+		groups: string;
+		project: string;
+		playwrightId: string;
+		description?: string;
+		retry: number;
+		screenshot: string;
+		status: 'passed' | 'failed' | 'timedOut' | 'skipped' | 'interrupted';
+		terminalErrors: string;
+		title: string;
+		visual: string;
+		viewport: string;
+		viewportSize: string;
+	}>;
+};

@@ -9,6 +9,7 @@ IMPORTS
 
 // API
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { readLoadTestingCfg } from './load-testing.js';
 
@@ -141,7 +142,18 @@ export const resVisualViewports = (raw = process.env.PW_VIEWPORTS, catalog: View
 			: selection
 					.split(/[\s,]+/)
 					.filter(Boolean)
-					.map(n => (names.includes(n) ? n : { computer: 'xl', default: 'xl', desktop: 'xl', phone: phoneViewport, tablet: 'md', wide: '2xl' }[n] || n));
+					.map(n =>
+						names.includes(n)
+							? n
+							: {
+									computer: 'xl',
+									default: 'xl',
+									desktop: 'xl',
+									phone: phoneViewport,
+									tablet: 'md',
+									wide: '2xl',
+								}[n] || n,
+					);
 	const unique = selected.filter((n, i) => selected.indexOf(n) === i);
 	const invalid = unique.filter(n => !names.includes(n));
 	if (invalid.length) throw new Error(`Unknown PW_VIEWPORTS value(s): ${invalid.join(', ')}. Use default, all, or ${names.join(', ')}.`);
@@ -217,7 +229,22 @@ export const viewportSizeLabel = (viewport: string, catalog: ViewportCatalog = V
  * @return Configuration with responsive projects, native screenshots, and reporting.
  */
 export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T, opts: ResponsivePlaywrightOpts = {}): T => {
-	const viewports = resVisualViewports(process.env.PW_VIEWPORTS, opts.viewportCatalog);
+	const phase = process.env.TERRA_ACCEPTANCE_PHASE_DIR;
+	let htmlReport = true;
+	if (phase) {
+		if (!path.isAbsolute(phase) || !fs.existsSync(path.join(phase, 'phase.json'))) throw new Error('Acceptance requires a prepared absolute phase directory.');
+		const identity = JSON.parse(fs.readFileSync(path.join(phase, 'phase.json'), 'utf8'));
+		if (!identity.runId || identity.runId !== process.env.TERRA_SCREENSHOT_RUN_ID || identity.name !== path.basename(phase) || process.env.TERRA_SCREENSHOT_RUN_FINALIZE !== '1')
+			throw new Error('Acceptance phase must match the prepared run and finalize independently.');
+		if (
+			opts.viewportCatalog &&
+			(Object.keys(opts.viewportCatalog).join(',') !== Object.keys(VISUAL_VIEWPORTS).join(',') ||
+				Object.entries(VISUAL_VIEWPORTS).some(([n, s]) => opts.viewportCatalog?.[n]?.width !== s.width || opts.viewportCatalog?.[n]?.height !== s.height))
+		)
+			throw new Error('Acceptance requires exactly the six standard Terra viewports.');
+		htmlReport = identity.htmlReport !== false;
+	}
+	const viewports = resVisualViewports(phase ? 'all' : process.env.PW_VIEWPORTS, opts.viewportCatalog);
 	const loadTesting = readLoadTestingCfg(opts.hygieneConfigFile ?? opts.qualityConfigFile, opts.loadTesting);
 	const sharedDistCandidates = [
 		path.resolve(process.cwd(), 'node_modules/@terra-symposium/reporting/dist'),
@@ -227,7 +254,13 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 	const sharedDist = sharedDistCandidates.find(c => fs.existsSync(c)) || sharedDistCandidates[0];
 	// hygiene-ignore single-use -- Snapshot build externals before expanding project and reporter configuration.
 	const external = [...(cfg.build?.external || []), path.join(fs.existsSync(sharedDist) ? fs.realpathSync(sharedDist) : sharedDist, '**')];
-	const projects = (cfg.projects || []) as Array<{ dependencies?: readonly string[]; name?: string; testMatch?: unknown; grep?: unknown; use?: Record<string, unknown> }>;
+	const projects = (cfg.projects || []) as Array<{
+		dependencies?: readonly string[];
+		name?: string;
+		testMatch?: unknown;
+		grep?: unknown;
+		use?: Record<string, unknown>;
+	}>;
 	// hygiene-ignore single-use -- Build the dependency set once before testing each project for setup status.
 	const dependencyProjects = new Set(projects.flatMap(p => p.dependencies || []));
 	const singleRun = new Set(opts.singleRunProjects || []);
@@ -253,8 +286,8 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 		if (isSetup(p, i) || singleRun.has(baseName)) return [p];
 		return viewports.map(v => ({
 			...p,
-			name: visualProjectName(baseName, v, viewports),
-			...(opts.viewportPolicy === 'declared'
+			name: phase ? `${baseName}-${v.name}` : visualProjectName(baseName, v, viewports),
+			...(!phase && opts.viewportPolicy === 'declared'
 				? {
 						grep: p.grep
 							? new RegExp(
@@ -264,34 +297,53 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 							: new RegExp(`(?:^|\\s)@viewport:${v.name.replace(A_Z0_9_GI_REGEX(), '\\$&')}(?=\\s|$)`),
 					}
 				: {}),
-			use: { ...(p.use || {}), viewport: { width: v.width, height: v.height }, screenshot: { mode: 'on', fullPage: opts.fullPageScreenshots ?? true, caret: 'initial' } },
+			use: {
+				...(p.use || {}),
+				viewport: { width: v.width, height: v.height },
+				screenshot: {
+					mode: 'on',
+					fullPage: opts.fullPageScreenshots ?? true,
+					caret: 'initial',
+				},
+			},
 		}));
 	});
 	// hygiene-ignore single-use -- Capture reporting options before filtering configured reporters.
 	const reportingOpts = {
 		viewportCatalog: opts.viewportCatalog,
-		outputRoot: opts.outputRoot,
+		outputRoot: phase ? path.join(phase, 'reports') : opts.outputRoot,
 		incrementalWorkspace: opts.incrementalWorkspace,
-		screenshotsDirectory: opts.screenshotsDirectory,
-		supplementalResultsFile: opts.supplementalResultsFile,
+		screenshotsDirectory: phase ? path.join(phase, 'captures') : opts.screenshotsDirectory,
+		supplementalResultsFile: phase ? undefined : opts.supplementalResultsFile,
 		qualityConfigFile: opts.hygieneConfigFile ?? opts.qualityConfigFile,
 		loadTesting,
-		screenshotOnlySlideshow: opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0',
+		screenshotOnlySlideshow: phase ? false : (opts.screenshotOnlySlideshow ?? process.env.TERRA_SCREENSHOT_ONLY_SLIDESHOW !== '0'),
 	};
 	// hygiene-ignore single-use -- Assemble reporters before spreading the returned Playwright configuration.
 	const reporters = [
 		...(cfg.reporter ? (Array.isArray(cfg.reporter) ? cfg.reporter : [cfg.reporter]) : [])
 			.map(r => (Array.isArray(r) ? r : [r]))
-			.filter(r => !(typeof r[0] === 'string' && r[0].includes('@terra-symposium/reporting/playwright'))),
-		['@terra-symposium/reporting/playwright', reportingOpts],
+			.filter(r => !(phase && (r[0] === 'html' || r[0] === 'json')) && !(typeof r[0] === 'string' && r[0].includes('@terra-symposium/reporting/playwright'))),
+		...(phase ? [['json', { outputFile: path.join(phase, 'playwright.json') }], ...(htmlReport ? [['html', { open: 'never', outputFolder: path.join(phase, 'html') }]] : [])] : []),
+		[phase ? fileURLToPath(new URL('./playwright.js', import.meta.url)) : '@terra-symposium/reporting/playwright', reportingOpts],
 	];
 	return {
 		...cfg,
-		metadata: { ...(cfg.metadata || {}), terraLoadTestingEnabled: loadTesting.enabled },
+		metadata: {
+			...(cfg.metadata || {}),
+			terraLoadTestingEnabled: loadTesting.enabled,
+		},
 		build: { ...(cfg.build || {}), external },
-		outputDir: opts.outputDir || path.resolve(process.cwd(), 'tests/.staging/playwright-output'),
+		outputDir: phase ? path.join(phase, 'output') : opts.outputDir || path.resolve(process.cwd(), 'tests/.staging/playwright-output'),
 		projects: responsiveProjects,
 		reporter: reporters,
-		use: { ...(cfg.use || {}), screenshot: { mode: 'on', fullPage: opts.fullPageScreenshots ?? true, caret: 'initial' } },
+		use: {
+			...(cfg.use || {}),
+			screenshot: {
+				mode: 'on',
+				fullPage: opts.fullPageScreenshots ?? true,
+				caret: 'initial',
+			},
+		},
 	} as T;
 };

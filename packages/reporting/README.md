@@ -72,3 +72,15 @@ Keep public package guidance aligned with current exports and behavior. Record c
 ## License
 
 Maintained by Terra Symposium. See the repository [LICENSE](../../LICENSE).
+
+### Named viewport acceptance
+
+See [Responsive acceptance runs](../../docs/4-reporting/0-test-evidence/playwright-evidence.mdx) for the complete discovery, execution and PowerPoint review workflow.
+
+Use the testing package's `prepareAcceptanceRun` to reserve a fresh root. A dirty worktree is valid input: preserve its edits and record a source fingerprint in the consumer's run metadata when reproducibility matters. Exclude generated artifacts from that fingerprint or keep the output root outside the checkout, then compare the fingerprint after execution. Pass only the corresponding phase's environment overrides into each pre-authorized local Playwright process. The consumer remains responsible for the target, account state, request restrictions and fixture isolation. Do not reuse phase folders, override reporters from the CLI or run multiple processes in one phase.
+
+A prepared phase expands each responsive project across exactly the six standard viewports, preserving project filters other than the generated viewport tag filter. Setup and single-run projects remain outside the responsive matrix and should run separately. Ordinary runs retain their declared viewport policy. A phase writes its own `playwright.json`, HTML report, native output, captures, timestamped reports and redacted outcome inventory. The reporter records collection completion after writing artifacts. A completed collection may contain failed, skipped or interrupted tests.
+
+After every phase finishes, use `collectAcceptanceRun(root)` from the testing package and pass its `results` to `writeSlideshow(file, results, { allAttempts: true })` from `@terra-symposium/reporting/slideshow`. This mode shows up to six attempts per slide, including retries, outcome labels and reasons when no screenshot can be displayed. Keep process exit codes and native reports alongside the deck. Compare a fresh discovery inventory against the intended test files and projects before accepting completeness. A scenario excluded from discovery everywhere cannot be inferred from results.
+
+An acceptance phase uses exactly `xs` (390×844), `sm` (640×800), `md` (768×900), `lg` (1024×768), `xl` (1280×720), and `2xl` (1536×864). Ordinary runs retain their configurable viewport catalog and selection; acceptance rejects a custom matrix. The separate `incrementalWorkspace: true` reporter option updates an explicitly selected workbook and deck with retained cases marked historical. It cannot be combined with acceptance. Do not use historical workspaces as evidence for a new run.

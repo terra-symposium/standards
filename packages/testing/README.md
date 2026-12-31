@@ -137,3 +137,26 @@ Keep usage guidance aligned with package behavior and the public Action contract
 ## License
 
 Apache-2.0. See the repository [LICENSE](../../LICENSE).
+
+### Collect a responsive acceptance run
+
+For the complete consumer workflow, including discovery, phase execution, dirty-worktree provenance and PowerPoint review, see [Responsive acceptance runs](../../docs/4-reporting/0-test-evidence/playwright-evidence.mdx).
+
+Use only the fixed `xs`, `sm`, `md`, `lg`, `xl`, and `2xl` catalog and the dimensions exported by `@terra-symposium/reporting/viewports`. The acceptance helper rejects extra names, missing names, and changed dimensions. Derive the project list and source revision from the same checkout. A dirty worktree is valid test input; do not stash, reset or discard the user's edits to satisfy an evidence workflow. Use disjoint project groups and a fresh root. The helpers prepare output locations and validate evidence. They do not start servers, obtain credentials, authorize network access or launch tests.
+
+```js
+import { join } from 'node:path';
+import { prepareAcceptanceRun, collectAcceptanceRun } from '@terra-symposium/testing';
+import { writeSlideshow } from '@terra-symposium/reporting/slideshow';
+import { VISUAL_VIEWPORTS } from '@terra-symposium/reporting/viewports';
+
+const plan = prepareAcceptanceRun(outputParent, { public: ['screens'], local: ['members'] }, VISUAL_VIEWPORTS, revision);
+// Run the repository's approved local profiles serially, each with its own plan.environments entry.
+// Await both processes and retain their original exit statuses before collecting evidence.
+const { results } = collectAcceptanceRun(plan.root);
+await writeSlideshow(join(plan.root, 'combined.pptx'), results, {
+	allAttempts: true,
+});
+```
+
+The optional `htmlReport` setting defaults to `true`. Set it to `false` when disk space is constrained; native Playwright JSON, structured outcomes, screenshots, traces, and the combined slideshow remain required. The collector verifies the configured native reports, run identity, phase completion, named dimensions, screenshot provenance, project membership and native JSON attempt statuses. Missing matrix cells and duplicate attempts are errors. Coverage is measured against discovered scenarios. Check discovery against the intended source inventory independently. `revision` identifies the checkout revision; it does not fingerprint dirty or untracked files. A consumer that needs reproducible evidence from a dirty worktree should record a separate source fingerprint in its run metadata, computed before execution and checked again after execution. Exclude generated artifacts from that fingerprint or keep the output root outside the checkout. Use one Playwright process per phase and isolate mutable data for each viewport in the consuming application's fixtures.

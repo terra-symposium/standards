@@ -14,6 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { readCoveragePlan } from './coverage.mjs';
 
 // Preserve the established public API while exposing the concise implementation name.
+export { prepareAcceptanceRun, collectAcceptanceRun } from './acceptance.mjs';
 export { readCoveragePlan, validCoveragePlan, validCoveragePlan as validateCoveragePlan } from './coverage.mjs';
 
 /*//////////////////////////////////////////////////

@@ -35,7 +35,11 @@ TYPES
 /**
  * Browser diagnostic captured by the reusable page fixture.
  */
-export type BrowserDiagnostic = { level: string; message: string; url?: string };
+export type BrowserDiagnostic = {
+	level: string;
+	message: string;
+	url?: string;
+};
 
 /**
  * Test-local load helpers exposed by the reusable load fixture.
@@ -109,7 +113,12 @@ export type ReportingOpts = {
 /**
  * Describes one Playwright attachment supplied to the shared reporter.
  */
-type ReporterAttch = { body?: Buffer; contentType?: string; name?: string; path?: string };
+type ReporterAttch = {
+	body?: Buffer;
+	contentType?: string;
+	name?: string;
+	path?: string;
+};
 
 /**
  * Expected test identity paired with the viewports discovered across one logical run.
@@ -160,10 +169,26 @@ export const diagnosticsTest = base.extend({
 		const obs = (tgt: typeof p): void => {
 			tgt.on('console', m => {
 				if (!['error', 'warning'].includes(m.type())) return;
-				diagnostics.push({ level: m.type(), message: m.text(), url: tgt.url() });
+				diagnostics.push({
+					level: m.type(),
+					message: m.text(),
+					url: tgt.url(),
+				});
 			});
-			tgt.on('pageerror', e => diagnostics.push({ level: 'pageerror', message: e.message, url: tgt.url() }));
-			tgt.on('requestfailed', r => diagnostics.push({ level: 'requestfailed', message: `${r.method()} ${r.url()} ${r.failure()?.errorText || 'Request failed.'}`, url: r.url() }));
+			tgt.on('pageerror', e =>
+				diagnostics.push({
+					level: 'pageerror',
+					message: e.message,
+					url: tgt.url(),
+				}),
+			);
+			tgt.on('requestfailed', r =>
+				diagnostics.push({
+					level: 'requestfailed',
+					message: `${r.method()} ${r.url()} ${r.failure()?.errorText || 'Request failed.'}`,
+					url: r.url(),
+				}),
+			);
 		};
 		obs(p);
 		c.on('page', obs);
@@ -173,7 +198,10 @@ export const diagnosticsTest = base.extend({
 			c.off('page', obs);
 			if (diagnostics.length) {
 				try {
-					await i.attach('browser-diagnostics', { body: Buffer.from(JSON.stringify(diagnostics)), contentType: 'application/json' });
+					await i.attach('browser-diagnostics', {
+						body: Buffer.from(JSON.stringify(diagnostics)),
+						contentType: 'application/json',
+					});
 				} catch {
 					// Preserve the test result if Playwright has already closed its attachment store.
 				}
@@ -210,7 +238,11 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
 							})
 							.then(navigation => {
 								if (!navigation || navigation.durationMs <= 0) return;
-								measurements.push({ name: `page load: ${navigation.pathname || '/'}`, kind: 'page', durationMs: navigation.durationMs });
+								measurements.push({
+									name: `page load: ${navigation.pathname || '/'}`,
+									kind: 'page',
+									durationMs: navigation.durationMs,
+								});
 							})
 							.catch(() => undefined),
 					);
@@ -240,7 +272,10 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
 				await Promise.all(pending);
 				if (enabled && (measurements.length || testBudget)) {
 					try {
-						await info.attach('load-testing', { body: Buffer.from(JSON.stringify({ measurements, testBudget })), contentType: 'application/json' });
+						await info.attach('load-testing', {
+							body: Buffer.from(JSON.stringify({ measurements, testBudget })),
+							contentType: 'application/json',
+						});
 					} catch {
 						// Preserve the test result if Playwright has already closed its attachment store.
 					}
@@ -257,7 +292,12 @@ export const loadTest = diagnosticsTest.extend<{ load: LoadTestController }>({
  */
 export const visualTest = loadTest.extend<{ visuals: VisualCaptureController }>({
 	visuals: async ({ page: p }, u, i): Promise<void> => {
-		const captures: Array<{ attachmentName: string; contentType: string; key: string; title: string }> = [];
+		const captures: Array<{
+			attachmentName: string;
+			contentType: string;
+			key: string;
+			title: string;
+		}> = [];
 		const keys = new Set<string>();
 		await u({
 			capture: async (key, opts = {}): Promise<void> => {
@@ -278,12 +318,20 @@ export const visualTest = loadTest.extend<{ visuals: VisualCaptureController }>(
 				const screenshotPath = i.outputPath(`${attchName}.${screenshotOpts.type === 'png' ? 'png' : 'jpg'}`);
 				await fs.promises.writeFile(screenshotPath, await p.screenshot(screenshotOpts));
 				await i.attach(attchName, { path: screenshotPath, contentType });
-				captures.push({ attachmentName: attchName, contentType, key: normKey, title: opts.title?.trim() || normKey });
+				captures.push({
+					attachmentName: attchName,
+					contentType,
+					key: normKey,
+					title: opts.title?.trim() || normKey,
+				});
 			},
 		});
 		if (captures.length) {
 			try {
-				await i.attach('visual-captures', { body: Buffer.from(JSON.stringify(captures)), contentType: 'application/json' });
+				await i.attach('visual-captures', {
+					body: Buffer.from(JSON.stringify(captures)),
+					contentType: 'application/json',
+				});
 			} catch {
 				// Preserve the test result if Playwright has already closed its attachment store.
 			}
@@ -442,7 +490,12 @@ const readScreenshotRun = (dir: string): ScreenshotRun | undefined => {
 						if (!i || typeof i !== 'object') return [];
 						const row = i as Record<string, unknown>;
 						if (typeof row.group !== 'string' || !Array.isArray(row.viewports)) return [];
-						return [{ group: row.group, viewports: row.viewports.filter((v): v is string => typeof v === 'string') }];
+						return [
+							{
+								group: row.group,
+								viewports: row.viewports.filter((v): v is string => typeof v === 'string'),
+							},
+						];
 					})
 				: undefined,
 			finishedAt: typeof val.finishedAt === 'string' ? val.finishedAt : undefined,
@@ -473,18 +526,41 @@ const writeScreenshotRun = (dir: string, run: ScreenshotRun): void => {
  *
  * @return Valid keyed-capture entries from the manifest, or an empty list when it is absent or malformed.
  */
-const visualCaptureManifest = (attchs: readonly ReporterAttch[]): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
+const visualCaptureManifest = (
+	attchs: readonly ReporterAttch[],
+): Array<{
+	attachmentName: string;
+	contentType: string;
+	key: string;
+	title: string;
+}> => {
 	const attch = attchs.find(i => i.name === 'visual-captures' && i.contentType === 'application/json');
 	if (!attch) return [];
 	try {
 		const parsed: unknown = JSON.parse(readAttch(attch));
 		if (!Array.isArray(parsed)) return [];
-		return parsed.flatMap((i): Array<{ attachmentName: string; contentType: string; key: string; title: string }> => {
-			if (!i || typeof i !== 'object') return [];
-			const row = i as Record<string, unknown>;
-			if (typeof row.attachmentName !== 'string' || typeof row.contentType !== 'string' || typeof row.key !== 'string' || typeof row.title !== 'string') return [];
-			return [{ attachmentName: row.attachmentName, contentType: row.contentType, key: row.key, title: row.title }];
-		});
+		return parsed.flatMap(
+			(
+				i,
+			): Array<{
+				attachmentName: string;
+				contentType: string;
+				key: string;
+				title: string;
+			}> => {
+				if (!i || typeof i !== 'object') return [];
+				const row = i as Record<string, unknown>;
+				if (typeof row.attachmentName !== 'string' || typeof row.contentType !== 'string' || typeof row.key !== 'string' || typeof row.title !== 'string') return [];
+				return [
+					{
+						attachmentName: row.attachmentName,
+						contentType: row.contentType,
+						key: row.key,
+						title: row.title,
+					},
+				];
+			},
+		);
 	} catch {
 		return [];
 	}
@@ -498,7 +574,12 @@ const visualCaptureManifest = (attchs: readonly ReporterAttch[]): Array<{ attach
  *
  * @return Valid timing measurements and optional test budget, or an empty measurement list when the attachment is absent or invalid.
  */
-const loadAttch = (attchs: readonly ReporterAttch[]): { measurements: LoadMeasurementInput[]; testBudget?: LoadBudgetOverride } => {
+const loadAttch = (
+	attchs: readonly ReporterAttch[],
+): {
+	measurements: LoadMeasurementInput[];
+	testBudget?: LoadBudgetOverride;
+} => {
 	const attch = attchs.find(v => v.name === 'load-testing' && v.contentType === 'application/json');
 	if (!attch) return { measurements: [] };
 	try {
@@ -512,7 +593,14 @@ const loadAttch = (attchs: readonly ReporterAttch[]): { measurements: LoadMeasur
 					if (typeof row.durationMs !== 'number' || !Number.isFinite(row.durationMs) || row.durationMs < 0) return [];
 					let budget: LoadBudgetOverride | undefined;
 					if (row.budget && typeof row.budget === 'object') budget = validLoadBudgetOverride(row.budget as LoadBudgetOverride);
-					return [{ name: redactEvidence(row.name), kind: row.kind as LoadMeasurementInput['kind'], durationMs: row.durationMs, ...(budget ? { budget } : {}) }];
+					return [
+						{
+							name: redactEvidence(row.name),
+							kind: row.kind as LoadMeasurementInput['kind'],
+							durationMs: row.durationMs,
+							...(budget ? { budget } : {}),
+						},
+					];
 				})
 			: [];
 		const testBudget = parsed.testBudget && typeof parsed.testBudget === 'object' ? validLoadBudgetOverride(parsed.testBudget as LoadBudgetOverride) : undefined;
@@ -543,7 +631,16 @@ const addLoadMeasurements = (
 	if (!cfg.enabled) return result;
 	// hygiene-ignore single-use -- Grade measurements before copying result fields into the returned record.
 	const measurements: LoadMeasurement[] = [
-		gradeLoadMeasurement({ name: 'test duration', kind: 'test', durationMs: result.duration, ...(testBudget ? { budget: testBudget } : {}) }, cfg, id),
+		gradeLoadMeasurement(
+			{
+				name: 'test duration',
+				kind: 'test',
+				durationMs: result.duration,
+				...(testBudget ? { budget: testBudget } : {}),
+			},
+			cfg,
+			id,
+		),
 		...inputs.map(i => gradeLoadMeasurement(i, cfg, id)),
 	];
 	return { ...result, loadMeasurements: measurements, loadTestId: id };
@@ -559,7 +656,12 @@ const addLoadMeasurements = (
  * @return Framework-neutral identity fields for a visual result.
  */
 const testIdentity = (
-	test: { location: { file: string }; title: string; titlePath: () => string[]; annotations?: readonly { type: string; description?: string }[] },
+	test: {
+		location: { file: string };
+		title: string;
+		titlePath: () => string[];
+		annotations?: readonly { type: string; description?: string }[];
+	},
 	cfgdProject: string,
 	viewportCatalog: ViewportCatalog,
 ): Omit<VisualResult, 'status' | 'duration' | 'retry' | 'error' | 'browserErrors' | 'terminalErrors' | 'screenshot' | 'visual'> => {
@@ -570,7 +672,12 @@ const testIdentity = (
 	const viewport = projectViewportName(cfgdProject, viewportCatalog);
 	const nonVisual = test.annotations?.find(a => a.type === 'visual-not-applicable');
 	return {
-		...(nonVisual ? { visualApplicability: 'not-applicable', visualApplicabilityReason: redactEvidence(nonVisual.description) || undefined } : {}),
+		...(nonVisual
+			? {
+					visualApplicability: 'not-applicable',
+					visualApplicabilityReason: redactEvidence(nonVisual.description) || undefined,
+				}
+			: {}),
 		description:
 			redactEvidence(
 				(test.annotations || [])
@@ -579,7 +686,7 @@ const testIdentity = (
 					.filter(Boolean)
 					.join('\n'),
 			) || undefined,
-		file: redactEvidence(file),
+		file: redactEvidence(process.env.TERRA_ACCEPTANCE_PHASE_DIR ? path.relative(process.cwd(), test.location.file) : file),
 		groups: redactEvidence(titlePath.join(' › ')),
 		project: redactEvidence(baseVisualProjectName(cfgdProject, viewportCatalog)),
 		title: redactEvidence(titlePath.pop() || test.title),
@@ -597,7 +704,15 @@ const testIdentity = (
  *
  * @return Stable identity shared by default screenshots and keyed captures across viewports.
  */
-const screenshotTestGroup = (test: { location: { file: string }; title: string; titlePath: () => string[] }, cfgdProject: string, viewportCatalog: ViewportCatalog): string => {
+const screenshotTestGroup = (
+	test: {
+		location: { file: string };
+		title: string;
+		titlePath: () => string[];
+	},
+	cfgdProject: string,
+	viewportCatalog: ViewportCatalog,
+): string => {
 	const identity = testIdentity(test, cfgdProject, viewportCatalog);
 	return [identity.project, path.relative(process.cwd(), test.location.file), identity.groups, identity.title].join('\u0000');
 };
@@ -644,18 +759,28 @@ const redactEvidence = (val: unknown): string => {
  */
 export default class ProgressReporter {
 	private readonly options: Required<Pick<ReportingOpts, 'featureFiles' | 'projects' | 'viewportCatalog' | 'outputRoot' | 'reportFile' | 'slideshowFile' | 'screenshotsDirectory'>> &
-		Pick<ReportingOpts, 'supplementalResultsFile'> & { loadTesting: ReturnType<typeof readLoadTestingCfg>; screenshotOnlySlideshow: boolean };
+		Pick<ReportingOpts, 'supplementalResultsFile'> & {
+			loadTesting: ReturnType<typeof readLoadTestingCfg>;
+			screenshotOnlySlideshow: boolean;
+		};
 	private readonly results: VisualResult[] = [];
 	private readonly screenshotCaptures: ScreenshotCapture[] = [];
 	private readonly terminalDiagnostics = new Map<object, string[]>();
 	private readonly runDiagnostics: string[] = [];
 	private readonly expectedTests = new Map<
 		string,
-		{ location: { file: string }; title: string; titlePath: () => string[]; annotations?: readonly { type: string; description?: string }[]; parent: { project: () => { name: string } | undefined } }
+		{
+			location: { file: string };
+			title: string;
+			titlePath: () => string[];
+			annotations?: readonly { type: string; description?: string }[];
+			parent: { project: () => { name: string } | undefined };
+		}
 	>();
 	private readonly completedTests = new Set<string>();
 	private readonly expectedCaptureGroups = new Map<string, Set<string>>();
 	private readonly workspaceStage?: string;
+	private readonly phase = process.env.TERRA_ACCEPTANCE_PHASE_DIR;
 	private readonly screenshotRunId = process.env.TERRA_SCREENSHOT_RUN_ID?.trim() || randomUUID();
 	private readonly finalizeScreenshotRun = process.env.TERRA_SCREENSHOT_RUN_FINALIZE !== '0';
 	private readonly screenshotRunStartedAt = new Date().toISOString();
@@ -701,6 +826,7 @@ export default class ProgressReporter {
 	): void {
 		for (const test of suite.allTests()) this.expectedTests.set(test.id, test);
 		if (!process.argv.includes('--list')) {
+			if (this.phase) fs.writeFileSync(path.join(this.phase, 'started.json'), JSON.stringify({ runId: this.screenshotRunId }), { flag: 'wx' });
 			const dir = path.resolve(this.options.screenshotsDirectory);
 			const prev = readScreenshotRun(dir);
 			const sameRun = prev?.runId === this.screenshotRunId ? prev : undefined;
@@ -735,7 +861,11 @@ export default class ProgressReporter {
 				projectFiles.set(project, new Set([...(projectFiles.get(project) || []), file]));
 			}
 			if (!this.options.featureFiles.length) this.options.featureFiles = [...files];
-			if (!this.options.projects.length) this.options.projects = [...projectFiles].map(([n, c]) => ({ name: n, configuredFiles: [...c] }));
+			if (!this.options.projects.length)
+				this.options.projects = [...projectFiles].map(([n, c]) => ({
+					name: n,
+					configuredFiles: [...c],
+				}));
 		}
 	}
 
@@ -811,10 +941,14 @@ export default class ProgressReporter {
 		const attachedLoad = loadAttch(result.attachments);
 		// hygiene-ignore single-use -- Capture the visual result before adding graded load measurements and mutating results.
 		const norm: VisualResult = {
+			...(this.phase ? { playwrightId: test.id } : {}),
 			...testIdentity(test, test.parent.project()?.name || test.titlePath().find(v => v.startsWith('root-')) || 'unknown', this.options.viewportCatalog),
 			browserErrors: redactEvidence(diagnosticText(result.attachments, 'browser-diagnostics').join('\n')),
 			duration: result.duration,
-			error: redactEvidence(result.error?.message?.split('\n')[0] || ''),
+			error: redactEvidence(
+				result.error?.message?.split('\n')[0] ||
+					(result.status === 'skipped' ? test.annotations?.find(a => a.type === 'skip' || a.type === 'fixme')?.description || 'Skipped without a supplied reason' : ''),
+			),
 			retry: result.retry,
 			screenshot,
 			status: normVisualStatus(result.status),
@@ -904,13 +1038,21 @@ export default class ProgressReporter {
 			const data = incoming ? (row.screenshot ? fs.readFileSync(row.screenshot).toString('base64') : '') : prev?.screenshotData?.[key];
 			if (data) imgs[key] = data;
 			else delete imgs[key];
-			cells.set(key, { ...row, screenshot: data ? key : '', visual: incoming ? row.visual : 'Historical result' });
+			cells.set(key, {
+				...row,
+				screenshot: data ? key : '',
+				visual: incoming ? row.visual : 'Historical result',
+			});
 		}
 		const results = [...cells.values()];
 		const visible = results.map(r => {
 			const screenshot = r.screenshot ? path.join(stage, r.screenshot + '.png') : '';
 			if (screenshot) fs.writeFileSync(screenshot, Buffer.from(imgs[r.screenshot], 'base64'));
-			return { ...r, screenshot, title: r.visual === 'Historical result' ? 'Historical · ' + r.title : r.title };
+			return {
+				...r,
+				screenshot,
+				title: r.visual === 'Historical result' ? 'Historical · ' + r.title : r.title,
+			};
 		});
 		const runDiagnostics = this.runDiagnostics.map(redactEvidence);
 		const featureFiles = [...new Set(results.map(r => r.file))];
@@ -918,11 +1060,22 @@ export default class ProgressReporter {
 			results: visible,
 			runDiagnostics,
 			featureFiles,
-			projects: [...new Set(results.map(r => r.project))].map(n => ({ name: n, configuredFiles: featureFiles.filter(f => results.some(r => r.project === n && r.file === f)) })),
+			projects: [...new Set(results.map(r => r.project))].map(n => ({
+				name: n,
+				configuredFiles: featureFiles.filter(f => results.some(r => r.project === n && r.file === f)),
+			})),
 			loadTestingEnabled: this.options.loadTesting.enabled,
-			workspaceState: { version: 1, results, runDiagnostics, captures: Object.keys(imgs), screenshotData: imgs },
+			workspaceState: {
+				version: 1,
+				results,
+				runDiagnostics,
+				captures: Object.keys(imgs),
+				screenshotData: imgs,
+			},
 		});
-		await writeSlideshow(path.join(stage, 'report.pptx'), visible, { loadTestingEnabled: this.options.loadTesting.enabled });
+		await writeSlideshow(path.join(stage, 'report.pptx'), visible, {
+			loadTestingEnabled: this.options.loadTesting.enabled,
+		});
 		fs.mkdirSync(root, { recursive: true });
 		fs.renameSync(path.join(stage, 'report.pptx'), deck);
 		fs.renameSync(path.join(stage, 'report.xlsx'), workbook);
@@ -939,6 +1092,7 @@ export default class ProgressReporter {
 		for (const [id, test] of this.expectedTests) {
 			if (this.completedTests.has(id)) continue;
 			this.results.push({
+				...(this.phase ? { playwrightId: id } : {}),
 				...testIdentity(test, test.parent.project()?.name || test.titlePath().find(v => v.startsWith('root-')) || 'unknown', this.options.viewportCatalog),
 				browserErrors: '',
 				duration: 0,
@@ -952,9 +1106,14 @@ export default class ProgressReporter {
 		}
 		// OMIT EMPTY VISUAL EVIDENCE WITHOUT CHANGING TEST STATUS OR DIAGNOSTICS.
 		for (const result of this.results) {
-			if (!result.screenshot || !fs.existsSync(result.screenshot)) continue;
+			if (!result.screenshot) continue;
+			if (this.phase && !fs.existsSync(result.screenshot)) {
+				result.screenshot = '';
+				result.visual = 'Screenshot file missing';
+				continue;
+			}
 			try {
-				if (await hasVisualContent(result.screenshot)) continue;
+				if (!fs.existsSync(result.screenshot) || (await hasVisualContent(result.screenshot))) continue;
 				this.runDiagnostics.push(`Uniform screenshot omitted for ${result.project} › ${result.title} (${result.viewport}).`);
 				result.screenshot = '';
 				result.visual = 'Uniform screenshot omitted';
@@ -999,25 +1158,6 @@ export default class ProgressReporter {
 		}
 		this.screenshotCaptures.splice(0, this.screenshotCaptures.length, ...informativeCaptures);
 
-		// UPDATE THE LOGICAL RUN MARKER BEFORE WRITING ARTIFACTS
-		if (!process.argv.includes('--list')) {
-			const dir = path.resolve(this.options.screenshotsDirectory);
-			const prev = readScreenshotRun(dir);
-			const sameRun = prev?.runId === this.screenshotRunId ? prev : undefined;
-			const expectedTestIds = [...new Set([...(sameRun?.expectedTestIds || []), ...this.expectedTests.keys()])].sort();
-			const completedTestIds = [...new Set([...(sameRun?.completedTestIds || []), ...this.completedTests])].sort();
-			writeScreenshotRun(dir, {
-				collectionFinished: this.finalizeScreenshotRun,
-				completedTestCount: Math.max(sameRun?.completedTestCount || 0, completedTestIds.length),
-				completedTestIds,
-				expectedTestCount: Math.max(sameRun?.expectedTestCount || 0, expectedTestIds.length),
-				expectedTestIds,
-				expectedCaptureGroups: [...this.expectedCaptureGroups].map(([g, v]) => ({ group: g, viewports: [...v] })),
-				...(this.finalizeScreenshotRun ? { finishedAt: new Date().toISOString() } : {}),
-				runId: this.screenshotRunId,
-				startedAt: sameRun?.startedAt || this.screenshotRunStartedAt,
-			});
-		}
 		const runDir = path.resolve(this.options.outputRoot, new Date().toISOString().replace(/[:.]/g, '-'));
 		fs.mkdirSync(runDir, { recursive: true });
 		fs.mkdirSync(path.join(runDir, 'images'), { recursive: true });
@@ -1036,7 +1176,10 @@ export default class ProgressReporter {
 			fs.copyFileSync(r.screenshot, dest);
 			return { ...r, screenshot: dest };
 		});
-		const supplemental: { results: VisualResult[]; diagnostics: string[] } = { results: [], diagnostics: [] };
+		const supplemental: { results: VisualResult[]; diagnostics: string[] } = {
+			results: [],
+			diagnostics: [],
+		};
 		if (this.options.supplementalResultsFile) {
 			const supplementalFile = path.resolve(this.options.supplementalResultsFile);
 			const unavailable = (err: string): VisualResult => ({
@@ -1059,7 +1202,11 @@ export default class ProgressReporter {
 				supplemental.results.push(unavailable(`Supplemental results file was not found: ${supplementalFile}`));
 			} else {
 				try {
-					const payload = JSON.parse(fs.readFileSync(supplementalFile, 'utf8')) as { complete?: unknown; results?: unknown; runDiagnostics?: unknown };
+					const payload = JSON.parse(fs.readFileSync(supplementalFile, 'utf8')) as {
+						complete?: unknown;
+						results?: unknown;
+						runDiagnostics?: unknown;
+					};
 					supplemental.results = (Array.isArray(payload.results) ? payload.results : []).map((v): VisualResult => {
 						const row = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
 						const rawDuration = Number(row.duration ?? row.duration_ms ?? 0);
@@ -1106,7 +1253,14 @@ export default class ProgressReporter {
 										} catch {
 											return [];
 										}
-										return [{ name: redactEvidence(measurement.name), kind: measurement.kind as LoadMeasurementInput['kind'], durationMs: measurement.durationMs, ...(budget ? { budget } : {}) }];
+										return [
+											{
+												name: redactEvidence(measurement.name),
+												kind: measurement.kind as LoadMeasurementInput['kind'],
+												durationMs: measurement.durationMs,
+												...(budget ? { budget } : {}),
+											},
+										];
 									})
 								: [],
 							row.testBudget && typeof row.testBudget === 'object' ? validLoadBudgetOverride(row.testBudget as LoadBudgetOverride) : undefined,
@@ -1142,9 +1296,47 @@ export default class ProgressReporter {
 		});
 		if (this.options.screenshotOnlySlideshow && !this.finalizeScreenshotRun) process.stdout.write('Screenshot slideshow deferred until the logical run is finalized.\n');
 		else {
-			if (this.options.screenshotOnlySlideshow) await writeScreenshotSlideshowFromDir(path.resolve(this.options.screenshotsDirectory), slideshow, { currentRunId: this.screenshotRunId });
-			else await writeSlideshow(slideshow, this.options.loadTesting.enabled ? [...browserResults, ...supplemental.results] : browserResults, { loadTestingEnabled: this.options.loadTesting.enabled });
+			if (this.options.screenshotOnlySlideshow)
+				await writeScreenshotSlideshowFromDir(path.resolve(this.options.screenshotsDirectory), slideshow, { currentRunId: this.screenshotRunId, finalizing: true });
+			else
+				await writeSlideshow(slideshow, this.options.loadTesting.enabled ? [...browserResults, ...supplemental.results] : browserResults, {
+					loadTestingEnabled: this.options.loadTesting.enabled,
+					allAttempts: Boolean(this.phase),
+				});
 			process.stdout.write(`Test slideshow: ${slideshow}\n`);
+		}
+		if (this.phase) {
+			if (!fs.existsSync(slideshow)) throw new Error('Acceptance evidence deck missing.');
+			fs.writeFileSync(
+				path.join(this.phase, 'outcomes.json'),
+				JSON.stringify({
+					runId: this.screenshotRunId,
+					catalog: this.options.viewportCatalog,
+					results: browserResults,
+					diagnostics: this.runDiagnostics.map(redactEvidence),
+				}),
+				{ flag: 'wx' },
+			);
+		}
+
+		// UPDATE THE LOGICAL RUN MARKER AFTER ARTIFACT WRITES SUCCEED
+		if (!process.argv.includes('--list')) {
+			const dir = path.resolve(this.options.screenshotsDirectory);
+			const prev = readScreenshotRun(dir);
+			const sameRun = prev?.runId === this.screenshotRunId ? prev : undefined;
+			const expectedTestIds = [...new Set([...(sameRun?.expectedTestIds || []), ...this.expectedTests.keys()])].sort();
+			const completedTestIds = [...new Set([...(sameRun?.completedTestIds || []), ...this.completedTests])].sort();
+			writeScreenshotRun(dir, {
+				collectionFinished: this.finalizeScreenshotRun,
+				completedTestCount: Math.max(sameRun?.completedTestCount || 0, completedTestIds.length),
+				completedTestIds,
+				expectedTestCount: Math.max(sameRun?.expectedTestCount || 0, expectedTestIds.length),
+				expectedTestIds,
+				expectedCaptureGroups: [...this.expectedCaptureGroups].map(([g, v]) => ({ group: g, viewports: [...v] })),
+				...(this.finalizeScreenshotRun ? { finishedAt: new Date().toISOString() } : {}),
+				runId: this.screenshotRunId,
+				startedAt: sameRun?.startedAt || this.screenshotRunStartedAt,
+			});
 		}
 		process.stdout.write(`Test spreadsheet: ${spreadsheet}\n`);
 		const loadCounts = loadGradeCounts(results.flatMap(r => r.loadMeasurements || []));

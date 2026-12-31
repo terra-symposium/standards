@@ -77,3 +77,7 @@ Each finalized run writes a timestamped folder under `tests/results/visual/`, in
 Share `TERRA_SCREENSHOT_RUN_ID` across viewport processes. Set `TERRA_SCREENSHOT_RUN_FINALIZE=0` for intermediate processes and `1` for the final process that builds the combined deck. Reuse the run ID after interruption to resume matching captures.
 
 See the [Reporting API](/4-reporting/0-test-evidence/reporting-api/) for options and [Artifacts](/4-reporting/0-test-evidence/artifacts/) for data handling.
+
+## Independent acceptance phases
+
+Use the Testing package’s `prepareAcceptanceRun` to reserve a unique root and disjoint project phases with the six standard viewport dimensions. Execute each phase with its returned environment overrides, separate disposable application state, and retained native Playwright exit status. Check the discovered inventory independently before accepting completeness. The collector `collectAcceptanceRun` validates phase identity, native attempt status, viewport coverage, and screenshot provenance; it does not treat finished collection as passing tests. Pass all verified attempts to `writeSlideshow(file, results, { allAttempts: true })` to retain retries in responsive evidence. Do not mix these runs with an incremental workspace or change test credentials.
