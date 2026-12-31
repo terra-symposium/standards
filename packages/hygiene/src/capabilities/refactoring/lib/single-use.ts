@@ -1540,6 +1540,352 @@ function hasPlaywrightTestOrigin(checker: ts.TypeChecker, expr: ts.Expression, d
 }
 
 /**
+ * Recognizes namespace objects consumed through Astro's configured native action registry.
+ * Each boundary must be statically proven; ordinary exported values remain eligible for review.
+ */
+const astroActionNamespaceContract = {
+	projectPrograms: new WeakMap<ts.TypeChecker, Map<string, ts.Program | null>>(),
+	/**
+	 * Returns unique static own property assignments, never spread, computed, accessor or prototype keys.
+	 *
+	 * @param node Object literal whose own keys must be unambiguous.
+	 * @return Static property assignments, or undefined if any key cannot be proven.
+	 */
+	staticProperties(node: ts.ObjectLiteralExpression): ts.PropertyAssignment[] | undefined {
+		const props: ts.PropertyAssignment[] = [];
+		const keys = new Set<string>();
+		for (const prop of node.properties) {
+			if (!ts.isPropertyAssignment(prop)) return undefined;
+			const name = prop.name;
+			if (!ts.isIdentifier(name) && !ts.isStringLiteral(name) && !ts.isNumericLiteral(name)) return undefined;
+			const key = ts.isNumericLiteral(name) ? String(Number(name.text)) : name.text;
+			if (keys.has(key) || ['__proto__', 'prototype', 'constructor'].includes(key)) return undefined;
+			keys.add(key);
+			props.push(prop);
+		}
+		return props;
+	},
+	/**
+	 * Verifies the named, top-level immutable binding is the actual export of its source module.
+	 *
+	 * @param checker Type checker resolving the module's actual export symbol.
+	 * @param dec Candidate variable declaration.
+	 * @param name Exact expected module export name.
+	 * @return Canonical exported symbol, or undefined if the binding is not proven.
+	 */
+	topLevelExport(checker: ts.TypeChecker, dec: ts.VariableDeclaration, name: string): ts.Symbol | undefined {
+		const list = dec.parent;
+		if (
+			!ts.isIdentifier(dec.name) ||
+			dec.name.text !== name ||
+			!ts.isVariableDeclarationList(list) ||
+			!(list.flags & ts.NodeFlags.Const) ||
+			list.declarations.length !== 1 ||
+			!ts.isVariableStatement(list.parent) ||
+			list.parent.parent !== dec.getSourceFile()
+		)
+			return undefined;
+		const symbol = canonical(checker, checker.getSymbolAtLocation(dec.name));
+		const module = checker.getSymbolAtLocation(dec.getSourceFile());
+		const exported = module && checker.getExportsOfModule(module).find(e => e.name === name);
+		return symbol && exported && canonical(checker, exported) === symbol ? symbol : undefined;
+	},
+	/**
+	 * Requires the configured conventional entry actually selected by Astro's actions-file search order.
+	 *
+	 * @param cfg Existing explicit framework export configuration.
+	 * @param file Absolute path of the candidate registration consumer.
+	 * @return Whether Astro selects this configured server entry.
+	 */
+	isServerEntry(cfg: HygieneCfg, file: string): boolean {
+		const path = relative(cfg.root, file).split(sep).join('/');
+		if (!/(?:^|\/)src\/actions(?:\/index)?\.(?:ts|mts|js|mjs)$/u.test(path) || !cfg.frameworkEntryExports?.[path]?.includes('server')) return false;
+		const dir = basename(file).startsWith('index.') ? dirname(dirname(file)) : dirname(file);
+		try {
+			for (const e of ['actions.mjs', 'actions.js', 'actions.mts', 'actions.ts', 'actions/index.mjs', 'actions/index.js', 'actions/index.mts', 'actions/index.ts']) {
+				const candidate = resolve(dir, e);
+				if (statSync(candidate, { throwIfNoEntry: false })) return candidate === resolve(file);
+			}
+		} catch {
+			// An inaccessible competing entry is not proven absent.
+			return false;
+		}
+		return false;
+	},
+	/**
+	 * Identifies an actual runtime import binding, excluding type-only imports and arbitrary member expressions.
+	 *
+	 * @param checker Type checker resolving the local binding identity.
+	 * @param expr Identifier or namespace-member expression.
+	 * @return Runtime import declaration when the binding is directly imported.
+	 */
+	importOf(checker: ts.TypeChecker, expr: ts.Expression): ts.ImportDeclaration | undefined {
+		const member = ts.isPropertyAccessExpression(expr);
+		const binding = member ? expr.expression : expr;
+		if (!ts.isIdentifier(binding)) return undefined;
+		const dec = checker.getSymbolAtLocation(binding)?.declarations?.[0];
+		if (dec && member && ts.isNamespaceImport(dec) && !dec.parent.isTypeOnly && ts.isImportDeclaration(dec.parent.parent)) return dec.parent.parent;
+		if (dec && !member && ts.isImportSpecifier(dec) && !dec.isTypeOnly && !dec.parent.parent.isTypeOnly && ts.isImportDeclaration(dec.parent.parent.parent)) return dec.parent.parent.parent;
+		return undefined;
+	},
+	/**
+	 * Confirms that an imported binding directly reaches its authored source module.
+	 *
+	 * @param checker Type checker resolving the import module symbol.
+	 * @param imported Proven runtime import declaration.
+	 * @param src Exact authored source file exporting the binding.
+	 * @return Whether the module resolves directly to that source.
+	 */
+	importsSource(checker: ts.TypeChecker, imported: ts.ImportDeclaration, src: ts.SourceFile): boolean {
+		return Boolean(checker.getSymbolAtLocation(imported.moduleSpecifier)?.declarations?.includes(src));
+	},
+	/**
+	 * Requires the same installed Astro package's public virtual-module declaration in a project provenance check.
+	 * Other ambient declarations may contribute static named properties, but must not replace or re-export the factory.
+	 *
+	 * @param checker Project-local type checker resolving the actual virtual module.
+	 * @param imported Actual non-type import of the native virtual module.
+	 * @param decs Proven installed runtime factory declarations.
+	 * @return Whether the installed public module, without an alternate factory declaration, is present.
+	 */
+	hasInstalledAmbient(checker: ts.TypeChecker, imported: ts.ImportDeclaration, decs: readonly ts.Declaration[]): boolean {
+		const packageRoots = new Set(
+			decs.map(dec =>
+				dec
+					.getSourceFile()
+					.fileName.replaceAll('\\', '/')
+					.replace(/\/dist\/actions\/runtime\/server\.d\.ts$/u, ''),
+			),
+		);
+		let installed = false;
+		for (const dec of checker.getSymbolAtLocation(imported.moduleSpecifier)?.declarations ?? []) {
+			const file = dec.getSourceFile().fileName.replaceAll('\\', '/');
+			if (file.endsWith('/types/actions.d.ts') && packageRoots.has(file.slice(0, -'/types/actions.d.ts'.length))) {
+				installed = true;
+				continue;
+			}
+			if (!ts.isModuleDeclaration(dec) || !dec.body || !ts.isModuleBlock(dec.body)) return false;
+			for (const s of dec.body.statements) {
+				if (ts.isVariableStatement(s)) {
+					if (s.declarationList.declarations.some(d => !ts.isIdentifier(d.name) || d.name.text === 'defineAction')) return false;
+				} else if (ts.isExportDeclaration(s)) {
+					if (!s.exportClause || !ts.isNamedExports(s.exportClause) || s.exportClause.elements.some(e => e.name.text === 'defineAction')) return false;
+				} else return false;
+			}
+		}
+		return installed;
+	},
+	/**
+	 * Proves an action factory resolves to Astro's installed runtime declaration or a narrow synchronous wrapper.
+	 * A wrapper can declare nested handlers, but must directly return another proven factory with no alternative statements.
+	 *
+	 * @param checker Type checker resolving native and wrapper factory symbols.
+	 * @param node Potential action factory call.
+	 * @param visited Previously resolved factory symbols to bound traversal and reject cycles.
+	 * @param requireInstalledAmbient Require installed virtual-module provenance when recovering a production project binding.
+	 * @param originalProgram Full analysis program used to confirm local wrapper source bytes during recovery.
+	 * @return Whether this call is proven to return a native Astro action.
+	 */
+	isNativeFactory(checker: ts.TypeChecker, node: ts.Expression, visited = new Set<ts.Symbol>(), requireInstalledAmbient = false, originalProgram?: ts.Program): boolean {
+		if (!ts.isCallExpression(node) || visited.size >= 6) return false;
+		const expr = node.expression;
+		if (!ts.isIdentifier(expr) && !ts.isPropertyAccessExpression(expr)) return false;
+		const imported = astroActionNamespaceContract.importOf(checker, expr);
+		if (ts.isPropertyAccessExpression(expr) && !imported) return false;
+		const binding = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(expr) ? expr.name : expr);
+		const symbol = canonical(checker, binding);
+		if (!symbol || visited.has(symbol)) return false;
+		const decs = symbol.declarations ?? [];
+		if (
+			symbol.name === 'defineAction' &&
+			decs.length > 0 &&
+			imported &&
+			ts.isStringLiteral(imported.moduleSpecifier) &&
+			imported.moduleSpecifier.text === 'astro:actions' &&
+			decs.every(
+				dec =>
+					ts.isFunctionDeclaration(dec) &&
+					dec.getSourceFile().isDeclarationFile &&
+					/(?:^|\/)node_modules\/astro\/dist\/actions\/runtime\/server\.d\.ts$/u.test(dec.getSourceFile().fileName.replaceAll('\\', '/')),
+			)
+		)
+			return !requireInstalledAmbient || astroActionNamespaceContract.hasInstalledAmbient(checker, imported, decs);
+		if (decs.length !== 1) return false;
+		const dec = decs[0];
+		if (!dec || !ts.isFunctionDeclaration(dec) || !dec.body || dec.asteriskToken || ts.getModifiers(dec)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)) return false;
+		if (imported ? !astroActionNamespaceContract.importsSource(checker, imported, dec.getSourceFile()) : binding !== symbol) return false;
+		if (originalProgram && originalProgram.getSourceFile(dec.getSourceFile().fileName)?.text !== dec.getSourceFile().text) return false;
+		const statements = dec.body.statements;
+		const last = statements.at(-1);
+		if (!last || !ts.isReturnStatement(last) || !last.expression || !ts.isCallExpression(last.expression) || statements.slice(0, -1).some(s => !ts.isFunctionDeclaration(s))) return false;
+		const next = new Set(visited);
+		next.add(symbol);
+		return astroActionNamespaceContract.isNativeFactory(checker, last.expression, next, requireInstalledAmbient, originalProgram);
+	},
+	/**
+	 * Requires a nonempty tree of static unique own keys and exclusively native action leaves.
+	 *
+	 * @param checker Type checker resolving native action factory provenance.
+	 * @param node Potential namespace expression.
+	 * @param requireInstalledAmbient Require the installed public virtual module for project recovery.
+	 * @param originalProgram Full analyzer program used to verify mirrored local wrapper source.
+	 * @return Whether every leaf belongs to a proven native action factory.
+	 */
+	isNamespace(checker: ts.TypeChecker, node: ts.Expression, requireInstalledAmbient = false, originalProgram?: ts.Program): boolean {
+		if (!ts.isObjectLiteralExpression(node)) return false;
+		const props = astroActionNamespaceContract.staticProperties(node);
+		if (!props?.length) return false;
+		for (const prop of props) {
+			if (ts.isObjectLiteralExpression(prop.initializer)) {
+				if (!astroActionNamespaceContract.isNamespace(checker, prop.initializer, requireInstalledAmbient, originalProgram)) return false;
+			} else if (!astroActionNamespaceContract.isNativeFactory(checker, prop.initializer, new Set<ts.Symbol>(), requireInstalledAmbient, originalProgram)) return false;
+		}
+		return true;
+	},
+	/**
+	 * Identifies only statically shaped, nonempty action trees before any secondary project analysis.
+	 *
+	 * @param node Potential namespace expression.
+	 * @return Whether every leaf is a call under an unambiguous own key.
+	 */
+	hasActionShape(node: ts.Expression): boolean {
+		if (!ts.isObjectLiteralExpression(node)) return false;
+		const props = astroActionNamespaceContract.staticProperties(node);
+		if (!props?.length) return false;
+		return props.every(prop => (ts.isObjectLiteralExpression(prop.initializer) ? astroActionNamespaceContract.hasActionShape(prop.initializer) : ts.isCallExpression(prop.initializer)));
+	},
+	/**
+	 * Resolves the static registered server ancestor of a direct consumer.
+	 *
+	 * @param checker Type checker belonging to the relevant source graph.
+	 * @param use Identifier consumed by the registry.
+	 * @return Canonical exported server symbol, or undefined when the ancestor is ambiguous.
+	 */
+	serverFor(checker: ts.TypeChecker, use: ts.Identifier): ts.Symbol | undefined {
+		let node: ts.Expression = use;
+		while (ts.isPropertyAssignment(node.parent) && node.parent.initializer === node) {
+			const object = node.parent.parent;
+			if (!ts.isObjectLiteralExpression(object) || !astroActionNamespaceContract.staticProperties(object)) return undefined;
+			node = object;
+		}
+		const root = node.parent;
+		return ts.isVariableDeclaration(root) && root.initializer === node ? astroActionNamespaceContract.topLevelExport(checker, root, 'server') : undefined;
+	},
+	/**
+	 * Opens the shared nearest authored TypeScript project only for additional runtime provenance.
+	 * Never substitutes its roots, options or reference inventory for the repository-wide scanner.
+	 * The analyzer's own compiler is used for symbol identity; this is not a project typecheck.
+	 *
+	 * @param cfg Existing scanner repository boundary.
+	 * @param checker Full scanner checker, used to scope the secondary-program cache.
+	 * @param file Exact namespace declaration source.
+	 * @param consumer Exact configured registration source.
+	 * @return A parsed project containing both authored roots, or undefined if not proven.
+	 */
+	projectFor(cfg: HygieneCfg, checker: ts.TypeChecker, file: string, consumer: string): ts.Program | undefined {
+		const config = ts.findConfigFile(dirname(file), ts.sys.fileExists, 'tsconfig.json');
+		if (!config || !resolve(config).startsWith(resolve(cfg.root) + sep) || config !== ts.findConfigFile(dirname(consumer), ts.sys.fileExists, 'tsconfig.json')) return undefined;
+		let programs = astroActionNamespaceContract.projectPrograms.get(checker);
+		if (!programs) {
+			programs = new Map<string, ts.Program | null>();
+			astroActionNamespaceContract.projectPrograms.set(checker, programs);
+		}
+		if (!programs.has(config)) {
+			try {
+				const raw = ts.readConfigFile(config, ts.sys.readFile);
+				const parsed = raw.error ? undefined : ts.parseJsonConfigFileContent(raw.config, ts.sys, dirname(config), {}, config);
+				programs.set(config, parsed && !parsed.errors.length ? ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options, projectReferences: parsed.projectReferences }) : null);
+			} catch {
+				programs.set(config, null);
+			}
+		}
+		const program = programs.get(config);
+		if (!program) return undefined;
+		const roots = program.getRootFileNames();
+		return roots.includes(file) && roots.includes(consumer) ? program : undefined;
+	},
+	/**
+	 * Locates the same identifier at the exact offsets in a byte-identical source file.
+	 *
+	 * @param node Current project AST subtree.
+	 * @param src Byte-identical project source.
+	 * @param start Original identifier start offset.
+	 * @param end Original identifier end offset.
+	 * @return Identifier at that exact source span, never one guessed by name.
+	 */
+	identifierAt(node: ts.Node, src: ts.SourceFile, start: number, end: number): ts.Identifier | undefined {
+		if (ts.isIdentifier(node) && node.getStart(src) === start && node.getEnd() === end) return node;
+		if (node.getFullStart() > start || node.getEnd() < end) return undefined;
+		return ts.forEachChild(node, child => astroActionNamespaceContract.identifierAt(child, src, start, end));
+	},
+	/**
+	 * Recovers native factory provenance when the broad scanner merges an unrelated ambient test declaration.
+	 * Both mirrored authored sources and the imported registration symbol must be identical before this proof applies.
+	 *
+	 * @param cfg Existing scanner repository boundary and framework configuration.
+	 * @param analyzer Full scanner checker, whose reference analysis remains authoritative.
+	 * @param originalProgram Full scanner program containing the identical authored wrapper sources.
+	 * @param candidate Exact exported candidate from that analysis.
+	 * @param use Exact unique registered consumer from that analysis.
+	 * @return Whether the genuine installed Astro factory is independently proven in its authored project.
+	 */
+	isProjectNamespace(cfg: HygieneCfg, analyzer: ts.TypeChecker, originalProgram: ts.Program, candidate: Candidate, use: Ref): boolean {
+		const program = astroActionNamespaceContract.projectFor(cfg, analyzer, candidate.file, use.file);
+		if (!program) return false;
+		const src = program.getSourceFile(candidate.file);
+		const consumer = program.getSourceFile(use.file);
+		if (!src || !consumer || src.text !== candidate.source.text || consumer.text !== use.source.text) return false;
+		const checker = program.getTypeChecker();
+		const binding = astroActionNamespaceContract.identifierAt(src, src, candidate.name.getStart(candidate.source), candidate.name.getEnd());
+		const ref = astroActionNamespaceContract.identifierAt(consumer, consumer, use.node.getStart(use.source), use.node.getEnd());
+		if (!binding || !ref || !ts.isVariableDeclaration(binding.parent) || binding.parent.name !== binding || !binding.parent.initializer) return false;
+		const symbol = astroActionNamespaceContract.topLevelExport(checker, binding.parent, candidate.name.text);
+		const imported = astroActionNamespaceContract.importOf(checker, ref);
+		return Boolean(
+			symbol &&
+			imported &&
+			astroActionNamespaceContract.importsSource(checker, imported, src) &&
+			canonical(checker, checker.getSymbolAtLocation(ref)) === symbol &&
+			astroActionNamespaceContract.serverFor(checker, ref) &&
+			astroActionNamespaceContract.isNamespace(checker, binding.parent.initializer, true, originalProgram),
+		);
+	},
+	/**
+	 * Confirms one genuine cross-module direct value registration beneath the selected server export.
+	 * No arbitrary exported data, member use, mutable registry, spread or dynamic overwrite receives protection.
+	 *
+	 * @param cfg Existing explicit framework entry configuration.
+	 * @param candidate Candidate exported namespace declaration.
+	 * @param checker Type checker resolving the canonical binding identities.
+	 * @param uses Resolved non-import consumer references of the candidate.
+	 * @param refs All collected references used to reject ordinary runtime use of the server export.
+	 * @param program Full analyzed program, unchanged by optional native provenance recovery.
+	 * @return Whether the native framework registration boundary is statically proven.
+	 */
+	isRegistered(cfg: HygieneCfg, candidate: Candidate, checker: ts.TypeChecker, uses: Ref[], refs: Map<ts.Symbol, Ref[]>, program: ts.Program): boolean {
+		if (candidate.kind !== 'variable' || uses.length !== 1 || !ts.isVariableStatement(candidate.statement)) return false;
+		const dec = candidate.statement.declarationList.declarations[0];
+		const use = uses[0];
+		if (
+			!dec?.initializer ||
+			!use ||
+			use.file === candidate.file ||
+			astroActionNamespaceContract.topLevelExport(checker, dec, candidate.name.text) !== candidate.symbol ||
+			!astroActionNamespaceContract.isServerEntry(cfg, use.file)
+		)
+			return false;
+		const imported = astroActionNamespaceContract.importOf(checker, use.node);
+		if (!imported || !astroActionNamespaceContract.importsSource(checker, imported, candidate.source) || canonical(checker, checker.getSymbolAtLocation(use.node)) !== candidate.symbol) return false;
+		const server = astroActionNamespaceContract.serverFor(checker, use.node);
+		if (!server || (refs.get(server) ?? []).some(r => !isImportNode(r.node) && !isExportSpecifierRef(r))) return false;
+		return (
+			astroActionNamespaceContract.isNamespace(checker, dec.initializer) ||
+			(astroActionNamespaceContract.hasActionShape(dec.initializer) && astroActionNamespaceContract.isProjectNamespace(cfg, checker, program, candidate, use))
+		);
+	},
+};
+
+/**
  * Classifies single-use declarations using an existing TypeScript analysis.
  *
  * @param cfg hygiene configuration defining the source scope.
@@ -1559,8 +1905,8 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 	candidateLoop: for (const [candidateIdx, c] of candidates.entries()) {
 		reportProgress('Single-use classification:', candidateIdx + 1, candidates.length);
 		const directive = byCandidate.get(`${c.file}:${c.name.getStart(c.source)}`);
-		const publicContract = isCfgdPublicContract(cfg, c, checker) || isPackageEntryExport(cfg, c, checker, program);
 		const uses = c.kind === 'type' || c.kind === 'interface' ? typeRefs(c, refs) : (refs.get(c.symbol) ?? []).filter(r => !isImportNode(r.node) && !isExportSpecifierRef(r));
+		const publicContract = isCfgdPublicContract(cfg, c, checker) || isPackageEntryExport(cfg, c, checker, program) || astroActionNamespaceContract.isRegistered(cfg, c, checker, uses, refs, program);
 		if (uses.length === 0 && c.kind === 'function' && !publicContract && hasAstroDefaultConsumer(c, astroConsumers, checker)) {
 			if (directive?.reason) {
 				usedDirectives.add(directive);
@@ -2118,6 +2464,7 @@ export function fixSingleUseDecs(cfg: HygieneCfg, changedFileNames?: Set<string>
 			const uses = c.kind === 'type' || c.kind === 'interface' ? typeRefs(c, refs) : (refs.get(c.symbol) ?? []).filter(r => !isImportNode(r.node) && !isExportSpecifierRef(r));
 			if (uses.length !== 1) continue;
 			const ref = uses[0]!;
+			if (astroActionNamespaceContract.isRegistered(cfg, c, checker, uses, refs, program)) continue;
 			if (isRuntimeRepeatedRef(c, ref, checker)) continue;
 			if (isModuleExport(c, checker) && !isExclusiveDefaultExport(c, checker, ref)) continue;
 			if (hasGenSrcHeader(ref.source.text)) continue;
