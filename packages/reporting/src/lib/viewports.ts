@@ -236,7 +236,16 @@ export const withResponsivePlaywright = <T extends PlaywrightTestConfig>(cfg: T,
 		const identity = JSON.parse(fs.readFileSync(path.join(phase, 'phase.json'), 'utf8'));
 		if (!identity.runId || identity.runId !== process.env.TERRA_SCREENSHOT_RUN_ID || identity.name !== path.basename(phase) || process.env.TERRA_SCREENSHOT_RUN_FINALIZE !== '1')
 			throw new Error('Acceptance phase must match the prepared run and finalize independently.');
-		if (
+		if (identity.matrix === 'supplement') {
+			if (
+				!opts.viewportCatalog ||
+				!identity.catalog ||
+				Object.keys(opts.viewportCatalog).join(',') !== Object.keys(identity.catalog).join(',') ||
+				Object.entries(opts.viewportCatalog).some(([n, s]) => identity.catalog[n]?.width !== s.width || identity.catalog[n]?.height !== s.height)
+			)
+				throw new Error('Supplemental acceptance requires the exact prepared named viewport catalog.');
+		} else if (identity.matrix !== undefined && identity.matrix !== 'standard') throw new Error('Unknown acceptance matrix.');
+		else if (
 			opts.viewportCatalog &&
 			(Object.keys(opts.viewportCatalog).join(',') !== Object.keys(VISUAL_VIEWPORTS).join(',') ||
 				Object.entries(VISUAL_VIEWPORTS).some(([n, s]) => opts.viewportCatalog?.[n]?.width !== s.width || opts.viewportCatalog?.[n]?.height !== s.height))

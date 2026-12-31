@@ -422,16 +422,29 @@ const slideCopy = (r: VisualResult, review: ImgReview): string => {
 	return lines.join('\n');
 };
 /**
+ * Distinguish nonstandard named acceptance evidence from canonical six-viewpoint cells.
+ *
+ * @param result Recorded viewport identity and dimensions.
+ *
+ * @return Whether this is supplemental evidence.
+ */
+const supplementalResult = (result: VisualResult): boolean => {
+	const s = VISUAL_VIEWPORTS[result.viewport as keyof typeof VISUAL_VIEWPORTS];
+	return !s || result.viewportSize !== s.width + '×' + s.height;
+};
+
+/**
  * Adds a responsive comparison slide for results sharing one test identity.
  *
  * @param presentation Presentation receiving the slide.
  * @param group Results for the same test across one or more viewports.
  * @param slideNum One-based slide number shown in the title.
  * @param colors Palette used for slide surfaces, labels, and separators.
+ * @param pageLabel Supplemental page identity, if applicable.
  *
  * @return A promise that resolves after the comparison slide is added.
  */
-const addResponsiveSlide = async (presentation: Presentation, group: readonly VisualResult[], slideNum: number, colors: ReportColors): Promise<void> => {
+const addResponsiveSlide = async (presentation: Presentation, group: readonly VisualResult[], slideNum: number, colors: ReportColors, pageLabel = ''): Promise<void> => {
 	const first = group[0];
 	if (!first) return;
 	const slide = presentation.addSlide();
@@ -444,7 +457,7 @@ const addResponsiveSlide = async (presentation: Presentation, group: readonly Vi
 	const tone = testFails ? STATUS_TONES.failure : timingFails || warnings || interrupted ? STATUS_TONES.caution : { fill: colors.surface, border: colors.line, text: colors.accent };
 	slide.background = { color: tone.fill };
 	addReportTitle(slide, `${String(slideNum).padStart(3, '0')}  ${first.title}`, colors, 24);
-	slide.addText(`${first.project} · ${first.file} · responsive evidence`, {
+	slide.addText(`${first.project} · ${first.file} · responsive evidence${pageLabel ? ' · ' + pageLabel : ''}`, {
 		color: colors.muted,
 		fontFace: 'Authentic Sans',
 		fontSize: 10,
@@ -741,7 +754,7 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 	// GROUP RESULTS BY TEST IDENTITY AND SELECT THE FINAL RETRY PER VIEWPORT
 	const groups = new Map<string, VisualResult[]>();
 	for (const r of results) {
-		const key = JSON.stringify([r.project, r.file, r.groups, r.title, ...(opts.allAttempts ? [r.retry] : [])]);
+		const key = JSON.stringify([r.project, r.file, r.groups, r.title, ...(opts.allAttempts ? [r.retry, supplementalResult(r)] : [])]);
 		groups.set(key, [...(groups.get(key) || []), r]);
 	}
 	for (const group of groups.values()) {
@@ -750,12 +763,16 @@ export const writeSlideshow = async (file: string, results: readonly VisualResul
 			const prev = byViewport.get(result.viewport);
 			if (!prev || result.retry >= prev.retry) byViewport.set(result.viewport, result);
 		}
-		await addResponsiveSlide(
-			presentation,
-			[...byViewport.values()].sort((a, b) => viewportWidth(a) - viewportWidth(b)),
-			++slideNum,
-			colors,
-		);
+		const ordered = [...byViewport.values()].sort((a, b) => viewportWidth(a) - viewportWidth(b));
+		for (let i = 0; i < ordered.length; i += 6) {
+			await addResponsiveSlide(
+				presentation,
+				ordered.slice(i, i + 6),
+				++slideNum,
+				colors,
+				opts.allAttempts && supplementalResult(ordered[i]) ? `Supplemental ${Math.floor(i / 6) + 1}/${Math.ceil(ordered.length / 6)}` : '',
+			);
+		}
 	}
 
 	// ENSURE EMPTY RUNS STILL PRODUCE A REVIEWABLE DECK

@@ -178,3 +178,72 @@ test('failed slideshow writes leave the collection marker unfinished', async () 
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+test('supplemental acceptance proves equal-size named cells independently and paginates without changing standard evidence', async () => {
+	const root = mkdtempSync(join(tmpdir(), 'terra-supplement-matrix-'));
+	const fixture = mkdtempSync(join(process.cwd(), 'acceptance-fixture-'));
+	try {
+		const catalog = {
+			'under-boundary': { width: 639, height: 844 },
+			'at-boundary': { width: 640, height: 844 },
+			'over-boundary': { width: 641, height: 844 },
+			'density-compact': { width: 1366, height: 768 },
+			'login-compact': { width: 1366, height: 768 },
+			'density-standard': { width: 1536, height: 864 },
+			'login-standard': { width: 1536, height: 864 },
+		};
+		const phases = { screens: ['screen'] };
+		assert.throws(() => prepareAcceptanceRun(root, phases, catalog, 'fixture'), /six standard Terra viewports/u);
+		assert.throws(() => prepareAcceptanceRun(root, phases, { xs: { width: 390, height: 844 } }, 'fixture', { matrix: 'supplement' }), /nonstandard names/u);
+		assert.throws(() => prepareAcceptanceRun(root, phases, { custom: { width: 1.5, height: 800 } }, 'fixture', { matrix: 'supplement' }), /positive integer/u);
+		const plan = prepareAcceptanceRun(root, phases, catalog, 'fixture', { matrix: 'supplement', htmlReport: false });
+		writeFileSync(
+			join(fixture, 'example.spec.mjs'),
+			`import {test, expect} from '@playwright/test';
+ test('named viewport', async ({}, info) => {
+  expect(info.project.use.viewport).toBeDefined();
+  await info.attach('screenshot', {body: Buffer.from('${(
+		await sharp(Buffer.from([255, 0, 0, 0, 0, 255, 0, 255, 0, 255, 255, 255]), { raw: { width: 2, height: 2, channels: 3 } })
+			.resize(100, 100)
+			.png()
+			.toBuffer()
+	).toString('base64')}', 'base64'), contentType:'image/png'});
+ });`,
+		);
+		const cfg = join(fixture, 'playwright.config.mjs');
+		writeFileSync(
+			cfg,
+			`import {withResponsivePlaywright} from '${new URL('../dist/lib/viewports.js', import.meta.url).href}';
+ export default withResponsivePlaywright({workers:1,projects:[{name:'screen'}]},{viewportCatalog:JSON.parse(process.env.FIXTURE_CATALOG), loadTesting:{enabled:false}});`,
+		);
+		const env = { ...process.env, ...plan.environments.screens, FIXTURE_CATALOG: JSON.stringify(catalog) };
+		const rejected = spawnSync(process.execPath, [createRequire(import.meta.url).resolve('@playwright/test/cli'), 'test', '--config', cfg, '--list'], {
+			env: { ...env, FIXTURE_CATALOG: JSON.stringify({ ...catalog, 'login-standard': { width: 1, height: 1 } }) },
+			encoding: 'utf8',
+		});
+		assert.notEqual(rejected.status, 0);
+		assert.match(rejected.stderr + rejected.stdout, /exact prepared named viewport catalog/u);
+		const ran = spawnSync(process.execPath, [createRequire(import.meta.url).resolve('@playwright/test/cli'), 'test', '--config', cfg], { env, encoding: 'utf8' });
+		assert.equal(ran.status, 0, ran.stderr + ran.stdout);
+		const { results } = collectAcceptanceRun(plan.root);
+		assert.equal(results.length, 7);
+		assert.equal(results.filter(r => r.viewportSize === '1366×768').length, 2);
+		assert.equal(new Set(results.map(r => r.viewport)).size, 7);
+		assert.ok(results.every(r => r.screenshot && existsSync(r.screenshot)));
+		const file = join(plan.root, 'combined.pptx');
+		await writeSlideshow(file, [...Object.entries(VISUAL_VIEWPORTS).map(([n, s]) => ({ ...results[0], viewport: n, viewportSize: s.width + '×' + s.height })), ...results], { allAttempts: true });
+		const slides = await Promise.all((await JSZip.loadAsync(readFileSync(file))).file(/^ppt\/slides\/slide\d+\.xml$/).map(e => e.async('string')));
+		assert.equal(slides.length, 3);
+		assert.deepEqual(
+			slides.map(x => (x.match(/<p:pic>/g) || []).length),
+			[6, 6, 1],
+		);
+		assert.ok(!slides[0].includes('Supplemental'));
+		assert.ok(slides[1].includes('Supplemental 1/2'));
+		assert.ok(slides[2].includes('Supplemental 2/2'));
+		if (process.env.TERRA_KEEP_SYNTHETIC === '1') console.log(file);
+	} finally {
+		rmSync(fixture, { recursive: true, force: true });
+		if (process.env.TERRA_KEEP_SYNTHETIC !== '1') rmSync(root, { recursive: true, force: true });
+	}
+});

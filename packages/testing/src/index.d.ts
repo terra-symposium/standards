@@ -143,7 +143,25 @@ export declare function prepareAcceptanceRun(
 	phases: Record<string, string[]>,
 	catalog: StandardViewportCatalog,
 	revision: string,
-	options?: { htmlReport?: boolean },
+	options?: { htmlReport?: boolean; matrix?: 'standard' },
+): { root: string; environments: Record<string, Record<string, string>> };
+/**
+ * Reserve an explicitly supplemental catalog distinct from the six standard viewports.
+ *
+ * @param parent Directory for unique run folders.
+ * @param phases Explicit phase names mapped to disjoint browser project names.
+ * @param catalog Nonstandard names mapped to positive integer dimensions.
+ * @param revision Source revision under test.
+ * @param options Required supplemental matrix identity and optional native HTML report switch.
+ *
+ * @return Root and environment overrides for each phase.
+ */
+export declare function prepareAcceptanceRun(
+	parent: string,
+	phases: Record<string, string[]>,
+	catalog: Record<string, { width: number; height: number }>,
+	revision: string,
+	options: { matrix: 'supplement'; htmlReport?: boolean },
 ): { root: string; environments: Record<string, Record<string, string>> };
 /**
  * Read the validated union of local phase reports.
