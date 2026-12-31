@@ -3359,11 +3359,12 @@ function inferGitHubRepo(root: string): string | undefined {
  * Runs configured generic repository checks as part of the full hygiene command.
  *
  * @param cfg hygiene configuration selecting enabled generic checks and their policies.
+ * @param fullCfg Full authored scope for architecture checks that must include unchanged files.
  * @param analysis Optional shared analysis context for regex checks in the same run.
  *
  * @return Nothing; blocking generic findings are reflected in the process exit code.
  */
-function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
+function runGenericChecks(cfg: HygieneCfg, fullCfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 	const checks: [string, () => readonly GenericFinding[]][] = [];
 	if (hygieneCheckEnabled(cfg, 'accessibility')) checks.push(['accessibility', () => accessibilityFindings(cfg, analysis)]);
 	if (hygieneCheckEnabled(cfg, 'display-name')) checks.push(['display-name', () => displayNameFindings(cfg, analysis)]);
@@ -3373,7 +3374,7 @@ function runGenericChecks(cfg: HygieneCfg, analysis?: HygieneAnalysis): void {
 	if (cfg.repeatedClasses && hygieneCheckEnabled(cfg, 'repeated-classes')) checks.push(['repeated-classes', () => repeatedClassFindings(cfg, analysis)]);
 	if (cfg.regexDedup && hygieneCheckEnabled(cfg, 'regex-dedup')) checks.push(['regex-dedup', () => regexFindings(cfg, analysis)]);
 	if (cfg.uiPatterns && hygieneCheckEnabled(cfg, 'ui-patterns')) checks.push(['ui-patterns', () => uiPatternFindings(cfg, analysis)]);
-	if (cfg.cssArchitecture && hygieneCheckEnabled(cfg, 'css-architecture')) checks.push(['css-architecture', () => cssArchitectureFindings(cfg)]);
+	if (cfg.cssArchitecture && hygieneCheckEnabled(cfg, 'css-architecture')) checks.push(['css-architecture', () => cssArchitectureFindings(fullCfg)]);
 	if (cfg.nonNativeArchitecture && hygieneCheckEnabled(cfg, 'non-native-architecture')) checks.push(['non-native-architecture', () => nonNativeArchitectureFindings(cfg)]);
 	if (hygieneCheckEnabled(cfg, 'mapped-form-fields')) checks.push(['mapped-form-fields', () => mappedFormFieldsFindings(cfg)]);
 	checks.push(['error-boundaries', () => errBoundaryFindings(cfg)]);
@@ -4211,7 +4212,7 @@ function runFullHygiene(cfg: HygieneCfg, args: string[], opts: HygieneOpts): voi
 			recordHygieneFail('source-analysis', err);
 			printCheckStatus('source-analysis', 1);
 		}
-		continueAfterFail('static checks', () => runGenericChecks(scoped, analysis));
+		continueAfterFail('static checks', () => runGenericChecks(scoped, cfg, analysis));
 		continueAfterFail('static checks', () => void runHygiene(cfg, opts.strict, opts.all, analysis));
 		if (!opts.skipCommands) continueAfterFail('static hygiene', () => void runConfiguredCmds('Static hygiene'));
 		if (!opts.skipRecommendations) continueAfterFail('recommendations', () => runRecommendationCmds(cfg));
@@ -4352,8 +4353,8 @@ function dispatchHygieneCli(cfg: HygieneCfg, args: string[]): void | Promise<voi
 	}
 	if (cmd === 'css-architecture') {
 		if (!cfg.cssArchitecture || !hygieneCheckEnabled(cfg, 'css-architecture')) return;
-		const findings = cssArchitectureFindings(scopedCfg(cfg, opts.all));
-		hygieneHeader(cmd, 'Checking component-owned Tailwind and global CSS policy');
+		const findings = cssArchitectureFindings(cfg);
+		hygieneHeader(cmd, 'Checking the single authored globals.css and component-owned Tailwind policy');
 		printFindings(findings, finding => finding.file + ':' + finding.line + ':' + finding.column + ' ' + finding.message);
 		printCheckStatus(cmd, findings.length);
 		if (findings.length) process.exitCode = 1;

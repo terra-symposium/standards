@@ -89,7 +89,7 @@ export type HygieneCfg = {
 	enabledCommands?: Record<string, boolean>;
 	recommendationCommands?: { name: string; command: string; args?: string[] }[];
 	enabledRecommendations?: Record<string, boolean>;
-	cssArchitecture?: { proseClass?: string; proseClasses?: string[] };
+	cssArchitecture?: { globalsPath?: string; proseClass?: string; proseClasses?: string[] };
 	tailwindCanonical?: { stylesheet: string; sourceRoots?: string[] };
 	security?: { forbiddenTerms?: string[]; forbiddenImports?: string[]; clientRoots?: string[]; runtimeRoots?: string[]; allowProcessEnvRoots?: string[] };
 	repeatedClasses?: { minimumCount?: number; extensions?: string[] };

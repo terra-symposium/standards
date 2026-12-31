@@ -176,7 +176,7 @@ test('limits CSS-only exceptions to a single declaration with a concrete allowed
 
 test('scopes authored CSS even if legacy extension configuration omitted CSS, respects opt-out and never writes', () => {
 	const root = fixtureRoot('hygiene-css-architecture-');
-	fixtureFile(root, 'src/styles/global.css', '.hero { display: grid; }');
+	fixtureFile(root, 'src/styles/globals.css', '.hero { display: grid; }');
 	fixtureFile(root, 'src/dist/generated.css', '.hero { display: flex; }');
 	fixtureFile(root, 'outside/ignored.css', '.hero { gap: 8px; }');
 	const cfg = createHygieneCfg({
@@ -195,10 +195,134 @@ test('scopes authored CSS even if legacy extension configuration omitted CSS, re
 		0,
 	);
 	assert.ok(HYGIENE_CHECK_NAMES.includes('css-architecture'));
-	assert.equal(readFileSync(root + '/src/styles/global.css', 'utf8'), '.hero { display: grid; }');
+	assert.equal(readFileSync(root + '/src/styles/globals.css', 'utf8'), '.hero { display: grid; }');
 	const schema = JSON.parse(readFileSync(fileURLToPath(new URL('../../../hygiene.schema.json', import.meta.url)), 'utf8'));
 	assert.equal(schema.properties.cssArchitecture.additionalProperties, false);
+	const globalsPath = new RegExp(schema.properties.cssArchitecture.properties.globalsPath.pattern, 'u');
+	assert.ok(globalsPath.test('src/styles/globals.css'));
+	for (const invalid of ['src/global.css', 'src/../globals.css', '/globals.css', 'src//globals.css']) assert.equal(globalsPath.test(invalid), false);
 	assert.equal(schema.$defs.checkToggles.properties['css-architecture'].type, 'boolean');
+});
+
+test('allows zero or one authored globals.css while forbidding every other stylesheet independently of declaration exceptions', () => {
+	const root = fixtureRoot('hygiene-single-global-');
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], includeRoots: ['src/styles', 'shared'], extensions: ['.tsx'], cssArchitecture: {} });
+	assert.deepEqual(cssArchitectureFindings(cfg), []);
+	fixtureFile(root, 'src/styles/globals.css', ':root { color: black; } .prose p { margin: 1rem; }');
+	assert.deepEqual(cssArchitectureFindings(cfg), [], 'overlapping roots do not count a file twice');
+	fixtureFile(root, 'src/styles/global.css', ':root { color: black; }');
+	fixtureFile(root, 'src/components/card.module.css', '.card { /* hygiene-ignore css-architecture -- host-integration: vendor nodes have no authored markup */ color: red; }');
+	fixtureFile(root, 'src/components/empty.module.css', '');
+	fixtureFile(root, 'src/components/card.scss', '$color: red;');
+	fixtureFile(root, 'shared/globals.css', '@font-face { font-family: "Shared"; src: url("shared.woff2"); }');
+	const findings = cssArchitectureFindings(cfg);
+	assert.deepEqual(
+		findings.map(f => [f.file, f.property]),
+		[
+			['shared/globals.css', '(stylesheet)'],
+			['src/components/card.module.css', '(stylesheet)'],
+			['src/components/card.scss', '(stylesheet)'],
+			['src/components/empty.module.css', '(stylesheet)'],
+			['src/styles/global.css', '(stylesheet)'],
+			['src/styles/globals.css', '(stylesheet)'],
+		],
+	);
+	for (const finding of findings) assert.deepEqual([finding.line, finding.column], [1, 1]);
+	assert.match(findings[0].message, /Multiple authored globals.css/u);
+	assert.match(findings[1].message, /Remove CSS modules/u);
+	const explicit = cssArchitectureFindings({ ...cfg, cssArchitecture: { globalsPath: 'src/styles/globals.css' } });
+	assert.deepEqual(
+		explicit.map(f => f.file),
+		findings.slice(0, -1).map(f => f.file),
+	);
+	assert.match(explicit[0].message, /Only src\/styles\/globals.css/u);
+	for (const globalsPath of ['../globals.css', '/globals.css', 'src/../globals.css', './globals.css', 'src//globals.css', 'src/global.css', 'C:/globals.css', 'src\\globals.css'])
+		assert.throws(() => cssArchitectureFindings({ ...cfg, cssArchitecture: { globalsPath } }), /repository-relative canonical path/u);
+});
+
+test('enforces the declaration rule in the single globals.css, honors legitimate generated and vendor exclusions', () => {
+	const root = fixtureRoot('hygiene-single-global-ignored-');
+	assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0);
+	fixtureFile(root, '.gitignore', 'src/generated.css\nsrc/vendor/\n');
+	fixtureFile(root, 'src/generated.css', '.generated { display: flex; }');
+	fixtureFile(root, 'src/vendor/vendor.css', '.vendor { display: grid; }');
+	fixtureFile(root, 'src/vendor/globals.css', ':root { color: black; }');
+	fixtureFile(root, 'src/dist/bundle.css', '.generated { display: grid; }');
+	fixtureFile(root, 'src/node_modules/vendor/another.css', '.vendor { display: grid; }');
+	fixtureFile(root, 'src/third-party/copy.css', '.vendor { display: grid; }');
+	fixtureFile(root, 'src/exact-vendor.css', '.vendor { display: grid; }');
+	const cfg = createHygieneCfg({
+		root,
+		sourceRoots: ['src'],
+		extensions: ['.tsx'],
+		skippedDirectories: ['third-party'],
+		skippedFiles: ['src/exact-vendor.css'],
+		cssArchitecture: { globalsPath: 'src/globals.css' },
+	});
+	assert.deepEqual(cssArchitectureFindings(cfg), []);
+	fixtureFile(
+		root,
+		'src/globals.css',
+		':root { --primary-1: 255 255 255; } .hero { display: grid; } .vendor { /* hygiene-ignore css-architecture -- host-integration: generated controls lack authored markup */ z-index: 40; }',
+	);
+	assert.deepEqual(
+		cssArchitectureFindings(cfg).map(f => [f.file, f.property, f.suggestion]),
+		[['src/globals.css', 'display', 'grid']],
+	);
+	assert.deepEqual(
+		cssArchitectureFindings({ ...cfg, cssArchitecture: { globalsPath: 'src/vendor/globals.css' } }).map(f => [f.file, f.property]),
+		[
+			['src/globals.css', '(stylesheet)'],
+			['src/globals.css', 'display'],
+		],
+		'an ignored configured target never legalizes a different authored globals.css',
+	);
+	assert.deepEqual(
+		cssArchitectureFindings({ ...cfg, cssArchitecture: { globalsPath: 'src/missing/globals.css' } }).map(f => [f.file, f.property]),
+		[
+			['src/globals.css', '(stylesheet)'],
+			['src/globals.css', 'display'],
+		],
+		'a missing configured target never legalizes a different authored globals.css',
+	);
+	assert.deepEqual(cssArchitectureFindings({ ...cfg, cssArchitecture: undefined }), []);
+});
+
+test('changed and explicitly selected CLI scope still detects an unchanged second globals.css', () => {
+	const root = fixtureRoot('hygiene-single-global-scope-');
+	assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0);
+	fixtureFile(
+		root,
+		'hygiene.json',
+		JSON.stringify({ sourceRoots: ['src'], extensions: ['.tsx'], cssArchitecture: {}, enabledChecks: Object.fromEntries(HYGIENE_CHECK_NAMES.map(n => [n, n === 'css-architecture'])) }),
+	);
+	fixtureFile(root, 'src/styles/globals.css', ':root { color: black; }');
+	fixtureFile(root, 'src/old/globals.css', ':root { color: red; }');
+	assert.equal(spawnSync('git', ['add', '.'], { cwd: root }).status, 0);
+	assert.equal(spawnSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Fixture'], { cwd: root }).status, 0);
+	fixtureFile(root, 'src/styles/globals.css', ':root { color: blue; }');
+	const runner = fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url));
+	const focused = spawnSync(process.execPath, [runner, 'css-architecture'], { cwd: root, encoding: 'utf8' });
+	assert.equal(focused.status, 1, focused.stdout + focused.stderr);
+	assert.match(focused.stdout + focused.stderr, /src\/old\/globals.css:1:1/u);
+	const capability = spawnSync(process.execPath, [fileURLToPath(new URL('../../../dist/capabilities/patterns/cli.js', import.meta.url)), '--warn', 'src/styles/globals.css'], {
+		cwd: root,
+		encoding: 'utf8',
+	});
+	assert.equal(capability.status, 1, capability.stdout + capability.stderr);
+	assert.deepEqual(
+		capability.stdout
+			.trim()
+			.split('\n')
+			.map(l => JSON.parse(l).file),
+		['src/old/globals.css', 'src/styles/globals.css'],
+	);
+	const aggregate = spawnSync(process.execPath, [runner, 'hygiene', '--strict', '--skip-commands', '--skip-recommendations', '--report-json', 'result.json'], { cwd: root, encoding: 'utf8' });
+	assert.equal(aggregate.status, 1, aggregate.stdout + aggregate.stderr);
+	assert.deepEqual(
+		JSON.parse(readFileSync(root + '/result.json', 'utf8')).checks.find(e => e.name === 'css-architecture'),
+		{ name: 'css-architecture', status: 'findings', findings: 2 },
+	);
 });
 
 test('focused CLI, capability CLI, and strict aggregate report actual CSS ownership failure', () => {
@@ -213,11 +337,11 @@ test('focused CLI, capability CLI, and strict aggregate report actual CSS owners
 			enabledChecks: Object.fromEntries(HYGIENE_CHECK_NAMES.map(n => [n, n === 'css-architecture'])),
 		}),
 	);
-	fixtureFile(root, 'src/styles/global.css', '.hero { display: grid; }');
+	fixtureFile(root, 'src/styles/globals.css', '.hero { display: grid; }');
 	const runner = fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url));
 	const focused = spawnSync(process.execPath, [runner, 'css-architecture', '--all', '--fix'], { cwd: root, encoding: 'utf8' });
 	assert.equal(focused.status, 1, focused.stdout + focused.stderr);
-	assert.match(focused.stdout + focused.stderr, /src\/styles\/global.css:1:9.*\.hero: display/u);
+	assert.match(focused.stdout + focused.stderr, /src\/styles\/globals.css:1:9.*\.hero: display/u);
 	const capability = spawnSync(process.execPath, [fileURLToPath(new URL('../../../dist/capabilities/patterns/cli.js', import.meta.url)), '--all', '--warn'], { cwd: root, encoding: 'utf8' });
 	assert.equal(capability.status, 1, capability.stdout + capability.stderr);
 	assert.equal(JSON.parse(capability.stdout.trim()).property, 'display');
@@ -227,8 +351,8 @@ test('focused CLI, capability CLI, and strict aggregate report actual CSS owners
 		JSON.parse(readFileSync(root + '/result.json', 'utf8')).checks.find(e => e.name === 'css-architecture'),
 		{ name: 'css-architecture', status: 'findings', findings: 1 },
 	);
-	assert.equal(readFileSync(root + '/src/styles/global.css', 'utf8'), '.hero { display: grid; }');
-	fixtureFile(root, 'src/styles/global.css', ':root { color: black; }');
+	assert.equal(readFileSync(root + '/src/styles/globals.css', 'utf8'), '.hero { display: grid; }');
+	fixtureFile(root, 'src/styles/globals.css', ':root { color: black; }');
 	const passing = spawnSync(process.execPath, [runner, 'css-architecture', '--all'], { cwd: root, encoding: 'utf8' });
 	assert.equal(passing.status, 0, passing.stdout + passing.stderr);
 });

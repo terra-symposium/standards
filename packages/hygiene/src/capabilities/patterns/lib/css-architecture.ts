@@ -9,6 +9,7 @@ IMPORTS
 
 // API
 import { readFileSync } from 'node:fs';
+import { basename, extname, resolve } from 'node:path';
 import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { parse } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
@@ -383,7 +384,34 @@ export function inspectCssArchitecture(file: string, src: string, proseClasses: 
  */
 export function cssArchitectureFindings(cfg: HygieneCfg): CssArchitectureFinding[] {
 	if (!cfg.cssArchitecture || cfg.enabledChecks?.['css-architecture'] === false) return [];
-	return srcFiles({ ...cfg, extensions: ['.css'] }).flatMap(f =>
-		inspectCssArchitecture(displayPath(cfg, f), readFileSync(f, 'utf8'), cfg.cssArchitecture?.proseClasses ?? cfg.cssArchitecture?.proseClass),
-	);
+	const configured = cfg.cssArchitecture.globalsPath;
+	if (configured !== undefined && (typeof configured !== 'string' || !/^(?:(?!\.{1,2}\/)[^/:\\]+\/)*globals\.css$/u.test(configured)))
+		throw new Error('cssArchitecture.globalsPath must be a repository-relative canonical path named globals.css.');
+
+	// The inventory is independent of declaration comments and duplicate/overlapping configured roots.
+	const files = [...new Set(srcFiles({ ...cfg, extensions: ['.css', '.less', '.sass', '.scss', '.styl'] }))];
+	const globals: string[] = [];
+	for (const file of files) if (basename(file) === 'globals.css') globals.push(file);
+	const canonical = configured ? resolve(cfg.root, configured) : globals.length === 1 ? globals[0] : undefined;
+	const findings: CssArchitectureFinding[] = [];
+	for (const file of files) {
+		const display = displayPath(cfg, file);
+		if (file !== canonical) {
+			findings.push({
+				file: display,
+				line: 1,
+				column: 1,
+				selector: '(stylesheet)',
+				property: '(stylesheet)',
+				message:
+					!configured && globals.length > 1 && basename(file) === 'globals.css'
+						? 'Multiple authored globals.css files found. Keep only one canonical globals.css, or configure its exact repository-relative path; move local styling into inline Tailwind.'
+						: 'Only ' +
+							(configured ?? 'one authored globals.css') +
+							' may be an application stylesheet. Remove CSS modules and additional authored stylesheets; move local styling into inline Tailwind on the owning element.',
+			});
+		}
+		if (extname(file) === '.css') findings.push(...inspectCssArchitecture(display, readFileSync(file, 'utf8'), cfg.cssArchitecture.proseClasses ?? cfg.cssArchitecture.proseClass));
+	}
+	return findings;
 }

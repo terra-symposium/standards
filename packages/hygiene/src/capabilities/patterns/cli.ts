@@ -10,7 +10,7 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { capabilityAutofixEnabled, capabilityCheckEnabled, runCapabilityCli } from '@terra-symposium/hygiene/core';
+import { capabilityAutofixEnabled, capabilityCheckEnabled, loadHygieneCfg, runCapabilityCli } from '@terra-symposium/hygiene/core';
 import {
 	cssArchitectureFindings,
 	fixRegexDedup,
@@ -41,7 +41,7 @@ runCapabilityCli('patterns', async (c, o) => {
 	const uiWarnings = capabilityCheckEnabled(c, 'ui-patterns') ? uiPatternFindings(c) : [];
 	for (const finding of uiWarnings) console.warn(`[warning] ${finding.file}: ${finding.pattern} — ${finding.recommendation}`);
 	return [
-		...(c.cssArchitecture && capabilityCheckEnabled(c, 'css-architecture') ? cssArchitectureFindings(c) : []),
+		...(c.cssArchitecture && capabilityCheckEnabled(c, 'css-architecture') ? cssArchitectureFindings(o.files ? loadHygieneCfg(o.configPath) : c) : []),
 		...(c.nonNativeArchitecture && capabilityCheckEnabled(c, 'non-native-architecture') ? nonNativeArchitectureFindings(c) : []),
 		...tailwindFindings,
 		...(capabilityCheckEnabled(c, 'performance-patterns') ? performancePatternFindings(c) : []),
