@@ -53,8 +53,6 @@ jobs:
           cache-dependency-path: config/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
-      - if: github.event_name == 'pull_request'
-        run: python3 config/scripts/verify-publish-graph.py
 
   tests:
     if: github.event_name == 'pull_request'
@@ -87,3 +85,21 @@ jobs:
         with:
           manifest: config/tests.json
 
+  package:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.4
+          cache: pnpm
+          cache-dependency-path: config/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r build
+      - run: python3 config/scripts/verify-publish-graph.py
