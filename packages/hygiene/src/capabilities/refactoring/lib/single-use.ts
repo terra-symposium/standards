@@ -1529,7 +1529,7 @@ function hasPlaywrightTestOrigin(checker: ts.TypeChecker, expr: ts.Expression, d
 		const src = clause.parent.moduleSpecifier;
 		if (dec.isTypeOnly || clause.isTypeOnly || !ts.isStringLiteral(src)) return false;
 		const imported = dec.propertyName?.text ?? dec.name.text;
-		if (src.text === '@playwright/test') return imported === 'test';
+		if (src.text === '@playwright/test' || src.text === 'playwright/test') return imported === 'test';
 		// The companion reporting package exports these exact fixture extensions
 		// of Playwright's TestType (packages/reporting/src/lib/playwright.ts).
 		if (src.text === '@terra-symposium/reporting/playwright') return imported === 'diagnosticsTest' || imported === 'loadTest' || imported === 'visualTest';
@@ -1656,7 +1656,7 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 					if (importBinding && (ts.isImportSpecifier(importBinding) || ts.isNamespaceImport(importBinding) || ts.isImportClause(importBinding))) {
 						const clause = ts.isImportSpecifier(importBinding) ? importBinding.parent.parent : ts.isNamespaceImport(importBinding) ? importBinding.parent : importBinding;
 						const src = clause.parent.moduleSpecifier;
-						if (!clause.isTypeOnly && ts.isStringLiteral(src) && (src.text === 'node:test' || src.text === '@playwright/test')) {
+						if (!clause.isTypeOnly && ts.isStringLiteral(src) && (src.text === 'node:test' || src.text === '@playwright/test' || src.text === 'playwright/test')) {
 							const imported = ts.isImportSpecifier(importBinding) ? (importBinding.propertyName?.text ?? importBinding.name.text) : undefined;
 							if (
 								(ts.isNamespaceImport(importBinding) && (member === 'test' || (member === 'describe' && src.text === 'node:test'))) ||

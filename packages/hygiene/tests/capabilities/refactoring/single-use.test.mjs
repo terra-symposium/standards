@@ -104,6 +104,33 @@ callbackVariable();
 	);
 	fixtureFile(
 		root,
+		'src/playwright-direct.ts',
+		`
+import { test as directTest, expect as directExpect } from 'playwright/test';
+import * as directRunner from 'playwright/test';
+function directCase() {}
+function directSuite() {}
+function directNamespace() {}
+function directHook() {}
+function directStep() {}
+function directOtherImport() {}
+function directWrongMember() {}
+function directShadowed() {}
+directTest('title', directCase);
+directTest.describe('suite', directSuite);
+directRunner.test('namespace test', directNamespace);
+directTest.beforeEach(directHook);
+directTest.step('not registration', directStep);
+directExpect('ordinary', directOtherImport);
+directRunner.describe('not exported', directWrongMember);
+function localScope(directTest: (title: string, fn: () => void) => void) {
+ directTest('not a Playwright registration', directShadowed);
+}
+localScope(directTest);
+`,
+	);
+	fixtureFile(
+		root,
 		'src/local.ts',
 		`
 import { test } from './somewhere';
@@ -116,7 +143,20 @@ test('not a test runner', unrelatedTest);
 		sourceRoots: ['src'],
 		extensions: ['.ts'],
 	});
-	const protectedNames = ['nodeDefault', 'nodeNamed', 'nodeSuite', 'nodeDefaultSuite', 'nodeNamespace', 'nodeNamespaceSuite', 'browserCase', 'browserSuite', 'browserNamespace'];
+	const protectedNames = [
+		'nodeDefault',
+		'nodeNamed',
+		'nodeSuite',
+		'nodeDefaultSuite',
+		'nodeNamespace',
+		'nodeNamespaceSuite',
+		'browserCase',
+		'browserSuite',
+		'browserNamespace',
+		'directCase',
+		'directSuite',
+		'directNamespace',
+	];
 	const ordinaryNames = [
 		'nodeWrongArgument',
 		'nodeHook',
@@ -130,6 +170,11 @@ test('not a test runner', unrelatedTest);
 		'assigned',
 		'callbackVariable',
 		'unrelatedTest',
+		'directHook',
+		'directStep',
+		'directOtherImport',
+		'directWrongMember',
+		'directShadowed',
 	];
 	const defaultFindings = singleUseFindings(cfg);
 	const strictFindings = singleUseFindings({ ...cfg, documentation: { required: { noInlineFunctions: true } } });
