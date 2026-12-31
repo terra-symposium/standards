@@ -17,6 +17,13 @@ const native = `export {};
 /** Observe changes. */
 function observeChanges() {}
 new MutationObserver(observeChanges);
+/** Track size changes. */
+function trackSize() {}
+new ResizeObserver(trackSize);
+/** Refresh the view. */
+function refreshView() {}
+new ResizeObserver(refreshView);
+refreshView();
 /** Stop waiting. */
 function expireWait() {}
 window.setTimeout(expireWait, 20);
@@ -48,13 +55,33 @@ test('native documented registrations survive detection and fixing only under th
 		})
 			.map(i => i.name)
 			.sort(),
-		['expireWait', 'handleInput', 'observeChanges'],
+		['expireWait', 'handleInput', 'observeChanges', 'trackSize'],
 	);
 });
 
 test('shadowed, indirect and undocumented callbacks stay visible', () => {
 	const root = fixtureRoot('hygiene-dom-negative-');
+	fixtureFile(root, 'types.ts', 'export declare const ResizeObserver: typeof globalThis.ResizeObserver;');
 	const cases = [
+		['', 'new ResizeObserver(cb)', true, '', 'value: string'],
+		['', 'new ResizeObserver(cb)', true, 'import { ResizeObserver } from "./types";'],
+		['', 'new globalThis.ResizeObserver(cb)'],
+		['', 'new ResizeObserver(cb, ...[])'],
+		['', 'new ResizeObserver<number>(cb)'],
+		['', 'new ResizeObserver(cb)', true, 'import type { ResizeObserver } from "./types";'],
+		['ResizeObserver: typeof globalThis.ResizeObserver', 'new ResizeObserver(cb)'],
+		['ResizeObserver: any', 'new ResizeObserver(cb)'],
+		['', 'class ResizeObserver { constructor(handler: Function) {} } new ResizeObserver(cb)'],
+		['', 'new (fake as typeof ResizeObserver)(cb)'],
+		['', 'const Observer = ResizeObserver; new Observer(cb)'],
+		['', 'new MissingObserver(cb)'],
+		['', 'new ResizeObserver(cb, 1)'],
+		['', 'new ResizeObserver(1, cb)'],
+		['', 'new ResizeObserver(...cb)'],
+		['', 'new ResizeObserver(cb as ResizeObserverCallback)'],
+		['', 'new ResizeObserver(cb)', false],
+		['', 'ResizeObserver(cb)'],
+		['', 'cb()'],
 		['', 'window.setTimeout(cb,0)', false],
 		['MutationObserver: typeof globalThis.MutationObserver', 'new MutationObserver(cb)'],
 		['window: Window', 'window.setTimeout(cb,1)'],
@@ -70,13 +97,14 @@ test('shadowed, indirect and undocumented callbacks stay visible', () => {
 		['', 'const Observer = MutationObserver; new Observer(cb)'],
 		['', 'window.addEventListener("input",cb)'],
 	];
-	for (const [i, [params, statement, documented = true]] of cases.entries()) {
+	for (const [i, [params, statement, documented = true, prefix = '', args = '']] of cases.entries()) {
 		fixtureFile(
 			root,
 			`case${i}.ts`,
-			`export function run(${params}) {
+			`${prefix}
+export function run(${params}) {
 ${documented ? '/** Handle input. */' : ''}
-function cb() {}
+function cb(${args}) {}
 ${statement};
 }
 `,

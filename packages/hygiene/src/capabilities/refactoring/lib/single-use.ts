@@ -1958,7 +1958,7 @@ function isNativeDomRegistration(program: ts.Program, checker: ts.TypeChecker, u
 	if ((ts.isCallExpression(call) && call.questionDotToken) || !call.arguments || call.arguments.some(ts.isSpreadElement)) return false;
 	const tgt = call.expression;
 	const receiver = ts.isPropertyAccessExpression(tgt) ? tgt.expression : tgt;
-	if (!ts.isIdentifier(receiver) || !['MutationObserver', 'window', 'document'].includes(receiver.text)) return false;
+	if (!ts.isIdentifier(receiver) || !['MutationObserver', 'ResizeObserver', 'window', 'document'].includes(receiver.text)) return false;
 	const symbol = checker.getSymbolAtLocation(receiver);
 	if (!symbol || symbol.flags & ts.SymbolFlags.Alias) return false;
 	const globals = symbol.declarations?.filter(ts.isVariableDeclaration);
@@ -1970,7 +1970,11 @@ function isNativeDomRegistration(program: ts.Program, checker: ts.TypeChecker, u
 	if (!signature || signature.getSourceFile() !== lib) return false;
 	if (ts.isNewExpression(call))
 		return (
-			receiver.text === 'MutationObserver' &&
+			(receiver.text === 'MutationObserver' ||
+				(receiver.text === 'ResizeObserver' &&
+					!call.typeArguments &&
+					signature.parameters.length === 1 &&
+					checker.isTypeAssignableTo(checker.getTypeAtLocation(use.node), checker.getTypeAtLocation(signature.parameters[0]!)))) &&
 			tgt === receiver &&
 			call.arguments.length === 1 &&
 			call.arguments[0] === use.node &&
