@@ -32,3 +32,6 @@ overrides:
   'svgo@4.1.0>css-what': 8.1.0
   'css-select@7.0.0>css-what': 8.1.0
   'css-select@7.0.0>domutils': 4.1.2
+  # Temporary ExcelJS 4.4.0 security bridge: parent declares unzipper ^0.10.11.
+  # Upstream native and streaming regression suites passed with 0.12.5; remove when ExcelJS supports it natively.
+  'exceljs@4.4.0>unzipper': 0.12.5
