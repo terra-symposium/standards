@@ -31,19 +31,13 @@ type CssScope = 'base' | 'prose' | 'component';
 /**
  * A source-located declaration or syntax error requiring architectural review.
  */
-export type CssArchitectureFinding = {
-	file: string;
-	line: number;
-	column: number;
-	selector: string;
-	property: string;
-	message: string;
-	suggestion?: string;
-};
+export type CssArchitectureFinding = { file: string; line: number; column: number; selector: string; property: string; message: string; suggestion?: string };
 
 /*//////////////////////////////////////////////////
 CONSTANTS
 //////////////////////////////////////////////////*/
+
+const CSS_WHITESPACE_REGEX = /\s+/u;
 
 const GLOBAL_TAGS = new Set(['html', 'body', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'small', 'strong', 'em', 'code', 'pre', 'a', 'blockquote']);
 const TYPOGRAPHY_CLASSES = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'copy', 'eyebrow', 'neutral-text']);
@@ -297,14 +291,7 @@ export function inspectCssArchitecture(file: string, src: string, proseClasses: 
 	} catch (err) {
 		const detail = err as { line?: number; column?: number; reason?: string };
 		return [
-			{
-				file,
-				line: detail.line ?? 1,
-				column: detail.column ?? 1,
-				selector: '(stylesheet)',
-				property: '(syntax)',
-				message: 'CSS cannot be structurally audited: ' + (detail.reason ?? String(err)),
-			},
+			{ file, line: detail.line ?? 1, column: detail.column ?? 1, selector: '(stylesheet)', property: '(syntax)', message: 'CSS cannot be structurally audited: ' + (detail.reason ?? String(err)) },
 		];
 	}
 	const module = file.endsWith('.module.css');
@@ -334,7 +321,7 @@ export function inspectCssArchitecture(file: string, src: string, proseClasses: 
 				node.type === 'atrule' &&
 				node.params
 					.trim()
-					.split(/\s+/u)
+					.split(CSS_WHITESPACE_REGEX)
 					.every(val => !PROSE_UTILITY_LAYOUT.test(val.split(':').at(-1) ?? val))
 			)
 				return;
@@ -345,7 +332,7 @@ export function inspectCssArchitecture(file: string, src: string, proseClasses: 
 				? baseDec(node)
 				: node.params
 						.trim()
-						.split(/\s+/u)
+						.split(CSS_WHITESPACE_REGEX)
 						.every(
 							val =>
 								GLOBAL_APPLY.test(val.split(':').at(-1) ?? val) ||
@@ -397,7 +384,7 @@ export function cssArchitectureFindings(cfg: HygieneCfg): CssArchitectureFinding
 	const findings: CssArchitectureFinding[] = [];
 	for (const file of files) {
 		const display = displayPath(cfg, file);
-		if (file !== canonical) {
+		if (file !== canonical)
 			findings.push({
 				file: display,
 				line: 1,
@@ -411,7 +398,6 @@ export function cssArchitectureFindings(cfg: HygieneCfg): CssArchitectureFinding
 							(configured ?? 'one authored globals.css') +
 							' may be an application stylesheet. Remove CSS modules and additional authored stylesheets; move local styling into inline Tailwind on the owning element.',
 			});
-		}
 		if (extname(file) === '.css') findings.push(...inspectCssArchitecture(display, readFileSync(file, 'utf8'), cfg.cssArchitecture.proseClasses ?? cfg.cssArchitecture.proseClass));
 	}
 	for (const location of embeddedStyleLocations(cfg))

@@ -53,19 +53,7 @@ test('coverage rejects an unaccounted runtime function', () => {
 					{
 						version: 1,
 						sources: ['src/**/*.mjs'],
-						items: [
-							{
-								id: 'account.create',
-								source: 'src/account.mjs',
-								kind: 'behavior',
-								tests: [
-									{
-										id: 'account.create.asserted',
-										file: 'tests/account.test.mjs',
-									},
-								],
-							},
-						],
+						items: [{ id: 'account.create', source: 'src/account.mjs', kind: 'behavior', tests: [{ id: 'account.create.asserted', file: 'tests/account.test.mjs' }] }],
 					},
 					fixture,
 				),
@@ -93,19 +81,7 @@ test('coverage requires the linked test case itself to contain an assertion', ()
 					{
 						version: 1,
 						sources: ['src/**/*.mjs'],
-						items: [
-							{
-								id: 'account.create',
-								source: 'src/account.mjs',
-								kind: 'behavior',
-								tests: [
-									{
-										id: 'account.create.asserted',
-										file: 'tests/account.test.mjs',
-									},
-								],
-							},
-						],
+						items: [{ id: 'account.create', source: 'src/account.mjs', kind: 'behavior', tests: [{ id: 'account.create.asserted', file: 'tests/account.test.mjs' }] }],
 					},
 					fixture,
 				),

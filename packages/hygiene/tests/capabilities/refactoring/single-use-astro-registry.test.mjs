@@ -45,16 +45,7 @@ export const other = unregisteredActions;
  */
 function astroFixture() {
 	const root = fixtureRoot('hygiene-single-use-astro-registry-');
-	fixtureFile(
-		root,
-		'node_modules/astro/package.json',
-		JSON.stringify({
-			name: 'astro',
-			exports: {
-				'./actions/runtime/server.js': './dist/actions/runtime/server.d.ts',
-			},
-		}),
-	);
+	fixtureFile(root, 'node_modules/astro/package.json', JSON.stringify({ name: 'astro', exports: { './actions/runtime/server.js': './dist/actions/runtime/server.d.ts' } }));
 	fixtureFile(root, 'node_modules/astro/dist/actions/runtime/server.d.ts', 'export declare function defineAction(options: { handler: () => unknown }): () => unknown;\n');
 	fixtureFile(root, 'astro/src/env.d.ts', "declare module 'astro:actions' { export { defineAction } from 'astro/actions/runtime/server.js'; }\n");
 	fixtureFile(
@@ -110,15 +101,7 @@ export const mutableActions = { get: mutableFactory({handler() { return 1; }}) }
 `,
 	);
 	fixtureFile(root, entry, serverSrc);
-	return {
-		root,
-		cfg: createHygieneCfg({
-			root,
-			sourceRoots: ['astro/src'],
-			extensions: ['.ts'],
-			frameworkEntryExports: { [entry]: ['server'] },
-		}),
-	};
+	return { root, cfg: createHygieneCfg({ root, sourceRoots: ['astro/src'], extensions: ['.ts'], frameworkEntryExports: { [entry]: ['server'] } }) };
 }
 
 /*//////////////////////////////////////////////////
@@ -181,13 +164,7 @@ function shadowedAstroFixture(include = ['src/**/*.ts']) {
 	fixtureFile(
 		root,
 		'node_modules/astro/package.json',
-		JSON.stringify({
-			name: 'astro',
-			exports: {
-				'./client': './client.d.ts',
-				'./actions/runtime/server.js': './dist/actions/runtime/server.d.ts',
-			},
-		}),
+		JSON.stringify({ name: 'astro', exports: { './client': './client.d.ts', './actions/runtime/server.js': './dist/actions/runtime/server.d.ts' } }),
 	);
 	fixtureFile(root, 'node_modules/astro/client.d.ts', '/// <reference path="types/actions.d.ts" />\n');
 	fixtureFile(root, 'node_modules/astro/types/actions.d.ts', "declare module 'astro:actions' { export { defineAction } from 'astro/actions/runtime/server.js'; }\n");

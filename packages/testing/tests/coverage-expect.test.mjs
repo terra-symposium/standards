@@ -32,19 +32,7 @@ test('coverage accepts a direct expect matcher in a linked test callback', () =>
 				{
 					version: 1,
 					sources: ['src/**/*.ts'],
-					items: [
-						{
-							id: 'account.create',
-							source: 'src/account.ts',
-							kind: 'behavior',
-							tests: [
-								{
-									id: 'account.create.expected',
-									file: 'tests/account.test.ts',
-								},
-							],
-						},
-					],
+					items: [{ id: 'account.create', source: 'src/account.ts', kind: 'behavior', tests: [{ id: 'account.create.expected', file: 'tests/account.test.ts' }] }],
 				},
 				root,
 			),
@@ -68,18 +56,7 @@ test('coverage follows assertions through awaited local fixture callbacks and ig
 		 *
 		 * @return A valid one-item test coverage plan.
 		 */
-		const planFor = file => ({
-			version: 1,
-			sources: ['src/**/*.ts'],
-			items: [
-				{
-					id: 'account.create',
-					source: 'src/account.ts',
-					kind: 'behavior',
-					tests: [{ id: 'account.create.expected', file }],
-				},
-			],
-		});
+		const planFor = file => ({ version: 1, sources: ['src/**/*.ts'], items: [{ id: 'account.create', source: 'src/account.ts', kind: 'behavior', tests: [{ id: 'account.create.expected', file }] }] });
 		writeFileSync(
 			join(root, 'tests/account.test.ts'),
 			`import assert from 'node:assert/strict';
@@ -111,10 +88,7 @@ test.skip('excluded wrapper cannot prove behavior', () => {
 		assert.throws(
 			() =>
 				validateCoveragePlan(
-					{
-						...planFor('tests/account.test.ts'),
-						items: [{ ...planFor('tests/account.test.ts').items[0], tests: [{ id: 'account.create.excluded', file: 'tests/account.test.ts' }] }],
-					},
+					{ ...planFor('tests/account.test.ts'), items: [{ ...planFor('tests/account.test.ts').items[0], tests: [{ id: 'account.create.excluded', file: 'tests/account.test.ts' }] }] },
 					root,
 				),
 			/must mark a test\(\) or it\(\) case with an assertion/u,
@@ -122,35 +96,14 @@ test.skip('excluded wrapper cannot prove behavior', () => {
 		assert.throws(
 			() =>
 				validateCoveragePlan(
-					{
-						...planFor('tests/account.test.ts'),
-						items: [
-							{
-								...planFor('tests/account.test.ts').items[0],
-								tests: [
-									{
-										id: 'account.create.detached',
-										file: 'tests/account.test.ts',
-									},
-								],
-							},
-						],
-					},
+					{ ...planFor('tests/account.test.ts'), items: [{ ...planFor('tests/account.test.ts').items[0], tests: [{ id: 'account.create.detached', file: 'tests/account.test.ts' }] }] },
 					root,
 				),
 			/must mark a test\(\) or it\(\) case with an assertion/u,
 		);
 		assert.doesNotThrow(() =>
 			validateCoveragePlan(
-				{
-					...planFor('tests/account.test.ts'),
-					items: [
-						{
-							...planFor('tests/account.test.ts').items[0],
-							tests: [{ id: 'account.create.sync', file: 'tests/account.test.ts' }],
-						},
-					],
-				},
+				{ ...planFor('tests/account.test.ts'), items: [{ ...planFor('tests/account.test.ts').items[0], tests: [{ id: 'account.create.sync', file: 'tests/account.test.ts' }] }] },
 				root,
 			),
 		);
@@ -172,18 +125,7 @@ test('coverage rejects test references that escape tests by traversal or symlink
 		writeFileSync(join(root, 'src/outside.test.mjs'), "// @terra-test-id account.create.outside\ntest('outside tests', () => assert.ok(true));\n");
 		symlinkSync('../src/outside.test.mjs', join(root, 'tests/linked.test.mjs'));
 
-		const planFor = file => ({
-			version: 1,
-			sources: ['src/**/*.ts'],
-			items: [
-				{
-					id: 'account.create',
-					source: 'src/account.ts',
-					kind: 'behavior',
-					tests: [{ id: 'account.create.outside', file }],
-				},
-			],
-		});
+		const planFor = file => ({ version: 1, sources: ['src/**/*.ts'], items: [{ id: 'account.create', source: 'src/account.ts', kind: 'behavior', tests: [{ id: 'account.create.outside', file }] }] });
 
 		assert.throws(() => validateCoveragePlan(planFor('tests/../src/outside.test.mjs'), root), /must reference a file under tests/u);
 		assert.throws(() => validateCoveragePlan(planFor('tests/linked.test.mjs'), root), /must resolve to a file under tests/u);
@@ -213,18 +155,8 @@ test('coverage normalizes Windows separators in source scopes and behavior paths
 					version: 1,
 					sources: ['src\\**\\*.ts'],
 					items: [
-						{
-							id: 'account.create',
-							source: 'src\\account.ts',
-							kind: 'behavior',
-							tests: [{ id: 'account.expected', file: 'tests/account.test.ts' }],
-						},
-						{
-							id: 'account.label',
-							source: 'src/account.ts',
-							kind: 'behavior',
-							tests: [{ id: 'account.expected', file: 'tests\\account.test.ts' }],
-						},
+						{ id: 'account.create', source: 'src\\account.ts', kind: 'behavior', tests: [{ id: 'account.expected', file: 'tests/account.test.ts' }] },
+						{ id: 'account.label', source: 'src/account.ts', kind: 'behavior', tests: [{ id: 'account.expected', file: 'tests\\account.test.ts' }] },
 					],
 				},
 				root,

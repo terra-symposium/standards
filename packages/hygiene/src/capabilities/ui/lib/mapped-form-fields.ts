@@ -22,13 +22,7 @@ TYPES
 /**
  * A JSX parent with multiple sibling Terra Styling controls that can share one mapped form field group.
  */
-export type MappedFormFieldsFinding = {
-	file: string;
-	line: number;
-	column: number;
-	controls: number;
-	reason: string;
-};
+export type MappedFormFieldsFinding = { file: string; line: number; column: number; controls: number; reason: string };
 
 /*//////////////////////////////////////////////////
 CONSTANTS
@@ -49,10 +43,7 @@ HELPERS
  *
  * @return Locally bound names imported from Terra Styling modules.
  */
-function stylingImports(src: ts.SourceFile): {
-	fields: Set<string>;
-	mapped: Set<string>;
-} {
+function stylingImports(src: ts.SourceFile): { fields: Set<string>; mapped: Set<string> } {
 	const fields = new Set<string>();
 	const mapped = new Set<string>();
 	for (const statement of src.statements) {
@@ -138,10 +129,7 @@ FINDINGS
  */
 export function mappedFormFieldsFindings(cfg: HygieneCfg): MappedFormFieldsFinding[] {
 	const findings: MappedFormFieldsFinding[] = [];
-	const scoped = {
-		...cfg,
-		extensions: cfg.uiMappedFormFields?.extensions ?? ['.jsx', '.tsx'],
-	};
+	const scoped = { ...cfg, extensions: cfg.uiMappedFormFields?.extensions ?? ['.jsx', '.tsx'] };
 	for (const file of srcFiles(scoped)) {
 		const src = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.jsx') ? ts.ScriptKind.JSX : ts.ScriptKind.TSX);
 		const terraComponents = stylingImports(src);

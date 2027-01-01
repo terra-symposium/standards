@@ -179,21 +179,10 @@ test('scopes authored CSS even if legacy extension configuration omitted CSS, re
 	fixtureFile(root, 'src/styles/globals.css', '.hero { display: grid; }');
 	fixtureFile(root, 'src/dist/generated.css', '.hero { display: flex; }');
 	fixtureFile(root, 'outside/ignored.css', '.hero { gap: 8px; }');
-	const cfg = createHygieneCfg({
-		root,
-		sourceRoots: ['src'],
-		extensions: ['.tsx'],
-		cssArchitecture: {},
-	});
+	const cfg = createHygieneCfg({ root, sourceRoots: ['src'], extensions: ['.tsx'], cssArchitecture: {} });
 	assert.equal(cssArchitectureFindings(cfg).length, 1);
 	assert.equal(cssArchitectureFindings({ ...cfg, cssArchitecture: undefined }).length, 0);
-	assert.equal(
-		cssArchitectureFindings({
-			...cfg,
-			enabledChecks: { 'css-architecture': false },
-		}).length,
-		0,
-	);
+	assert.equal(cssArchitectureFindings({ ...cfg, enabledChecks: { 'css-architecture': false } }).length, 0);
 	assert.ok(HYGIENE_CHECK_NAMES.includes('css-architecture'));
 	assert.equal(readFileSync(root + '/src/styles/globals.css', 'utf8'), '.hero { display: grid; }');
 	const schema = JSON.parse(readFileSync(fileURLToPath(new URL('../../../hygiene.schema.json', import.meta.url)), 'utf8'));
@@ -465,12 +454,7 @@ test('focused CLI, capability CLI, and strict aggregate report actual CSS owners
 	fixtureFile(
 		root,
 		'hygiene.json',
-		JSON.stringify({
-			sourceRoots: ['src'],
-			extensions: ['.css'],
-			cssArchitecture: {},
-			enabledChecks: Object.fromEntries(HYGIENE_CHECK_NAMES.map(n => [n, n === 'css-architecture'])),
-		}),
+		JSON.stringify({ sourceRoots: ['src'], extensions: ['.css'], cssArchitecture: {}, enabledChecks: Object.fromEntries(HYGIENE_CHECK_NAMES.map(n => [n, n === 'css-architecture'])) }),
 	);
 	fixtureFile(root, 'src/styles/globals.css', '.hero { display: grid; }');
 	const runner = fileURLToPath(new URL('../../../dist/lib/runner.js', import.meta.url));

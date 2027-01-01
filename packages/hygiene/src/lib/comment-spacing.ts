@@ -19,11 +19,7 @@ TYPES
 /**
  * Source offsets and category for a standalone section heading comment.
  */
-export type SectionCommentRange = {
-	start: number;
-	end: number;
-	kind: 'banner' | 'group';
-};
+export type SectionCommentRange = { start: number; end: number; kind: 'banner' | 'group' };
 
 /**
  * Finds standalone comment section headings in source order.
@@ -80,11 +76,7 @@ export function sectionCommentRanges(src: string): SectionCommentRange[] {
 		// hygiene-ignore single-use -- Keep the previous line start named to distinguish source offsets.
 		const prevLineStart = src.lastIndexOf('\n', prevLineEnd - 1) + 1;
 		if (/^\/\//u.test(text) && src.slice(prevLineStart, prevLineEnd).trim().endsWith('(')) continue;
-		ranges.push({
-			start,
-			end,
-			kind: text.startsWith('/*') ? 'banner' : 'group',
-		});
+		ranges.push({ start, end, kind: text.startsWith('/*') ? 'banner' : 'group' });
 	}
 	return ranges;
 }

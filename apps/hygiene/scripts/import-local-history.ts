@@ -32,13 +32,7 @@ import type { db as Db } from '../src/lib/server/db.js';
  */
 export async function main(
 	args: string[] = process.argv.slice(2),
-	overrides: {
-		db?: typeof Db;
-		createReport?: (...args: Parameters<typeof createHistReport>) => unknown;
-		ingest?: typeof ingestHistReport;
-		localEnvPath?: string;
-		log?: (msg: string) => void;
-	} = {},
+	overrides: { db?: typeof Db; createReport?: (...args: Parameters<typeof createHistReport>) => unknown; ingest?: typeof ingestHistReport; localEnvPath?: string; log?: (msg: string) => void } = {},
 ): Promise<void> {
 	const localEnvPath = overrides.localEnvPath ?? resolve(fileURLToPath(new URL('..', import.meta.url)), '.env.local');
 	if (existsSync(localEnvPath)) process.loadEnvFile(localEnvPath);

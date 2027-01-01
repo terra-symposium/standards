@@ -67,9 +67,7 @@ export function verifyCli(cliPath) {
 	const result = run(cliPath, ['--version']);
 	if (result.status !== 0) fail('Infisical CLI version check failed.');
 	const ver = result.stdout.trim().split(/\s+/).at(-1);
-	if (ver !== INFISICAL_VER) {
-		fail(`Infisical CLI version mismatch (expected ${INFISICAL_VER}).`);
-	}
+	if (ver !== INFISICAL_VER) fail(`Infisical CLI version mismatch (expected ${INFISICAL_VER}).`);
 	return ver;
 }
 
@@ -83,9 +81,7 @@ export function verifyCli(cliPath) {
  * @returns Verified CLI and runner paths with reuse status.
  */
 export function installInfisical(toolsDir = process.env.TERRA_CLOUD_TOOLS_DIR || DEFAULT_TOOLS_DIR, platform = process.platform, arch = process.arch) {
-	if (platform !== 'linux' || arch !== 'x64') {
-		fail('Terra Cloud runtime currently supports Linux x64 environments only.');
-	}
+	if (platform !== 'linux' || arch !== 'x64') fail('Terra Cloud runtime currently supports Linux x64 environments only.');
 	const binDir = join(resolve(toolsDir), 'bin');
 	const cliPath = join(binDir, 'infisical');
 	const runtimePath = join(resolve(toolsDir), 'src', 'runtime.mjs');

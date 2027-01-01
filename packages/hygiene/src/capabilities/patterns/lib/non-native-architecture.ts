@@ -141,9 +141,8 @@ export function nonNativeArchitectureFindings(cfg: HygieneCfg, delegateStyles = 
 		}
 		if (!srcExts.has(ext)) continue;
 		const text = readFileSync(absolute, 'utf8');
-		if ((ext === '.html' || ext === '.htm') && !HYGIENE_IGNORE_S_NON_NATIVE_ARCHITECTURE_S_S_S_U_REGEX.test(text)) {
+		if ((ext === '.html' || ext === '.htm') && !HYGIENE_IGNORE_S_NON_NATIVE_ARCHITECTURE_S_S_S_U_REGEX.test(text))
 			findings.push({ file, line: 1, message: 'Native HTML page files are prohibited; implement this route with Astro or a component.' });
-		}
 		for (const { name, expression: expr } of tagPatterns) {
 			// The stricter syntax-aware CSS check owns style elements in these exact authored files.
 			if (name === 'style' && delegatedStyles.has(absolute)) continue;

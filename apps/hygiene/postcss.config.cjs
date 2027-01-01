@@ -3,6 +3,4 @@
  * Loads the Tailwind plugin for dashboard utility generation.
  */
 
-module.exports = {
-	plugins: [require('@tailwindcss/postcss')({ config: './tailwind.config.mjs' })],
-};
+module.exports = { plugins: [require('@tailwindcss/postcss')({ config: './tailwind.config.mjs' })] };

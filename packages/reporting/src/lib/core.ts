@@ -35,30 +35,17 @@ export type LoadBudgetOverride = Partial<LoadBudget>;
 /**
  * Input measurement accepted from a fixture or a supplemental test runner.
  */
-export type LoadMeasurementInput = {
-	name: string;
-	kind: LoadMeasurementKind;
-	durationMs: number;
-	budget?: LoadBudgetOverride;
-};
+export type LoadMeasurementInput = { name: string; kind: LoadMeasurementKind; durationMs: number; budget?: LoadBudgetOverride };
 
 /**
  * Normalized timing measurement rendered in report artifacts.
  */
-export type LoadMeasurement = LoadMeasurementInput & {
-	budget: LoadBudget;
-	grade: LoadGrade;
-};
+export type LoadMeasurement = LoadMeasurementInput & { budget: LoadBudget; grade: LoadGrade };
 
 /**
  * Optional repo-level load testing settings read from quality.json.
  */
-export type LoadTestingCfg = {
-	enabled?: boolean;
-	defaultBudget?: LoadBudgetOverride;
-	testBudgets?: Record<string, LoadBudgetOverride>;
-	operationBudgets?: Record<string, LoadBudgetOverride>;
-};
+export type LoadTestingCfg = { enabled?: boolean; defaultBudget?: LoadBudgetOverride; testBudgets?: Record<string, LoadBudgetOverride>; operationBudgets?: Record<string, LoadBudgetOverride> };
 
 /**
  * A completed or interrupted test result independent of a test framework's internal types.
@@ -108,10 +95,7 @@ export type VisualResult = {
 /**
  * Playwright project files used to populate the project summary sheet.
  */
-export type ProjectDefinition = {
-	name: string;
-	configuredFiles: readonly string[];
-};
+export type ProjectDefinition = { name: string; configuredFiles: readonly string[] };
 
 /**
  * All normalized evidence and run-level diagnostics for one report directory.

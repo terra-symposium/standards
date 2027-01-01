@@ -429,9 +429,7 @@ export async function aggregateWorkspaceResults(root = scriptRoot, runDiagnostic
  */
 export function runnerDiagnostic(args) {
 	for (const argument of args) {
-		if (argument.startsWith('--runner-exit=')) {
-			return [`Workspace test runner exited with code ${argument.split('=')[1]}.`];
-		}
+		if (argument.startsWith('--runner-exit=')) return [`Workspace test runner exited with code ${argument.split('=')[1]}.`];
 	}
 	return [];
 }

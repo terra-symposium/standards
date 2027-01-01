@@ -103,13 +103,7 @@ export type HygieneCfg = {
 		ignoredDirectories?: string[];
 	};
 	uiMappedFormFields?: { extensions?: string[] };
-	nonNativeArchitecture?: {
-		stylesDirectory?: string;
-		stylesheetExtensions?: string[];
-		sourceExtensions?: string[];
-		ignoredDirectories?: string[];
-		ignoredFiles?: string[];
-	};
+	nonNativeArchitecture?: { stylesDirectory?: string; stylesheetExtensions?: string[]; sourceExtensions?: string[]; ignoredDirectories?: string[]; ignoredFiles?: string[] };
 	github?: {
 		repositories?: string[];
 		requiredFeatures?: ('dependencyGraph' | 'dependabotAlerts' | 'malwareAlerts' | 'securityUpdates' | 'versionUpdates' | 'groupedUpdates' | 'secretScanning' | 'pushProtection' | 'codeScanning')[];

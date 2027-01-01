@@ -1524,13 +1524,12 @@ function ensureAstroFrontmatterSections(file: string, src: string): string {
 			text: banner('IMPORTS'),
 		});
 	}
-	if (firstType && !hasTypes) {
+	if (firstType && !hasTypes)
 		edits.push({
 			start: frontmatter.offset + frontmatter.text.lastIndexOf('\n', ((ts.getLeadingCommentRanges(frontmatter.text, firstType.getFullStart()) ?? [])[0]?.pos ?? firstType.getStart(parsed)) - 1) + 1,
 			end: frontmatter.offset + frontmatter.text.lastIndexOf('\n', ((ts.getLeadingCommentRanges(frontmatter.text, firstType.getFullStart()) ?? [])[0]?.pos ?? firstType.getStart(parsed)) - 1) + 1,
 			text: banner('TYPES'),
 		});
-	}
 	if (firstVariable && !hasCfg) {
 		const sectionStarts = new Set(sections.map(s => s.start));
 		edits.push({

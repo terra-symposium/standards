@@ -32,12 +32,7 @@ const compile = (ast, opts = {}) => {
 		if (node.value) return node.value;
 		if (node.nodes && node.ranges > 0) {
 			const args = reduce(node.nodes);
-			const range = fill(...args, {
-				...opts,
-				wrap: false,
-				toRegex: true,
-				strictZeros: true,
-			});
+			const range = fill(...args, { ...opts, wrap: false, toRegex: true, strictZeros: true });
 			if (range.length !== 0) {
 				return args.length > 1 && range.length > 1 ? `(${range})` : range;
 			}

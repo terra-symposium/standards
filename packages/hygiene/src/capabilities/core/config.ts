@@ -58,14 +58,7 @@ export function loadHygieneCfg(file?: string): HygieneCfg {
  * @return The source root, include roots, skipped paths, and supported extensions.
  */
 export function hygieneScope(cfg: HygieneCfg): HygieneScope {
-	return {
-		root: cfg.root,
-		sourceRoots: cfg.sourceRoots,
-		includeRoots: cfg.includeRoots,
-		skippedDirectories: cfg.skippedDirectories,
-		skippedFiles: cfg.skippedFiles,
-		extensions: cfg.extensions,
-	};
+	return { root: cfg.root, sourceRoots: cfg.sourceRoots, includeRoots: cfg.includeRoots, skippedDirectories: cfg.skippedDirectories, skippedFiles: cfg.skippedFiles, extensions: cfg.extensions };
 }
 
 // @terra-test-source standards.hygiene.core.config.check-enabled

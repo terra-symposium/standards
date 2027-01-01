@@ -10,13 +10,7 @@ TYPES
 /**
  * Describes one explicitly owned test suite and the command that runs it.
  */
-export type TestSuite = {
-	name: string;
-	command: string;
-	args?: string[];
-	cwd?: string;
-	owns: string[];
-};
+export type TestSuite = { name: string; command: string; args?: string[]; cwd?: string; owns: string[] };
 
 /**
  * A versioned list of repository-specific test suites.
@@ -33,40 +27,18 @@ export type CoverageTestRef = { id: string; file: string };
  */
 export type CoverageItem =
 	| { id: string; source: string; kind: 'behavior'; tests: CoverageTestRef[] }
-	| {
-			id: string;
-			source: string;
-			kind: 'excluded';
-			category: 'callback' | 'owner-covered';
-			reason: string;
-			tests: CoverageTestRef[];
-	  }
-	| {
-			id: string;
-			source: string;
-			kind: 'excluded';
-			category: 'generated' | 'type-only' | 'framework' | 'external' | 'other';
-			reason: string;
-			tests?: CoverageTestRef[];
-	  };
+	| { id: string; source: string; kind: 'excluded'; category: 'callback' | 'owner-covered'; reason: string; tests: CoverageTestRef[] }
+	| { id: string; source: string; kind: 'excluded'; category: 'generated' | 'type-only' | 'framework' | 'external' | 'other'; reason: string; tests?: CoverageTestRef[] };
 
 /**
  * Source scope and complete behavior or exclusion entries for a repository coverage plan.
  */
-export type CoveragePlan = {
-	version: 1;
-	sources: string[];
-	items: CoverageItem[];
-};
+export type CoveragePlan = { version: 1; sources: string[]; items: CoverageItem[] };
 
 /**
  * Aggregate result returned after shared and repository-specific checks run.
  */
-export type TestPlanResult = {
-	passed: number;
-	failed: number;
-	selected: string[];
-};
+export type TestPlanResult = { passed: number; failed: number; selected: string[] };
 
 /**
  * The fixed six viewport names and dimensions required by responsive acceptance.

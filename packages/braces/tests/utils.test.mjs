@@ -38,32 +38,11 @@ test('isInvalidBrace recognizes literal, malformed, and expandable nodes', () =>
 	assert.equal(utils.isInvalidBrace({ type: 'text' }), false);
 	assert.equal(utils.isInvalidBrace({ type: 'brace', invalid: true }), true);
 	assert.equal(utils.isInvalidBrace({ type: 'brace', dollar: true }), true);
-	const empty = {
-		type: 'brace',
-		commas: 0,
-		ranges: 0,
-		open: true,
-		close: true,
-	};
+	const empty = { type: 'brace', commas: 0, ranges: 0, open: true, close: true };
 	assert.equal(utils.isInvalidBrace(empty), true);
 	assert.equal(empty.invalid, true);
-	assert.equal(
-		utils.isInvalidBrace({
-			type: 'brace',
-			commas: 1,
-			ranges: 0,
-			open: true,
-			close: true,
-		}),
-		false,
-	);
-	const unclosed = {
-		type: 'brace',
-		commas: 1,
-		ranges: 0,
-		open: true,
-		close: false,
-	};
+	assert.equal(utils.isInvalidBrace({ type: 'brace', commas: 1, ranges: 0, open: true, close: true }), false);
+	const unclosed = { type: 'brace', commas: 1, ranges: 0, open: true, close: false };
 	assert.equal(utils.isInvalidBrace(unclosed), true);
 	assert.equal(unclosed.invalid, true);
 });
