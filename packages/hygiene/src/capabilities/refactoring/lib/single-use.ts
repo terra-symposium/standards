@@ -1945,18 +1945,39 @@ function isPlaywrightRegistrationReceiver(checker: ts.TypeChecker, node: ts.Iden
 }
 
 /**
- * Checks direct callback slots against both the global value and the selected DOM overload.
+ * Checks direct callback slots against the native global value and selected signature.
  *
  * @param program Program owning the default libraries.
  * @param checker Checker for the registration site.
  * @param use Sole reference to the documented function.
- * @return Whether a native browser API owns this callback.
+ * @return Whether a native API owns this callback.
  */
-function isNativeDomRegistration(program: ts.Program, checker: ts.TypeChecker, use: Ref): boolean {
+function isNativeRegistration(program: ts.Program, checker: ts.TypeChecker, use: Ref): boolean {
 	const call = use.node.parent;
 	if (!ts.isNewExpression(call) && !ts.isCallExpression(call)) return false;
 	if ((ts.isCallExpression(call) && call.questionDotToken) || !call.arguments || call.arguments.some(ts.isSpreadElement)) return false;
 	const tgt = call.expression;
+	if (ts.isCallExpression(call) && ts.isPropertyAccessExpression(tgt) && tgt.name.text === 'finally') {
+		if (tgt.questionDotToken || call.typeArguments || call.arguments.length !== 1 || call.arguments[0] !== use.node) return false;
+		const resolved = tgt.expression;
+		if (!ts.isCallExpression(resolved) || resolved.questionDotToken || resolved.typeArguments || resolved.arguments.length !== 1 || resolved.arguments.some(ts.isSpreadElement)) return false;
+		const member = resolved.expression;
+		if (!ts.isPropertyAccessExpression(member) || member.questionDotToken || member.name.text !== 'resolve' || !ts.isIdentifier(member.expression) || member.expression.text !== 'Promise')
+			return false;
+		const promise = checker.getSymbolAtLocation(member.expression);
+		const binding = promise?.valueDeclaration;
+		if (!binding || !ts.isVariableDeclaration(binding) || promise?.declarations?.filter(ts.isVariableDeclaration).length !== 1) return false;
+		const lib = binding.getSourceFile();
+		if (!program.isSourceFileDefaultLibrary(lib) || basename(lib.fileName) !== 'lib.es2015.promise.d.ts' || !ts.isSourceFile(binding.parent.parent.parent)) return false;
+		const resolver = checker.getResolvedSignature(resolved)?.declaration;
+		if (!resolver || !ts.isMethodSignature(resolver) || resolver.getSourceFile() !== lib || !ts.isInterfaceDeclaration(resolver.parent) || resolver.parent.name.text !== 'PromiseConstructor')
+			return false;
+		const finalizer = checker.getResolvedSignature(call)?.declaration;
+		if (!finalizer || !ts.isMethodSignature(finalizer) || !ts.isInterfaceDeclaration(finalizer.parent) || finalizer.parent.name.text !== 'Promise') return false;
+		const finalizerLib = finalizer.getSourceFile();
+		if (!program.isSourceFileDefaultLibrary(finalizerLib) || basename(finalizerLib.fileName) !== 'lib.es2018.promise.d.ts' || finalizer.parameters.length !== 1) return false;
+		return checker.isTypeAssignableTo(checker.getTypeAtLocation(use.node), checker.getTypeAtLocation(finalizer.parameters[0]!));
+	}
 	const receiver = ts.isPropertyAccessExpression(tgt) ? tgt.expression : tgt;
 	if (!ts.isIdentifier(receiver) || !['MutationObserver', 'ResizeObserver', 'window', 'document'].includes(receiver.text)) return false;
 	const symbol = checker.getSymbolAtLocation(receiver);
@@ -2057,7 +2078,7 @@ function findingsFromAnalysis(cfg: HygieneCfg, checker: ts.TypeChecker, candidat
 		// named registration body only when the runner binding resolves to its import.
 		if (cfg.documentation?.required?.noInlineFunctions === true && c.kind === 'function' && c.file === use.file) {
 			const call = use.node.parent;
-			if (c.symbol.declarations?.length === 1 && checker.getSymbolAtLocation(use.node) === c.symbol && hasMeaningfulLeadingTSDoc(c) && isNativeDomRegistration(program, checker, use)) continue;
+			if (c.symbol.declarations?.length === 1 && checker.getSymbolAtLocation(use.node) === c.symbol && hasMeaningfulLeadingTSDoc(c) && isNativeRegistration(program, checker, use)) continue;
 			// Playwright owns listener and route lifetimes. Require the actual exported
 			// interface, its selected overload and the exact second argument.
 			if (
