@@ -8,9 +8,9 @@ IMPORTS
 //////////////////////////////////////////////////*/
 
 // API
-import { readFileSync } from 'node:fs';
 import { createDocsAuth, resolveDocsAuthConfig } from '@terra-symposium/auth/docs';
 import { getGitHubSession } from '@terra-symposium/auth/github';
+import dashboardManifest from '../../../package.json' with { type: 'json' };
 
 // COMPONENTS
 import { Pool } from '@neondatabase/serverless';
@@ -22,7 +22,7 @@ import type { TerraGitHubSession } from '@terra-symposium/auth/github';
 TYPES
 //////////////////////////////////////////////////*/
 
-const settings = (JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { terra?: { auth?: Record<string, unknown> } }).terra?.auth ?? {};
+const settings = dashboardManifest.terra.auth;
 let authInstance: ReturnType<typeof createDocsAuth>['auth'] | undefined;
 
 /**
