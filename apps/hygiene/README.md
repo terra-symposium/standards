@@ -22,6 +22,8 @@ The dashboard tracks `main` and `development` by default. GitHub Actions reports
 
 For a local checkout, the importers are `history:import` and `reports:import`. The [operations guide](OPERATIONS.md) gives copyable commands and describes branch and remote checks.
 
+The standalone dashboard uses `/`. Portfolio hosting can set `HYGIENE_DASHBOARD_BASE_PATH=/standards-hygiene/` for both the Astro build and the Functions runtime, so generated assets and the post-login destination use the same mount. Authentication and repository API routes remain at `/api/`; the host must route `/api/auth/*` to the shared auth function before its general API mapping. This setting does not configure credentials or enable the provider.
+
 Keep database, GitHub App, OAuth, webhook, and report credentials in the linked environment or a local ignored `.env` file. The [environment example](../../config/.env.example) lists required variables. Repository queries recheck the user's current GitHub admin permission; stored report and session tokens are hashed.
 
 ## Development

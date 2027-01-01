@@ -12,9 +12,14 @@ import { terraErrBoundaryIntegration as __terraErrBoundaryIntegration } from '@t
 import react from '@astrojs/react';
 import { defineConfig } from 'astro/config';
 import { fileURLToPath } from 'node:url';
+import { resDashboardBase } from '../src/lib/server/mount.ts';
 
 /*//////////////////////////////////////////////////
 CONFIG
 //////////////////////////////////////////////////*/
 
-export default defineConfig({ outDir: fileURLToPath(new URL('../../../dist/apps/hygiene/', import.meta.url)), integrations: [__terraErrBoundaryIntegration(), react()] });
+export default defineConfig({
+	base: resDashboardBase(),
+	outDir: fileURLToPath(new URL('../../../dist/apps/hygiene/', import.meta.url)),
+	integrations: [__terraErrBoundaryIntegration(), react()],
+});
