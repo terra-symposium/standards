@@ -9,6 +9,7 @@ IMPORTS
 
 // API
 import ts from 'typescript';
+import { createRequire } from 'node:module';
 import { basename, dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { hasGenSrcHeader, hygieneProgress, srcFiles } from '@terra-symposium/hygiene/core';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -1945,7 +1946,7 @@ function isPlaywrightRegistrationReceiver(checker: ts.TypeChecker, node: ts.Iden
 }
 
 /**
- * Checks direct callback slots against the native global value and selected signature.
+ * Checks direct callback slots against the native binding and its selected overload.
  *
  * @param program Program owning the default libraries.
  * @param checker Checker for the registration site.
@@ -1957,6 +1958,54 @@ function isNativeRegistration(program: ts.Program, checker: ts.TypeChecker, use:
 	if (!ts.isNewExpression(call) && !ts.isCallExpression(call)) return false;
 	if ((ts.isCallExpression(call) && call.questionDotToken) || !call.arguments || call.arguments.some(ts.isSpreadElement)) return false;
 	const tgt = call.expression;
+	if (ts.isCallExpression(call) && ts.isIdentifier(tgt) && tgt.text === 'createServer') {
+		if (call.typeArguments || call.arguments.length !== 1 || call.arguments[0] !== use.node) return false;
+		const alias = checker.getSymbolAtLocation(tgt);
+		const spec = alias?.declarations?.[0];
+		if (!alias || !(alias.flags & ts.SymbolFlags.Alias) || alias.declarations?.length !== 1 || !spec || !ts.isImportSpecifier(spec) || spec.propertyName || spec.isTypeOnly) return false;
+		const clause = spec.parent.parent;
+		const imp = clause.parent;
+		if (clause.isTypeOnly || !ts.isImportDeclaration(imp) || !ts.isStringLiteral(imp.moduleSpecifier) || imp.moduleSpecifier.text !== 'node:http' || imp.attributes) return false;
+		const mod = checker.getSymbolAtLocation(imp.moduleSpecifier);
+		const selected = checker.getResolvedSignature(call)?.declaration;
+		if (!selected || !ts.isFunctionDeclaration(selected) || !ts.isModuleBlock(selected.parent) || mod?.declarations?.length !== 1 || mod.declarations[0] !== selected.parent.parent) return false;
+		const binding = checker.getAliasedSymbol(alias);
+		const lib = selected.getSourceFile();
+		if (!binding.declarations?.includes(selected) || binding.declarations.some(d => d.getSourceFile() !== lib) || !program.isSourceFileFromExternalLibrary(lib)) return false;
+		// Trust only the analyzer's installed Node declarations. A consumer's ambient module can reuse the genuine overload.
+		try {
+			if (lib.fileName !== join(dirname(createRequire(import.meta.url).resolve('@types/node/package.json')), 'http.d.ts')) return false;
+		} catch {
+			return false;
+		}
+		const slot = selected.parameters[0]?.type;
+		if (selected.parameters.length !== 1 || !slot || !ts.isTypeReferenceNode(slot) || !ts.isIdentifier(slot.typeName) || slot.typeName.text !== 'RequestListener') return false;
+		const listener = checker.getSymbolAtLocation(slot.typeName);
+		if (listener?.declarations?.length !== 1 || listener.declarations[0]?.getSourceFile() !== lib) return false;
+		const callback = checker.getTypeAtLocation(use.node);
+		const expected = checker.getContextualType(use.node);
+		const signatures = callback.getCallSignatures();
+		if (!expected || expected.aliasSymbol !== listener || signatures.length !== 1 || !checker.isTypeAssignableTo(callback, expected)) return false;
+		if (
+			signatures[0]!.parameters.some(p => {
+				const pt = checker.getTypeOfSymbolAtLocation(p, use.node);
+				return Boolean(pt.flags & ts.TypeFlags.Any) || (checker.isArrayType(pt) && checker.getTypeArguments(pt as ts.TypeReference).some(t => Boolean(t.flags & ts.TypeFlags.Any)));
+			})
+		) {
+			const decl = checker.getSymbolAtLocation(use.node)?.valueDeclaration;
+			if (!decl || !ts.isFunctionDeclaration(decl)) return false;
+			const src = decl.getSourceFile();
+			if (!['.js', '.mjs', '.cjs'].includes(src.fileName.slice(src.fileName.lastIndexOf('.')))) return false;
+			if (
+				decl.parameters.length !== 2 ||
+				decl.parameters.some(p => !ts.isIdentifier(p.name) || p.type || p.questionToken || p.dotDotDotToken || p.initializer || ts.getJSDocParameterTags(p).some(t => Boolean(t.typeExpression))) ||
+				ts.getJSDocType(decl)
+			)
+				return false;
+		}
+		const src = call.getSourceFile();
+		return !program.getSyntacticDiagnostics(src).length && !program.getSemanticDiagnostics(src).length;
+	}
 	if (ts.isCallExpression(call) && ts.isPropertyAccessExpression(tgt) && tgt.name.text === 'finally') {
 		if (tgt.questionDotToken || call.typeArguments || call.arguments.length !== 1 || call.arguments[0] !== use.node) return false;
 		const resolved = tgt.expression;
