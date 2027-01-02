@@ -8,7 +8,7 @@ on:
         type: choice
         required: true
         default: all
-        options: [all, reporting]
+        options: [all, reporting, hygiene]
       docs_ref:
         description: Immutable 40-character Docs commit SHA to publish (all scope only)
         required: false
@@ -44,8 +44,13 @@ jobs:
         run: |
           pnpm --filter @terra-symposium/reporting install --frozen-lockfile
           pnpm --filter @terra-symposium/reporting test
+      - name: Install and verify Hygiene only
+        if: inputs.publish_scope == 'hygiene'
+        run: |
+          pnpm --filter @terra-symposium/hygiene install --frozen-lockfile
+          pnpm --filter @terra-symposium/hygiene test
       - name: Publish Hygiene when missing
-        if: inputs.publish_scope == 'all'
+        if: inputs.publish_scope == 'all' || inputs.publish_scope == 'hygiene'
         working-directory: packages/hygiene
         run: |
           version=$(node -p "require('./package.json').version")
@@ -61,6 +66,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
       - name: Publish reporting when missing
+        if: inputs.publish_scope == 'all' || inputs.publish_scope == 'reporting'
         working-directory: packages/reporting
         run: |
           version=$(node -p "require('./package.json').version")

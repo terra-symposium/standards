@@ -37,7 +37,7 @@ npm's current account notice says tokens that bypass 2FA are being restricted fo
 3. Confirm each expected package and version in the workflow output. The workflow skips versions already present on npm.
 4. Verify the published version on npm, then update consumers and lockfiles.
 
-The workflow offers a Reporting-only release scope for a verified standalone Reporting version. Select `reporting` to install and test that package and skip all other publishers and Docs checkout; the default `all` scope retains the complete shared release. A Docs ref is only required for the all-package release. The workflow does not accept a repository URL or arbitrary package name. Never overwrite or unpublish a release; publish a new version instead.
+The workflow offers standalone release scopes for verified Reporting and Hygiene versions. Select `reporting` or `hygiene` to install and test only that package and skip all other publishers and Docs checkout; the default `all` scope retains the complete shared release. A Docs ref is only required for the all-package release. The workflow does not accept a repository URL or arbitrary package name. Never overwrite or unpublish a release; publish a new version instead.
 
 ## Troubleshooting
 
