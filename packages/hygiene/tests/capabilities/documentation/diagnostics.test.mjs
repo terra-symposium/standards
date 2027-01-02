@@ -920,6 +920,95 @@ void [privateHelper, publicHelper, arrowHelper, expressionHelper, documented];
 	);
 });
 
+test('noInlineFunctions preserves only fully documented named callbacks from real React memo hooks', () => {
+	const root = fixtureRoot('hygiene-document-react-memo-');
+	fixtureFile(
+		root,
+		'node_modules/react/index.d.ts',
+		`export declare function useMemo<T>(factory: (...args: any[]) => T, deps: readonly unknown[]): T;
+export declare function useCallback<T extends (...args: any[]) => unknown>(callback: T, deps: readonly unknown[]): T;
+declare const React: { useMemo: typeof useMemo; useCallback: typeof useCallback };
+export default React;
+`,
+	);
+	fixtureFile(root, 'src/fake.ts', `export declare function useMemo<T>(factory: (...args: any[]) => T, deps: readonly unknown[]): T;\n`);
+	fixtureFile(
+		root,
+		'src/main.ts',
+		`/** src/main.ts */
+import React, { useMemo as memo, useCallback } from 'react';
+import * as ReactNamespace from 'react';
+import { useMemo as fakeMemo } from './fake.js';
+const viaAlias = memo(
+  /** Computes the requested value.\n   * @param value - Input value.\n   * @returns The computed value.\n   */
+  function memoCallback(value: number): number { return value; },
+  [1],
+);
+const viaDefault = React.useMemo(
+  /** Computes a stable value.\n   * @returns The computed value.\n   */
+  function defaultMemoCallback(): number { return 2; },
+  [],
+);
+const viaNamespace = ReactNamespace.useCallback(
+  /** Produces a stable callback.\n   * @returns The callback.\n   */
+  function namespaceCallback(): number { return 3; },
+  [],
+);
+const viaNamedHook = useCallback(
+  /** Produces a memoized callback.\n   * @returns The callback.\n   */
+  function namedHookCallback(): number { return 4; },
+  [],
+);
+const undocumented = memo(function undocumentedCallback() { return 5; }, []);
+const arrow = memo(() => 6, []);
+const fake = fakeMemo(
+  /** This lookalike is not React.\n   * @returns A value.\n   */
+  function fakeMemoCallback(): number { return 7; },
+  [],
+);
+const missingParameter = memo(
+  /** Has incomplete parameter documentation.\n   * @returns The value.\n   */
+  function missingParameterDoc(value: number): number { return value; },
+  [],
+);
+const missingReturn = memo(
+  /** Has incomplete return documentation.\n   * @param value - Input value.\n   */
+  function missingReturnDoc(value: number): number { return value; },
+  [],
+);
+const notFirstArgument = memo(
+  [
+    /** Is not the first argument.\n     * @returns A value.\n     */
+    function laterCallback(): number { return 8; },
+  ],
+  [],
+);
+void [viaAlias, viaDefault, viaNamespace, viaNamedHook, undocumented, arrow, fake, missingParameter, missingReturn, notFirstArgument];
+`,
+	);
+	const cfg = createHygieneCfg({
+		root,
+		sourceRoots: ['src'],
+		extensions: ['.ts'],
+		documentation: { required: { functions: false, noInlineFunctions: true } },
+	});
+	const expected = ['<anonymous>', 'fakeMemoCallback', 'laterCallback', 'missingParameterDoc', 'missingReturnDoc', 'undocumentedCallback'];
+	assert.deepEqual(
+		docFindings(cfg)
+			.filter(f => f.kind === 'inline')
+			.map(f => f.name)
+			.sort(),
+		expected,
+	);
+	assert.deepEqual(
+		docFindings(cfg, createHygieneAnalysis(cfg))
+			.filter(f => f.kind === 'inline')
+			.map(f => f.name)
+			.sort(),
+		expected,
+	);
+});
+
 test('default function policy requires docs for private methods, constructors, and named function values but ignores callbacks', () => {
 	const root = fixtureRoot('hygiene-document-all-named-functions-');
 	fixtureFile(

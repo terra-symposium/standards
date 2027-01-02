@@ -6,6 +6,7 @@
 
 - Keep tag-free, single-paragraph TSDoc descriptions inline when multiline TSDoc is enabled, while preserving multiline layout for tagged or structured comments.
 - Preserve populated domain sections when organizing top-level TypeScript declarations.
+- Preserve fully documented named callbacks passed directly to imported React memo hooks, while continuing to report inline arrows, undocumented callbacks, and unrelated lookalike hooks.
 
 ## 3.0.2
 

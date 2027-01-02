@@ -10,7 +10,7 @@ IMPORTS
 // API
 import ts from 'typescript';
 import { hasBlankLineAfterGroup, needsBlankLineAfterSection, needsBlankLineBeforeSection, normSectionCommentSpacing, sectionCommentRanges } from '../../../lib/comment-spacing.js';
-import { displayPath, srcFiles } from '@terra-symposium/hygiene/core';
+import { createHygieneAnalysis, displayPath, srcFiles } from '@terra-symposium/hygiene/core';
 import { dirname, extname, relative, resolve, sep } from 'node:path';
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -990,7 +990,6 @@ function tsdocLayoutFindings(cfg: HygieneCfg, file: string, parsed: ts.SourceFil
 	return findings;
 }
 
-// hygiene-ignore single-use -- Keep the documented returnsVal declaration so its parameter and return contract remains attached.
 /**
  * Determines whether a function exposes a value through its return type or body.
  *
@@ -1739,6 +1738,61 @@ function normSectionHeadings(file: string, src: string): string {
 	return normSectionCommentSpacing(removeEmptyBanners(file, updated));
 }
 
+// hygiene-ignore single-use -- Keep the React provenance and comment validation as a separate documented policy boundary from the generic AST traversal.
+/**
+ * Recognizes a fully documented named function expression passed directly to an actual React memo hook.
+ *
+ * @param node Candidate callback expression.
+ * @param src Authored source text containing the callback.
+ * @param parents Parent map for the parsed source tree.
+ * @param checker Type checker used to verify the hook's import provenance.
+ *
+ * @return Whether the callback is a documented React memo registration.
+ */
+function documentedReactMemoCallback(node: ts.FunctionExpression, src: string, parents: WeakMap<ts.Node, ts.Node>, checker: ts.TypeChecker | undefined): boolean {
+	if (!checker || !node.name) return false;
+	const doc = ts.getJSDocCommentsAndTags(node).filter(ts.isJSDoc).at(-1);
+	if (!doc) return false;
+	const lines = tsdocLines({ start: doc.pos, end: doc.end, text: src.slice(doc.pos, doc.end) });
+	const firstTag = lines.findIndex(l => l.text.startsWith('@'));
+	if (!lines.slice(0, firstTag < 0 ? lines.length : firstTag).some(l => l.text.trim())) return false;
+	const tags = tsdocTagEntries(lines);
+	const documentedParameters = new Set(tags.filter(e => e.tag.toLowerCase() === 'param' && e.description).map(e => e.subject));
+	if (node.parameters.some((p, i) => fnParamNames(p, i).some(n => !documentedParameters.has(n)))) return false;
+	if (returnsVal(node) && !tags.some(e => ['return', 'returns'].includes(e.tag.toLowerCase()) && e.description)) return false;
+	let callback: ts.Expression = node;
+	let parent = parents.get(callback);
+	while (parent && ts.isParenthesizedExpression(parent)) {
+		callback = parent;
+		parent = parents.get(callback);
+	}
+	const call = parent;
+	if (!call || !ts.isCallExpression(call) || call.arguments[0] !== callback) return false;
+	const moduleIsReact = (dec: ts.Declaration | undefined): boolean => {
+		if (!dec) return false;
+		for (const statement of dec.getSourceFile().statements) {
+			if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== 'react') continue;
+			const clause = statement.importClause;
+			if (!clause || clause.isTypeOnly) continue;
+			if (ts.isImportSpecifier(dec) && !dec.isTypeOnly && clause.namedBindings && ts.isNamedImports(clause.namedBindings) && clause.namedBindings.elements.includes(dec)) return true;
+			if (ts.isNamespaceImport(dec) && clause.namedBindings === dec) return true;
+			if (ts.isImportClause(dec) && clause === dec && dec.name) return true;
+		}
+		return false;
+	};
+	const callee = call.expression;
+	if (ts.isIdentifier(callee)) {
+		const decs = checker.getSymbolAtLocation(callee)?.declarations ?? [];
+		if (decs.length !== 1 || !ts.isImportSpecifier(decs[0]!)) return false;
+		const dec = decs[0]!;
+		const importedName = (dec.propertyName ?? dec.name).text;
+		return (importedName === 'useMemo' || importedName === 'useCallback') && moduleIsReact(dec);
+	}
+	if (!ts.isPropertyAccessExpression(callee) || (callee.name.text !== 'useMemo' && callee.name.text !== 'useCallback') || !ts.isIdentifier(callee.expression)) return false;
+	const decs = checker.getSymbolAtLocation(callee.expression)?.declarations ?? [];
+	return decs.length === 1 && moduleIsReact(decs[0]) && (ts.isNamespaceImport(decs[0]!) || ts.isImportClause(decs[0]!));
+}
+
 /**
  * Evaluates documentation requirements for one source file.
  *
@@ -1775,6 +1829,16 @@ function docFindingsForFile(
 	}
 	const parsed = analysis?.sources.get(file) ?? ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, docScriptKind(file));
 	const findings = descFindingsForFile(cfg, file, src, parsed);
+	const parents = requirements.noInlineFunctions ? new WeakMap<ts.Node, ts.Node>() : undefined;
+	if (parents) {
+		const collectParents = (parent: ts.Node): void => {
+			ts.forEachChild(parent, child => {
+				parents.set(child, parent);
+				collectParents(child);
+			});
+		};
+		collectParents(parsed);
+	}
 	if (requirements.importSection) findings.push(...sectionFindings(cfg, file, src, parsed));
 
 	const visit = (node: ts.Node): void => {
@@ -1805,7 +1869,11 @@ function docFindingsForFile(
 				}
 			}
 		}
-		if (requirements.noInlineFunctions && (ts.isArrowFunction(node) || ts.isFunctionExpression(node)))
+		if (
+			requirements.noInlineFunctions &&
+			(ts.isArrowFunction(node) || ts.isFunctionExpression(node)) &&
+			!(ts.isFunctionExpression(node) && parents && documentedReactMemoCallback(node, src, parents, analysis?.checker))
+		)
 			findings.push(docReport(file, parsed, node, docNodeName(node), 'inline', 'move this function to a named declaration', cfg));
 		ts.forEachChild(node, visit);
 	};
@@ -1823,7 +1891,7 @@ function docFindingsForFile(
  */
 export function docFindings(cfg: HygieneCfg, analysis?: HygieneAnalysis): DocFinding[] {
 	const requirements = { functions: true, ...cfg.documentation?.required };
-	const sharedAnalysis = analysis;
+	const sharedAnalysis = analysis ?? (requirements.noInlineFunctions ? createHygieneAnalysis(cfg) : undefined);
 	const docSignatures = new Set<string>();
 	const missingTgts = new Map<string, string>();
 	// hygiene-ignore single-use -- Analyze C files first to populate documented signatures and missing targets before other findings.
