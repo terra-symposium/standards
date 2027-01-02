@@ -99,18 +99,29 @@ function hasReasonedIgnore(src: ts.SourceFile, node: ts.Node): boolean {
 function siblingFieldCount(parent: ts.JsxElement, terraNames: Set<string>, wrappers: Set<string>, mappedNames: Set<string>): number {
 	let controls = 0;
 	let mappedGroups = 0;
+	let finding = 0;
+	const finishRun = (): void => {
+		if (mappedGroups > 1 || (mappedGroups === 1 && controls > 0)) finding = Math.max(finding, mappedGroups + controls);
+		else if (controls >= 2) finding = Math.max(finding, controls);
+		controls = 0;
+		mappedGroups = 0;
+	};
 	for (const child of parent.children) {
 		const name = jsxComponent(child);
-		if (!name) continue;
+		if (!name) {
+			if (ts.isJsxText(child) && child.text.trim().length === 0) continue;
+			finishRun();
+			continue;
+		}
 		if (mappedNames.has(name)) {
 			mappedGroups++;
 			continue;
 		}
 		if (terraNames.has(name) || wrappers.has(name)) controls++;
+		else finishRun();
 	}
-	if (mappedGroups > 1) return mappedGroups + controls;
-	if (mappedGroups === 1 && controls > 0) return mappedGroups + controls;
-	return controls;
+	finishRun();
+	return finding;
 }
 
 /*//////////////////////////////////////////////////
