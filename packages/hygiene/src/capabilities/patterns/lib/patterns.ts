@@ -1460,8 +1460,8 @@ function gitRootFor(file: string): string | undefined {
  * @return Whether both paths resolve inside the same package.
  */
 function sharesPackageBoundary(file: string, modulePath: string, repoRoot: string): boolean {
-	const consumerRoot = gitRootFor(file) ?? packageRootFor(file, repoRoot);
-	return consumerRoot !== undefined && consumerRoot === (gitRootFor(modulePath) ?? packageRootFor(modulePath, repoRoot));
+	const consumerRoot = packageRootFor(file, repoRoot) ?? gitRootFor(file);
+	return consumerRoot !== undefined && consumerRoot === (packageRootFor(modulePath, repoRoot) ?? gitRootFor(modulePath));
 }
 
 /**
@@ -1632,8 +1632,15 @@ function fixRegexDedupShared(cfg: HygieneCfg, analysis?: HygieneAnalysis): Patte
 	const groups = [...regexGroups(cfg, analysis)].filter(([, c]) => c.length >= min);
 	const registry = readRegexRegistry(modulePath, decPath);
 	if (!registry) return { fixed: 0, skipped: groups.reduce((c, [, v]) => c + v.length, 0) };
-	const rewritable = groups.filter(([, c]) => c.every(c => c.rewritable && isEsmConsumer(cfg, c.file) && sharesPackageBoundary(c.file, modulePath, cfg.root)));
-	let skipped = groups.filter(([, c]) => !c.every(c => c.rewritable && isEsmConsumer(cfg, c.file) && sharesPackageBoundary(c.file, modulePath, cfg.root))).reduce((c, [, a]) => c + a.length, 0);
+	const rewritable: Array<[string, RegexCandidate[]]> = [];
+	let skipped = 0;
+	for (const [key, candidates] of groups) {
+		const eligible = candidates.filter(candidate => candidate.rewritable && isEsmConsumer(cfg, candidate.file) && sharesPackageBoundary(candidate.file, modulePath, cfg.root));
+		const ineligibleCount = candidates.length - eligible.length;
+		skipped += ineligibleCount;
+		if (eligible.length >= min) rewritable.push([key, eligible]);
+		else skipped += eligible.length;
+	}
 	const usedExports = new Set(registry.names);
 	const namesByKey = new Map(registry.keys);
 	const newEntries: Array<{
